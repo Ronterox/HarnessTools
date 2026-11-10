@@ -23,3 +23,12 @@ are doing at the same time. This is independent of nvim, but it works great with
 
 With all these panels. I want to be able to select a line, send AI and send it to it. So messaging without moving
 from the work window. Or maybe working like that.
+
+## Autocomplete
+
+Idea for later, we could try a llama local CUDA model.
+
+## Context
+
+Definitely need to start counting common use, of certain skills and tools on the system.
+Because, we have to disable so many useless ones for specific projects. Eg. SQX is globally active...
