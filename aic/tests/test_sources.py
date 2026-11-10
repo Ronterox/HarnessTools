@@ -326,6 +326,42 @@ class FileFlowTest(unittest.TestCase):
             with mock.patch.object(sys, "stderr", io.StringIO()), self.assertRaises(SystemExit):
                 cli.main(argv)
 
+    def test_focus_is_an_appended_block_and_per_compile(self):
+        ctx = sources.Ctx(self.f)
+        plain = sources.compile_prompt(ctx, SRC, {})["prompt"]
+        self.assertNotIn("FOCUS", plain)
+        self.assertNotIn("GIT CHANGES", plain)
+        self.assertEqual(plain, sources.compile_prompt(ctx, SRC, {}, focus="  \n")["prompt"])
+        focused = sources.compile_prompt(ctx, SRC, {}, focus=" only the loops \n")["prompt"]
+        self.assertTrue(focused.endswith("== FOCUS (from the human, for this compile) ==\nonly the loops\n"
+                                         "Review with this focus: report only what it covers. Your list still "
+                                         "replaces your previous list for this file."))
+        self.assertNotIn("GIT CHANGES", focused)  # not a git repo
+        self.run_cli("compile", self.f, "--focus", "only the loops")
+        self.assertIn("only the loops", self.calls[0][2])
+        self.assertNotIn("only the loops", paths.read_text(sources.Ctx(self.f).diag_path))
+
+    def test_focus_brings_the_git_diff(self):
+        def git(*a):
+            subprocess.run(["git", "-C", self.dir, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                           check=True, capture_output=True)
+        git("init", "-q")
+        git("add", "m.py")
+        git("commit", "-qm", "init")
+        with open(self.f, "a") as f:
+            f.write("# my new line\n")
+        ctx = sources.Ctx(self.f)
+        focused = sources.compile_prompt(ctx, SRC, {}, focus="only my diff")["prompt"]
+        self.assertIn("== YOUR UNCOMMITTED GIT CHANGES TO THIS FILE (git diff HEAD) ==\n", focused)
+        self.assertIn("+# my new line", focused)
+        self.assertLess(focused.index("GIT CHANGES"), focused.index("== FOCUS"))
+        self.assertNotIn("GIT CHANGES", sources.compile_prompt(ctx, SRC, {})["prompt"])
+
+    def test_focus_needs_a_file(self):
+        with mock.patch.object(sys, "stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
+            cli.main(["compile", "--doc", "x", "--focus", "y"])
+        self.assertIn("--focus needs FILE", err.getvalue())
+
     def test_fix_warnings_asks_once_for_the_bare_ones(self):
         bare = [dict(ITEMS[0]), {"severity": "warning", "code": "zero-division", "message": "empty list divides by zero",
                                  "line": 9, "help": "guard empty input"},

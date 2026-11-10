@@ -107,6 +107,19 @@ def _git_top(d):
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else None
 
 
+def _git_diff(path):
+    """The heading and `git diff HEAD` of one file ("" outside git, on failure or without a diff). The compiler
+    has no Bash, so a focus like "my diff" needs this in the prompt."""
+    try:
+        p = subprocess.run(["git", "-C", os.path.dirname(path) or ".", "diff", "--no-color", "--no-ext-diff", "HEAD",
+                            "--", path], capture_output=True, text=True)
+    except (OSError, UnicodeError):
+        return ""
+    if p.returncode != 0 or not p.stdout.strip():
+        return ""
+    return "== YOUR UNCOMMITTED GIT CHANGES TO THIS FILE (git diff HEAD) ==\n" + p.stdout
+
+
 def _lines(s):
     """Lines with their newline; only "\n" ends one (as in the line numbers)."""
     return re.findall(r"[^\n]*\n|[^\n]+\Z", s)
@@ -122,9 +135,10 @@ def _unified(a, b, name):
 
 
 # -- compile ------------------------------------------------------------------
-def compile_prompt(ctx, text, prev):
+def compile_prompt(ctx, text, prev, focus=None):
     t = compiler._template(ctx.root, "file", "file")
     base = prev.get("base")
+    focus = (focus or "").strip()
     values = {
         "file.name": ctx.rel,
         "file": "== FILE `%s` (with line numbers) ==\n%s" % (ctx.rel, _numbered(text)),
@@ -132,6 +146,8 @@ def compile_prompt(ctx, text, prev):
             _brief(prev.get("items")) if prev.get("items") else "(none)"),
         "changes": ("== CHANGED SINCE YOUR LAST COMPILE OF IT ==\n" + _unified(base, text, ctx.rel))
                    if isinstance(base, str) and base != text else "",
+        "focus": focus,
+        "git_diff": _git_diff(ctx.path) if focus else "",
     }
     return {"prompt": compiler_prompts.render(t, values), "model": compiler_prompts.model(t, compiler.COMPILE_MODEL),
             "template": t, "note": "compile " + ctx.rel + compiler_prompts.tag(t, "file")}
@@ -142,15 +158,16 @@ def _brief(items):
                                              it.get("message")) for it in items)[:8000]
 
 
-def compile_file(path, reset=False, dry=False, progress=None):
+def compile_file(path, reset=False, dry=False, progress=None, focus=None):
     """-> the diagnostics dict (dry: {prompt, model}; nothing is asked or written).
-    progress(ctx) -> a callback for the compiler's stream-json events (aic compile -v)."""
+    progress(ctx) -> a callback for the compiler's stream-json events (aic compile -v).
+    focus: free text for this compile only (never saved)."""
     ctx = Ctx(path)
     text = ctx.read()
     prev = paths.read_json(ctx.diag_path, {}) or {}
     if reset:
         prev = {}
-    c = compile_prompt(ctx, text, prev)
+    c = compile_prompt(ctx, text, prev, focus)
     if dry:
         return {"prompt": c["prompt"], "model": c["model"]}
     if reset:

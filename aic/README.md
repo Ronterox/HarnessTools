@@ -116,10 +116,14 @@ resumes the same compiler session and sees what changed since.
 ```sh
 aic compile src/stats.js        # diagnostics on stderr
 aic compile -v src/stats.js     # also what it reads/searches and says while it works, cargo-style
+aic compile src/stats.js --focus "only my git diff"   # focus this compile; your uncommitted diff is included
 aic fix src/stats.js            # git add -p style: y/n/s/e per hunk
 aic fix src/stats.js --all      # apply every suggestion
 aic fix src/stats.js --warnings # first ask for edits to the warnings that came without one
 ```
+
+`--focus` is per compile (never saved); with it, the file's `git diff HEAD` goes
+into the prompt too, since the compiler can't run git.
 
 `aic fix` applies the suggestions to the file as it is now. Your edits since
 the compile are never offered as hunks (they are on both sides), and a

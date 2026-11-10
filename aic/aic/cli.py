@@ -44,6 +44,7 @@ def main(argv=None):
     p.add_argument("--doc")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
     p.add_argument("--reset", action="store_true", help="FILE: start its compiler session afresh")
+    p.add_argument("--focus", help="FILE: what this compile should focus on, e.g. \"only my git diff\"")
     p.add_argument("--color", choices=["auto", "always", "never"], default="auto")
     p.add_argument("-v", "--verbose", action="store_true", help="FILE: show what the compiler reads and says as it works")
     p = sub.add_parser("ask", help="ask the compiler")
@@ -107,7 +108,7 @@ def main(argv=None):
         if a.file and a.doc:
             ap.error("%s: FILE or --doc, not both" % a.cmd)
         doc_only = ["line_from", "line_to", "content_file", "json"] if a.cmd == "fix" else []
-        file_only = ["apply_all", "warnings", "verbose"] if a.cmd == "fix" else ["reset", "verbose"]
+        file_only = ["apply_all", "warnings", "verbose"] if a.cmd == "fix" else ["reset", "verbose", "focus"]
         wrong = [f for f in (doc_only if a.file else file_only) if getattr(a, f)]
         if a.cmd == "compile" and not a.file and a.color != "auto":
             wrong.append("color")
@@ -255,11 +256,11 @@ def _file_cmd_run(a):
     if a.cmd == "fix":
         return sources.fix_file(a.file, a.apply_all, warnings=a.warnings, progress=progress)
     if a.dry:
-        c = sources.compile_file(a.file, a.reset, dry=True)
+        c = sources.compile_file(a.file, a.reset, dry=True, focus=a.focus)
         print("(model %s)\n%s" % (c["model"], c["prompt"]))
         return 0
     sys.stderr.write("%s %s\n" % (st("note", "   Compiling"), a.file))
     sys.stderr.flush()
-    d = sources.compile_file(a.file, a.reset, progress=progress)
+    d = sources.compile_file(a.file, a.reset, progress=progress, focus=a.focus)
     sys.stderr.write(sources.render(d, a.file, st))
     return 1 if any(it["severity"] == "error" for it in d["items"]) else 0
