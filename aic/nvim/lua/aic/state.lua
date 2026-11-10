@@ -210,7 +210,7 @@ local function read_trace(t, path, st)
   f:seek('set', t.offset)
   local data = f:read('*a') or ''
   f:close()
-  local last_nl = data:match('.*()\n')
+  local last_nl = data:find('\n[^\n]*$') -- linear, unlike '.*()\n'
   if not last_nl then
     return -- no complete line yet
   end

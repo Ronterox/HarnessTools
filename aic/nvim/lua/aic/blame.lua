@@ -131,7 +131,8 @@ local function up(cl, p)
         gone(cl, p)
       end)
     end
-    local last = data:match('.*()\n')
+    -- linear; '.*()\n' is quadratic on a chunk without a newline (long JSON lines)
+    local last = data:find('\n[^\n]*$')
     if not last then
       parts[#parts + 1] = data
       return
