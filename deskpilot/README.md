@@ -77,7 +77,19 @@ uv venv --system-site-packages .venv      # system site-packages needed for gi/p
 uv pip install --python .venv/bin/python -e .
 ```
 
-deskpilot is **opt-in per session** (it is not registered globally). Start Claude with it:
+### Codex
+
+This repository registers deskpilot for Codex in `../.codex/config.toml`, scoped to this trusted
+project. It uses the existing virtual environment and forwards the desktop session variables.
+The configuration contains absolute paths; update them if you move this checkout.
+
+From the repository root, run `codex mcp get deskpilot` to inspect the configuration. Restart
+Codex or reload the IDE extension after setup so the server's tools become available; `/mcp`
+shows the connection status.
+
+### Claude Code
+
+For Claude Code, deskpilot is **opt-in per session** (it is not registered globally). Start Claude with it:
 
 ```bash
 claude --mcp-config ~/Documents/Projects/AIProjects/HarnessTools/deskpilot/deskpilot.mcp.json
