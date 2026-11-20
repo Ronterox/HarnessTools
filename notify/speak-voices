@@ -1,0 +1,556 @@
+#!/usr/bin/env bun
+// Audition and tune a Piper voice for speak, then save the result as that
+// voice's default in ~/.config/speak/voices.json (speak reads it whenever the
+// voice is used).
+//
+//   speak-voices [VOICE.onnx] ["sample text"]
+//
+// Every preset is a set of slider positions, so any of them can be opened in
+// the tuner and nudged from there. Sliders move in fixed steps inside ranges
+// that sound good, and each one explains what it changes.
+
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+const home = os.homedir()
+process.env.PATH = [path.join(home, ".local/bin"), path.join(home, ".bun/bin"), process.env.PATH].join(":")
+
+const VOICE = path.resolve(
+	process.argv[2] ??
+		process.env.CLAUDE_SPEAK_VOICE ??
+		path.join(home, "Documents/Projects/PythonProjects/tts/en_US-kasaneteto-medium-v6.onnx"),
+)
+if (!fs.existsSync(VOICE)) {
+	console.error(`no such voice: ${VOICE}`)
+	process.exit(1)
+}
+if (!process.stdin.isTTY) {
+	console.error("speak-voices is interactive: run it in a terminal")
+	process.exit(1)
+}
+const VOICE_NAME = path.basename(VOICE)
+const CONFIG = path.join(process.env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "speak/voices.json")
+const CACHE = path.join(process.env.XDG_CACHE_HOME ?? path.join(home, ".cache"), "speak-voices")
+fs.mkdirSync(CACHE, { recursive: true })
+
+const model = (() => {
+	try {
+		return JSON.parse(fs.readFileSync(`${VOICE}.json`, "utf8"))
+	} catch {
+		return {}
+	}
+})()
+const NATIVE_RATE: number = model.audio?.sample_rate ?? 22050
+const BASE_LENGTH: number = model.inference?.length_scale ?? 1
+const BASE_NOISE: number = model.inference?.noise_scale ?? 0.667
+const BASE_NOISE_W: number = model.inference?.noise_w ?? 0.8
+
+const SAMPLES = [
+	process.argv[3] ?? "All done. I updated the config, ran the tests, and everything passes. Want me to commit it?",
+	"Hmm, the build failed. Two tests in the parser are red; want me to take a look?",
+	"Heads up: I need your permission to run this command.",
+	"Done!",
+]
+
+// ── Sliders ───────────────────────────────────────────────────────────────────
+
+type Key = "speed" | "pitch" | "expr" | "rhythm" | "bright" | "deess" | "warmth" | "air" | "room" | "fx" | "volume"
+type Tune = Record<Key, number>
+type Param = { key: Key; label: string; steps: number[]; show: (v: number) => string; help: string }
+
+const range = (from: number, to: number, step: number) =>
+	Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => Math.round((from + i * step) * 1000) / 1000)
+const signed = (v: number, unit: string) => `${v > 0 ? "+" : ""}${v}${unit}`
+const named = (names: string[]) => (v: number) => names[v]
+
+const ROOMS = ["", "aecho=0.8:0.5:12|23:0.15|0.1", "aecho=0.8:0.6:30|47:0.22|0.15", "aecho=0.8:0.7:60|110|170:0.3|0.2|0.12"]
+const FX = [
+	"",
+	"vibrato=f=5.5:d=0.12",
+	"chorus=0.6:0.9:50|60:0.4|0.32:0.25|0.4:2|1.3",
+	"highpass=f=300,lowpass=f=3400,acompressor=threshold=0.1:ratio=4:makeup=2",
+	"aphaser=in_gain=0.6:out_gain=0.9:delay=3:decay=0.4:speed=0.5",
+]
+
+const PARAMS: Param[] = [
+	{
+		key: "speed",
+		label: "Speed",
+		steps: range(0.8, 1.6, 0.05),
+		show: (v) => `${v.toFixed(2)}x`,
+		help: "How fast she talks, independent of pitch. Piper itself paces the speech, so there are no time-stretch artifacts. 1.1-1.3x suits notifications; past 1.4x words start to blur.",
+	},
+	{
+		key: "pitch",
+		label: "Pitch",
+		steps: range(-3, 3, 0.5),
+		show: (v) => signed(v, " st"),
+		help: "Shifts pitch and timbre together, in semitones, by changing the playback rate (speed is compensated). Down is softer and more mature, up is brighter and more anime. Within ±1.5 it stays natural; beyond that it turns cartoonish.",
+	},
+	{
+		key: "expr",
+		label: "Expressiveness",
+		steps: range(0.1, 0.9, 0.1),
+		show: (v) => v.toFixed(1),
+		help: `Piper's noise scale: how much the intonation moves. Low is flat and steady, like a calm assistant; high is livelier but past ~0.7 it can wobble or slur. The model ships with ${BASE_NOISE}.`,
+	},
+	{
+		key: "rhythm",
+		label: "Rhythm variation",
+		steps: range(0.1, 1, 0.1),
+		show: (v) => v.toFixed(1),
+		help: `Piper's noise-w: how much syllable lengths vary. Low sounds even and a bit robotic; high sounds more human but can rush or drag words. The model ships with ${BASE_NOISE_W}.`,
+	},
+	{
+		key: "bright",
+		label: "Brightness",
+		steps: range(-9, 3, 1.5),
+		show: (v) => signed(v, " dB"),
+		help: "Treble shelf above 5 kHz, where most of the harshness lives. -3 to -6 dB softens her without muffling; +dB adds sparkle and edge.",
+	},
+	{
+		key: "deess",
+		label: "De-ess",
+		steps: [0, 0.25, 0.5, 0.75, 1],
+		show: (v) => ({ 0: "off", 0.25: "light", 0.5: "medium", 0.75: "strong", 1: "max" })[v] ?? String(v),
+		help: "Turns down sharp s, sh and t sounds only when they happen, leaving the rest alone. Light or medium is usually enough; strong can start to lisp.",
+	},
+	{
+		key: "warmth",
+		label: "Warmth",
+		steps: range(0, 6, 1.5),
+		show: (v) => signed(v, " dB"),
+		help: "Boost around 250 Hz for body. It makes a thin voice fuller; too much gets boomy. Laptop speakers barely reproduce it, so judge on headphones.",
+	},
+	{
+		key: "air",
+		label: "Top cut",
+		steps: [0, 10000, 8500, 7000, 6000, 5000],
+		show: (v) => (v ? `${v / 1000} kHz` : "off"),
+		help: "Low-pass filter: removes everything above the cutoff. 8.5-7 kHz sounds soft and smooth; 5 kHz sounds like she's in the next room.",
+	},
+	{
+		key: "room",
+		label: "Room",
+		steps: [0, 1, 2, 3],
+		show: named(["dry", "booth", "room", "hall"]),
+		help: "Short echoes that place her in a space. Booth and room take the edge off the dry, in-your-ear sound; hall is a theatrical effect.",
+	},
+	{
+		key: "fx",
+		label: "Character",
+		steps: [0, 1, 2, 3, 4],
+		show: named(["none", "vibrato", "chorus", "phone", "phaser"]),
+		help: "An effect on top. Vibrato is the singing-synth wobble, chorus doubles her voice, phone limits the band like a call, and phaser gives a slow, dreamy sweep.",
+	},
+	{
+		key: "volume",
+		label: "Volume",
+		steps: range(0.5, 1, 0.05),
+		show: (v) => `${Math.round(v * 100)}%`,
+		help: "Her level relative to your other sounds. The filters above barely change loudness, so use this to make her quieter.",
+	},
+]
+
+const snap = (p: Param, v: number) => p.steps.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
+const DEFAULT_TUNE = Object.fromEntries(
+	PARAMS.map((p) => [p.key, snap(p, { expr: BASE_NOISE, rhythm: BASE_NOISE_W, speed: 1, volume: 1 }[p.key as string] ?? 0)]),
+) as Tune
+const complete = (t: Partial<Tune>): Tune =>
+	Object.fromEntries(PARAMS.map((p) => [p.key, snap(p, t[p.key] ?? DEFAULT_TUNE[p.key])])) as Tune
+
+function filterOf(t: Tune): string {
+	return [
+		t.bright && `treble=g=${t.bright}:f=5000`,
+		t.deess && `deesser=i=${t.deess}`,
+		t.warmth && `equalizer=f=250:t=q:w=1:g=${t.warmth}`,
+		t.air && `lowpass=f=${t.air}`,
+		FX[t.fx],
+		ROOMS[t.room],
+		t.volume !== 1 && `volume=${t.volume}`,
+	]
+		.filter(Boolean)
+		.join(",")
+}
+
+// The rate shifts pitch and speed together; Piper's length scale is stretched
+// by the same factor so only the pitch moves, then set for the wanted speed.
+function settingsOf(t: Tune) {
+	const shift = 2 ** (t.pitch / 12)
+	return {
+		tempo: "1",
+		rate: String(Math.round(NATIVE_RATE * shift)),
+		length: ((BASE_LENGTH * shift) / t.speed).toFixed(3),
+		noise: String(t.expr),
+		noise_w: String(t.rhythm),
+		filter: filterOf(t),
+	}
+}
+
+// ── Presets ───────────────────────────────────────────────────────────────────
+
+type Preset = { name: string; desc: string; tune: Tune }
+const PRESETS: Preset[] = (
+	[
+		["original", "The model as shipped.", {}],
+		["brisk", "Your OpenCode amy settings (1.25x at 24000 Hz): quicker and a little higher.", { speed: 1.35, pitch: 1.5 }],
+		["fast", "Half again as fast, same pitch.", { speed: 1.5 }],
+		["soft", "Treble and sibilance tamed, a touch lower.", { speed: 1.05, pitch: -1, bright: -4.5, deess: 0.5 }],
+		["warm", "Lower and rounder, highs rolled off above 7 kHz.", { speed: 1.1, pitch: -1.5, warmth: 1.5, air: 7000, volume: 0.85 }],
+		["gentle", "Quiet and smooth, unhurried.", { pitch: -0.5, bright: -6, deess: 0.5, volume: 0.8 }],
+		["soft brisk", "Notification pace with the edges sanded off.", { speed: 1.25, pitch: 0.5, bright: -4.5, deess: 0.5 }],
+		["cosy room", "Soft highs in a small booth, less in-your-ear.", { pitch: -1, air: 7000, room: 1, volume: 0.85 }],
+		["sleepy", "Low, slow and flat, like late at night.", { speed: 0.9, pitch: -2, expr: 0.2, rhythm: 0.3, bright: -6, air: 6000, volume: 0.75 }],
+		["lively", "More intonation and looser rhythm: chirpier.", { speed: 1.2, pitch: 1, expr: 0.7, rhythm: 0.8 }],
+		["calm assistant", "Steady, even delivery for reading long replies.", { speed: 1.15, pitch: -0.5, expr: 0.2, rhythm: 0.3, bright: -3, deess: 0.25 }],
+		["synth singer", "Vocaloid-style vibrato wobble.", { speed: 1.15, pitch: 1, fx: 1, bright: -1.5 }],
+		["twin", "Chorus doubles her voice, slightly dreamy.", { speed: 1.1, fx: 2, bright: -3 }],
+		["phone call", "Band-limited like a phone line.", { speed: 1.15, fx: 3 }],
+		["dream", "Phaser and a room for a floaty, distant feel.", { pitch: -0.5, fx: 4, room: 2, bright: -3, volume: 0.85 }],
+		["concert hall", "Big echo tail: theatrical.", { room: 3, bright: -1.5, volume: 0.85 }],
+		["mature", "Three semitones down with added body: older and calmer.", { speed: 1.05, pitch: -3, warmth: 3, bright: -3, expr: 0.3 }],
+		["tiny", "Three semitones up: small and cartoonish.", { speed: 1.2, pitch: 3, expr: 0.6 }],
+	] as [string, string, Partial<Tune>][]
+).map(([name, desc, tune]) => ({ name, desc, tune: complete(tune) }))
+
+function readConfig(): Record<string, any> {
+	try {
+		return JSON.parse(fs.readFileSync(CONFIG, "utf8"))
+	} catch {
+		return {}
+	}
+}
+
+function savedPreset(): Preset | undefined {
+	const entry = readConfig()[VOICE_NAME]
+	if (!entry?.tune) return undefined
+	return { name: entry.preset ?? "saved", desc: "What speak uses for this voice right now.", tune: complete(entry.tune) }
+}
+
+function save(name: string, t: Tune): void {
+	const all = readConfig()
+	all[VOICE_NAME] = { ...settingsOf(t), preset: name, tune: t }
+	fs.mkdirSync(path.dirname(CONFIG), { recursive: true })
+	fs.writeFileSync(`${CONFIG}.tmp`, `${JSON.stringify(all, null, 2)}\n`)
+	fs.renameSync(`${CONFIG}.tmp`, CONFIG)
+	if (!saved) pick++ // the new ★ entry goes on top; keep the same row selected
+	saved = savedPreset()
+	message = `Saved "${name}" as the default for ${VOICE_NAME}`
+}
+
+// ── Rendering and playback ────────────────────────────────────────────────────
+
+// Loading the model takes ~4 s and a line ~0.5 s, so a resident Piper process
+// (piper-tts's own Python) synthesizes and ffmpeg applies rate and filters.
+// Without it, each render falls back to speak -o.
+const WORKER = `
+import sys, json
+from piper import PiperVoice
+from piper.config import SynthesisConfig
+voice = PiperVoice.load(sys.argv[1])
+print("ready", flush=True)
+for line in sys.stdin:
+    job = json.loads(line)
+    try:
+        cfg = SynthesisConfig(length_scale=job["length"], noise_scale=job["noise"], noise_w_scale=job["noise_w"])
+        with open(job["out"], "wb") as f:
+            for chunk in voice.synthesize(job["text"], cfg):
+                f.write(chunk.audio_int16_bytes)
+        print("ok", flush=True)
+    except Exception as e:
+        print("error " + str(e).replace(chr(10), " "), flush=True)
+`
+
+function piperPython(): string | undefined {
+	const bin = Bun.which("piper")
+	if (!bin) return undefined
+	const head = Buffer.alloc(256)
+	const fd = fs.openSync(bin, "r")
+	fs.readSync(fd, head, 0, 256, 0)
+	fs.closeSync(fd)
+	return head.toString("utf8").match(/^#!\s*(\S*python[\w.]*)/)?.[1]
+}
+
+type Job = { out: string; text: string; length: number; noise: number; noise_w: number }
+const worker = (() => {
+	const python = piperPython()
+	if (!python) return undefined
+	const proc = Bun.spawn([python, "-I", "-c", WORKER, VOICE], { stdin: "pipe", stdout: "pipe", stderr: "ignore" })
+	const replies: ((line: string) => void)[] = []
+	;(async () => {
+		const decoder = new TextDecoder()
+		let buffer = ""
+		for await (const chunk of proc.stdout) {
+			buffer += decoder.decode(chunk, { stream: true })
+			for (let i = buffer.indexOf("\n"); i >= 0; i = buffer.indexOf("\n")) {
+				replies.shift()?.(buffer.slice(0, i))
+				buffer = buffer.slice(i + 1)
+			}
+		}
+		for (const reply of replies.splice(0)) reply("error piper worker exited")
+	})()
+	const ready = new Promise<boolean>((resolve) => replies.push((line) => resolve(line === "ready")))
+	const queue: { job: Job; done: (line: string) => void }[] = []
+	let busy = false
+	async function pump(): Promise<void> {
+		if (busy) return
+		busy = true
+		const alive = await ready
+		for (let next = queue.shift(); next; next = queue.shift()) {
+			if (!alive) {
+				next.done("error piper worker failed to start")
+				continue
+			}
+			const reply = new Promise<string>((resolve) => replies.push(resolve))
+			proc.stdin.write(`${JSON.stringify(next.job)}\n`)
+			proc.stdin.flush()
+			next.done(await reply)
+		}
+		busy = false
+	}
+	return {
+		synth(job: Job, urgent: boolean): Promise<string> {
+			return new Promise((done) => {
+				urgent ? queue.unshift({ job, done }) : queue.push({ job, done })
+				pump()
+			})
+		},
+		// A queued background job the user now wants to hear goes first.
+		promote(out: string): void {
+			const i = queue.findIndex((q) => q.job.out === out)
+			if (i > 0) queue.unshift(...queue.splice(i, 1))
+		},
+		kill: () => proc.kill(),
+	}
+})()
+
+const inFlight = new Map<string, Promise<string>>()
+function render(t: Tune, text: string, urgent = true): Promise<string> {
+	const s = settingsOf(t)
+	const out = path.join(CACHE, `${Bun.hash(JSON.stringify([VOICE, text, s])).toString(16)}.wav`)
+	if (fs.existsSync(out)) return Promise.resolve(out)
+	const raw = `${out}.raw`
+	if (inFlight.has(out)) {
+		if (urgent) worker?.promote(raw)
+		return inFlight.get(out)!
+	}
+	const tmp = `${out}.part.wav`
+	const job = (async () => {
+		const reply = worker
+			? await worker.synth({ out: raw, text, length: Number(s.length), noise: Number(s.noise), noise_w: Number(s.noise_w) }, urgent)
+			: "no worker"
+		const proc =
+			reply === "ok"
+				? Bun.spawn(
+						["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", s.rate, "-ac", "1", "-i", raw,
+							...(s.filter ? ["-af", s.filter] : []), tmp],
+						{ stdout: "ignore", stderr: "pipe" },
+					)
+				: Bun.spawn(
+						["speak", "-o", tmp, "--voice", VOICE, "--tempo", s.tempo, "--rate", s.rate, "--length", s.length,
+							"--noise", s.noise, "--noise-w", s.noise_w, "--filter", s.filter, text],
+						{ stdout: "ignore", stderr: "pipe" },
+					)
+		const ok = (await proc.exited) === 0
+		fs.rmSync(raw, { force: true })
+		if (!ok) throw new Error((await new Response(proc.stderr).text()).trim() || "render failed")
+		fs.renameSync(tmp, out)
+		return out
+	})()
+	inFlight.set(out, job)
+	job.finally(() => inFlight.delete(out)).catch(() => {})
+	return job
+}
+
+// Warm up every preset in the background so browsing plays at once.
+async function prerender(): Promise<void> {
+	for (const p of PRESETS) {
+		if (quitting) return
+		await render(p.tune, SAMPLES[0], false).catch(() => {})
+	}
+}
+
+let player: ReturnType<typeof Bun.spawn> | undefined
+let playToken = 0
+function stop(): void {
+	playToken++
+	try {
+		player?.kill()
+	} catch {}
+	player = undefined
+	status = ""
+}
+
+async function play(items: { label: string; tune: Tune }[]): Promise<void> {
+	stop()
+	const token = playToken
+	for (const item of items) {
+		status = `rendering ${item.label}…`
+		draw()
+		let file: string
+		try {
+			file = await render(item.tune, SAMPLES[sample])
+		} catch (error: any) {
+			if (token === playToken) status = `error: ${error.message}`
+			return draw()
+		}
+		if (token !== playToken) return
+		status = `▶ ${item.label}`
+		draw()
+		player = Bun.spawn(["ffplay", "-v", "error", "-nodisp", "-autoexit", file], { stdout: "ignore", stderr: "ignore" })
+		await player.exited
+		if (token !== playToken) return
+	}
+	status = ""
+	draw()
+}
+
+// ── Screen ────────────────────────────────────────────────────────────────────
+
+const c = { dim: "\x1b[2m", bold: "\x1b[1m", accent: "\x1b[36m", warn: "\x1b[33m", off: "\x1b[0m" }
+let saved = savedPreset()
+let mode: "browse" | "tune" = "browse"
+let pick = 0
+let row = 0
+let base: Preset = PRESETS[0]
+let tune: Tune = base.tune
+let sample = 0
+let auto = true
+let status = ""
+let message = ""
+let quitting = false
+let autoTimer: ReturnType<typeof setTimeout> | undefined
+
+const list = () => (saved ? [{ ...saved, name: `★ ${saved.name}` }, ...PRESETS] : PRESETS)
+const summary = (t: Tune) =>
+	PARAMS.filter((p) => t[p.key] !== DEFAULT_TUNE[p.key]).map((p) => `${p.label.toLowerCase()} ${p.show(t[p.key])}`).join(", ") ||
+	"defaults"
+const same = (a: Tune, b: Tune) => PARAMS.every((p) => a[p.key] === b[p.key])
+const tunedName = () => (same(tune, base.tune) ? base.name.replace(/^★ /, "") : `${base.name.replace(/^★ /, "")} (tuned)`)
+
+function wrap(text: string, width: number): string[] {
+	const lines: string[] = []
+	let line = ""
+	for (const word of text.split(/\s+/)) {
+		if (line && line.length + word.length + 1 > width) {
+			lines.push(line)
+			line = word
+		} else line = line ? `${line} ${word}` : word
+	}
+	return line ? [...lines, line] : lines
+}
+
+function slider(p: Param, v: number, width = 17): string {
+	const at = Math.round((p.steps.indexOf(v) / (p.steps.length - 1)) * (width - 1))
+	const home = Math.round((p.steps.indexOf(base.tune[p.key]) / (p.steps.length - 1)) * (width - 1))
+	let bar = ""
+	for (let i = 0; i < width; i++) bar += i === at ? `${c.accent}●${c.off}` : i === home ? `${c.dim}┆${c.off}` : `${c.dim}─${c.off}`
+	return bar
+}
+
+function draw(): void {
+	if (quitting) return
+	const width = Math.min(process.stdout.columns ?? 80, 96) - 4
+	const out: string[] = [`${c.bold}speak-voices${c.off} ${c.dim}· ${VOICE_NAME}${c.off}`, ""]
+	if (mode === "browse") {
+		const items = list()
+		const rows = Math.max(5, (process.stdout.rows ?? 30) - 14)
+		const first = Math.min(Math.max(0, pick - Math.floor(rows / 2)), Math.max(0, items.length - rows))
+		items.slice(first, first + rows).forEach((p, i) => {
+			const on = first + i === pick
+			out.push(`${on ? `${c.accent}▸ ${c.bold}` : "  "}${p.name.padEnd(18)}${c.off}${c.dim}${summary(p.tune).slice(0, width - 20)}${c.off}`)
+		})
+		out.push("", ...wrap(items[pick].desc, width).map((l) => `  ${l}`))
+	} else {
+		out.push(`Tuning ${c.bold}${tunedName()}${c.off}`, "")
+		PARAMS.forEach((p, i) => {
+			const on = i === row
+			const changed = tune[p.key] !== base.tune[p.key] ? `${c.warn}•${c.off}` : " "
+			out.push(`${on ? `${c.accent}▸ ${c.bold}` : "  "}${p.label.padEnd(17)}${c.off} ◂${slider(p, tune[p.key])}▸ ${changed}${p.show(tune[p.key])}`)
+		})
+		out.push("", `${c.bold}${PARAMS[row].label}${c.off}`, ...wrap(PARAMS[row].help, width).map((l) => `  ${c.dim}${l}${c.off}`))
+	}
+	out.push("", `${c.dim}sample (x):${c.off} “${SAMPLES[sample].slice(0, width - 14)}”`)
+	out.push(message ? `${c.warn}${message}${c.off}` : status ? `${c.accent}${status}${c.off}` : "")
+	out.push(
+		c.dim +
+			(mode === "browse"
+				? "↑↓ choose · enter play · a play from here · t tune · s save as default · x sample · q quit"
+				: `↑↓ ←→ adjust · enter play · r/R reset one/all · p auto-play ${auto ? "on" : "off"} · s save · x sample · esc back`) +
+			c.off,
+	)
+	process.stdout.write(`\x1b[H\x1b[2J${out.map((l) => ` ${l}`).join("\n")}`)
+}
+
+function quit(): void {
+	quitting = true
+	stop()
+	worker?.kill()
+	process.stdout.write("\x1b[?25h\x1b[?1049l")
+	process.stdin.setRawMode(false)
+	process.exit(0)
+}
+
+const playTune = () => play([{ label: tunedName(), tune }])
+
+function key(k: string): void {
+	message = ""
+	if (k === "\x03" || (k === "q" && mode === "browse")) return quit()
+	if (k === "x") sample = (sample + 1) % SAMPLES.length
+	const items = list()
+	if (mode === "browse") {
+		if (k === "\x1b[A" || k === "k") pick = (pick - 1 + items.length) % items.length
+		else if (k === "\x1b[B" || k === "j") pick = (pick + 1) % items.length
+		else if (k === "\r" || k === " ") play([{ label: items[pick].name, tune: items[pick].tune }])
+		else if (k === "a") play(items.slice(pick).map((p) => ({ label: p.name, tune: p.tune })))
+		else if (k === "s") save(items[pick].name.replace(/^★ /, ""), items[pick].tune)
+		else if (k === "t" || k === "\x1b[C" || k === "l") {
+			base = items[pick]
+			tune = { ...base.tune }
+			row = 0
+			mode = "tune"
+		}
+		return
+	}
+	const p = PARAMS[row]
+	const step = (dir: number) => {
+		const i = Math.min(p.steps.length - 1, Math.max(0, p.steps.indexOf(tune[p.key]) + dir))
+		if (p.steps[i] === tune[p.key]) return
+		tune = { ...tune, [p.key]: p.steps[i] }
+		changed()
+	}
+	const changed = () => {
+		clearTimeout(autoTimer)
+		if (auto) autoTimer = setTimeout(playTune, 600)
+	}
+	if (k === "\x1b" || k === "q" || k === "b") {
+		clearTimeout(autoTimer)
+		mode = "browse"
+	} else if (k === "\x1b[A" || k === "k") row = (row - 1 + PARAMS.length) % PARAMS.length
+	else if (k === "\x1b[B" || k === "j") row = (row + 1) % PARAMS.length
+	else if (k === "\x1b[D" || k === "h") step(-1)
+	else if (k === "\x1b[C" || k === "l") step(1)
+	else if (k === "\r" || k === " ") playTune()
+	else if (k === "r") {
+		tune = { ...tune, [p.key]: base.tune[p.key] }
+		changed()
+	} else if (k === "R") {
+		tune = { ...base.tune }
+		changed()
+	} else if (k === "p") auto = !auto
+	else if (k === "s") save(tunedName(), tune)
+}
+
+process.stdout.write("\x1b[?1049h\x1b[?25l")
+process.stdin.setRawMode(true)
+process.stdin.resume()
+// One read can carry several keys (fast typing, key repeat, pasted input).
+process.stdin.on("data", (buf) => {
+	for (const k of buf.toString().match(/\x1b\[[0-9;]*[A-Za-z~]|\x1bO[A-D]|[\s\S]/g) ?? []) key(k)
+	draw()
+})
+process.stdout.on("resize", draw)
+process.on("SIGTERM", quit)
+draw()
+prerender()

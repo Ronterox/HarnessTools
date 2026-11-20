@@ -1,0 +1,114 @@
+[
+  {
+    "question": "session",
+    "selected": "session",
+    "found": true,
+    "answer": "A user ID",
+    "correct": true,
+    "valid": true,
+    "seconds": 10,
+    "lookup_ms": 49038,
+    "view_ms": 10017,
+    "query": "",
+    "area": "User",
+    "actions": [
+      "area"
+    ]
+  },
+  {
+    "question": "limit",
+    "selected": "limit",
+    "found": true,
+    "answer": "Browser session",
+    "correct": false,
+    "valid": true,
+    "seconds": 7,
+    "lookup_ms": 52781,
+    "view_ms": 7000,
+    "query": "login",
+    "area": "",
+    "actions": [
+      "type"
+    ]
+  },
+  {
+    "question": "error",
+    "selected": "error",
+    "found": true,
+    "answer": "The request path starts with /api/",
+    "correct": true,
+    "valid": true,
+    "seconds": 7,
+    "lookup_ms": 78220,
+    "view_ms": 7001,
+    "query": "json",
+    "area": "",
+    "actions": [
+      "type"
+    ]
+  },
+  {
+    "question": "publish",
+    "selected": "publish",
+    "found": true,
+    "answer": "When a visitor opens the link",
+    "correct": false,
+    "valid": false,
+    "seconds": 5,
+    "lookup_ms": 17865,
+    "view_ms": 5372,
+    "query": "",
+    "area": "Note",
+    "actions": [
+      "area"
+    ]
+  },
+  {
+    "question": "unshare",
+    "selected": "unshare",
+    "found": true,
+    "answer": "404 on the old link",
+    "correct": true,
+    "valid": true,
+    "seconds": 5,
+    "lookup_ms": 50881,
+    "view_ms": 5137,
+    "query": "",
+    "area": "Note",
+    "actions": [
+      "area"
+    ]
+  },
+  {
+    "question": "api",
+    "selected": "api",
+    "found": true,
+    "answer": "A user",
+    "correct": true,
+    "valid": true,
+    "seconds": 3,
+    "lookup_ms": 308542,
+    "view_ms": 2999,
+    "query": "client",
+    "area": "",
+    "actions": [
+      "type"
+    ]
+  },
+  {
+    "question": "sort",
+    "selected": "sort",
+    "found": true,
+    "answer": "Note ID",
+    "correct": true,
+    "valid": true,
+    "seconds": 2,
+    "lookup_ms": 32478,
+    "view_ms": 1999,
+    "query": "same",
+    "area": "",
+    "actions": [
+      "type"
+    ]
+  }
+]

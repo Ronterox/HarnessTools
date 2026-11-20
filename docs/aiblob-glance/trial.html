@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aiblob · viewing-time trial</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f6f6ef; color: #192f37; font: 18px/1.5 system-ui, sans-serif }
+  main { max-width: 44rem; margin: 12vh auto; padding: 1rem }
+  h1 { font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.15 }
+  button { display: block; margin: .6rem 0; padding: .7rem 1rem; border: 1px solid #516b67; border-radius: .35rem;
+    background: white; color: inherit; font: inherit; text-align: left; cursor: pointer }
+  button:focus-visible { outline: 3px solid #26699c }
+  img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #ddd }
+  pre { font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<main><small id="position"></small><h1 id="question"></h1><p id="guide"></p><div id="actions"></div><pre id="report"></pre></main>
+<img id="stimulus" alt="" hidden>
+<script>
+const cases = [
+  {id:'notes', map:'flask-map', card:'notes-sharing', prompt:'What can a visitor do with a shared note?',
+   answers:['Read it','Edit its contents','Delete it','Could not tell'], key:0},
+  {id:'blame', map:'aigource-map', card:'blame-comment', prompt:'What information did the blame reply gain?',
+   answers:['The elapsed build time','The agent’s comment','A rendered image','Could not tell'], key:1},
+  {id:'schema', map:'aiblob-map', card:'export-schema', prompt:'What changed in the exported map?',
+   answers:['The number of recorded steps','The app’s colour palette','The declared schema version','Could not tell'], key:2},
+  {id:'control', map:'one-note', card:'one-note', prompt:'Which version will put the oldest of two notes first?',
+   answers:['Original','Candidate','Both','The pictured input cannot decide'], key:3}
+]
+const query = new URLSearchParams(location.search)
+const group = ['A','B'].includes(query.get('group')) ? query.get('group') : (Math.random() < .5 ? 'A' : 'B')
+const offset = Math.abs(parseInt(query.get('offset'),10) || 0) % 3
+const durations = [10, 7, 5, 3, 2]
+const requestedRound = durations.indexOf(Number(query.get('seconds')))
+const round = Math.max(0, requestedRound)
+const trials = [0,1,2].map(i => (i + offset) % 3).concat(3)
+const ui = Object.fromEntries(['position','question','guide','actions','report','stimulus'].map(id => [id,document.getElementById(id)]))
+const results = []
+let index = 0, timer, start, exposed = false, rendering = false, invalid = false, elapsed
+function button(label, fn) {
+  const b = document.createElement('button')
+  b.textContent = label
+  b.onclick = fn
+  ui.actions.appendChild(b)
+}
+function showResult() {
+  const seconds = durations[round]
+  const records = results.filter(r => r.target_seconds === seconds)
+  const valid = records.filter(r => r.valid)
+  ui.position.textContent = seconds + '-second round complete'
+  ui.question.textContent = valid.length
+    ? valid.filter(r => r.correct).length + ' of ' + valid.length + ' valid answers correct'
+    : 'No valid timed answers to score'
+  ui.guide.textContent = records.map(r => r.case + ' · ' + (!r.valid ? 'timing excluded' : r.correct ? 'correct' : 'missed')).join('  /  ')
+  ui.report.textContent = JSON.stringify({group, offset, viewport:[innerWidth,innerHeight], results},null,2)
+  const link = document.createElement('a')
+  link.href = 'recall.html'
+  link.textContent = 'Try the relationship trial with fresh questions'
+  ui.actions.append(link)
+}
+function mode(n) {
+  if (n === 3) return 'control'
+  return (n % 2 === 0) === (group === 'A') ? 'map' : 'card'
+}
+function answer() {
+  const n = trials[index], test = cases[n]
+  test.answers.forEach((label, answerIndex) => button(label, () => {
+    results.push({case:test.id, condition:mode(n), target_seconds:durations[round], repeat:results.some(r => r.case === test.id), answer:label, correct:answerIndex === test.key,
+      display_ms:Math.round(elapsed), valid:!invalid})
+    index++
+    prepare()
+  }))
+}
+function mask(interrupted = false) {
+  if (!exposed) return
+  exposed = false
+  clearTimeout(timer)
+  elapsed = performance.now() - start
+  const target = durations[round] * 1000
+  invalid = interrupted || Math.abs(elapsed - target) > 100
+  ui.stimulus.hidden = true
+  ui.guide.textContent = 'Choose your answer.'
+  answer()
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) mask(true)
+})
+function reveal() {
+  if (rendering || document.hidden) return
+  rendering = true
+  ui.actions.replaceChildren()
+  requestAnimationFrame(() => {
+    rendering = false
+    if (document.hidden) { prepare(); return }
+    start = performance.now()
+    exposed = true
+    ui.stimulus.hidden = false
+    timer = setTimeout(mask, durations[round] * 1000)
+  })
+}
+async function prepare() {
+  ui.actions.replaceChildren()
+  if (index === trials.length) { showResult(); return }
+  const n = trials[index], test = cases[n]
+  ui.position.textContent = durations[round] + '-second round · Trial ' + (index + 1) + ' of ' + trials.length
+  ui.question.textContent = test.prompt
+  ui.guide.textContent = 'Read the question first. You’ll have ' + durations[round] + ' seconds to look at the image.'
+  ui.stimulus.src = test[mode(n) === 'map' ? 'map' : 'card'] + '.png'
+  try {
+    await ui.stimulus.decode()
+    button('Show image', reveal)
+  } catch {
+    ui.guide.textContent = 'Image could not load. Open this file alongside its PNGs.'
+  }
+}
+prepare()
+</script>
+</html>

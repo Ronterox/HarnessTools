@@ -88,6 +88,18 @@ icon=dialog-information
 notify-send -a "Claude Code" -u "$urgency" -i "$icon" \
   "$title — $project" "$body" 2>/dev/null
 
+# Read the finished turn aloud (see speak): its tone replaces the sound below.
+# CLAUDE_SPEAK=0 turns it off; CLAUDE_SPEAK_VOICE picks another Piper model.
+voice=${CLAUDE_SPEAK_VOICE:-$HOME/Documents/Projects/PythonProjects/tts/en_US-kasaneteto-medium-v6.onnx}
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
+if [[ $event == Stop && ${CLAUDE_SPEAK:-1} != 0 && -f $voice ]] &&
+   command -v speak >/dev/null && command -v bun >/dev/null && command -v piper >/dev/null; then
+  # Detached, so the hook returns at once and Claude isn't held up.
+  jq -r '.last_assistant_message // empty' <<<"$input" |
+    setsid -f speak --voice "$voice" --category finished "--title=Claude — $project" >/dev/null 2>&1
+  exit 0
+fi
+
 # Custom sounds: drop any audio files into ~/.claude/sounds/<category>/ and one
 # is picked at random. Falls back to the freedesktop system sound if empty.
 case "$event" in

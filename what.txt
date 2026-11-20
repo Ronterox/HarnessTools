@@ -1,0 +1,8 @@
+● The hidden aiblob tour is updated, so all three maps are ready for your blind runs. Do them in this order, smallest first:
+
+  1. Flask: http://127.0.0.1:8798/index.html
+  2. aigource: http://127.0.0.1:8798/index.html?src=timeline-aigource.json
+  3. aiblob: http://127.0.0.1:8798/index.html?src=timeline-aiblob.json
+
+cd ~/Documents/Projects/AIProjects/HarnessTools/aiblob
+    python3 -m http.server 8798 --bind 127.0.0.1 --directory web

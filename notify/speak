@@ -1,0 +1,463 @@
+#!/usr/bin/env bun
+// Read an assistant reply aloud with Piper: a popup you can dismiss to stop it,
+// a notification tone, then sentence by sentence speech with an on-screen
+// caption. Harness-agnostic: the text comes as arguments or on stdin, everything
+// else is flags.
+//
+//   speak [--voice MODEL.onnx] [--title TEXT] [--category finished|error|attention]
+//         [--id KEY] [--tempo N] [--rate HZ] [--filter AF]
+//         [--length N] [--noise N] [--noise-w N] [--no-popup] [--no-caption] [--no-tone] [TEXT...]
+//   speak -o FILE [--voice ...] [--tempo N] [--rate HZ] [--filter AF] [TEXT...]
+//
+// -o writes the speech to FILE (.wav, .mp3, .ogg/.opus) instead of playing it:
+// no popup, tone or caption. OpenClaw uses this as its local TTS command.
+//
+// --id makes the announcement speak at most once per key across processes
+// (OpenCode runs one plugin instance per location, all seeing the same event).
+// Defaults come from SPEAK_VOICE, SPEAK_TEMPO, SPEAK_RATE, SPEAK_FILTER and
+// SPEAK_SOUNDS, then from the voice's entry in ~/.config/speak/voices.json
+// ({"<model basename>": {"tempo": "1.1", "rate": "21000", "filter": "..."}}).
+
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { parseArgs } from "node:util"
+
+const home = os.homedir()
+// Harness hooks often run with a minimal PATH; piper and friends live here.
+process.env.PATH = [path.join(home, ".local/bin"), path.join(home, ".bun/bin"), process.env.PATH].join(":")
+
+const POPUP = path.join(import.meta.dir, "speak-popup.sh")
+// Fallback cue when the sound library is empty.
+const FALLBACK_TONE = path.join(home, ".opencode/plugins/teto.mp3")
+
+const { values: opt, positionals } = parseArgs({
+	allowPositionals: true,
+	options: {
+		output: { type: "string", short: "o" },
+		voice: { type: "string", default: process.env.SPEAK_VOICE ?? path.join(home, ".opencode/plugins/en_US-amy-medium.onnx") },
+		title: { type: "string", default: "" },
+		category: { type: "string", default: "finished" },
+		id: { type: "string" },
+		// Playback speed-up without changing pitch.
+		tempo: { type: "string", default: process.env.SPEAK_TEMPO },
+		// Playback sample rate. Defaults to the voice's own (from its .onnx.json);
+		// a higher value raises pitch and speed together.
+		rate: { type: "string", default: process.env.SPEAK_RATE },
+		// Extra ffmpeg audio filter (EQ, volume...) applied after the tempo change.
+		filter: { type: "string", default: process.env.SPEAK_FILTER },
+		// Piper's own knobs; unset means the voice's .onnx.json values.
+		length: { type: "string" },
+		noise: { type: "string" },
+		"noise-w": { type: "string" },
+		sounds: { type: "string", default: process.env.SPEAK_SOUNDS ?? path.join(home, ".claude/sounds") },
+		"no-popup": { type: "boolean", default: false },
+		"no-caption": { type: "boolean", default: false },
+		"no-tone": { type: "boolean", default: false },
+	},
+})
+
+function voiceRate(model: string): number {
+	try {
+		return JSON.parse(fs.readFileSync(`${model}.json`, "utf8")).audio.sample_rate ?? 22050
+	} catch {
+		return 22050
+	}
+}
+
+// Per-voice defaults, so a voice keeps its tuning whoever calls speak.
+type VoiceDefaults = { tempo?: string; rate?: string; filter?: string; length?: string; noise?: string; noise_w?: string }
+function voiceDefaults(model: string): VoiceDefaults {
+	const config = path.join(process.env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "speak/voices.json")
+	try {
+		return JSON.parse(fs.readFileSync(config, "utf8"))[path.basename(model)] ?? {}
+	} catch {
+		return {}
+	}
+}
+const VOICE_DEFAULTS = voiceDefaults(opt.voice!)
+
+const RATE = String(opt.rate ?? VOICE_DEFAULTS.rate ?? voiceRate(opt.voice!))
+const TEMPO = String(opt.tempo ?? VOICE_DEFAULTS.tempo ?? "1")
+const AUDIO_FILTER = [TEMPO === "1" ? "" : `atempo=${TEMPO}`, opt.filter ?? VOICE_DEFAULTS.filter ?? ""].filter(Boolean).join(",")
+const FILTER_ARGS = AUDIO_FILTER ? ["-af", AUDIO_FILTER] : []
+const PIPER_ARGS = (
+	[
+		["--length-scale", opt.length ?? VOICE_DEFAULTS.length],
+		["--noise-scale", opt.noise ?? VOICE_DEFAULTS.noise],
+		["--noise-w-scale", opt["noise-w"] ?? VOICE_DEFAULTS.noise_w],
+	] as const
+).flatMap(([flag, value]) => (value ? [flag, value] : []))
+
+// The popup and captions need a desktop; without one (SSH, a stale tmux) yad
+// would exit at once and read as a dismissal, cutting the speech short.
+const DESKTOP = Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
+const SHOW_POPUP = DESKTOP && !opt["no-popup"]
+const SHOW_CAPTION = DESKTOP && !opt["no-caption"]
+
+// aosd_cat places its window relative to the whole X screen, which spans every
+// monitor: "bottom centre" lands on the seam between two screens, and long text
+// wraps across both. Offset it onto the primary monitor (the first connected
+// one if none is primary) and wrap at that monitor's width.
+const CAPTION_MARGIN = 30
+function captionGeometry(): string[] {
+	const fallback = ["--position=7", "--x-offset=0", `--y-offset=-${CAPTION_MARGIN}`]
+	try {
+		const out = Bun.spawnSync(["xrandr", "--current"], { stderr: "ignore" }).stdout.toString()
+		const screen = out.match(/current (\d+) x (\d+)/)
+		const monitors = [...out.matchAll(/^\S+ connected (primary )?(\d+)x(\d+)\+(\d+)\+(\d+)/gm)]
+		const monitor = monitors.find((m) => m[1]) ?? monitors[0]
+		if (!screen || !monitor) return fallback
+		const [screenW, screenH] = [Number(screen[1]), Number(screen[2])]
+		const [w, h, x, y] = monitor.slice(2).map(Number)
+		return [
+			"--position=7",
+			`--x-offset=${Math.round(x + w / 2 - screenW / 2)}`,
+			`--y-offset=${y + h - screenH - CAPTION_MARGIN}`,
+			`--width=${w - 2 * CAPTION_MARGIN}`,
+		]
+	} catch {
+		return fallback
+	}
+}
+const CAPTION_GEOMETRY = SHOW_CAPTION ? captionGeometry() : []
+
+// At most one announcement per key. Claims older than a day are pruned: by then
+// no other process is still deciding about the same key.
+function claim(id: string | undefined): boolean {
+	if (!id) return true
+	const root = path.join(process.env.XDG_RUNTIME_DIR ?? os.tmpdir(), "speak-ids")
+	try {
+		fs.mkdirSync(root, { recursive: true })
+		const dayAgo = Date.now() - 86_400_000
+		for (const name of fs.readdirSync(root)) {
+			const entry = path.join(root, name)
+			if (fs.statSync(entry).mtimeMs < dayAgo) fs.rmSync(entry, { recursive: true, force: true })
+		}
+	} catch {}
+	try {
+		fs.mkdirSync(path.join(root, id.replace(/[^\w.-]/g, "_")))
+		return true
+	} catch (error: any) {
+		// Only an existing claim means "already spoken"; any other failure speaks.
+		return error?.code !== "EEXIST"
+	}
+}
+
+// Close only our caption, not those of another announcement running alongside.
+async function clearCaptions(): Promise<void> {
+	await Bun.spawn(["pkill", "-P", String(process.pid), "-x", "aosd_cat"], quiet).exited.catch(() => {})
+}
+
+function splitSentences(text: string): string[] {
+	const sections = text.split(/(?=^#{1,6}\s)|(?<=^[*]{2}[^*]+[*]{2}:$)|(?<=\d\.)\s+(?=- )|(?=^- )|(?=^\* )|(?=^\|)|\n\n+/m)
+	const sentences: string[] = []
+	for (const section of sections) {
+		const lines = section.split(/(?<=[.!?:](?![^"]*"))\s+|(?=^(?:[-*]|\d+\.)\s)/)
+		for (const line of lines) {
+			const trimmed = line.trim()
+			const isOnlyHeader = /^(#{1,6}\s|[*]{2}[^*]+[*]{2}:)$/.test(trimmed)
+			if (trimmed.length > 3 && !/^[-| ]+$/.test(trimmed) && !isOnlyHeader) {
+				sentences.push(trimmed)
+			}
+		}
+	}
+	return sentences
+}
+
+// Speak the thing a path points at, not every directory on the way there.
+function pathName(match: string): string {
+	const segments = match.replace(/[\\/]+$/, "").split(/[\\/]/).filter(Boolean)
+	// Dates and version stubs like 2026/10/31 read better untouched.
+	if (segments.length > 1 && segments.every((segment) => /^\d+$/.test(segment))) return match
+	return segments.at(-1) ?? ""
+}
+
+// Turn machine-ish text (paths, URLs, generated ids, markdown noise) into
+// something that sounds right when read aloud.
+function humanize(sentence: string): string {
+	// Inline code is usually a path or command: unwrap it before parsing paths.
+	let text = sentence.replace(/`/g, " ")
+
+	// Markdown links keep their label; the target is noise when spoken.
+	text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+	text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+	text = text.replace(/\bhttps?:\/\/\S+/gi, " ")
+	text = text.replace(/\bwww\.\S+/gi, " ")
+
+	// `src/foo.ts:42` reads better as "foo.ts line 42".
+	text = text.replace(/\b([\w.@+-]+\.[A-Za-z0-9]{1,8}):(\d+)\b/g, "$1 line $2")
+
+	// Windows paths, then absolute / home / dot-relative paths.
+	text = text.replace(/\b[A-Za-z]:\\[^\s"'`<>|]+/g, (match) => ` ${pathName(match)} `)
+	text = text.replace(
+		/(^|[\s([{"'=:,;])((?:~|\.{1,2})?\/[^\s"'`()<>|]*[^\s"'`()<>|.,;:!?])/g,
+		(_match, lead: string, target: string) => `${lead}${pathName(target)}`,
+	)
+	// Relative paths with two or more separators (src/plugin/index.ts). Single
+	// separators are left alone so "and/or" and "client/server" still read.
+	text = text.replace(/\b(?:[\w.@+-]+\/){2,}[\w.@+-]+\b/g, (match) => pathName(match))
+
+	// Generated identifiers and hashes are unreadable.
+	text = text.replace(/\b(?:msg|ses|sh|tool|evt|part)_[A-Za-z0-9]{6,}\b/g, " ")
+	text = text.replace(/\b[0-9a-f]{12,}\b/gi, " ")
+
+	// Formatting punctuation and emphasis markers.
+	text = text.replace(/[*_#>|…]/g, " ")
+	text = text.replace(/[[\]{}]/g, " ")
+	text = text.replace(/[-–—]/g, " ")
+	text = text.replace(/["'“”‘’]/g, " ")
+	// A bare "./" or "../" carries no meaning when spoken.
+	text = text.replace(/(^|\s)\.{1,2}\/(?=\s|$)/g, " ")
+
+	// Rejoin punctuation stranded by the substitutions above.
+	return text
+		.replace(/\s+([.,;:!?])(?![./~])/g, "$1")
+		.replace(/\s+/g, " ")
+		.trim()
+}
+
+const quiet = { stdout: "ignore", stderr: "ignore" } as const
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Child = any
+
+// Everything spawned for the announcement is tracked so a popup dismissal can
+// kill the audio (and the caption) in flight instead of letting the sentence
+// run to the end.
+let stopped = false
+let resolveInterrupted!: () => void
+const interrupted = new Promise<void>((r) => {
+	resolveInterrupted = r
+})
+const children = new Set<Child>()
+
+function interrupt(): void {
+	stopped = true
+	resolveInterrupted()
+	for (const child of children) {
+		try {
+			child.kill()
+		} catch {}
+	}
+	children.clear()
+}
+
+function track(proc: Child): Child {
+	children.add(proc)
+	const forget = () => children.delete(proc)
+	proc.exited.then(forget, forget)
+	return proc
+}
+
+// Kill the child as soon as the announcement is interrupted, otherwise let it
+// finish. Returns true when it ran to completion.
+async function waitFor(proc: Child): Promise<boolean> {
+	await Promise.race([proc.exited.catch(() => {}), interrupted])
+	if (!stopped) return true
+	try {
+		proc.kill()
+	} catch {}
+	await proc.exited.catch(() => {})
+	return false
+}
+
+async function playFile(file: string): Promise<boolean> {
+	return waitFor(track(Bun.spawn(["ffplay", "-v", "error", "-nodisp", "-autoexit", file], quiet)))
+}
+
+// One random clip from the matching category, so the same cue doesn't play
+// every time.
+function pickSound(category: string): string {
+	const dir = path.join(opt.sounds!, category)
+	try {
+		const clips = fs
+			.readdirSync(dir)
+			.filter((name) => /\.(mp3|ogg|oga|wav|flac|m4a|opus)$/i.test(name))
+			.map((name) => path.join(dir, name))
+		if (clips.length > 0) return clips[Math.floor(Math.random() * clips.length)]
+	} catch {}
+	return FALLBACK_TONE
+}
+
+async function generateAudio(sentence: string, force = false): Promise<Uint8Array | undefined> {
+	if (stopped && !force) return undefined
+	const proc = track(Bun.spawn(["piper", "-m", opt.voice!, ...PIPER_ARGS, "--output-raw"], { stdin: "pipe", stdout: "pipe", stderr: "ignore" }))
+	try {
+		proc.stdin.write(sentence)
+		await proc.stdin.end()
+	} catch {}
+	if (stopped && !force) {
+		try {
+			proc.kill()
+		} catch {}
+		return undefined
+	}
+	const audio = new Uint8Array(await new Response(proc.stdout).arrayBuffer())
+	await proc.exited.catch(() => {})
+	return stopped && !force ? undefined : audio
+}
+
+async function playAudio(sentence: string, audio: Uint8Array | undefined, force = false): Promise<void> {
+	if (!audio || audio.length === 0) return
+	if (stopped && !force) return
+
+	let caption: Child
+	if (SHOW_CAPTION) {
+		caption = track(
+			Bun.spawn(
+				[
+					"aosd_cat",
+					"--font=Sans Bold 54",
+					"--fore-color=white",
+					"--back-color=black",
+					...CAPTION_GEOMETRY,
+					"--fade-in=100",
+					"--fade-full=60000",
+					"--fade-out=3000",
+				],
+				{ stdin: "pipe", stdout: "ignore", stderr: "ignore" },
+			),
+		)
+		try {
+			caption.stdin.write(sentence)
+			await caption.stdin.end()
+		} catch {}
+	}
+
+	if (stopped && !force) {
+		try {
+			caption?.kill()
+		} catch {}
+		return
+	}
+
+	const player = track(
+		Bun.spawn(["ffplay", ...FILTER_ARGS, "-v", "error", "-nodisp", "-autoexit", "-f", "s16le", "-ar", RATE, "-i", "pipe:0"], {
+			stdin: audio,
+			stdout: "ignore",
+			stderr: "ignore",
+		}),
+	)
+
+	if (force) {
+		// The farewell phrase must be allowed to finish even though the
+		// announcement is already marked as stopped.
+		await player.exited.catch(() => {})
+	} else {
+		await Promise.race([player.exited.catch(() => {}), interrupted])
+		if (stopped) {
+			try {
+				player.kill()
+			} catch {}
+		}
+		await player.exited.catch(() => {})
+	}
+
+	if (caption) {
+		try {
+			caption.kill()
+		} catch {}
+		await clearCaptions()
+	}
+}
+
+let popup: Child
+
+// Close our popup. Match yad by its parent (our popup script), so titles with
+// regex characters can't misfire. Retry briefly: the script runs xrandr and
+// xdotool before yad appears, and a short announcement can finish first.
+async function closePopup(): Promise<void> {
+	if (!popup) return
+	for (let i = 0; i < 20 && popup.exitCode === null && popup.signalCode === null; i++) {
+		await Bun.spawn(["pkill", "-P", String(popup.pid), "-x", "yad"], quiet).exited.catch(() => {})
+		await Promise.race([popup.exited.catch(() => {}), Bun.sleep(150)])
+	}
+}
+
+// Render the whole text to a file with the same voice, rate and tempo as playback.
+async function writeFile(out: string, sentences: string[]): Promise<void> {
+	if (sentences.length === 0) throw new Error("nothing to say")
+	const audio = await generateAudio(sentences.join(" "))
+	if (!audio || audio.length === 0) throw new Error(`piper produced no audio (voice: ${opt.voice})`)
+	const ext = path.extname(out).toLowerCase()
+	const format =
+		ext === ".mp3"
+			? ["-c:a", "libmp3lame", "-b:a", "96k", "-f", "mp3"]
+			: ext === ".ogg" || ext === ".opus"
+				? ["-c:a", "libopus", "-b:a", "48k", "-ar", "48000", "-f", "ogg"]
+				: ["-c:a", "pcm_s16le", "-f", "wav"]
+	const ffmpeg = Bun.spawn(
+		["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", RATE, "-ac", "1", "-i", "pipe:0", ...FILTER_ARGS, ...format, out],
+		{ stdin: audio, stdout: "ignore", stderr: "inherit" },
+	)
+	if ((await ffmpeg.exited) !== 0) throw new Error(`ffmpeg failed writing ${out}`)
+	if (!fs.existsSync(out) || fs.statSync(out).size === 0) throw new Error("no audio produced")
+}
+
+async function main(): Promise<void> {
+	const input = positionals.length > 0 ? positionals.join(" ") : await Bun.stdin.text()
+	const text = input.replace(/```[\s\S]*?```/g, "") // No code blocks
+	const sentences = splitSentences(text)
+		.map(humanize)
+		.filter((sentence) => /[A-Za-z0-9]/.test(sentence))
+	if (opt.output) return writeFile(opt.output, sentences)
+	if (!claim(opt.id)) return
+	// Nothing readable (empty, or only code): still give the cue.
+	if (sentences.length === 0) {
+		if (!opt["no-tone"]) await playFile(pickSound(opt.category!))
+		return
+	}
+
+	let farewell: Promise<void> | undefined
+	if (SHOW_POPUP) {
+		popup = Bun.spawn(["bash", POPUP, opt.title!], quiet)
+		// Dismissing the popup silences the announcement immediately: kill the
+		// tone/speech/caption in flight, then acknowledge with a short "oh.".
+		popup.exited.then(
+			() => {
+				if (stopped) return
+				interrupt()
+				farewell = (async () => {
+					await clearCaptions()
+					await playAudio("oh.", await generateAudio("oh.", true), true)
+				})()
+			},
+			() => {},
+		)
+	}
+
+	const heardTone = opt["no-tone"] ? true : await playFile(pickSound(opt.category!))
+	if (heardTone) {
+		let nextAudio = generateAudio(sentences[0])
+		for (let i = 0; i < sentences.length && !stopped; i++) {
+			const audio = await nextAudio
+			if (i + 1 < sentences.length) nextAudio = generateAudio(sentences[i + 1])
+			if (stopped) break
+			await playAudio(sentences[i], audio)
+		}
+	}
+
+	// Mark stopped first so closing the popup ourselves isn't read as a dismissal.
+	stopped = true
+	await closePopup()
+	await farewell
+}
+
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
+	process.on(signal, async () => {
+		interrupt()
+		await closePopup()
+		process.exit(0)
+	})
+}
+
+try {
+	await main()
+} catch (error) {
+	console.error("[speak]", error)
+	interrupt()
+	await closePopup()
+	process.exit(1)
+}
+process.exit(0)

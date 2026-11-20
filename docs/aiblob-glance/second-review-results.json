@@ -1,0 +1,551 @@
+[
+  {
+    "question": "logout",
+    "prompt": "A user signs out. What does the app clear so the browser forgets who they are?",
+    "expected": "The browser session",
+    "selected": "logout",
+    "found": true,
+    "answer": "The browser session",
+    "correct": true,
+    "valid": false,
+    "seconds": 10,
+    "lookup_ms": 20417,
+    "view_ms": 10867,
+    "query": "logout",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 10389,
+        "query": "r",
+        "area": "",
+        "matches": [
+          "sort"
+        ]
+      },
+      {
+        "kind": "query",
+        "ms": 11785,
+        "query": "tokwn",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 13688,
+        "query": "token",
+        "area": "",
+        "matches": [
+          "share",
+          "unshare",
+          "api",
+          "publish"
+        ]
+      },
+      {
+        "kind": "query",
+        "ms": 18748,
+        "query": "logout",
+        "area": "",
+        "matches": [
+          "logout"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 20417
+  },
+  {
+    "question": "session",
+    "prompt": "What does the browser session carry into the next request to identify the signed-in user?",
+    "expected": "A user ID",
+    "selected": "api",
+    "found": false,
+    "answer": "A user ID",
+    "correct": true,
+    "valid": false,
+    "seconds": 10,
+    "lookup_ms": 18428,
+    "view_ms": 10167,
+    "query": "",
+    "area": "People & sign-in",
+    "actions": [
+      {
+        "kind": "area",
+        "ms": 12179,
+        "query": "",
+        "area": "People & sign-in",
+        "matches": [
+          "session",
+          "api",
+          "limit",
+          "edit",
+          "ownership",
+          "logout"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 18428
+  },
+  {
+    "question": "publish",
+    "prompt": "An owner presses Share twice on the same note. When is a fresh link token issued?",
+    "expected": "Only when the note has no token",
+    "selected": "share",
+    "found": false,
+    "answer": "Could not tell",
+    "correct": false,
+    "valid": true,
+    "seconds": 10,
+    "lookup_ms": 31906,
+    "view_ms": 10001,
+    "query": "notes.share_token",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 12064,
+        "query": "share",
+        "area": "",
+        "matches": [
+          "publish",
+          "share",
+          "unshare"
+        ]
+      },
+      {
+        "kind": "show fields",
+        "ms": 17590,
+        "query": "share",
+        "area": "",
+        "matches": [
+          "publish",
+          "share",
+          "unshare"
+        ]
+      },
+      {
+        "kind": "inspect field",
+        "ms": 29906,
+        "query": "notes.share_token",
+        "area": "",
+        "matches": [
+          "share",
+          "unshare",
+          "publish"
+        ]
+      },
+      {
+        "kind": "show fields",
+        "ms": 31447,
+        "query": "notes.share_token",
+        "area": "",
+        "matches": [
+          "share",
+          "unshare",
+          "publish"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 31906
+  },
+  {
+    "question": "unshare",
+    "prompt": "After an owner unshares a note, where does the old public link lead?",
+    "expected": "404 on the old link",
+    "selected": "unshare",
+    "found": true,
+    "answer": "404 on the old link",
+    "correct": true,
+    "valid": false,
+    "seconds": 10,
+    "lookup_ms": 11050,
+    "view_ms": 10747,
+    "query": "unshare",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 7382,
+        "query": "wi",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 8098,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 9846,
+        "query": "unshare",
+        "area": "",
+        "matches": [
+          "unshare"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 11050
+  },
+  {
+    "question": "error",
+    "prompt": "An API request asks for HTML and hits a handled error. What gives JSON priority?",
+    "expected": "The request path starts with /api/",
+    "selected": "error",
+    "found": true,
+    "answer": "The request path starts with /api/",
+    "correct": true,
+    "valid": true,
+    "seconds": 10,
+    "lookup_ms": 13864,
+    "view_ms": 10034,
+    "query": "error",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 9544,
+        "query": "error",
+        "area": "",
+        "matches": [
+          "error",
+          "edit"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 13864
+  },
+  {
+    "question": "sort",
+    "prompt": "Two notes have exactly the same update time. Which field breaks the tie?",
+    "expected": "Note ID",
+    "selected": "sort",
+    "found": true,
+    "answer": "Note ID",
+    "correct": true,
+    "valid": false,
+    "seconds": 7,
+    "lookup_ms": 8488,
+    "view_ms": 7441,
+    "query": "tie",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 7007,
+        "query": "tie",
+        "area": "",
+        "matches": [
+          "sort"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 8488
+  },
+  {
+    "question": "limit",
+    "prompt": "Which identity groups failed attempts inside the login time window?",
+    "expected": "Username",
+    "selected": "limit",
+    "found": true,
+    "answer": "Username",
+    "correct": true,
+    "valid": false,
+    "seconds": 7,
+    "lookup_ms": 96548,
+    "view_ms": 7192,
+    "query": "window",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 6044,
+        "query": "identi",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 6759,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "open glossary",
+        "ms": 7526,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Identity",
+        "ms": 9144,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Time window",
+        "ms": 12143,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Record",
+        "ms": 15143,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Lookup",
+        "ms": 16747,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Tied times",
+        "ms": 22508,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 40763,
+        "query": "failed",
+        "area": "",
+        "matches": [
+          "limit",
+          "session"
+        ]
+      },
+      {
+        "kind": "query",
+        "ms": 63046,
+        "query": "window",
+        "area": "",
+        "matches": [
+          "limit"
+        ]
+      },
+      {
+        "kind": "open glossary",
+        "ms": 72109,
+        "query": "window",
+        "area": "",
+        "matches": [
+          "limit"
+        ]
+      },
+      {
+        "kind": "query",
+        "ms": 75480,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 77359,
+        "query": "ident",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "definition · Identity",
+        "ms": 77975,
+        "query": "ident",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 90459,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 92703,
+        "query": "windw",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 94494,
+        "query": "wind",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 95461,
+        "query": "window",
+        "area": "",
+        "matches": [
+          "limit"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 96548
+  },
+  {
+    "question": "edit",
+    "prompt": "A signed-in user opens another owner’s private edit route. What decides whether the request is denied?",
+    "expected": "The note owner ID compared with the signed-in ID",
+    "selected": "edit",
+    "found": true,
+    "answer": "The note owner ID compared with the signed-in ID",
+    "correct": true,
+    "valid": true,
+    "seconds": 7,
+    "lookup_ms": 28649,
+    "view_ms": 6999,
+    "query": "edit",
+    "area": "",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 11262,
+        "query": "j",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 11676,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 13884,
+        "query": "deny",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 17045,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 19180,
+        "query": "edit",
+        "area": "",
+        "matches": [
+          "edit",
+          "sort"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 28649
+  },
+  {
+    "question": "ownership",
+    "prompt": "In the database, what connects a saved note to the person who owns it?",
+    "expected": "The owner’s user ID",
+    "selected": "ownership",
+    "found": true,
+    "answer": "The owner’s user ID",
+    "correct": true,
+    "valid": true,
+    "seconds": 5,
+    "lookup_ms": 38586,
+    "view_ms": 5001,
+    "query": "",
+    "area": "Stored data",
+    "actions": [
+      {
+        "kind": "query",
+        "ms": 16033,
+        "query": "id",
+        "area": "",
+        "matches": [
+          "session",
+          "sort",
+          "edit",
+          "unshare",
+          "publish",
+          "ownership",
+          "share"
+        ]
+      },
+      {
+        "kind": "query",
+        "ms": 17906,
+        "query": "conn",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 19187,
+        "query": "own",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "query",
+        "ms": 21590,
+        "query": "",
+        "area": "",
+        "matches": []
+      },
+      {
+        "kind": "area",
+        "ms": 25525,
+        "query": "",
+        "area": "People & sign-in",
+        "matches": [
+          "session",
+          "api",
+          "limit",
+          "edit",
+          "ownership",
+          "logout"
+        ]
+      },
+      {
+        "kind": "area",
+        "ms": 29571,
+        "query": "",
+        "area": "Notes & sharing",
+        "matches": [
+          "share",
+          "unshare",
+          "publish",
+          "sort",
+          "edit",
+          "ownership"
+        ]
+      },
+      {
+        "kind": "area",
+        "ms": 31342,
+        "query": "",
+        "area": "Stored data",
+        "matches": [
+          "share",
+          "api",
+          "sort",
+          "limit",
+          "ownership"
+        ]
+      }
+    ],
+    "visible_lookup_ms": 38586
+  }
+]
