@@ -1,0 +1,182 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repository edits, animating what Claude Code sessions did to a repo. It visualizes the structure, context, and timeline of code changes made by AI agents, showing who wrote each line, flags for potential issues, and the decision context behind edits.",
+    "who_uses_it": "Developers who use Claude Code (AI coding agent) and want to review/understand what changes the agent made to their repository.",
+    "how_to_start_it": "cd your-repo && /path/to/build/aigource. Build with 'make -j8'. Run with './build/aigource [options] [transcript.jsonl ...]'. Can also run as a server with 'aigource --serve'. Has a Neovim plugin integration.",
+    "how_to_interact": "Hover to inspect partners, wheel to scroll panel, click to open, center/path with keyboard, Esc to go back, search, use 1/2/3 views, [ ] for turns. Space calls play, L follows the stage, filter with f, fit with F, X/Esc to go back. Drag background pans, title moves a window, wheel zooms, corner resizes, chip opens.",
+    "what_goes_in": "Claude Code session transcripts (transcript.jsonl files), repository source code, and ~/.claude/projects/ configuration. It reads turns, edits, file reads, and task notifications from the agent's session data.",
+    "what_comes_out": "A visual animated replay showing: code structure view, context view with token usage statistics, blame/annotation of who wrote each line, flags highlighting potential issues (corrections, interruptions, failed builds, changes without reading code), and a timeline of changes. Can also output screenshots (aigource --shot x.png).",
+    "run_order": [
+      "Build aigource with make",
+      "cd to your-repo directory",
+      "Run aigource with transcript.jsonl files as input",
+      "aigource reads session data via ingest.c and parses with transcript.c",
+      "model.c and timeline.c construct the data model and timeline",
+      "analysis.c and engine.c analyze the edits and context",
+      "render.c produces the visual output using structure and context views",
+      "User interacts via UI (sview, cview, sinsp, cwin components)",
+      "Optional: serve mode for Neovim plugin integration via socat/ABSTRACT-CONNECT"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point of the application"
+      },
+      {
+        "name": "stage",
+        "role": "Stage/scene management for the visual replay"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses Claude Code transcript files"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Ingests and processes session data"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the data model of changes"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Constructs the timeline of edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits for flags and patterns"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core engine driving the replay"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context information (token usage, decisions)"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and structure inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and context window"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode for external integrations"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Test suite and draft/experimental code"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "stage",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "ui.c",
+        "syntax.c",
+        "serve.c",
+        "nvim.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "tree-sitter",
+        "X11 OpenGL",
+        "git",
+        "Neovim",
+        "~/.claude/projects/",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Flags turns followed by a correction prompt ('That's wrong, the greeting broke')",
+      "Flags turns the user interrupted",
+      "Flags changes where the last build/test failed after it failed",
+      "Flags changes with no build or test after them in the turn",
+      "Flags changes made without reading that code first (no Read, cat or edit of it in the agent's context)",
+      "Tracks edit/create/delete operations from agent sessions",
+      "Analyzes why the agent decided to make changes (likely reasons)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the repo path",
+        "what_stops_working": "aigource exits with error code 1, shows 'no Claude sessions found' message"
+      },
+      {
+        "what_fails": "X11 display not available (DISPLAY= or headless)",
+        "what_stops_working": "GLFW fails to open display, fails to initialize, segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "Missing transcript.jsonl files",
+        "what_stops_working": "Cannot tell exactly but likely no replay data to show"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is small and partially unreadable",
+      "The relationship arrows between components are complex and overlapping",
+      "The exact data flow between model.c, timeline.c, analysis.c and engine.c is not fully clear",
+      "The red dashed lines from your-repo and ~/.claude/projects/ path routing is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1352,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05218,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim9Wdn7qY4VqVqKRF1B",
+      "structured": true
+    },
+    "cost_usd": 0.05218
+  }
+}

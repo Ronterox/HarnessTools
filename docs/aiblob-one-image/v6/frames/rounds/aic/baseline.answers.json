@@ -1,0 +1,53 @@
+{
+  "answers": {
+    "what_it_does": "cannot tell",
+    "who_uses_it": "cannot tell",
+    "how_to_start_it": "cannot tell",
+    "how_to_interact": "cannot tell",
+    "run_order": [
+      "cannot tell"
+    ],
+    "components": [],
+    "endpoints": [],
+    "data_model": [],
+    "own_vs_external": {
+      "own": [
+        "cannot tell"
+      ],
+      "external": [
+        "cannot tell"
+      ]
+    },
+    "confusing": [
+      "The title \"aic\" is only three letters and could be an acronym or abbreviation of many things, so its purpose is not evident",
+      "Nothing in the title indicates the kind of application (CLI, web service, library, editor plugin), its language, or its users"
+    ],
+    "confidence": {
+      "what_it_does": "low",
+      "who_uses_it": "low",
+      "how_to_start_it": "low",
+      "how_to_interact": "low",
+      "run_order": "low",
+      "components": "low",
+      "endpoints": "low",
+      "data_model": "low",
+      "own_vs_external": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 2481,
+      "output_tokens": 295,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00791,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjZZboMhx31YnHoNEM28"
+    },
+    "cost_usd": 0.00791,
+    "title": "aic",
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C/raylib desktop tool that reads local Claude Code session transcripts (~/.claude/projects/) and replays them, showing which AI turns/prompts wrote each line of code — i.e. 'blame' for AI edits. It renders an interactive timeline/structure view (icicle, treemap, code-with-authorship), a context view of a call's token budget (system/injected/text/action vs tools/prompt/thinking/result), and analyses notable events such as corrections, interrupted turns and changes with failing or missing builds/tests. It also has a server mode that answers queries (e.g. blame for a file) over a UNIX/abstract socket as JSON.",
+    "who_uses_it": "Developers working in a repo with Claude Code sessions (the 'developer' actor shown at top left); also Neovim users via the plugin/serve integration.",
+    "how_to_start_it": "Build with `make -j8` (produces 2.2M build/aigource). Run inside a repo: `cd your-repo && aigource`. Other modes shown: `aigource -a --dump` (dump transcript turns), `aigource --serve 2>/dev/null` (server mode listening on ABSTRACT-CONNECT:aigource/$ROOT_SHA1), and query via `echo '{\"cmd\":\"blame\",\"file\":\"src/new.py\"}' | socat - ABSTRACT-CONNECT:aigource/$ROOT_SHA1 | jq`.",
+    "how_to_interact": "Through a graphical window with keyboard shortcuts shown as keys: S (structure view: Icicle/Treemap, code lines, who wrote each line), X (context view: calls and token breakdown), Q (quit / serve-query path per the diagram); plus terminal dump output and JSON socket queries, and from Neovim via the plugin showing blamed line ranges and prompt text.",
+    "what_goes_in": "Claude Code session transcripts from ~/.claude/projects/ (JSON lines with ts, kind:\"turn\", actor, name e.g. \"claude-sti\", turn, text, prompt:\"human\"), the git repository contents/history (root SHA1, source files), and source code parsed with tree-sitter.",
+    "what_comes_out": "An interactive visualization (structure/icicle/treemap, code with per-line authorship, timeline), context/token statistics per call, analysis findings (turn followed by a correction prompt, interrupted turn, change where last build/test failed, change with no build or test), a textual transcript dump, and JSON blame answers over the socket (e.g. [[1,2],[1,6]] with prompt texts shown in Neovim).",
+    "run_order": [
+      "Developer builds with make -j8 → build/aigource",
+      "Run `cd your-repo && aigource` (entry: main.c)",
+      "transcript.c loads/parses session JSON from ~/.claude/projects/",
+      "model.c / timeline.c build the data model and timeline (RING_NOTABLE_AT 0.15f)",
+      "analysis.c / engine.c compute notable events and blame",
+      "render.c with ui.c/syntax.c draws the stage via raylib/X11/OpenGL",
+      "sview.c (structure/icicle/treemap/code) and cview.c (context, via context.c) present views; user switches with S / X",
+      "serve.c / nvim.c answer JSON queries over the abstract socket for Neovim",
+      "Exit with Q"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / program start"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and timeline, notable-event threshold RING_NOTABLE_AT 0.15f"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the stage/visualization"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view: icicle, treemap, code lines with who wrote each line"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "detects notable patterns (corrections, interrupts, failed build/test changes)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view showing per-call token breakdown"
+      },
+      {
+        "name": "context.c",
+        "role": "context/token accounting data"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "server mode answering JSON commands over abstract socket"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and draft material"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/ transcripts",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "socat/jq (shown in commands)"
+      ]
+    },
+    "rules": [
+      "Must be run inside a repo; sessions are keyed by repo root SHA1 (ABSTRACT-CONNECT:aigource/$ROOT_SHA1)",
+      "Each code line is attributed to the turn/prompt that wrote it (AI blame)",
+      "Notable events flagged: turn followed by a correction prompt, interrupted turn, change where the last build/test failed, change with no build or test after it",
+      "Notability threshold RING_NOTABLE_AT 0.15f",
+      "Transcript entries distinguish actor/prompt type (e.g. prompt:\"human\" vs claude turns)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff-related issue (edit applied via `sed -i s/bashEditDi...`, counts 8 vs 6)",
+        "what_stops_working": "All three entry paths (GUI, transcript/dump, plugin) end in a partial/degraded state"
+      },
+      {
+        "what_fails": "Empty DISPLAY= (no X display)",
+        "what_stops_working": "GUI start fails with segmentation fault (core dumped), exit 139; transcript dump and plugin/serve paths still work"
+      },
+      {
+        "what_fails": "Run in a directory with no Claude sessions",
+        "what_stops_working": "Prints 'aigource: no Claude sessions found', exit 1; GUI and transcript paths fail, plugin path still works"
+      }
+    ],
+    "confusing": [
+      "Exact key bindings S / X / Q and the small unlabeled key badge are only implied",
+      "Truncated JSON transcript sample text",
+      "Whether ui.c/syntax.c and analysis.c/engine.c are one node each or two separate files",
+      "Meaning of the orange circular arrows and dashed vs solid edges",
+      "The exact bashEditDiff failure semantics and the numbers 8/6"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2365,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08614,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinFRG7Bv4RQzATLjmcr",
+      "structured": true
+    },
+    "cost_usd": 0.08614
+  }
+}

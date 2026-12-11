@@ -1,0 +1,143 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application built with Flask that lets authenticated users create, view, and manage personal notes. It also exposes a REST API for programmatic access and allows sharing individual notes via a public token-based URL.",
+    "who_uses_it": "Human users (persons with a browser), anonymous link visitors (anyone with a share token), and programs/scripts accessing the REST API with a bearer token.",
+    "how_to_start_it": "cd into the app directory (aiblob/demo/app), install dependencies with 'pip install -q flask pytest', then run 'flask --app app run --port 58417'. Tests are run with 'python3 -m pytest -q'.",
+    "how_to_interact": "Browser users register or log in at /auth/register or /auth/login, then create/view notes at /notes/new and /notes/<id>. Anyone can view a shared note at /share/<token>. Programs interact via GET/POST/DELETE /api/notes with an Authorization: Bearer <TOKEN> header.",
+    "what_goes_in": "Username and password for registration/login; note title and body for note creation; bearer token in Authorization header for API access; share token in URL for public read access.",
+    "what_comes_out": "HTML pages for the browser (note list, individual notes, login/register forms, shared note view); JSON responses from the API (note objects with id, title, shared flag); HTTP error responses (401, 403, 404, 429, 500).",
+    "run_order": [
+      "User hits a route (browser or API)",
+      "app.py receives the request and routes it",
+      "auth.py handles authentication/registration (login, register, rate-limit check)",
+      "notes.py handles note CRUD and share logic",
+      "models.py provides data models",
+      "db.py mediates access to instance/notes.sqlite",
+      "templates/ rendered via Jinja for browser responses",
+      "Response returned to client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point; wires together all blueprints and starts the server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration, login, logout, and login rate-limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, sharing, and the /share/<token> public endpoint"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints (GET/POST/DELETE /api/notes) authenticated by bearer token"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models (users, notes) for the ORM"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages the SQLite database connection and setup"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing all user and note data"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja2 HTML templates rendered for browser responses"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles HTTP error responses (403, 404, etc.)"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated test suite (pytest) for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60; exceeding this returns 429 Too Many Requests",
+      "Password must be at least 8 characters on registration",
+      "Username must be unique (taken usernames rejected)",
+      "Notes at /notes/<id> that don't belong to the user return 403 Forbidden or 404 Not Found",
+      "API endpoints require a valid Bearer token; missing/invalid token returns 401",
+      "Shared notes are read-only by the note owner's share token at /share/<token>"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY not set or wrong",
+        "what_stops_working": "Sessions break; browser users get redirected (302) or unexpected responses; share/API tokens may be invalid"
+      },
+      {
+        "what_fails": "User exceeds MAX_FAILED_LOGINS (5 attempts in 10 minutes)",
+        "what_stops_working": "Account locked out temporarily; all further login attempts return 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Database schema missing column (e.g. ADD COLUMN pinned not run)",
+        "what_stops_working": "500 Internal Server Error for all users, link visitors, and API callers — entire app breaks"
+      },
+      {
+        "what_fails": "templates/ directory missing or template file absent",
+        "what_stops_working": "Browser users get errors; API and share links may still work but HTML pages fail"
+      }
+    ],
+    "confusing": [
+      "The bearer token generation/storage mechanism for the API is not shown",
+      "It is unclear whether hashlib is used for password hashing or token generation",
+      "The exact ORM used (SQLAlchemy or raw SQLite) is not fully legible",
+      "Some text in the terminal/browser mockups is too small to read precisely",
+      "The role of the cookie icon next to 'person' is ambiguous (session cookie?)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1234,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02954,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimtf8x72rw1xJiHm1kn",
+      "structured": true
+    },
+    "cost_usd": 0.02954
+  }
+}

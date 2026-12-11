@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, showing a timeline of AI-made changes to a repository with per-line blame, flags for suspicious edits, and a staged playback view.",
+    "who_uses_it": "Developers who use Claude Code and want to review/audit the AI's edits to their repo.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`; a serving mode is available via `aigource --serve` (shown connecting to Neovim).",
+    "how_to_interact": "Use keyboard (space, left/right arrows) to step through stages and mouse to navigate the stage/timeline display.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/ (including bashEditDiff entries), the git repo, and source files parsed by tree-sitter.",
+    "what_comes_out": "A visual X11+OpenGL (raylib) display showing structure/context views, per-line AI blame, change magnitude (minor/notable/major), flagged turns, and code panes; exit code 0 on success, 139 on display crash.",
+    "run_order": [
+      "User runs make to build",
+      "cd into repo and launch aigource (or --serve for Neovim)",
+      "Load transcripts from ~/.claude/projects/",
+      "Parse code via tree-sitter",
+      "Analyze turns and changes (analysis.c)",
+      "Build model and context",
+      "Render structure/context/code views via raylib",
+      "User steps through stages with space/arrows",
+      "Exit (0 normal, 139 on display failure)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads Claude session transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits/turns and flags"
+      },
+      {
+        "name": "model.c",
+        "role": "Internal data model"
+      },
+      {
+        "name": "context.c",
+        "role": "Context view data"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering orchestration"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI / code+blame panel"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode for editor integration"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "context.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c"
+      ],
+      "external": [
+        "Claude Code / ~/.claude/projects transcripts",
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL"
+      ]
+    },
+    "rules": [
+      "Classify changes as minor, notable, or major",
+      "Flag turns followed by a correction prompt",
+      "Flag interrupted turns",
+      "Flag changes where last build/test failed",
+      "Flag changes with no build or test after them",
+      "Flag changes made without reading the code first (no Read/cat/sed -n in agent context)",
+      "Attribute each code line to its author (AI blame)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display / graphics (X11+OpenGL via raylib)",
+        "what_stops_working": "Process exits with code 139 and the UI stops working"
+      },
+      {
+        "what_fails": "bashEditDiff transcript parsing",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 'Stage' timeline widget",
+      "Role of the tests/ draft/ bubble at the bottom",
+      "Distinction between Structure (S) and Context (X) markers"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1271,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05882,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiic8uU967K8YdKKpY2S",
+      "structured": true
+    },
+    "cost_usd": 0.05882
+  }
+}

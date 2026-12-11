@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'maps the app that AI edits' and the timeline.json output, but misses blobs as features/entry points, per-edit steps, and seeing changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer runs make and steps through the map with Space/arrows; misses the supervising-an-agent framing and the drill-down by clicking blobs."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has make timeline then make serve on port 8790, but blurs them into an either/or and omits live mode and the needed transcript."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough pipeline order is right, but misses per-step snapshots, deltas and browser rebuild; diffs.py/label.py are misdescribed, and live is mixed into the batch flow."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Roles are mostly name-echoes; blob/hub/orphan are called storage components; labels and diffs are misread; tree-sitter and llama-server are roughly right."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is broadly correct (transcripts, tree-sitter, llama-server external), but it lists blob/hub/orphan as own parts and misses git and the browser."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "Only echoes flags without their meaning; no blob definition, step rule, size rules, 20% naming rule or 60 s finality."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "resource_facts ModuleNotFoundError is roughly right; empty steps is linked to the wrong cause (should be a wrong --root); the warm-start bug and other failures are missed."
+    }
+  },
+  "false_beliefs": [
+    "'blob, hub, orphan' are 'internal storage and linking components': in fact they are map units (an entry point plus the code only it reaches, shared code, unreached code).",
+    "label.py 'computes and label diffs' / 'labels changes': in fact label.py gives blobs human names from a local model, and diffs.py stores file texts by hash.",
+    "areas.py 'identifies areas of the app affected': in fact it folds, cuts and groups blobs into readable areas, unrelated to which parts were affected.",
+    "live.py feeds liveserve.py as a step of the make timeline/serve run: in fact live mode is a separate path (make live / live-serve)."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; lines are calls and shared data; marks show what each edit changed.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; the map stores per-step deltas.",
+    "Labels come from a local Qwen model via llama-server, are cached by function hashes, and are kept until 20% of the blob changes.",
+    "Live mode: a committed step is final after 60 s, the server pushes steps over SSE, and it runs as a separate writer/server process.",
+    "Main failure: changing resource_facts.py gives a stale warm start because it is missing from CODE (a test fails today); a wrong --root gives 0 steps.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines, at most 12 areas."
+  ],
+  "total": 10,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13885,
+      "output_tokens": 1051,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07656,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiqytstCSPsbX4zEhDc"
+    },
+    "reader_cost_usd": 0.0013,
+    "cost_usd": 0.07786
+  }
+}

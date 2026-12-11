@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notebook with browser UI, JSON API and read-only share links, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and both doors (cookie for browser, token for API) plus share links."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Exact install, test and run commands from the app folder, with the right address."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered flow that omits create_app, cookie loading, the register/create/share/logout sequence and close_db, and puts token_required in auth.py."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are listed with thin roles; token_required is misattributed to auth.py, and tests and requirements are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is mostly right but misses Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership, lockout and read-only sharing; frames lockout as generic rate limiting, wrongly says SECRET_KEY is required, and misses input limits and that each key opens only its own door."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The templates and DB cases are roughly right, but the SECRET_KEY and lockout effects are wrong, and the key failure modes are missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader: token_required lives in auth.py. Fact: it is in api.py:22.",
+    "Reader: SECRET_KEY is required, and without it browser login fails. Fact: a random key is generated at each start; login works, and only a restart logs everyone out.",
+    "Reader: rate limiting returns 429 when a request count is exceeded. Fact: it is a per-username lockout after 5 failed logins within 10 minutes, even with the right password.",
+    "Reader: exceeding the lockout makes template rendering fail. Fact: it only returns 429 for that username's login; open sessions, the API and share links keep working."
+  ],
+  "missing": [
+    "The specific request flow: create_app, load_logged_in_user, login_required redirect, register, create_note, share, the public /share page, logout, close_db.",
+    "Logout only clears the browser cookie; resending the old cookie stays logged in.",
+    "Parallel wrong guesses bypass the lockout, and anyone can lock out another user's username.",
+    "Adding a DB column breaks every note load (from_row does cls(**row)); there are no migrations.",
+    "Input limits (username 1–64, password ≥8, title 1–200), and the cookie and token never open each other's door.",
+    "Delegation to Werkzeug, hashlib PBKDF2, secrets and the browser's SameSite cookie as the only CSRF defence."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11680,
+      "output_tokens": 2015,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08702,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijPu54NMg35MZesmjTL"
+    },
+    "reader_cost_usd": 0.06602,
+    "cost_usd": 0.15304
+  }
+}

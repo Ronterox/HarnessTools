@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, as shown by the title 'aigource replays Claude Code edits live'. The diagram shows Claude Code session transcripts under ~/.claude/projects/ being read, parsed into a structure of functions and code (context.c, transcript.c, model.c, render.c, ui.c), and displayed with per-line AI blame and a stage view. The image does not state the exact behavior in full detail.",
+    "who_uses_it": "A developer who runs Claude Code on a repo and wants to watch its edits replayed (the terminal user with 'make' and 'cd your-repo' steps is shown). Beyond that, cannot tell.",
+    "how_to_start_it": "",
+    "how_to_interact": "Use the keyboard: 'space' advances the stage and arrow keys step through; a mouse icon is also shown. Also 'aigource --serve' starts a server feeding Neovim.",
+    "what_goes_in": "Claude Code transcripts from ~/.claude/projects/ (shown as scrolls labeled bashEditDiff) and the user's repo at your-repo.",
+    "what_comes_out": "A live replay of edits on the stage view, a structure/blame display of code, and tests/draft/ output shown as a purple node. Exit codes shown are exit 0 and exit 139.",
+    "run_order": [
+      "Run make and cd into your-repo, then launch the aigource binary",
+      "main.c reads transcripts from ~/.claude/projects/",
+      "transcript.c parses the transcript and passes edits along",
+      "analysis.c, sview.c, model.c, render.c and ui.c process and display the edits",
+      "context.c and cview.c provide context and view",
+      "Stage view replays the edits; exit 0 on success or exit 139 on crash"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, launched via make and the aigource binary"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude Code transcript data"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "render.c",
+        "role": "renders output"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "context.c",
+        "role": "context handling"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "serve.c / nvim.c",
+        "role": "serves data to Neovim"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "tests"
+      },
+      {
+        "name": "Stage view",
+        "role": "replay playback with space and arrow keys"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "sview.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c",
+        "serve.c",
+        "nvim.c",
+        "tests/draft/",
+        "Stage view"
+      ],
+      "external": [
+        "Claude Code",
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "~/.claude/projects/ transcripts"
+      ]
+    },
+    "rules": [
+      "A turn is followed by a prompt that reads like a correction (flagged)",
+      "Changes are marked as minor, notable or major",
+      "Lines are attributed to AI or human via AI blame",
+      "Changes made without reading the code are flagged"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff in transcripts",
+        "what_stops_working": "replay of the edit diff stops"
+      },
+      {
+        "what_fails": "Program crash",
+        "what_stops_working": "exits with exit 139 and the replay ends"
+      }
+    ],
+    "confusing": [
+      "The start command is not fully shown; 'make' and 'cd your-repo && /path/to/build/aigource' appear as a single chain",
+      "The exact role of the nodes labeled 'Structure' and 'Context' is unclear",
+      "The meaning of the dashed red loop and the mouse icon is unclear",
+      "Whether aigource --serve feeds Neovim directly is unclear",
+      "The meaning of the shapes for minor, notable and major is only partly clear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1408,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00124,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiQyRACGCR6gPsMkEa1",
+      "structured": true
+    },
+    "cost_usd": 0.00124
+  }
+}

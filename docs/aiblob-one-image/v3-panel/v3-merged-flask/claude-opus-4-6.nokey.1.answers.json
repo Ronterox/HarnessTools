@@ -1,0 +1,147 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that allows users to register, log in, create and manage personal notes, and share notes via public links. It provides a REST API for programmatic access and stores data in SQLite.",
+    "who_uses_it": "Three types of actors: authenticated persons (registered users), anyone with a share link, and programs accessing the API.",
+    "how_to_start_it": "cd aiblob/demo/app, pip install -q flask pytest, python3 -m pytest -q (to run tests), then flask --app app run --port 58417. The app runs on http://127.0.0.1:58417.",
+    "how_to_interact": "Users interact via web browser: register at /auth/register, log in at /auth/login, then view notes list, create new notes at /notes/new, view/edit notes at /notes/1, share notes via /share/<token>. Navigation includes Notes, New note, API token, and Log out links. Programs interact via curl with Bearer token to GET/POST/DELETE /api/notes.",
+    "what_goes_in": "User registration (username, password), login credentials, note content (title, body), and API requests with authorization Bearer tokens.",
+    "what_comes_out": "HTML pages showing notes lists, individual notes, shared read-only notes, API JSON responses with note data (id, title, shared status), error responses (403 Forbidden, 404 Not Found, 429 Too Many Requests), and share URLs.",
+    "run_order": [
+      "User navigates to the app URL",
+      "User registers at /auth/register or logs in at /auth/login",
+      "auth.py handles authentication and session",
+      "User views note list, creates/edits notes via notes.py",
+      "notes.py uses models.py to interact with db.py",
+      "db.py reads/writes to instance/notes.sqlite",
+      "templates/ render HTML via Jinja",
+      "Shared notes accessible via /share/<token> by anyone",
+      "API requests handled by api.py with Bearer token auth"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication (login, registration)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoint handler for programmatic access"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and management layer"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for the application"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 404 responses)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 tests)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing all data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "db.py",
+        "models.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username is already taken (unique usernames enforced)",
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60 (rate limiting login attempts)",
+      "429 Too Many Requests returned when login rate limit exceeded",
+      "403 Forbidden for unauthorized access",
+      "404 Not Found for missing resources",
+      "Shared notes are read-only",
+      "API requires Authorization: Bearer token",
+      "Credentials required for API access (status 401)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY is exposed or compromised",
+        "what_stops_working": "Session security fails - cookies and links still work but security is broken"
+      },
+      {
+        "what_fails": "Too many failed login attempts (rate limiting triggered)",
+        "what_stops_working": "User gets 429 Too Many Requests and cannot log in"
+      },
+      {
+        "what_fails": "Database column added (ADD COLUMN pinned) - schema migration issue",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "Templates directory missing or broken",
+        "what_stops_working": "Page rendering fails - links break, errors shown"
+      }
+    ],
+    "confusing": [
+      "Some small text in the bottom panels is hard to read",
+      "The exact meaning of the slider/gauge indicators in the break panels is unclear",
+      "Some icon meanings in the break scenarios are ambiguous",
+      "The relationship between API token generation and the UI flow is not fully clear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1094,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04573,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimwmwZCJSjmiMbFY5ro",
+      "structured": true
+    },
+    "cost_usd": 0.04573
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with register/login, CRUD, read-only share links, JSON API with token; inputs/outputs accurate."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Browser users, token-holding programs, share-link holders; routes listed correctly, though the token page and API header format are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Commands match the fact sheet, but 127.0.0.1:5000 is fixed only for python3 app.py, and the run-from-app-folder requirement is omitted."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Generic request flow is right (routing, gates, models, db, templates/JSON), but it misses the cookie load before each request, teardown close_db and the concrete user journey."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Parts are listed with roughly correct roles; errors.py is mis-described as rate limiting, and tests and requirements.txt are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Flask, SQLite, Jinja and the browser cookie are correct; hashlib/secrets/Werkzeug/clock are missing, and the data file is counted as own code."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, gates, lockout and read-only share are named, but the numbers (5 in 10 minutes), the 404/403 split, input limits and the two-keys separation are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic failures only; none of the specific behaviours (logout on restart, stale cookie reuse, lockout of someone else, concurrent guesses, schema mismatch) are captured, and SECRET_KEY is misframed."
+    }
+  },
+  "false_beliefs": [
+    "errors.py handles '429 Too Many Requests rate limiting' — the lockout decision is in auth.py:141-142; errors.py only renders error responses as JSON or HTML.",
+    "Rate limiting is treated as a separate mechanism from MAX_FAILED_LOGINS — there is only one: per-username failed-login lockout.",
+    "'SECRET_KEY is required for session security' / missing SECRET_KEY means 'authentication breaks' — the key is generated randomly at each start when not set; leaving it unset only logs everyone out on restart.",
+    "The app runs at 127.0.0.1:5000 implied for 'flask --app app run' — the fixed 5000 address comes from python3 app.py (app.py:37)."
+  ],
+  "missing": [
+    "Lockout specifics: 5 failed logins per username within 10 minutes gives 429 even with the correct password, and lets anyone lock out another user; concurrent guesses bypass it.",
+    "Restarting without SECRET_KEY logs every browser out; logout does not invalidate the old cookie (stateless signed session).",
+    "The 404 vs 403 ownership rule, enforced again in SQL; share link stays the same when shared twice and unshare revokes it; the cookie and the API token do not open each other's door.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; the login form has no username length cap.",
+    "Schema/dataclass coupling with no migrations: adding a column causes 500s on every page that loads a note.",
+    "Must be started from inside the app folder; errors come back as JSON under /api or with Accept: application/json, otherwise HTML."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11737,
+      "output_tokens": 1114,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06923,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijWP3yQ6ZKFZmXYd8pY"
+    },
+    "reader_cost_usd": 0.04688,
+    "cost_usd": 0.11611
+  }
+}

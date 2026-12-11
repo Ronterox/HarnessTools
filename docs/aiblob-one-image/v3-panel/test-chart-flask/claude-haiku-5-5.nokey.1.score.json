@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with register/login, own notes, read-only share links and SQLite is right; the script/API-token use is only implied, and 429 is wrongly credited to errors.py."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three actors (browser user, API client, share-link holder) with the correct routes and methods."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Exact install, test and run commands, with the correct address."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layered pipeline; it misses create_app setup, the cookie loader before each request and the DB close after, and puts a 429 step in the wrong place."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files have plausible but thin roles; tests and requirements are missing, and login_required is placed in notes.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right and Flask, SQLite, Jinja and the browser are named; Werkzeug, hashlib/hmac, secrets and the OS clock are missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets owner-only, token required, login limit and read-only share; lacks 5-in-10-minutes, the reset on success, the stable share link, input limits and that the two keys don't cross."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly restates normal access denials; misses the real breaks (restart logout, logout replay, owner lockout, parallel bypass, schema mismatch 500s)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: errors.py returns 429 when MAX_FAILED_LOGINS is exceeded. Fact: auth.py decides the lockout and aborts with 429 (auth.py:141-142); errors.py only renders the error.",
+    "Reader: a request without a valid token makes the API route 'return nothing'. Fact: it returns a 401 JSON error.",
+    "Reader: notes.py holds the login_required logic. Fact: login_required is defined in auth.py:88; notes.py only uses it."
+  ],
+  "missing": [
+    "Lockout details: 5 failures in 10 minutes give 429 even with the right password, which lets a stranger lock out the real owner; 20 parallel guesses bypass the count.",
+    "Restarting without SECRET_KEY logs every browser out, while data, tokens and share links survive.",
+    "Logout only clears the browser's copy; resending the old cookie still logs you in.",
+    "The two keys don't cross: the login cookie cannot open the API, and the API cannot edit or share; regenerating the token revokes the old one.",
+    "Columns must match dataclass fields exactly; adding a column makes note pages 500, and there are no migrations.",
+    "Start-up and request lifecycle: create_app wiring, load_logged_in_user before each request, close_db after."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11911,
+      "output_tokens": 1958,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0868,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChihmZ2gGLnamZCu9CHRX"
+    },
+    "reader_cost_usd": 0.00142,
+    "cost_usd": 0.08822
+  }
+}

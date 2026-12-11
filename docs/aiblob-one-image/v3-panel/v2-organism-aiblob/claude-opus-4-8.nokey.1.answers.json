@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes the edits an AI (Claude) made to an app, reading Claude project logs and producing a timeline of code changes. It analyzes diffs, labels/relabels edits, and serves an interactive web timeline viewer that lets you step through the AI's edits to the codebase.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review/replay what the AI edited in their project.",
+    "how_to_start_it": "From a terminal via make targets: 'make timeline' to build the timeline and 'make serve' to run the viewer. It serves over http.server on port 8790 (e.g. http://localhost:8790). Flags seen: --root, --relabel-at 0.2, --lag 60.",
+    "how_to_interact": "Through a web browser viewer (web/index.html) showing a map/graph of edits; navigate steps using Space and ← → arrows, or by URL parameter /?step=18. A step/playback scrubber with play controls is shown at the bottom.",
+    "what_goes_in": "Claude project logs from ~/.claude/projects/, the source code files being edited, and parsing via tree-sitter; llama-server is also connected (for labeling/summaries).",
+    "what_comes_out": "A timeline.py-generated timeline, web/timeline.json data file, and a served interactive web timeline (web/index.html) visualizing edits, diffs, and labels per step.",
+    "run_order": [
+      "Run 'make timeline' / 'make serve' from terminal",
+      "Read Claude logs from ~/.claude/projects/ with --root",
+      "replay.py replays the edit history",
+      "analyze.py analyzes the edits (using tree-sitter)",
+      "diffs.py and areas.py compute diffs and changed areas",
+      "label.py labels edits (--relabel-at 0.2, via llama-server)",
+      "timeline.py builds the timeline into web/timeline.json",
+      "liveserve.py / live.py serve it via http.server on port 8790",
+      "web/index.html viewer displays steps; user navigates with Space/arrows/?step="
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the AI edit history"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Central analysis of edits"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies changed code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between edits"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels/relabels edits (--relabel-at 0.2)"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data output file"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Web viewer front-end"
+      },
+      {
+        "name": "live.py",
+        "role": "Live update component"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the viewer live (--lag 60)"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Resource facts module (in experiments, failing)"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite, verifies app security"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Internal data concepts (blob fed into hub)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "resource_facts.py",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/",
+        "http.server",
+        "Claude / AI robot (edit source)"
+      ]
+    },
+    "rules": [
+      "Requires --root to point at a source; without steps it errors ('has no steps')",
+      "Relabeling triggered at threshold --relabel-at 0.2",
+      "Live serving uses --lag 60",
+      "Serves on fixed port http.server 8790",
+      "Viewer navigation by step (/?step=18, Space, arrows)",
+      "Tests verify app security"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing root/empty input (--root with no steps)",
+        "what_stops_working": "Timeline has no steps, nothing to display"
+      },
+      {
+        "what_fails": "resource_facts.py / experiments raises ModuleNotFoundError",
+        "what_stops_working": "That edit chain/experiment fails to run"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of blob vs hub nodes and the orphan marker",
+      "Whether live.py and liveserve.py are distinct or one serving path",
+      "Role of tree-sitter vs llama-server in exact steps",
+      "Small embedded screen text is unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1578,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06646,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiyERh9ef5KgSPNMkiJ",
+      "structured": true
+    },
+    "cost_usd": 0.06646
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the gist: an AI session log turned into a visual map of code blobs. It misses that a blob is one app feature (entry point plus code only it reaches) and lists web/index.html and atlas as outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers reviewing AI sessions in a browser with ?step=N and ?live=1 is right. It misses drill-down, keys and diff marks, and invents polling of web/atlas."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Says make serve builds the timeline, but make timeline builds it and make serve only serves. Live mode omits make live-serve, which is what actually serves."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The middle chain is roughly right: transcripts, replay, analyze, areas/clusters, label. The start (make serve) is wrong, it claims index.html is written, and deltas are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are named with broadly right roles. Tests are misdescribed as validating generated code, atlas is vague, and labels go on blobs, not clusters."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is fine, and transcripts, tree-sitter, browser and http.server are correctly external. It misses git and the local llama-server model."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets 500/50 cuts, the 20% relabel threshold and the 60 s lag. It misses the blob/hub/orphan definition and what a step is, and adds a bogus 'User authentication' rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts ModuleNotFoundError is right and the schema removal is vaguely right. The labels case is misdescribed: the live server blanked its labels, and the trigger was corruption."
+    }
+  },
+  "false_beliefs": [
+    "'Run make serve to build and serve the timeline': make timeline builds; make serve is only a static http.server.",
+    "'make -s live ... serves on 127.0.0.1': live.py is only the store writer; make live-serve (liveserve.py) serves the page.",
+    "'output written to web/index.html': index.html is the hand-written page, not generated output.",
+    "tests/ is a 'test suite validating generated code/app': the tests prove aiblob's own behaviour (incremental = full, live = batch, goldens).",
+    "'labeled clusters of changes': blobs are entry points plus reachable code, and clusters are call communities inside big blobs.",
+    "After demo/labels.json is damaged, 'live/satellite mode remains fully working': the live server blanked its 48 labels until the file returned.",
+    "'User authentication area requires route/auth/auth.login components' as an aiblob rule: that is demo app content, not a rule aiblob enforces.",
+    "'the browser polls/reads web/atlas ... for updates': live updates come over server-sent events from liveserve; atlas is an experiment page."
+  ],
+  "missing": [
+    "A blob is an entry point (route, CLI main, test module) plus the code only it reaches; shared code is a hub and unreached code is an orphan.",
+    "The correct start: make timeline builds web/timeline.json, then make serve on port 8790; live needs make live plus make live-serve on port 8791.",
+    "A step is one file-changing tool call replayed onto an in-memory tree, and timeline.json stores per-step deltas.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached in demo/labels.json, keyed by function hashes.",
+    "The page offers drill-down into blobs with diff marks (Skins/Twins, hairs, bites) and keyboard playback.",
+    "Live mode commits a step only once it is older than 60 s, committed steps never change, and the server pushes steps by SSE."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14140,
+      "output_tokens": 2658,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10972,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinvxUuGhPV5QT2y8JLG"
+    },
+    "reader_cost_usd": 0.02867,
+    "cost_usd": 0.13839
+  }
+}

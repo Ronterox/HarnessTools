@@ -1,0 +1,171 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and visualizes AI agents' repository edits, specifically Claude Code sessions. It animates what Claude Code sessions do to a repo by replaying changes and allowing users to follow them live in an interactive visual interface.",
+    "who_uses_it": "Developers who use Claude Code or AI coding agents to understand and review changes made to their repositories.",
+    "how_to_start_it": "Build with 'make' command, then run './build/aigource [options] [transcript.jsonl ...]' or use 'aigource --serve' for server mode. Can also be used as a Neovim plugin.",
+    "how_to_interact": "Interactive GUI with mouse hover to inspect partners, wheel to scroll panel, click to open, center with '/', path with Esc, search with '/', views with 1-2-3 keys, and '[' ']' for turns. Can drag background, pan, resize windows, play/pause with space, follow stage, filter, and zoom.",
+    "what_goes_in": "Claude Code session transcripts (transcript.jsonl files), repository paths from ~/.claude/projects/, and git repository data.",
+    "what_comes_out": "Visual timeline of edits showing structure and context views, code changes with line-by-line attribution showing who wrote each line, turn information, and analysis of why decisions were made.",
+    "run_order": [
+      "Load transcript.jsonl from Claude session",
+      "Ingest transcript data (ingest.c)",
+      "Build model and timeline (model.c, timeline.c)",
+      "Analyze changes (analysis.c, engine.c)",
+      "Render visualization (render.c)",
+      "Display structure and context views (sview.c, cview.c)",
+      "Allow interactive navigation through turns and edits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Main entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Handles transcript parsing"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Ingests session data"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds data model"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Creates timeline of changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visualization"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view component"
+      },
+      {
+        "name": "sinsp.c",
+        "role": "Structure inspection"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view component"
+      },
+      {
+        "name": "cwin.c",
+        "role": "Context window management"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code changes"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core processing engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context data"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode functionality"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "ui.c",
+        "syntax.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "tree-sitter",
+        "X11 OpenGL",
+        "git",
+        "Neovim",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Flags turns followed by prompts that read like corrections",
+      "Flags turns that were interrupted",
+      "Flags changes where the last build/test failed after it",
+      "Flags changes with no build or test after them in the turn",
+      "Flags changes made without reading that code first (no Read, cat or sed -n of it in agent's context)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found",
+        "what_stops_working": "Returns exit code 1 when no sessions exist for the specified path"
+      },
+      {
+        "what_fails": "X11/GLFW initialization",
+        "what_stops_working": "Segmentation fault (core dumped) when DISPLAY is not available or X11 fails to open"
+      }
+    ],
+    "confusing": [
+      "Some terminal command snippets are partially cut off or hard to read",
+      "The exact relationship between all C modules is implied but not fully explicit",
+      "The dashed red lines connecting components are not clearly labeled"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1048,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04509,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimDqNWtsZwrj28qdyML",
+      "structured": true
+    },
+    "cost_usd": 0.04509
+  }
+}

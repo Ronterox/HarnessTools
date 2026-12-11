@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets mapping of AI edits into an interactive map, but misses blob = entry point + reachable code and the 'without reading code' angle; inputs muddled (flags as inputs)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers supervising Claude-driven edits, browser on 8790, ?step, Space/arrows is right; misses drill-down, areas, live mode details."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline / make serve on 8790 correct; --lag 60 attributed to live serving rather than live.py writer; misses make live/live-serve."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order wrong: replay.py comes first (transcripts→trees), diffs not a computing step after areas, replay/live placed at end."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several modules roughly right, but blob/hub/orphan treated as code components and replay/diffs roles misread."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list mostly right (though includes concepts as components); external names tree-sitter, llama-server, http.server, Claude transcripts but misses git, browser, Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Lists flags rather than rules; 0.2 relabel and 60 s lag hint at stability rules but unexplained; no blob/step/size rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts.py ModuleNotFoundError and 'has no steps' are real, but causes/effects shallow (wrong root, timeline/label/liveserve die)."
+    }
+  },
+  "false_beliefs": [
+    "'blob' is a 'data blob storage component': a blob is a map unit, an entry point plus the code only it reaches.",
+    "'hub' is a 'central hub/connector component' and 'orphan' a component that handles orphaned elements: they are blob kinds (code shared by several entries; unreached code).",
+    "'replay.py enables replay functionality' late in the run: replay.py is the first stage, turning transcripts into one file tree per edit.",
+    "'diffs.py computes differences': diffs.py stores texts by hash; the page computes the hunks.",
+    "resource_facts.py missing breaks 'experiments functionality': it breaks the core timeline.py, label.py and liveserve.py because analyze.py imports it.",
+    "'--lag 60 for live serving delay': the lag is a live.py writer option (steps final only when older than now − 60 s), not a liveserve option."
+  ],
+  "missing": [
+    "Blob definition: entry point + code only it reaches; hubs shared, orphans unreached; lines are calls/error calls/shared data/file refs",
+    "Pipeline order: transcripts → replay into per-step trees → analyze → areas/clusters → deltas → labels → page",
+    "A step is one file-changing tool call; an Edit that doesn't fit is kept as applied:false",
+    "Size rules: fold <20 lines, cut 500+ lines/50+ functions, ≤12 areas",
+    "Labels come from a local Qwen model via llama-server, cached by function hashes, kept until 20% of the blob changes",
+    "Live mode: live.py writer + liveserve.py server over SSE on port 8791, committed steps never change"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13784,
+      "output_tokens": 1079,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07672,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij8wH6Y7rXaynQ4q1ah"
+    },
+    "reader_cost_usd": 0.04328,
+    "cost_usd": 0.12
+  }
+}

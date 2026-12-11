@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that allows users to register, log in, create and manage personal notes, and share notes via links. It also provides a REST API for programmatic access using Bearer token authentication.",
+    "who_uses_it": "Three types of users: authenticated persons (e.g., alice, bob) via browser, anyone with a share link, and programs via the API using Bearer tokens.",
+    "how_to_start_it": "Run 'flask --app app run --port 58417' from the aiblob/demo/app directory. Install dependencies with 'pip install -q flask pytest'. The app runs on http://127.0.0.1:58417.",
+    "how_to_interact": "Via browser: register at /auth/register, log in, then create/edit/delete/share notes. Via API: use curl with 'Authorization: Bearer $TOKEN' header to GET/POST/DELETE notes at /api/notes endpoints. Shared notes accessible via /share/<token> links.",
+    "what_goes_in": "User registration data (username, password), note content (title, body text), API requests with JSON payloads and Bearer tokens, share link tokens.",
+    "what_comes_out": "HTML pages showing notes lists and note content, share links (e.g., http://127.0.0.1:58417/share/0lX7fWpzM), JSON API responses with note data, HTTP status codes (200, 204, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "User accesses the app via browser or API",
+      "For browser: register or log in via /auth/register or /auth/login",
+      "auth.py handles authentication, checks credentials via models.py and db.py",
+      "On success, session established (login_required decorator enforces access)",
+      "User creates/views/edits/deletes notes at /notes/ endpoints",
+      "notes.py handles note CRUD operations via models.py and db.py",
+      "Data stored in instance/notes.sqlite via SQLite",
+      "For API: program sends requests with Bearer token to api.py",
+      "api.py validates token (token_required decorator) and processes request",
+      "For sharing: share link generated, anyone can access via /share/<token>",
+      "Responses rendered via Jinja templates or returned as JSON"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration and login authentication"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations (create, read, update, delete, share)"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints for programmatic access with token authentication"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and management"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 404, 500 error pages)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (pytest, 22 tests)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing all data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "secrets",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique (username is already taken)",
+      "login_required decorator enforces authentication for note pages",
+      "token_required decorator enforces Bearer token for API access",
+      "Rate limiting: 429 Too Many Requests after repeated failed attempts (401 responses)",
+      "Users can only access their own notes (403 Forbidden for others)",
+      "Shared notes are read-only for non-owners",
+      "SECRET_KEY is required for session management"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Invalid username or password",
+        "what_stops_working": "Login fails, returns 401 Unauthorized"
+      },
+      {
+        "what_fails": "Too many failed login attempts",
+        "what_stops_working": "429 Too Many Requests - user is rate limited"
+      },
+      {
+        "what_fails": "Accessing another user's notes",
+        "what_stops_working": "403 Forbidden error"
+      },
+      {
+        "what_fails": "Accessing non-existent resource",
+        "what_stops_working": "404 Not Found error"
+      },
+      {
+        "what_fails": "Database schema change (e.g., ALTER TABLE adding column)",
+        "what_stops_working": "500 Internal Server Error on subsequent requests"
+      },
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "Unauthorized JSON error response"
+      },
+      {
+        "what_fails": "Flask app not found (wrong --app argument)",
+        "what_stops_working": "Application fails to start entirely"
+      }
+    ],
+    "confusing": [
+      "The 'clock' component's role is unclear",
+      "The relationship between secrets module and SECRET_KEY is not fully explained",
+      "Some terminal output text is small and partially unreadable",
+      "The exact flow between models.py and db.py is not fully detailed"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1224,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04898,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiki6uKVt5s85WTLxZxG",
+      "structured": true
+    },
+    "cost_usd": 0.04898
+  }
+}

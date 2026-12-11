@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session. It reads session data from ~/.claude/projects/, runs timeline.py and replay.py to build web/timeline.json with 18 steps, then clusters the data with analyze.py, areas.py and label.py and renders an interactive map in web/index.html that steps through the session.",
+    "who_uses_it": "A developer, shown in the diagram as the developer persona who runs make commands and opens the browser views.",
+    "how_to_start_it": "Run 'make -s timeline' to build the timeline, then 'make serve' to serve it on 127.0.0.1 (Serving HTTP on 127.0.0.1). Alternatively run 'make -s live NAME=demo &' to start the live server via live.py liveserve.",
+    "how_to_interact": "Open the served page in a browser and step through the session with views such as /?step=9, /?step=18, the tests/ and web/atlas/ areas, and /index.html?live=1 for live updates.",
+    "what_goes_in": "Claude session data from ~/.claude/projects/, tree-sitter parsed source (SPLIT_LINES=500, SPLIT_FUNCS=50), and the cluster and label settings such as --relabel-at 0.2 and --lag 60.",
+    "what_comes_out": "web/timeline.json, the cluster and label data (labels.json), diffs.py output, and the rendered web/index.html map served over HTTP.",
+    "run_order": [
+      "timeline.py builds the timeline from session data",
+      "replay.py reads ~/.claude/projects/ session files",
+      "analyze.py lang_*.py parses source with tree-sitter",
+      "areas.py clusters the results",
+      "label.py labels clusters and writes web/timeline.json",
+      "web/index.html renders the map in the browser",
+      "live.py liveserve.py serves the page over http.server"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline from the session"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session data from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py lang_*.py",
+        "role": "analyzes source code with tree-sitter"
+      },
+      {
+        "name": "areas.py clusters.py",
+        "role": "clusters the analyzed items into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "labels the clusters"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stored timeline data with 18 steps"
+      },
+      {
+        "name": "web/index.html",
+        "role": "the rendered interactive map"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "atlas view of the map"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite run by the tests/ area"
+      },
+      {
+        "name": "live.py liveserve.py",
+        "role": "live server that serves the page"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py lang_*.py",
+        "areas.py clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "web/atlas/",
+        "tests/",
+        "live.py liveserve.py"
+      ],
+      "external": [
+        "~/.claude/projects/ session data",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES = 500 and SPLIT_FUNCS = 50 limit how source is split",
+      "relabel when the score reaches --relabel-at 0.2",
+      "live mode uses --lag 60",
+      "steps are shown as /?step=N views",
+      "the serve target runs on 127.0.0.1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py run by the developer",
+        "what_stops_working": "fails with ModuleNotFoundError: No module named, shown as a red X for the developer and for the live server"
+      },
+      {
+        "what_fails": "del(.schema) check",
+        "what_stops_working": "the developer and live checks pass but the browser check is only partly passing"
+      },
+      {
+        "what_fails": "demo/labels.json removal",
+        "what_stops_working": "the developer check is only partly passing and the browser check is only partly passing while the live server still passes"
+      }
+    ],
+    "confusing": [
+      "The purpose of the red star failure markers and the trash icon is not explained",
+      "The meaning of the half-filled circles versus check marks is not explained",
+      "The exact function of the stop-sign icons on the arrows is not explained",
+      "The tiny text in the terminal snippets is hard to read, so some values such as the lag and step counts may be misread",
+      "The meaning of the dice icons above each stage is not explained",
+      "It is not clear whether the cluster boundary text 'cache hits' and 'kept labels' refers to exact counts",
+      "The relation between web/timeline.json and labels.json is not clearly shown"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1608,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00134,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinjDVhtVnzUQBMBw2hy",
+      "structured": true
+    },
+    "cost_usd": 0.00134
+  }
+}

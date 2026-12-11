@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code transcripts, the three views, blame and screenshots; omits live following and line-to-prompt attribution as the core point."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correctly names the developer and the Neovim plugin via --serve, and the S/X/Q screen keys; the key list is garbled and the dumps, socket requests and editor jump are thin."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Build, --help and cd-repo launch are correct, plus --serve; prerequisites (Linux, X11/OpenGL, transcript location) are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a module list rather than a flow; no history read before the window, reader thread, frame loop or exit path, and analysis is placed after the views."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main components are named with roughly right roles; analysis/engine and context are vague, and the line-blame replay and the draft-as-oracle role are missed."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and external raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and transcripts are all correctly separated."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Friction flags are roughly right; AI blame replay, the turn definition, change-size thresholds and the 'you' attribution are missing, and edit attribution is vague."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and the no-display segfault are correct; the format-change case has wrong numbers and misses that it fails silently with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader says a transcript format change makes 'edit counts differ (8 vs 6)'; the fact sheet says renaming bashEditDiff took events from 51 to 45, dropping all command-made changes, silently with exit 0.",
+    "Reader implies no sessions always gives an error; in --serve mode the server stays up and answers every line as unknown."
+  ],
+  "missing": [
+    "Per-line AI blame by replaying every change, tying each line to the turn and prompt that wrote it",
+    "Live following / --watch mode, including attributing unexplained changes to 'you'",
+    "Real run flow: all history is read before the first frame, then a reader thread polls every 100 ms and the frame loop drains events, applies them to the scene and draws",
+    "Headless modes --dump, --structure-dump, --context-dump and the socket protocol (blame, subscribe, focus, handover)",
+    "Nothing is persisted; everything is recomputed from transcripts, repo and git at each start",
+    "Requirements: Linux, an X11 display with OpenGL, and transcripts under ~/.claude/projects/<slug>"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12027,
+      "output_tokens": 2041,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08893,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiksnqAGD59TNUPGUzHb"
+    },
+    "reader_cost_usd": 0.02962,
+    "cost_usd": 0.11855
+  }
+}

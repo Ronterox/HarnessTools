@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, live follow, line blame and context view, but merges the stage and structure screens into one view."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Users and the window, socket and Neovim routes are right; key details are a mix and partly unverifiable, and the dump modes are omitted here."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The make -j8 build, the 2.2 MB binary, cd repo && aigource, --serve, --dump and --shot all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic pipeline; it misses history loaded before the first frame, exit 1 with no sessions, the reader thread, the frame loop and the quit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are mapped correctly, but sview is called the stage view, engine a 'run engine', and render.c is reduced to drawing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Correct own C sources versus raylib, yyjson, tree-sitter, X11/GL, git, Neovim and transcripts."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Line blame and the friction flags (correction, failing or untested, blind) are right; whose-change, turn definition and change-size rules are missing."
+    },
+    "breaks": {
+      "score": 3,
+      "reason": "No sessions → exit 1, no display → segfault 139, and the bashEditDiff rename dropping events all match the tried cases."
+    }
+  },
+  "false_beliefs": [
+    "Reader treats 'structure/stage' as one view handled by sview.c/sinsp.c; in fact the stage (render.c) and the structure screen (S, sview.c) are separate screens.",
+    "Reader calls engine.c 'the run engine'; it actually keeps one repo's analysis warm on a worker so headless --serve can use it.",
+    "Reader calls nvim.c 'Neovim plugin integration'; it is aigource's outbound msgpack-RPC client to Neovim, while the plugin (blame.lua) lives separately in ../aic and launches aigource --serve."
+  ],
+  "missing": [
+    "Whose-change rules: Edit/Write and bashEditDiff belong to the agent, files of failed commands are guessed, and unaccounted changes under --watch are 'you'.",
+    "What a turn is (a prompt until the next one; subagents belong to the parent's turn; only turns that changed files exist) and the minor/notable/major change-size thresholds.",
+    "Concurrency: a reader thread polls transcripts every 100 ms into a mutex queue drained each frame; analysis builds run on a worker and are swapped in whole.",
+    "Many failures are silent: a renamed field, corrupt input or a missing path all give exit 0 with no warning.",
+    "aigource writes nothing to disk and recomputes everything from transcripts, repo and git at each start; the socket is a Linux abstract name derived from sha1(root).",
+    "Requirements: Linux with an X11 display and OpenGL; Neovim tree-sitter grammars are optional, and without them function detection is lost."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12463,
+      "output_tokens": 2325,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09635,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikyqBiBQx5GGN6Ceisj"
+    },
+    "reader_cost_usd": 0.08592,
+    "cost_usd": 0.18227
+  }
+}

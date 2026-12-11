@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Correctly says an AI session is mapped into a blob/area visualization from transcripts, but it never says what a blob is and wrongly treats the atlas as a main output."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the page keys (space, arrows, Esc, L, A, F, click to drill) are right; the 'supervising an AI agent' framing and the drill-down diff keys are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the right make targets (timeline, live, live-serve) and serves web/ with http.server at ?step=18; the ports shown were the ones used in the trial."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The core chain replay→analyze→areas/clusters→timeline→label→page is right, but it starts with live.py, and diffs come after labelling instead of during the timeline build."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are listed with roughly right but shallow roles; diffs.py and liveserve.py are under-described or slightly off."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own modules and the external dependencies (tree-sitter, llama-server, git, browser, Pillow, nvidia-smi, Claude transcripts) all match."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly legend and visual conventions plus label caching and folding; the blob definition, the step definition, the size thresholds and the 20% relabel/stability rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and missing-diffs failures are right; the stripped-schema effect is vague and unresolved calls is not really a break."
+    }
+  },
+  "false_beliefs": [
+    "Reader presents web/atlas/ as the main web atlas output; in fact the atlas is an uncommitted experiment page, and the map is web/index.html.",
+    "Reader says diffs.py 'computes diffs per step'; in fact diffs.py stores texts by hash and the page computes the hunks.",
+    "Reader puts live.py first, capturing the session; in fact the batch run starts with timeline.py/replay.py, and live.py is a separate live-mode writer.",
+    "Reader says a stripped schema means 'schema-dependent features in the atlas may not work'; in fact the main map silently shows 1 blob and 0 edges at the last step."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code becomes orphans.",
+    "A step is one file-changing tool call replayed onto an in-memory tree, and timeline.json stores deltas between steps.",
+    "Stability rules: a label is kept until 20% of the blob changes, and live steps become final only after 60 s.",
+    "The resource_facts.py live-store bug: it is missing from CODE, so a change gives a warm start on stale code, and a guarding test fails today.",
+    "Labels come from a local llama-server Qwen model, one blob at a time, cached by function hashes.",
+    "Size thresholds: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14463,
+      "output_tokens": 2123,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10031,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimbUqbijtrZTuiLT3Q6"
+    },
+    "reader_cost_usd": 0.07799,
+    "cost_usd": 0.1783
+  }
+}

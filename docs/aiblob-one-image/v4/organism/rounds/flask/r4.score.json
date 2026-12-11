@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with read-only share links, a token-based JSON API and SQLite storage."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three users (browser person, token script, share-link holder) and how each interacts; only small details such as logout and the X-API-Token header are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, install requirements, run flask --app app on 127.0.0.1:5000, and test with pytest; all correct."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Gives a plausible tour of the modules, but misses create_app wiring, the before-request cookie load, the login_required redirect, logout and close_db teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers 10 of 11 components with broadly right but generic reasons (e.g. auth omits logout, hashing and cookie; db omits schema and query helpers); requirements.txt is not listed."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Most routes are correct, but logout and unshare are missing and the index is wrongly said to include shared notes."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "The users, notes and login_attempts fields are exact; the API note JSON is only partial, and the session cookie shape is not mentioned."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are right; external lists Flask, Jinja, SQLite and pytest but misses Werkzeug, hashlib/hmac, secrets and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader says GET / shows 'own and shared notes'; in fact it lists only the logged-in user's own notes."
+  ],
+  "missing": [
+    "Logout (POST /auth/logout) and unshare (POST /notes/<id>/unshare) endpoints",
+    "Request lifecycle: create_app wiring, before-request cookie load into g.user, login_required redirect to /auth/login?next=, close_db after each request",
+    "API also accepts the X-API-Token header; the login cookie does not open the API and the token does not open browser pages",
+    "Full API note JSON {id, user_id, title, body, created_at, updated_at, shared}; the share token is never sent",
+    "External dependencies: Werkzeug dev server, hashlib/hmac PBKDF2 hashing, secrets for tokens, and the browser keeping the signed cookie",
+    "Alternative start command python3 app.py, plus db.py's role as schema definitions and query/execute helpers"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12539,
+      "output_tokens": 1784,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08584,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiuVRB6uaQdE4dDUiuku"
+    },
+    "reader_cost_usd": 0.03122,
+    "cost_usd": 0.11706,
+    "rubric": "purpose"
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 66
+  }
+}

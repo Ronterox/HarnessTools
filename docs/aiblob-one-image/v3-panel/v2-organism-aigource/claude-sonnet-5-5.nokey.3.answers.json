@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code transcripts from ~/.claude/projects/, parses bashEditDiff edits, analyzes code structure and context, and renders an animated visualization (graph/stage) of the edits with AI blame and flags.",
+    "who_uses_it": "A developer who uses Claude Code and wants to watch or review its edits (a person at a terminal).",
+    "how_to_start_it": "Run make, then cd your-repo && /path/to/build/aigource. Optionally run aigource --serve to connect an editor such as Neovim.",
+    "how_to_interact": "In the Stage view, use the mouse and the space key plus left/right arrows to play, pause and step through the replay. An editor like Neovim can connect through the serve mode.",
+    "what_goes_in": "Claude Code session transcripts (scroll files) from ~/.claude/projects/, the git repository, and source code parsed with tree-sitter. Edits come in as bashEditDiff entries.",
+    "what_comes_out": "A live graphical replay window (rendered via X11 + OpenGL/raylib) with an edit timeline, AI blame, and flagged turns, plus a code panel showing who wrote each line. Process exit code 0 on success. Tests drafts under tests/ are also produced.",
+    "run_order": [
+      "Developer builds with make",
+      "Runs aigource from inside the repo",
+      "main.c starts and reads transcripts from ~/.claude/projects/",
+      "transcript.c parses the bashEditDiff entries",
+      "analysis.c and context.c add structure and context",
+      "model.c builds the data model",
+      "sview.c, render.c and ui.c draw the scene",
+      "Display is shown via raylib on X11/OpenGL; user steps through the Stage",
+      "serve.c and nvim.c optionally connect to Neovim",
+      "exit 0 on a clean exit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes structure"
+      },
+      {
+        "name": "context.c",
+        "role": "builds context for edits"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode, launched with aigource --serve"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "context.c",
+        "model.c",
+        "sview.c",
+        "cview.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "tests/"
+      ],
+      "external": [
+        "Claude Code transcripts (~/.claude/projects/)",
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib"
+      ]
+    },
+    "rules": [
+      "Flags turns that were interrupted, corrected by the user, or whose changes failed build/test",
+      "Flags changes made without reading the code first",
+      "Shows per-line who wrote each line (AI blame)",
+      "Edit significance is shown in three sizes: minor, notable, major"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display is unavailable (no X11/OpenGL)",
+        "what_stops_working": "Process crashes with exit 139 (segfault) and no visualization is shown"
+      },
+      {
+        "what_fails": "Transcript files missing or malformed (bashEditDiff parse)",
+        "what_stops_working": "No edits are replayed"
+      },
+      {
+        "what_fails": "Neovim or the serve connection is unavailable",
+        "what_stops_working": "Editor integration stops working"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of some icons, such as the muted speaker and the dashed pencil loop",
+      "Small text in the flags panel is hard to read",
+      "The exact data flow between modules is unclear from the arrows",
+      "Role of the right-hand blue screenshot panel"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1439,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0252,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiSMdv2hyoMnJkFFPMo",
+      "structured": true
+    },
+    "cost_usd": 0.0252
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures the private notebook, read-only share links, JSON API with token, SQLite storage and login rate-limiting."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Identifies all three user kinds and the main pages and routes, but is vague on how the token is sent and that the API cannot edit or share."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Exact commands matching the fact sheet, including cd, install, pytest and flask run, plus the address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible request flow through gates, models, db and templates, but misses the cookie loader and close_db, and wrongly routes the API through get_owned_note."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are right but thin: no schema in db.py, no hashing or lockout detail in auth.py, tests and requirements omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files correct; external list is short, missing Werkzeug, hashlib/hmac, secrets, the OS clock and disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has ownership, the two gates and read-only sharing, but the lockout is vague (no 5 in 10 minutes, no blocking of the correct password) and input limits are absent."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Template, lockout and DB failures roughly match; the SECRET_KEY case is framed as missing/wrong rather than restart without a fixed key."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'notes.py / api.py use get_owned_note'. Fact: api.py does its own owner check (api.py:61-65) plus the SQL owner check; get_owned_note is in notes.py only.",
+    "Reader: 'Too many failed logins or requests produce 429'. Fact: only failed logins for one username are counted; there is no general request rate limit."
+  ],
+  "missing": [
+    "Lockout rule details: 5 failed logins per username within 10 minutes blocks even the correct password, so anyone can lock out another user; concurrent guesses bypass the count.",
+    "Restarting without a fixed SECRET_KEY (random each start) logs every browser out, while notes, tokens and share links survive.",
+    "Logout only clears the browser cookie; a resent old cookie still works.",
+    "Input limits: username 1–64 and unique, password at least 8, title 1–200; login has no length cap.",
+    "The API uses a Bearer or X-API-Token header, the login cookie does not open the API, and regenerating the token revokes the old one.",
+    "No migrations: columns must exactly match the dataclass fields, or every note page returns 500."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11949,
+      "output_tokens": 2001,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08782,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidA4orSx9Bhqp7D3UG9"
+    },
+    "reader_cost_usd": 0.02893,
+    "cost_usd": 0.11675
+  }
+}

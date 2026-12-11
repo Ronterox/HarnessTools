@@ -1,0 +1,248 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with own notes, secret read-only share links, and token-based API for scripts — matches exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names browser users, anonymous share-link holders and token-holding scripts, with correct pages, headers and flow."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install of flask+pytest, pytest -q with 22 passed, flask --app app run or python3 app.py on 127.0.0.1:5000."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Covers create_app wiring, load_logged_in_user, login redirect, notes routes to models to db, render and close_db, share and API, but mixes topics, has no logout step, and ties note creation to get_owned_note."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "All 11 listed components are named with accurate reasons for existing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All 15 endpoints are listed with correct methods, paths and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "users, notes, login_attempts and API note JSON fields match exactly; error JSON omits message and the cookie's user_id content is not stated."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files are correct; external includes Flask, Werkzeug, Jinja, SQLite, stdlib hashing/secrets and the browser."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "The session cookie carries only {user_id}; it is signed but not encrypted and not stored on the server",
+    "The login cookie does not open the API and the token does not open browser pages; the API cannot edit or share notes",
+    "Sharing an already-shared note keeps the same link; unsharing then sharing again makes a new link",
+    "Logout step at exit (POST /auth/logout empties the cookie) is not placed in the run order",
+    "Error JSON also carries a message field, and JSON is chosen for /api/ paths or Accept: application/json",
+    "The app must be started from inside the app folder"
+  ],
+  "total": 23,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13856,
+      "output_tokens": 1480,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08502,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjTNeECjAKvZXj81CWAt"
+    },
+    "reader_cost_usd": 0.09263,
+    "cost_usd": 0.17765,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 11,
+      "images": 11,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2240,
+            1000
+          ],
+          "px": [
+            1920,
+            857
+          ],
+          "scale": 0.8571
+        },
+        {
+          "step": 2,
+          "title": "Start up",
+          "rect": [
+            2440,
+            0,
+            2180,
+            1090
+          ],
+          "px": [
+            1920,
+            960
+          ],
+          "scale": 0.8807
+        },
+        {
+          "step": 3,
+          "title": "Server ready",
+          "rect": [
+            4440,
+            0,
+            2330,
+            1090
+          ],
+          "px": [
+            1920,
+            898
+          ],
+          "scale": 0.824
+        },
+        {
+          "step": 4,
+          "title": "Sign up",
+          "rect": [
+            20,
+            1180,
+            2420,
+            1500
+          ],
+          "px": [
+            1920,
+            1190
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 5,
+          "title": "Write a note",
+          "rect": [
+            2280,
+            1140,
+            2420,
+            1190
+          ],
+          "px": [
+            1920,
+            944
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 6,
+          "title": "Notes stored",
+          "rect": [
+            5360,
+            2020,
+            2740,
+            1560
+          ],
+          "px": [
+            1920,
+            1093
+          ],
+          "scale": 0.7007
+        },
+        {
+          "step": 7,
+          "title": "Answer back",
+          "rect": [
+            7860,
+            1760,
+            1452,
+            2130
+          ],
+          "px": [
+            1308,
+            1920
+          ],
+          "scale": 0.9008
+        },
+        {
+          "step": 8,
+          "title": "Share a note",
+          "rect": [
+            3640,
+            900,
+            2140,
+            1360
+          ],
+          "px": [
+            1920,
+            1220
+          ],
+          "scale": 0.8972
+        },
+        {
+          "step": 9,
+          "title": "Script key",
+          "rect": [
+            0,
+            3250,
+            2250,
+            1058
+          ],
+          "px": [
+            1920,
+            902
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 10,
+          "title": "Script calls",
+          "rect": [
+            1240,
+            3250,
+            2520,
+            1058
+          ],
+          "px": [
+            1920,
+            806
+          ],
+          "scale": 0.7619
+        },
+        {
+          "step": 11,
+          "title": "Errors",
+          "rect": [
+            2040,
+            2380,
+            2500,
+            1060
+          ],
+          "px": [
+            1920,
+            814
+          ],
+          "scale": 0.768
+        }
+      ],
+      "visual_tokens": 27531,
+      "request_mb": 7.49
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 64,
+    "words": 113
+  }
+}

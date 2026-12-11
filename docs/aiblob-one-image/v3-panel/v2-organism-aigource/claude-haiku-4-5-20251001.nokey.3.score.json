@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'replays Claude Code edits' and ~/.claude/projects input, but invents compilation/web serving and misses line-level AI blame per prompt."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user roughly right; interaction is vague, has an invented log panel, and misses the three screens, keys, dumps, socket and Neovim plugin."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then cd repo && build/aigource is correct; the added need to also run --serve is wrong."
+    },
+    "entry_to_exit": {
+      "score": 0,
+      "reason": "Order is invented (bashEditDiff monitor, main→Structure→analysis→transcript…) and does not match parse→ingest→reader thread→window→frame loop→quit."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several real file names, but most roles are wrong: context.c, serve.c, model.c and bashEditDiff are misdescribed."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "External list (tree-sitter, raylib, X11, OpenGL, git, Claude Code) is largely right, but bashEditDiff is wrongly listed as own and yyjson/Neovim are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions AI blame and minor/notable/major, but misattributes the latter to context and adds invented compilation rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Display failure leading to exit 139 is right; the rest is invented. Missing the silent drop from a field rename, corrupt input being ignored, and the git and grammar cases."
+    }
+  },
+  "false_beliefs": [
+    "'processing them through a build pipeline that compiles... code modifications' — aigource does not compile the agents' code; it replays transcript events and line blame.",
+    "'serves compiled code through a web interface (Neovm)' — there is no web interface or network at run time; serve.c is a unix-socket NDJSON blame server for a Neovim plugin.",
+    "'bashEditDiff monitors code changes' and is an own component — bashEditDiff is a field name in Claude Code's transcript format, which is external.",
+    "'start the server with aigource --serve' as a required step — window mode runs without it; --serve is a headless mode, typically started by the Neovim plugin.",
+    "'context.c maintains execution context with minor/notable/major changes' — context.c rebuilds an agent's API context window; change size is computed in model.c.",
+    "'Compilation must succeed before visualization' — there is no such rule.",
+    "Stage has 'a helper panel showing logs, errors, and program output' — the stage shows the folder tree, agents, beams and a timeline.",
+    "'debugging tools like raylib, X11, OpenGL' — these are graphics and display libraries, not debugging tools."
+  ],
+  "missing": [
+    "Core purpose: AI blame tells, for every line of today's code, which AI change and which prompt wrote it.",
+    "The input is Claude Code JSONL transcripts, tailed by a reader thread into an event queue that the frame loop drains.",
+    "There are three screens: Stage, Structure (S) and Context (X), plus the --dump modes that need no window.",
+    "The socket server protocol (blame/subscribe/focus) is used by the Neovim plugin to colour lines by AI turn.",
+    "Breakage: renaming a transcript field silently drops events with exit 0; corrupt input is ignored silently.",
+    "Business rules: what a turn is, whose change it is (agent vs 'you' under --watch), and the size thresholds 0.15 and 1."
+  ],
+  "total": 8,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11775,
+      "output_tokens": 1175,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0706,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiioMS6ecYT6KyHivUNF"
+    },
+    "reader_cost_usd": 0.00925,
+    "cost_usd": 0.07985
+  }
+}

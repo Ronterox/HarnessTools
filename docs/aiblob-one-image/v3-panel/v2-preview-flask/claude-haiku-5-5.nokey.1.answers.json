@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: a logged-in person can create and view their own notes (e.g. Groceries, Trip ideas) and mark notes as shared, giving read-only access via a share link token. Notes are stored in an SQLite database (instance/notes.sqlite), and an API at /api/notes returns them as JSON for authorized requests.",
+    "who_uses_it": "A person (registered user such as alice or bob) who logs in through the web pages, and anyone with a share link for a shared note, plus programs that call the API with a bearer token.",
+    "how_to_start_it": "Run 'flask --app app run --port 58417' in the aiblob/demo/app folder (the diagram also shows 'flask --app app run' from aiblob/demo, which fails there with an error), then open http://127.0.0.1:58417 in a browser.",
+    "how_to_interact": "Through web pages: Register at /auth/register, Log in, view Your notes at /notes/1, use Share sharing to create a link at /share/<token>, and Log out. Programs use curl with an Authorization Bearer token against /api/notes.",
+    "what_goes_in": "Registration and login form data (username, password), note titles and contents, share requests, and HTTP requests with a bearer token including JSON bodies such as title for new notes.",
+    "what_comes_out": "HTML pages (notes list, note editor, share view, 403/404/500 error pages), JSON from /api/notes, and HTTP status codes such as 200, 204, 401, 403, 404, 429, and 500.",
+    "run_order": [
+      "Start the Flask app with flask --app app run --port 58417",
+      "Request arrives at the Flask app (app.py)",
+      "auth.py checks login_required and bearer tokens",
+      "Rate limiting returns 429 when a user exceeds the request count",
+      "models.py and db.py read or write notes in the SQLite database",
+      "templates/ renders Jinja pages, or the API returns JSON",
+      "errors.py handles failures and returns 403, 404 or 500 responses",
+      "Response goes back to the browser or the curl client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point that runs the server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout, login_required and token checks"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines the note and user data models"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer connecting to SQLite"
+      },
+      {
+        "name": "notes.py",
+        "role": "Routes and logic for notes, including sharing and the API"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers producing 403, 404 and 500 responses"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints for /api/notes"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest tests (22 passed in the diagram)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database storing users and notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "models.py",
+        "db.py",
+        "notes.py",
+        "errors.py",
+        "api.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "SQLite",
+        "Jinja",
+        "hashlib",
+        "secrets",
+        "clock",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Pages under notes require login (login_required)",
+      "Passwords must be at least 8 characters",
+      "Usernames must be unique (Username is already taken)",
+      "Rate limit: a user exceeding the allowed request count gets 429 Too Many Requests",
+      "API requests need a valid bearer token, otherwise 401 Unauthorized",
+      "Shared notes are read-only for others; unshared notes return 403 Forbidden to others",
+      "Share links use a token and are accessed at /share/<token>",
+      "Failed login shows 'Invalid username or password.'"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Starting the app from the wrong folder (aiblob/demo) with flask --app app run",
+        "what_stops_working": "The server does not start; Flask reports it cannot find the application in module 'app'"
+      },
+      {
+        "what_fails": "Requests without a valid bearer token or login",
+        "what_stops_working": "Protected pages and API return 401 Unauthorized or redirect to login"
+      },
+      {
+        "what_fails": "Accessing a note not shared or not owned",
+        "what_stops_working": "Returns 403 Forbidden"
+      },
+      {
+        "what_fails": "Accessing a missing route or note",
+        "what_stops_working": "Returns 404 Not Found"
+      },
+      {
+        "what_fails": "Too many requests from one user",
+        "what_stops_working": "Returns 429 Too Many Requests until the limit resets"
+      },
+      {
+        "what_fails": "Database schema mismatch after ALTER TABLE adds pinned column or a server error",
+        "what_stops_working": "Returns 500 Internal Server Error for /share and /api/notes requests"
+      },
+      {
+        "what_fails": "Missing SECRET_KEY",
+        "what_stops_working": "Sessions and login cannot be secured; the app is shown without a secret key"
+      }
+    ],
+    "confusing": [
+      "The relationship between the aiblob/demo folder and aiblob/demo/app is unclear",
+      "Whether the ALTER TABLE step (adding a pinned column) is part of the intended setup or a deliberate failure is not stated",
+      "The exact rate limit count and time window are not shown",
+      "The exact meaning of the lightning and red-X markers is not explained",
+      "The purpose of the clock and secrets parts is only implied",
+      "How the share token is generated is not fully shown",
+      "Whether the errors.py and api.py interactions are complete is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1925,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0015,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikSECRJmpVpGs4nKr2V",
+      "structured": true
+    },
+    "cost_usd": 0.0015
+  }
+}

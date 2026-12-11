@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, per-line turn authorship, context and live follow, and the transcript input; outputs omit the dumps and structure views, and the context description is vague."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the socket are right; the key list is garbled and the S/X screens are misunderstood."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and ./build/aigource are right, but the command is garbled, it invents a port for --serve and misses the default 'cd repo && aigource'."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of components, not a flow: no history read before the first frame, no exit 1 on no sessions, no reader thread, no frame loop, no quit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most module groupings are right, but s* is read as 'source', serve is called HTTP, draft is called WIP, and analysis is cast as flagging rather than AI blame replay."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src/tests/draft and externals raylib, yyjson, tree-sitter, X11/GL, git, Neovim and Claude transcripts all correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The friction flags (correction, failing/untested, blind) match; it misses whose-change attribution, turn definition, the blame replay and change-size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and the DISPLAY segfault 139 are correct; empty/corrupt transcript giving exit 1 is wrong."
+    }
+  },
+  "false_beliefs": [
+    "serve.c is an 'HTTP/socket serve mode' reached on a [port]; fact: a Linux abstract unix socket with NDJSON, no network/inet code",
+    "draft/ is 'draft/work-in-progress code'; fact: the Python/HTML prototype kept as a test oracle",
+    "sview/sinsp are the 'source view and source inspector'; fact: s* = structure screen",
+    "An empty transcript makes aigource report empty and exit 1; fact: corrupt/random input gives 0 events with exit 0, and a nonexistent path gives exit 0 silently (only no sessions for the root gives exit 1)",
+    "'list with a' as a key; fact: -a is a command-line flag (all sessions / host the blame server)"
+  ],
+  "missing": [
+    "Real flow: read all history before the first frame, exit 1 if no sessions, reader thread polling every 100 ms, frame loop draining events, Q/Esc to exit",
+    "The three screens: Stage (default), Structure (S: icicle/treemap, heat modes, blame inspector), Context (X on an agent)",
+    "AI blame rule: replay every change on the file as it was then, so each line of today's file maps to a change and its turn",
+    "Serve protocol: abstract unix socket keyed by sha1(root), requests blame/subscribe/focus/quit, -a lets the window host it",
+    "Silent failure when a transcript field is renamed (bashEditDiff): command-made changes vanish with exit 0 and no warning",
+    "Headless dump modes --dump, --structure-dump and --context-dump, and that aigource writes nothing to disk"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12335,
+      "output_tokens": 2132,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09198,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimAbRXzqVcPhaQMN6qH"
+    },
+    "reader_cost_usd": 0.03404,
+    "cost_usd": 0.12602
+  }
+}

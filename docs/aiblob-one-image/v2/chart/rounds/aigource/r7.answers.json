@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C application that, per the title, replays, follows and blames AI edits. It reads Claude transcripts from ~/.claude/projects/, parses them (transcript.c, using yyjson), analyses turns, builds context and structure, and renders a visual (raylib/X11/OpenGL) with Stage, panels and an \"AI blame\" view. It also has a --serve mode (Neovim) and a --dump mode.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review AI edits; Neovim users via --serve. The user icons suggest three kinds of user or output lanes (green, purple, blue).",
+    "how_to_start_it": "Build with `make` and `make test`, then run `cd your-repo && /path/to/build/aigource`. Optional flags: `--dump` (from the user) and `--serve` (from Neovim).",
+    "how_to_interact": "Through the rendered window: a Stage playback view, panels and an AI blame list. Keys shown: Q (quit, with exit icon), S (near analysis/structure), X (near context). Neovim can interact through --serve. Details of mouse interactions are cannot tell.",
+    "what_goes_in": "The user's command and flags (--dump, --serve), the repo directory, Claude transcript files from ~/.claude/projects/, git data, and Neovim requests.",
+    "what_comes_out": "Rendered views in a window: a text/dump output (green lines), the Stage playback, visualisations of files/graphs and a code view, and an AI blame list. A serve stream goes to Neovim as the purple lane.",
+    "run_order": [
+      "User runs aigource from the repo (optionally with --dump or --serve)",
+      "main.c starts up and routes the three lanes (green dump, blue interactive, purple serve)",
+      "transcript.c reads ~/.claude/projects/ transcripts, parsed with yyjson",
+      "model.c builds the model",
+      "analysis.c analyses turns (turn)",
+      "context.c and Context build context; structure is derived (Structure)",
+      "render.c draws via raylib/X11/OpenGL; ui.c handles the UI",
+      "serve.c serves results to Neovim; AI blame is output",
+      "Stage/panels shown; Q quits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; routes the modes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the data model"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyses turns"
+      },
+      {
+        "name": "context.c / Context",
+        "role": "builds context (X key nearby)"
+      },
+      {
+        "name": "Structure",
+        "role": "structure of the edits/files"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the visuals"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves data to Neovim (--serve)"
+      },
+      {
+        "name": "Stage",
+        "role": "playback view"
+      },
+      {
+        "name": "AI blame",
+        "role": "list showing which AI edits changed what"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "a pipeline step shown in the failure diagram"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "Structure",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "Neovim",
+        "yyjson",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Three lanes (dump, interactive, serve) are kept distinct by user type",
+      "A step that fails (DISPLAY) leaves the lane unfinished with a red X",
+      "bashEditDiff failing halts later processing, which shows as partial (half-filled) results",
+      "Q quits"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is unavailable (no display)",
+        "what_stops_working": "The interactive blue lane fails (red X), but the dump and serve lanes still succeed (green checks)."
+      },
+      {
+        "what_fails": "bashEditDiff step fails",
+        "what_stops_working": "The pipeline stops at the transcript stage; all three lanes end only partially complete (half circles)."
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the three coloured user icons",
+      "Roles of the S, X and Q key badges",
+      "Tiny screenshot text is unreadable",
+      "Purpose of ui.c and the pencil icon is not stated",
+      "Whether dump output goes to a terminal is not stated"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1564,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02645,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhV5txDuhQrLtZ2PPuss"
+    },
+    "cost_usd": 0.02645
+  }
+}

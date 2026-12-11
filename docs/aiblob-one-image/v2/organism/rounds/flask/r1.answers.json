@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask that lets a user log in and keep notes (list, create, view), stored in a SQLite file. Notes can be shared read-only through a /share/<token> link, and a JSON API at /api/notes is reached with a Bearer token. Login attempts are rate-limited (429) and access is checked (401/403).",
+    "who_uses_it": "A person using a browser (registering, logging in, reading notes, e.g. alice), people given a share link, and programs or scripts calling the API with a bearer token. The developer runs the tests.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000 in a browser. Tests: python3 -m pytest -q.",
+    "how_to_interact": "In the browser, use the pages Notes, New note, API token, Log in, Log out and Register, with a login form (username, password). Visit /share/<token> to see a shared note read-only. Call /api/notes with the header Authorization: Bearer <token>.",
+    "what_goes_in": "Browser requests to http://127.0.0.1:5000 with username/password and a session cookie; share-link requests to /share/<token>; API requests to /api/notes with a Bearer token; a SECRET_KEY configuration for app.py; the note text and title.",
+    "what_comes_out": "HTML pages (Your notes list, Trip plan shared read-only, Log in page), JSON note lists from the API (body, created_at, shared, title, updated_at, user_id), error pages such as 429 Too Many Requests, and test results from pytest.",
+    "run_order": [
+      "Developer runs flask --app app run; app.py starts using SECRET_KEY",
+      "Browser opens http://127.0.0.1:5000 and the Log in page appears",
+      "Request passes through Flask to auth.py (session cookie, login, rate limit 429, 403)",
+      "notes.py handles note requests",
+      "models.py and db.py read and write instance/notes.sqlite",
+      "templates/ rendered with Jinja produce HTML",
+      "The HTML page (Your notes) returns to the browser",
+      "Shared route /share/<token> goes to notes.py and returns the read-only shared note as HTML",
+      "API route /api/notes goes through api.py (401 if there is no valid token) and returns JSON",
+      "Errors go through errors.py (e.g. 429 page, 500)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Starts the Flask app and uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login/register, session cookie, rate limiting and access checks"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages and the share link route"
+      },
+      {
+        "name": "api.py",
+        "role": "Token-protected JSON API for notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Note and user data models"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error pages such as 429 and 500"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered via Jinja"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Tests run with pytest"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Stores users and notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Login is required to see your notes; otherwise redirected to Log in",
+      "Too many requests get a 429 Too Many Requests page",
+      "A 10 min timer is shown near the 429 limit (probably a lockout/window)",
+      "Forbidden access gives 403",
+      "API calls without a valid Bearer token give 401",
+      "Shared notes are read-only via /share/<token>",
+      "Passwords are hashed with hashlib",
+      "Notes have a shared flag; only shared notes appear via share link"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many requests or login attempts",
+        "what_stops_working": "User gets a 429 page and is blocked for a time"
+      },
+      {
+        "what_fails": "Missing or bad API token",
+        "what_stops_working": "The /api/notes call is refused with 401"
+      },
+      {
+        "what_fails": "Not allowed to access a note",
+        "what_stops_working": "Request refused with 403"
+      },
+      {
+        "what_fails": "Database/models error",
+        "what_stops_working": "Server error 500 and notes cannot load or save"
+      },
+      {
+        "what_fails": "Missing SECRET_KEY",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 10 min timer",
+      "Exact roles of the dashed red lines and the dark circles near models.py/db.py",
+      "The trash can icon's meaning",
+      "Small JSON text in the box is cut off",
+      "Which exact condition causes 500 or 403"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1729,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0281,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhRANLA465XrT6zJvaWV"
+    },
+    "cost_usd": 0.0281
+  }
+}

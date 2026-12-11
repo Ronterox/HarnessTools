@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "A small Flask web app (aiblob/demo/app) that works as a private notebook on the web. Users register and log in, create and view notes, and can share a note through a link with a token. A JSON API accepts a bearer token.",
+    "who_uses_it": "Three kinds of users are shown: a person in a browser, anyone holding a share link, and a program calling the API with a bearer token. Developers also run tests and start the server.",
+    "how_to_start_it": "From the aiblob/demo/app folder: pip install -q flask pytest, then python3 -m pytest -q to run the tests, then flask --app app run --port 58417. The app serves at http://127.0.0.1:58417. Running flask run from the parent aiblob/demo folder fails because it cannot find the app.",
+    "how_to_interact": "A person uses the browser pages: /auth/register, log in, Your notes list, a note page at /notes/1 with Edit, Delete and Share link, and a Stop sharing button. Anyone can open /share/<token> read-only. A program uses curl against /api/notes with an Authorization: Bearer token header.",
+    "what_goes_in": "A username and password at registration or login, note titles and bodies, share and stop-share actions, delete requests, and API requests with a bearer token (including JSON POST bodies).",
+    "what_comes_out": "HTML pages (Register, Log in, Your notes, a note page, the shared note page), JSON from the API, and error pages (403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error). The API also returns a JSON error for a missing token, with a 401 status.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417",
+      "Register a username and password at /auth/register",
+      "Log in (auth.py checks login_required)",
+      "See Your notes, rendered from templates/",
+      "Create or open a note at /notes/1 (notes.py, models.py, db.py, SQLite file instance/notes.sqlite)",
+      "Optionally share the note to get a /share/<token> link that anyone can read",
+      "A program calls /api/notes with a bearer token (api.py, token_required)",
+      "Errors are turned into pages or JSON by errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates the Flask app and is started by flask run"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest tests; 22 passed"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, log in, log out, login_required, password hashing, rate limiting"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML pages"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note create, view, edit, delete, share"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model and queries for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing the data"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs, protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling for 403, 404, 429, 500 and API JSON errors"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Secret for sessions; must be set"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "tests/",
+        "auth.py",
+        "templates/",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Werkzeug",
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "secrets",
+        "clock",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Pages need login (login_required)",
+      "API needs a bearer token (token_required)",
+      "Password must be at least 8 characters",
+      "Username must be unique (Username is already taken)",
+      "Invalid username or password is rejected",
+      "Too many failed logins gives 429 after 5 attempts (401 x5 then 429)",
+      "Shared notes are read-only to anyone with the link",
+      "Other users' notes give 403 Forbidden; missing ones give 404",
+      "Unexpected errors give a generic 500 page"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running flask from the wrong folder",
+        "what_stops_working": "Flask cannot find the app, so the server does not start"
+      },
+      {
+        "what_fails": "SECRET_KEY missing or changed, with the server restarted",
+        "what_stops_working": "Sessions break and the user is sent back to Log in"
+      },
+      {
+        "what_fails": "Schema mismatch: the sqlite notes table gets a new column 'pinned' without code changes",
+        "what_stops_working": "The share link and /api/notes return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Repeated wrong logins",
+        "what_stops_working": "The user is locked out with 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Missing or bad API token",
+        "what_stops_working": "The API returns Unauthorized"
+      }
+    ],
+    "confusing": [
+      "Tiny text is hard to read in places",
+      "The exact route list and the code are not shown",
+      "The Notes lock and share icons are only partly explained",
+      "The reason for the 500 in the lower-right box is inferred from the ALTER TABLE command"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1757,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02838,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikSFFvN4vCQgFBHfHLJ",
+      "structured": true
+    },
+    "cost_usd": 0.02838
+  }
+}

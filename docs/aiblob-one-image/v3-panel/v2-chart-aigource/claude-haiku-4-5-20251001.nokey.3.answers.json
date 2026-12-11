@@ -1,0 +1,136 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI edits in a codebase. It processes source code through multiple analysis and rendering stages to track and visualize how AI modifications have been applied to code, displaying the changes through different output formats including a visual stage, structure view, and AI blame attribution.",
+    "who_uses_it": "Developers who want to track, review, and understand AI-generated code edits in their projects.",
+    "how_to_start_it": "Run 'make' to build, 'make test' to test, then execute '/path/to/build/aigource' in your repository with either '--dump' or '--serve' flags, optionally with Neovin integration.",
+    "how_to_interact": "Users interact through a web interface (Stage view) showing playback controls, a Context view, a Structure view with code organization, and an AI blame panel that attributes edits to AI modifications. Users can replay code changes, follow the analysis, and examine attributed changes.",
+    "what_goes_in": "Source code from a local project repository (stored in ~/.claude/projects/), accessed via git, with raylib and X11 OpenGL libraries for rendering.",
+    "what_comes_out": "Multiple output displays: a Stage view (playback interface), Context view, Structure view showing code organization, UI rendering, and an AI blame report showing which parts of the code were AI-edited.",
+    "run_order": [
+      "User/Neovin invokes aigource with --dump or --serve flag",
+      "main.c processes command line arguments",
+      "transcript.c records the session",
+      "model.c manages code model data",
+      "analysis.c performs code analysis and determines turns",
+      "render.c prepares visualization",
+      "Context, Structure, and UI components display results",
+      "AI blame feature attributes edits",
+      "Output displayed in Stage or other views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and command-line argument processing"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Records and manages the session transcript"
+      },
+      {
+        "name": "model.c",
+        "role": "Manages the code model and data structure"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code and determines major/minor changes and turns"
+      },
+      {
+        "name": "render.c",
+        "role": "Prepares and renders visualizations"
+      },
+      {
+        "name": "context.c",
+        "role": "Provides contextual information about code sections"
+      },
+      {
+        "name": "Structure",
+        "role": "Displays code organization and hierarchy"
+      },
+      {
+        "name": "Stage",
+        "role": "Main playback interface showing code progression"
+      },
+      {
+        "name": "ui.c",
+        "role": "Renders user interface elements"
+      },
+      {
+        "name": "AI blame",
+        "role": "Attributes code edits to AI modifications"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "Stage",
+        "ui.c",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/ (file storage)",
+        "git (version control)",
+        "raylib X11 OpenGL (graphics rendering)",
+        "Neovin (optional integration)"
+      ]
+    },
+    "rules": [
+      "AI edits must be identified and attributed through blame analysis",
+      "Code changes are categorized as minor or major",
+      "The application tracks turns in code modification",
+      "Visualization must render through raylib X11 OpenGL",
+      "Display failures cause the whole display pipeline to fail",
+      "bashEditDiff failures cause the diff view to fail"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display rendering",
+        "what_stops_working": "Visual output stops displaying when render.c or the raylib X11 OpenGL pipeline fails"
+      },
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "The diff view and change visualization stops working when diff processing fails"
+      }
+    ],
+    "confusing": [
+      "The exact interaction model is not fully clear from the diagram",
+      "It is unclear what specific user actions trigger different views",
+      "The relationship between Context, Structure, and other views is not explicitly defined",
+      "Whether --dump and --serve are mutually exclusive or have different purposes is not stated",
+      "The exact format of the AI blame output is not specified"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1064,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00899,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijyGPdZWfHfQBceqGXj",
+      "structured": true
+    },
+    "cost_usd": 0.00899
+  }
+}

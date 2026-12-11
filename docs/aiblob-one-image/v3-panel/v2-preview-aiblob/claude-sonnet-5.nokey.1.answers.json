@@ -1,0 +1,164 @@
+{
+  "answers": {
+    "what_it_does": "aiblob analyzes an AI coding session (e.g. Claude Code) and builds a visual map of the codebase as a bubble/blob diagram, showing files, functions, calls, and data flow, with a timeline that can be replayed step by step as the session progressed.",
+    "who_uses_it": "Developers working with AI coding assistants who want to inspect and review what the AI changed or built during a coding session.",
+    "how_to_start_it": "Run 'aiblob make -s timeline' to generate web/timeline.json, then 'make serve' or 'cd web && python3 -m http.server' to serve it at http://127.0.0.1:18790/. For live sessions, run 'make -s live NAME=demo' and 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask', then query status with curl against 127.0.0.1:18791/live/status.",
+    "how_to_interact": "Click blobs to see functions, click pages to open a file card, use space/arrow keys to play/step through the timeline, esc to go back, L for legend, A for areas (click or wheel to zoom into an area with breadcrumb navigation), F to follow each step as it animates, drag to pan.",
+    "what_goes_in": "Claude Code session/project data from ~/.claude/projects/, source code files (Python, HTML/JS, templates), and command-line invocations like make -s timeline.",
+    "what_comes_out": "A visual timeline map (web/timeline.json, web/index.html) showing blobs for files/functions, diffs, labels (demo/labels.json), a test suite runner, and an interactive step-by-step playback UI with stats like steps, blobs, edges, and resolved call percentage.",
+    "run_order": [
+      "aiblob make -s timeline parses the session and generates web/timeline.json",
+      "analyze.py analyzes code structure",
+      "label.py labels/caches blob names",
+      "clusters.py and areas.py group blobs into areas",
+      "timeline.py builds the step sequence",
+      "diffs.py and thumbs.py generate diffs and thumbnails",
+      "web/index.html and web/atlas render the visual map",
+      "study_server.py or http.server serves the result",
+      "user views and steps through the timeline in the browser"
+    ],
+    "parts": [
+      {
+        "name": "analyze.py",
+        "role": "parses and analyzes the codebase/session"
+      },
+      {
+        "name": "label.py",
+        "role": "generates labels/titles for blobs, caches them"
+      },
+      {
+        "name": "clusters.py / areas.py",
+        "role": "group related blobs into areas for navigation"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the step-by-step timeline data"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between steps"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "generates thumbnail images for steps"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "core data file describing blobs, edges, steps"
+      },
+      {
+        "name": "web/index.html",
+        "role": "main interactive viewer UI"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "overview/map visualization component"
+      },
+      {
+        "name": "study_server.py",
+        "role": "serves study/session data"
+      },
+      {
+        "name": "live.py / liveserve.py / livelabel.py / replay.py",
+        "role": "handle live session tracking, serving, and replay"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite shown in the map"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stores generated labels for a demo session"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "label.py",
+        "clusters.py",
+        "areas.py",
+        "timeline.py",
+        "diffs.py",
+        "thumbs.py",
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "replay.py",
+        "study_server.py",
+        "web/index.html",
+        "web/atlas/",
+        "web/timeline.json",
+        "demo/labels.json",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow"
+      ]
+    },
+    "rules": [
+      "Pure additions leave no stain: the blob only grows",
+      "Clicking a blob shows functions; clicking a page shows the file card",
+      "A stale/removed function like record_failure gets folded into another blob once unreferenced",
+      "Unresolved calls are tracked as a percentage (e.g. 2/148, 1.4%)",
+      "Lines vary by width to represent call type (main path, error branch, shared data, literal data, callback)",
+      "Stains (color-coded circles) represent size of change and settle over 6 steps",
+      "Each step in timeline shows resolved % and context info (e.g. 'earlier, step 17')"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Removing a module referenced by code (rm resource_facts.py)",
+        "what_stops_working": "make -s timeline fails with ModuleNotFoundError and Makefile error, halting timeline generation"
+      },
+      {
+        "what_fails": "Deleting diffs/index.json.gz or schema data via jq",
+        "what_stops_working": "Diffs become unavailable (404 error) and timeline.json loses its schema, breaking file card and diff views"
+      },
+      {
+        "what_fails": "analyze.py or label.py encountering errors",
+        "what_stops_working": "Blob labeling/analysis breaks, shown by lightning bolt icons on these components in the diagram"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'stains' settling over 6 steps is not fully explained",
+      "Relationship between live.py, liveserve.py, livelabel.py, and replay.py is unclear",
+      "Purpose of web/atlas/ versus main index.html view not fully distinguished",
+      "How areas.py and clusters.py differ in function is unclear",
+      "Meaning of 'fold' vs 'cut' operations on blobs is only briefly described"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1961,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03042,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimTYTREqhoVGSEdKSRu",
+      "structured": true
+    },
+    "cost_usd": 0.03042
+  }
+}

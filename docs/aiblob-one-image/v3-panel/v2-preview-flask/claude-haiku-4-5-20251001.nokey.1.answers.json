@@ -1,0 +1,182 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook application on the web that allows users to create, store, and share notes. Users can register, log in, and manage notes with features like sharing via tokens. The app uses Flask as a backend framework and SQLite for data persistence.",
+    "who_uses_it": "Individual users who want to keep private notes on the web, with optional sharing capabilities via tokens.",
+    "how_to_start_it": "Run 'flask --app app run' or 'flask run --help' for options. The app runs on http://127.0.0.1:58417 and requires a SECRET_KEY environment variable.",
+    "how_to_interact": "Users interact through a web interface with pages for Register, Log in, viewing notes (Your notes), creating new notes, sharing notes, and viewing shared notes. Users can click links for Notes, New note, API token, and other actions.",
+    "what_goes_in": "User credentials (username, password) during registration and login. Note content (text) when creating or editing notes. API tokens and sharing links for accessing shared notes.",
+    "what_comes_out": "Rendered HTML pages displaying notes, authentication confirmations, error messages (401, 403, 404, 429, 500), and JSON responses from the API.",
+    "run_order": [
+      "Start Flask development server",
+      "User registers or logs in via /auth/register or login page",
+      "User creates or views notes via /notes endpoint",
+      "User can share notes via /share/<token> endpoint",
+      "API calls can be made to /api/notes endpoint with authorization",
+      "Database persists notes in SQLite instance"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main application entry point and Flask app factory"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication including registration and login"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and ORM operations"
+      },
+      {
+        "name": "notes.py",
+        "role": "Manages note creation, viewing, editing, and deletion"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints for programmatic access"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses and HTTP error codes"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for rendering web pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing persistent data"
+      },
+      {
+        "name": "Werkzeug",
+        "role": "WSGI utility library used by Flask"
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework for building the application"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine for rendering HTML"
+      },
+      {
+        "name": "click",
+        "role": "CLI utility library used by Flask"
+      },
+      {
+        "name": "hashlib",
+        "role": "Cryptographic hashing for passwords"
+      },
+      {
+        "name": "secrets",
+        "role": "Secure random token generation"
+      },
+      {
+        "name": "clock",
+        "role": "Time-related utilities"
+      },
+      {
+        "name": "browser",
+        "role": "HTTP client for making requests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "models.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "db.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "click",
+        "hashlib",
+        "secrets",
+        "SQLite",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Username must be unique; duplicates are rejected with 'Username is already taken' message",
+      "Password must be at least 8 characters long",
+      "Users must be authenticated to access notes",
+      "Rate limiting enforced: 429 Too Many Requests error when request limit exceeded",
+      "Shared notes are read-only by default",
+      "Invalid or expired tokens return 404 Not Found",
+      "Authorization required for API endpoints returns 401 Unauthorized",
+      "Users cannot access notes they don't have permission for"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Login/authentication",
+        "what_stops_working": "Users cannot access their notes; login_required decorator prevents access to protected routes"
+      },
+      {
+        "what_fails": "Database connection",
+        "what_stops_working": "Notes cannot be saved or retrieved; 500 Internal Server Error is returned"
+      },
+      {
+        "what_fails": "Flask application startup",
+        "what_stops_working": "Application cannot run; Flask application factory fails to initialize"
+      },
+      {
+        "what_fails": "Rate limiting",
+        "what_stops_working": "API access is blocked with 429 Too Many Requests error"
+      },
+      {
+        "what_fails": "Token validation",
+        "what_stops_working": "Shared note access fails; 403 Forbidden or 404 Not Found is returned"
+      },
+      {
+        "what_fails": "Authorization",
+        "what_stops_working": "API calls fail with 401 Unauthorized; user cannot perform operations on other users' notes"
+      }
+    ],
+    "confusing": [
+      "The exact flow of how 'program' interacts with the system is unclear from the diagram",
+      "The specific purpose of 'token_required' decorator is not fully detailed",
+      "Database schema details are not visible",
+      "Exact validation rules for fields beyond password length are not shown",
+      "How rate limiting is calculated (per user, per IP, per endpoint) is not specified"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1320,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01027,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikoJDr4tUn3jATetQCr",
+      "structured": true
+    },
+    "cost_usd": 0.01027
+  }
+}

@@ -1,0 +1,476 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with secret read-only share links, a browser UI and a token JSON API."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser user, token-holding script, share-link holder) and how each gets in, including both API header forms."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install, pytest and both start commands with the 127.0.0.1:5000 address; only the reported test duration differs."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Startup wiring, request gate, ownership check, models/db, templates, API, errors and teardown are right, but the register→create→share→stranger-view path is not traced."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "All 11 listed components are named, each with an accurate reason for existing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Every endpoint in the fact sheet is listed with the correct method and effect."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "Gives the users, notes and login_attempts tables with exact fields, the API note JSON and the error JSON; omits only the cookie and g fields."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external parts (Flask, Werkzeug, Jinja, SQLite, stdlib crypto, browser) are correctly separated."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the tests report '22 passed in 7.30s'; the fact sheet observed 22 passed in 14–18 s (a minor timing difference)."
+  ],
+  "missing": [
+    "The share flow in the run order: share mints a token via new_token/save_note, and a stranger opens /share/<token> with no login",
+    "The login cookie carries only {\"user_id\": <int>}, signed but not encrypted, and the server keeps no session list",
+    "The browser cookie and the API token are separate keys: the cookie does not open the API, and the API cannot edit or share notes",
+    "The app must be started from inside the app folder",
+    "Per-request fields g.db, g.user and g.api_user as a shared interface",
+    "OS randomness, clock and disk as further external dependencies; the app makes no outbound network calls"
+  ],
+  "total": 23,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13324,
+      "output_tokens": 1459,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08248,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjFVfdam4N75E42ThG4M"
+    },
+    "reader_cost_usd": 0.16349,
+    "cost_usd": 0.24597,
+    "rubric": "purpose",
+    "view": {
+      "view": "tiles",
+      "tier": "high",
+      "image_px": [
+        9312,
+        4308
+      ],
+      "overview_px": [
+        2000,
+        924
+      ],
+      "tile_px": [
+        1120,
+        698
+      ],
+      "tile_overlap_px": 96,
+      "tile_scale": 1.0,
+      "grid": [
+        7,
+        9
+      ],
+      "tiles": 63,
+      "images": 64,
+      "tile_boxes": [
+        [
+          0,
+          0,
+          1120,
+          698
+        ],
+        [
+          1024,
+          0,
+          2144,
+          698
+        ],
+        [
+          2048,
+          0,
+          3168,
+          698
+        ],
+        [
+          3072,
+          0,
+          4192,
+          698
+        ],
+        [
+          4096,
+          0,
+          5216,
+          698
+        ],
+        [
+          5120,
+          0,
+          6240,
+          698
+        ],
+        [
+          6144,
+          0,
+          7264,
+          698
+        ],
+        [
+          7168,
+          0,
+          8288,
+          698
+        ],
+        [
+          8192,
+          0,
+          9312,
+          698
+        ],
+        [
+          0,
+          602,
+          1120,
+          1300
+        ],
+        [
+          1024,
+          602,
+          2144,
+          1300
+        ],
+        [
+          2048,
+          602,
+          3168,
+          1300
+        ],
+        [
+          3072,
+          602,
+          4192,
+          1300
+        ],
+        [
+          4096,
+          602,
+          5216,
+          1300
+        ],
+        [
+          5120,
+          602,
+          6240,
+          1300
+        ],
+        [
+          6144,
+          602,
+          7264,
+          1300
+        ],
+        [
+          7168,
+          602,
+          8288,
+          1300
+        ],
+        [
+          8192,
+          602,
+          9312,
+          1300
+        ],
+        [
+          0,
+          1204,
+          1120,
+          1902
+        ],
+        [
+          1024,
+          1204,
+          2144,
+          1902
+        ],
+        [
+          2048,
+          1204,
+          3168,
+          1902
+        ],
+        [
+          3072,
+          1204,
+          4192,
+          1902
+        ],
+        [
+          4096,
+          1204,
+          5216,
+          1902
+        ],
+        [
+          5120,
+          1204,
+          6240,
+          1902
+        ],
+        [
+          6144,
+          1204,
+          7264,
+          1902
+        ],
+        [
+          7168,
+          1204,
+          8288,
+          1902
+        ],
+        [
+          8192,
+          1204,
+          9312,
+          1902
+        ],
+        [
+          0,
+          1806,
+          1120,
+          2504
+        ],
+        [
+          1024,
+          1806,
+          2144,
+          2504
+        ],
+        [
+          2048,
+          1806,
+          3168,
+          2504
+        ],
+        [
+          3072,
+          1806,
+          4192,
+          2504
+        ],
+        [
+          4096,
+          1806,
+          5216,
+          2504
+        ],
+        [
+          5120,
+          1806,
+          6240,
+          2504
+        ],
+        [
+          6144,
+          1806,
+          7264,
+          2504
+        ],
+        [
+          7168,
+          1806,
+          8288,
+          2504
+        ],
+        [
+          8192,
+          1806,
+          9312,
+          2504
+        ],
+        [
+          0,
+          2408,
+          1120,
+          3106
+        ],
+        [
+          1024,
+          2408,
+          2144,
+          3106
+        ],
+        [
+          2048,
+          2408,
+          3168,
+          3106
+        ],
+        [
+          3072,
+          2408,
+          4192,
+          3106
+        ],
+        [
+          4096,
+          2408,
+          5216,
+          3106
+        ],
+        [
+          5120,
+          2408,
+          6240,
+          3106
+        ],
+        [
+          6144,
+          2408,
+          7264,
+          3106
+        ],
+        [
+          7168,
+          2408,
+          8288,
+          3106
+        ],
+        [
+          8192,
+          2408,
+          9312,
+          3106
+        ],
+        [
+          0,
+          3010,
+          1120,
+          3708
+        ],
+        [
+          1024,
+          3010,
+          2144,
+          3708
+        ],
+        [
+          2048,
+          3010,
+          3168,
+          3708
+        ],
+        [
+          3072,
+          3010,
+          4192,
+          3708
+        ],
+        [
+          4096,
+          3010,
+          5216,
+          3708
+        ],
+        [
+          5120,
+          3010,
+          6240,
+          3708
+        ],
+        [
+          6144,
+          3010,
+          7264,
+          3708
+        ],
+        [
+          7168,
+          3010,
+          8288,
+          3708
+        ],
+        [
+          8192,
+          3010,
+          9312,
+          3708
+        ],
+        [
+          0,
+          3610,
+          1120,
+          4308
+        ],
+        [
+          1024,
+          3610,
+          2144,
+          4308
+        ],
+        [
+          2048,
+          3610,
+          3168,
+          4308
+        ],
+        [
+          3072,
+          3610,
+          4192,
+          4308
+        ],
+        [
+          4096,
+          3610,
+          5216,
+          4308
+        ],
+        [
+          5120,
+          3610,
+          6240,
+          4308
+        ],
+        [
+          6144,
+          3610,
+          7264,
+          4308
+        ],
+        [
+          7168,
+          3610,
+          8288,
+          4308
+        ],
+        [
+          8192,
+          3610,
+          9312,
+          4308
+        ]
+      ],
+      "visual_tokens": 65376,
+      "request_mb": 13.32
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 63,
+    "words": 112
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with read-only share links, a token-protected JSON API, SQLite storage and login rate limiting."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three actors correctly, but omits edit, delete and share/unshare in the browser and the API auth headers."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The cd, pip install, pytest and flask run commands and the 127.0.0.1:5000 address match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The generic request → gate → models → db → template → response flow is right, but it lacks create_app, load_logged_in_user and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main modules are named with roughly correct roles; tests and requirements are missing and roles are shallow."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is reasonable, but it misses Werkzeug, hashlib/hmac, secrets, OS clock and disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers owner-only access, token gate, lockout and read-only share, but gives no 5-in-10-min detail, omits the rule that neither key opens the other door, and omits input limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly normal error paths; only loosely touches DB/template loss. Misses restart logout, cookie still valid after logout, lockout of the owner, the race and schema mismatch."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "SECRET_KEY is random each start, so a restart logs every browser out; logout does not revoke the cookie server-side",
+    "Lockout is 5 failures per username in 10 minutes, even with the right password: a stranger can lock out the owner, and parallel guesses bypass the count",
+    "Columns must match dataclass fields exactly; there are no migrations, so a schema change makes note pages 500",
+    "The login cookie does not open the API, and regenerating the API token revokes the old one; the API cannot edit or share",
+    "Input limits: username 1–64 and unique, password ≥8, title 1–200; login has no length cap",
+    "Share keeps the same link when re-shared; unshare kills it and re-sharing makes a new one"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12097,
+      "output_tokens": 1773,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08385,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijEQWq1BUMDDYD89hi7"
+    },
+    "reader_cost_usd": 0.00151,
+    "cost_usd": 0.08536
+  }
+}

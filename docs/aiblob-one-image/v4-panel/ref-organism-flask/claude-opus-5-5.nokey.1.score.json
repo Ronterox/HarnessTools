@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private Flask notebook with CRUD, read-only share links and a token-based JSON API."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three caller types and describes browser links, share links and Bearer-token API use accurately."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, flask --app app run at 127.0.0.1:5000 and pytest command match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Rough flow through auth, notes, models/db, templates and share is right, but it skips create_app init, register, the per-request cookie loader and teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names 10 of 11 components with roughly right reasons, but db.py omits schema and query helpers, app.py's wiring role is reduced to SECRET_KEY, and requirements.txt is missing."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "Only share and API list/create are exact; the DELETE path lacks <id> and no browser route paths or methods are given."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Note fields are mostly right; User lacks id, salt and created_at, and the login_attempts table is absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external misses Werkzeug, secrets/hmac and OS randomness and clock."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Browser routes and methods: /auth/register, /auth/login, POST /auth/logout, /, /notes/new, /notes/<id>, /notes/<id>/edit, POST /notes/<id>/delete, /share and /unshare, /auth/token",
+    "API delete path is DELETE /api/notes/<id>; X-API-Token header is also accepted",
+    "login_attempts table, plus users.id, salt and created_at fields",
+    "Startup: create_app sets config, creates instance/, initializes tables and registers three blueprints and error handlers; load_logged_in_user runs before each request; close_db runs after",
+    "app.py builds and wires the app (factory), db.py also defines the schema and query/execute helpers",
+    "requirements.txt as the install list; Werkzeug dev server and secrets as external dependencies"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12285,
+      "output_tokens": 1809,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08532,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisVUHeAc2688WyupoM2"
+    },
+    "reader_cost_usd": 0.05964,
+    "cost_usd": 0.14496,
+    "rubric": "purpose"
+  }
+}

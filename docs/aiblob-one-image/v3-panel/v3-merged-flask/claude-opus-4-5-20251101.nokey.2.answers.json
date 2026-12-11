@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application that allows users to register, log in, create and manage personal notes, and share notes with others via shareable tokens/links. It provides authentication with rate limiting and stores notes in a SQLite database.",
+    "who_uses_it": "Authenticated users (persons with accounts) who want to create private notes, and anyone with a share token can view shared notes read-only. Programs can also interact via API.",
+    "how_to_start_it": "cd aiblob/demo/app, pip install -q flask pytest, python3 -m pytest -q, flask --app app run --port 58417. Running on http://127.0.0.1:58417",
+    "how_to_interact": "Web browser for login (/auth/login), registration (/auth/register), viewing notes list, creating new notes (/notes/new), viewing individual notes (/notes/1), sharing via tokens (/share/<token>). Also via REST API with curl commands using Bearer token authorization (GET POST DELETE /api/notes).",
+    "what_goes_in": "User credentials (username, password), note titles and content, API tokens for authentication",
+    "what_comes_out": "HTML pages with notes list and content, shared read-only note views, JSON API responses with note data, HTTP status codes (200, 302, 403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error)",
+    "run_order": [
+      "User accesses /auth/login or /auth/register",
+      "auth.py handles authentication with password hashing via hashlib",
+      "Session created with API token",
+      "User accesses /notes/new or /notes/1",
+      "notes.py processes note operations",
+      "models.py defines data structures",
+      "db.py interacts with instance/notes.sqlite",
+      "templates/ renders HTML via Jinja",
+      "Response returned to user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication, login, registration with rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints for programmatic access"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model definitions"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and operations"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering views"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 passed in 13.66s)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username is already taken (uniqueness check)",
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60",
+      "Shared notes are read-only",
+      "API requires Bearer token authorization",
+      "Returns 403 Forbidden for unauthorized access",
+      "Returns 404 Not Found for missing resources"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY missing or invalid",
+        "what_stops_working": "Session/cookie handling fails, redirects work but authentication breaks"
+      },
+      {
+        "what_fails": "Rate limiting triggered (too many failed logins)",
+        "what_stops_working": "429 Too Many Requests returned, user locked out"
+      },
+      {
+        "what_fails": "ADD COLUMN pinned (database schema issue)",
+        "what_stops_working": "500 Internal Server Error, database operations fail"
+      },
+      {
+        "what_fails": "templates/ missing or corrupted",
+        "what_stops_working": "Page rendering fails, links break"
+      }
+    ],
+    "confusing": [
+      "Some small text in curl commands and error messages is difficult to read",
+      "The exact relationship between some connection lines is unclear",
+      "Some status indicator icons at bottom panels are hard to interpret"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 998,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04383,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin1SthArcqbWboBSxVb",
+      "structured": true
+    },
+    "cost_usd": 0.04383
+  }
+}

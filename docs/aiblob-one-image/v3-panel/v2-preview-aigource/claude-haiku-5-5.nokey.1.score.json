@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of AI agent reads/edits from Claude transcripts, live follow, and Neovim service; per-line AI blame is only hinted at."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, and many keys are listed, but it calls the OpenGL window a TUI."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, --help, cd repo && build/aigource and --serve are right; 'aigource -a --dump' is a muddled combination."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic pipeline that starts with the build step; misses the upfront history read, reader thread, frame loop, mode paths and exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are roughly right, but ui.c is called terminal UI, nvim.c is mistaken for the socket server, and serve.c/metrics are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The external list (raylib, yyjson, tree-sitter, X11/GL, git, Neovim, transcripts) is good; the own list is partial and socat is incidental."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Friction flags are partly right; misses change attribution, the definition of a turn, how blame is replayed and change-size thresholds; one rule is wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions → exit 1 and no display → segfault are correct; misses the silent data loss when a transcript field is renamed, plus the git and grammar degradations."
+    }
+  },
+  "false_beliefs": [
+    "Reader calls the interface a TUI / ui.c a 'terminal UI'; it is a raylib OpenGL window on X11.",
+    "Reader says nvim.c is the 'Neovim plugin interface served over a socket'; the socket server is serve.c, while nvim.c makes outbound msgpack-RPC calls to Neovim.",
+    "Reader says it 'reads only transcripts found under the Claude projects directory'; .jsonl paths can also be passed as arguments.",
+    "Reader suggests 'aigource -a --dump' to replay; -a means all sessions / host the server, and --dump takes transcript paths."
+  ],
+  "missing": [
+    "Core purpose: per-line AI blame tying each line of today's code to the AI change and prompt that wrote it.",
+    "Business rules: attribution of changes (Edit/Write, bashEditDiff, cmdguess, 'you' under --watch), the definition of a turn, and minor/notable/major size thresholds.",
+    "A renamed transcript field (e.g. bashEditDiff) silently drops events with exit 0 and no warning.",
+    "Run flow: all history is read before the first frame, a reader thread polls transcripts, and the frame loop drains events, applies them to the scene and draws.",
+    "serve.c is the blame server on an abstract unix socket, speaking NDJSON with requests blame/subscribe/focus/quit and a handover push.",
+    "Nothing is written to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11770,
+      "output_tokens": 1681,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0807,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiksSZ1xZk6KEjtsM74v"
+    },
+    "reader_cost_usd": 0.00137,
+    "cost_usd": 0.08207
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing a repository's code changes over time as an animated map (Gource-style). It reads AI agent edit history from Claude project logs and shows AI blame, structure, context, and per-turn/change flags for each file, replaying who wrote each line.",
+    "who_uses_it": "Developers using Claude Code / AI coding agents who want to review and replay AI-made edits to their repositories.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`. A server mode is available via `aigource --serve` (e.g. integrates with Neovim).",
+    "how_to_interact": "Interactively through a graphical window (X11 + OpenGL / raylib) using keyboard controls: Stage with space and ← →, toggle Structure (S), Context (X), and navigate the replay timeline; mouse is also used.",
+    "what_goes_in": "Claude project logs from ~/.claude/projects/, the git repository (your-repo), source files, test/draft directories, and edit transcripts/turns.",
+    "what_comes_out": "A live animated visualization of code edits with AI blame, per-file flags (corrections, interruptions, failed builds/tests, unread edits), code line authorship, and a stage/timeline display.",
+    "run_order": [
+      "Build the tool with make",
+      "Run aigource in your repo (or aigource --serve)",
+      "Load edit history from ~/.claude/projects/",
+      "Parse transcript/turns and git data",
+      "Analyze structure, context, and changes per file",
+      "Render the animated map via raylib / X11+OpenGL",
+      "User navigates/replays with keyboard (space, arrows, S, X)",
+      "Exit (exit 0 success, exit 139 crash)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; AI blame view"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits/structure"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode / server"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "transcript.c",
+        "role": "handles edit transcript/turns"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "context.c",
+        "role": "context handling (minor/notable/major)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "test and draft directories"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "analysis.c",
+        "serve.c",
+        "nvim.c",
+        "sview.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ (Claude Code logs)"
+      ]
+    },
+    "rules": [
+      "Flags 1 turn followed by a correction-like prompt",
+      "Flags 1 turn you interrupted",
+      "Flags 1 change where the last build/test after it failed",
+      "Flags 1 change with no build or test after it in the turn",
+      "Flags 1 change made without reading that code first (no Read/cat/sed of it in agent's context)",
+      "Change magnitude classified as minor, notable, or major",
+      "Tracks who wrote each line of code"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Process crash (exit 139 / segfault)",
+        "what_stops_working": "Display stops; visualization closes"
+      },
+      {
+        "what_fails": "bashEditDiff failure path",
+        "what_stops_working": "Edit diff / timeline playback breaks"
+      },
+      {
+        "what_fails": "Missing ~/.claude/projects/ data or git repo",
+        "what_stops_working": "No edit history to replay"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of some .c module boundaries",
+      "Whether --serve is required for Neovim or optional",
+      "The red exit 0 / exit 139 branching ovals' precise trigger conditions",
+      "Dotted vs solid connection lines meaning"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1430,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06277,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiZ935ARPj4x2ePcTwG",
+      "structured": true
+    },
+    "cost_usd": 0.06277
+  }
+}

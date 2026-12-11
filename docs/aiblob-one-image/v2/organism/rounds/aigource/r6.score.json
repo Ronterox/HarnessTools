@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of Claude Code work, three views, AI blame and Neovim serve are right; per-line attribution to the prompt that wrote it is underdeveloped."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim users are right, as are S/X and space/arrows; clicks, dump modes and the socket requests are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then running in the repo, plus --serve is correct; the Linux/X11/OpenGL and transcript prerequisites are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough module sequence that misses the event queue, reading all history before the first frame, the reader thread, the frame loop and the exit-1 path; it also wrongly puts context building in the main flow."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files have plausible, mostly correct roles; ingest/engine/event and the draft-as-oracle role are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own src/ and the external raylib, X11/GL, git, tree-sitter, Neovim and transcripts are correct; yyjson is missed and the Neovim grammar dependency is not noted."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes and the friction flags are captured; the rules for whose change it is and what counts as a turn are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display segfault (139) is exact; the transcript failure is overstated and the Neovim case is vague; the silent field-rename drop is missed."
+    }
+  },
+  "false_beliefs": [
+    "Run order says context.c builds context as part of the main startup flow; in fact the context is loaded only on X or --context-dump, by a separate worker.",
+    "'Tests/draft files are also shown as an input'; in fact tests/ and draft/ are not shipped, and draft/ is only a test oracle.",
+    "bashEditDiff failing means 'No edits can be replayed'; in fact only command-made changes vanish (51→45 events), while Edit/Write and read events remain, with exit 0."
+  ],
+  "missing": [
+    "Every line of today's code is attributed to the AI change and prompt (turn) that wrote it, by replaying every change.",
+    "All history is read before the window opens, and having no sessions exits 1 in window mode; a reader thread then polls every 100 ms into an event queue drained each frame.",
+    "Transcript format drift fails silently (exit 0, events dropped, no warning).",
+    "Headless modes (--dump, --structure-dump, --context-dump) and the socket NDJSON protocol (blame, subscribe, focus, quit) used by the Neovim plugin.",
+    "Linux + X11/OpenGL are required, and the window is never checked after InitWindow.",
+    "Nothing is persisted: everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11770,
+      "output_tokens": 1892,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08492,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUZjLwmgpuVPfJ4QEca"
+    },
+    "reader_cost_usd": 0.02732,
+    "cost_usd": 0.11224
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 48
+  }
+}

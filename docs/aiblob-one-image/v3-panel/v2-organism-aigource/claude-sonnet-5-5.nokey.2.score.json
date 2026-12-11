@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code transcripts, the stage and AI blame, but frames it as edits only (no reads, creates or deletes) and never says blame ties each line to a turn or prompt."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and Neovim plugin via serve are right; interaction is limited to space, arrows and mouse, with no S/X keys, CLI flags or dump modes."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then aigource in the repo is right; --serve is mentioned but no requirements (X11/OpenGL, transcripts) are given."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Run order is a module list in roughly plausible order, not the real flow: reader thread, frame loop, the no-sessions exit 1 and mode switches are absent, and serve/nvim are misplaced."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are named with broadly right but vague roles; ingest/engine/metrics are omitted and draft/ is misdescribed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and most externals (git, Neovim, tree-sitter, raylib, X11/GL, transcripts) are correct; yyjson and filesystem/inotify are missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags and minor/notable/major are captured, but size is tied to circle size, not the line ratio; the blame-replay and change-ownership rules are vague or missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Exit 139 is mentioned but cause and effect are inverted (no display causes the segfault); the transcript failure is vague and misses the silent loss on a field rename; the third answer is a guess."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists 'serve.c and nvim.c optionally connect with Neovim when run with --serve' as a late step of the window run; in fact --serve is a separate headless mode that binds the socket before reading anything, and nvim.c is the outbound RPC used in window mode when clicking code.",
+    "Reader says edits are classified minor/notable/major 'by circle size'; the class comes from lines ÷ max(file before, average file) with thresholds 0.15 and 1.",
+    "Reader describes the crash as 'exit 139 segfault' causing the display to stop working; in fact a missing display is what causes the segfault.",
+    "Reader calls tests/ draft/ 'draft tests'; draft/ is the Python/HTML prototype kept as a test oracle.",
+    "Reader says 'model.c builds the model of turns and changes'; model.c holds the stage Scene, while turns and blame are built in turns.c and analysis.c."
+  ],
+  "missing": [
+    "AI blame replays every change on the file as it was then, so each line of today's code is tied to the AI change and prompt (turn) that wrote it.",
+    "Fragility: renaming a transcript field like bashEditDiff silently drops events with exit 0; no display segfaults; no sessions gives exit 1.",
+    "The real run flow: all history is read before the first frame, a reader thread polls every 100 ms into a mutex queue, and the frame loop drains, applies, lays out and draws.",
+    "Other ways in: S/X keys for the Structure and Context screens, --dump/--structure-dump/--context-dump, and the -a socket hosting.",
+    "Requirements: Linux with X11/OpenGL, and transcripts under ~/.claude/projects/<slug>/ or given as paths.",
+    "Turn definition and change ownership: a prompt until the next one, subagents in the parent's turn, failed commands' files guessed, unexplained changes marked 'you' under --watch."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11660,
+      "output_tokens": 2470,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09604,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiRrag717yDVtFaUB1G"
+    },
+    "reader_cost_usd": 0.02619,
+    "cost_usd": 0.12223
+  }
+}

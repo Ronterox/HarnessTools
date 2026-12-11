@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly states it replays and visualises Claude Code agents' work on a repo with per-line AI blame, flags and context; it only omits live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and several real keys are right (space, L, F, X, Esc, search). It omits the S screen switch, CLI dump modes, the socket and the Neovim plugin as a programmatic user."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives make -j8, cd your-repo && /path/to/build/aigource, transcript arguments and --serve, all matching the sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A module-level sequence that misses the parse, root, read-all-history, frame loop and quit/cleanup steps. It also omits the reader thread, the background analysis worker and the exit-1 path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file roles are roughly right. engine.c is mis-described, 'stage' is listed as a component, and draft/ is called experimental rather than the test oracle."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim, the transcripts and the repo is essentially exact."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The friction flags (untested, failing, corrected, blind) are captured. Whose-change attribution, what counts as a turn, the blame replay and the change-size thresholds are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-sessions exit 1 and the no-display segfault (139) are exact. The third item is vague, and the silent data loss when a transcript field is renamed is missing."
+    }
+  },
+  "false_beliefs": [
+    "engine.c is the 'core engine driving the replay' — it actually keeps one repo's analysis warm on a background worker (analysis without a window), not the replay.",
+    "~/.claude/projects/ is called 'configuration' — it holds the Claude Code session transcripts (JSONL), not config.",
+    "draft/ is 'draft/experimental code' — it is the Python/HTML prototype kept as a test oracle for parity tests."
+  ],
+  "missing": [
+    "A Claude Code transcript format change (e.g. renaming bashEditDiff) silently drops command-made changes: exit 0, no warning.",
+    "The runtime flow: all history is read before the first frame, a reader thread polls every 100 ms into a mutex queue, and a frame loop drains, applies and draws.",
+    "AI blame works by replaying every change on the file as it was then; under --watch, unaccounted changes are attributed to 'you'.",
+    "The turn definition (prompt until the next one, subagents in the parent turn) and the change-size thresholds (minor/notable/major).",
+    "The socket server: an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit), plus the double meaning of -a (all sessions and host the server).",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12103,
+      "output_tokens": 2138,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09117,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimCJ9mcNdvgXcx9f5vx"
+    },
+    "reader_cost_usd": 0.05218,
+    "cost_usd": 0.14335
+  }
+}

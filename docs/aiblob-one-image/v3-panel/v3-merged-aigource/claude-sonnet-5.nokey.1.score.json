@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, per-line blame, context view and inputs, but misses the animated film/live-follow core and frames blame as human vs AI."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The developer user is right, and S/X/Q keys, the socket and Neovim are noted, but it calls the app a terminal interface when it is a graphical raylib window."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 then cd repo && aigource is correct; omits the X11/OpenGL display requirement and adds a dubious '-a --dump' variant."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of features rather than the flow: parse flags, read history, exit 1 if no sessions, open window, frame loop, quit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file roles are plausible; engine.c is vague, render.c is called terminal, and RING_NOTABLE_AT is misplaced."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Correctly separates its own src files from raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and the transcripts."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (correction prompt, failed or no build/test after) are right; misses the turn definition, replay blame and the change-size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault (139) and the no-sessions exit 1 are correct; the bashEditDiff case is misread rather than as a silent loss of events."
+    }
+  },
+  "false_beliefs": [
+    "Interaction is 'via a terminal/CLI interface' and render.c 'renders UI output to terminal' — it is a graphical raylib/X11/OpenGL window.",
+    "Blame 'attributes each code line to either human or AI actor' — blame names the AI change and turn/prompt that wrote each line; 'you' changes appear only with --watch and are never recorded.",
+    "timeline.c holds the RING_NOTABLE_AT setting — the change-size thresholds live in model.c/model.h.",
+    "The bashEditDiff failure shows up as exit codes 8/6 in the diff display — renaming that field silently drops command-made create/edit/delete events, with exit 0 and no warning."
+  ],
+  "missing": [
+    "The default Stage screen: an animated replay of agents moving over the folder tree, with a timeline, that also follows live sessions.",
+    "It is a GUI window needing X11 + OpenGL; it is never checked after InitWindow, hence the segfault without a display.",
+    "The actual run order: parse flags, resolve root, read all history before the first frame, exit 1 if no sessions, reader thread, window, frame loop, Q/Esc exit.",
+    "Change-size rule: lines ÷ max(file before, average file), under 0.15 minor, up to 1 notable, above that major.",
+    "Turn definition: a prompt until the next one, subagents belong to the parent's turn, only turns that changed files exist.",
+    "Writes nothing to disk; everything is recomputed from transcripts + repo + git at each start, and the socket is an abstract unix socket."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11956,
+      "output_tokens": 2084,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0895,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinL13U5hunzxhCoHRZa"
+    },
+    "reader_cost_usd": 0.02897,
+    "cost_usd": 0.11847
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is an AI coding session mapper that visualizes the dependencies and data flow of a development environment. It tracks Python files, services, databases, and external tools involved in a live coding session, displaying their relationships and interactions through an interactive diagram. The system monitors timeline events, file changes, and service communications to create a real-time map of the entire coding workflow.",
+    "who_uses_it": "Developers working with AI coding sessions who want to understand and visualize the architecture and dependencies of their project.",
+    "how_to_start_it": "Run 'aiblob $ make -s timeline' to start the application with 18 steps and 32 blobs. Access via http://127.0.0.1:18790/ or through 'aiblob $ make -s live serve NAME-demo &' for live server mode.",
+    "how_to_interact": "Users interact through a web interface (web/index.html) showing an interactive map with clickable nodes representing files, services, and databases. Users can view the developer panel showing step details, user authentication flows, and resource usage statistics. The interface displays timeline progress at the bottom with colored status indicators.",
+    "what_goes_in": "Python source files (live.py, replay.py, analyze.py, timeline.py, label.py, diffs.py, thumbs.py), external services (llama-server, tree-sitter, nvidia-smi, http.server, Pillow), databases (demo/labels.json), and git repository information.",
+    "what_comes_out": "An interactive web-based visualization map showing all components, their relationships, and dependencies. Output includes timeline visualizations, file dependency graphs, user authentication flows, and resource usage analytics displayed in the browser.",
+    "run_order": [
+      "Start aiblob with make command",
+      "Load live coding session data",
+      "Parse Python files and their imports",
+      "Analyze service dependencies and connections",
+      "Track timeline events across 18 steps",
+      "Generate node positions and relationships",
+      "Render web/index.html visualization",
+      "Display interactive map with all components",
+      "Monitor file changes and updates",
+      "Update browser visualization in real-time"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Main entry point managing the live coding session"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded session events"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes dependencies and relationships between components"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Tracks and manages timeline events"
+      },
+      {
+        "name": "label.py",
+        "role": "Manages labeling of components"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Tracks file differences and changes"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Generates thumbnail previews"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web interface displaying the visualization"
+      },
+      {
+        "name": "web/timeline.js",
+        "role": "Handles timeline visualization and interaction"
+      },
+      {
+        "name": "areqs.py",
+        "role": "Manages async requests"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related components into clusters"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stores component metadata and labels"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Serves study data"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Manages live server functionality"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Manages live labeling"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Directory containing live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "areqs.py",
+        "clusters.py",
+        "web/index.html",
+        "web/timeline.js",
+        "study_server.py",
+        "liveserve.py",
+        "livelabel.py",
+        "resource_facts.py"
+      ],
+      "external": [
+        "llama-server",
+        "tree-sitter",
+        "nvidia-smi",
+        "http.server",
+        "Pillow",
+        "git",
+        "browser",
+        "free-sitter"
+      ]
+    },
+    "rules": [
+      "Application enforces dependency tracking between all components",
+      "User authentication is required for certain operations",
+      "Timeline progresses through 18 sequential steps",
+      "File changes trigger visualization updates",
+      "Components are clustered by functional area",
+      "Diffs are tracked and compared across file versions",
+      "Resource usage is monitored and displayed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Module not found error (resource_facts.py missing)",
+        "what_stops_working": "Application fails to start and cannot initialize resource tracking"
+      },
+      {
+        "what_fails": "Service connection failure (llama-server or other external service unavailable)",
+        "what_stops_working": "Timeline analysis and AI coding session mapping cannot proceed"
+      },
+      {
+        "what_fails": "File read/parse error in Python files",
+        "what_stops_working": "Dependency analysis fails and visualization cannot be generated"
+      },
+      {
+        "what_fails": "Web server connection lost",
+        "what_stops_working": "Browser cannot display the interactive map and visualization"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between replay.py and live.py is unclear",
+      "Whether all 18 steps are always executed or configurable",
+      "The specific role of clusters.py in relation to areqs.py",
+      "Cannot clearly determine the data flow direction in some parts of the diagram",
+      "The purpose of multiple overlapping visualizations in the panels"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1275,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01005,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimkfzpZTRUbKAD4EgiP",
+      "structured": true
+    },
+    "cost_usd": 0.01005
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code agent edits, the timeline, AI blame and the three views; misses live following and prompt-level line attribution."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim users are right, as are space/arrows and the S/X screens; misses that the plugin launches --serve itself, and the dumps, flags and socket."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd your-repo && build/aigource matches the documented use."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A loose list of files rather than the flow; no reader thread, frame loop or quit path, and the exit-1 check is placed before transcripts are read."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files named with generic roles; context.c is underspecified and engine, ingest, metrics and timeline are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src and external git, raylib, tree-sitter, X11/OpenGL, Neovim and transcripts are right; misses yyjson and the vendored-vs-system distinction."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags and the minor/notable/major sizes are recalled; misses the size thresholds, how ownership is decided, the turn definition and how replay blame works."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic exit codes; the bashEditDiff case is close, but misses that it fails silently, and does not tie the segfault to a missing display."
+    }
+  },
+  "false_beliefs": [
+    "Reader: transcript.c 'extracts bashEditDiff edits' as the edit source. Fact: Edit/Write results are also agent changes; bashEditDiff covers command-made changes only.",
+    "Reader: blame 'shows which agent wrote each line'. Fact: blame ties each line to the AI change and the turn (prompt) that wrote it.",
+    "Reader run order: setup check (exit 1) comes before reading transcripts. Fact: all history is read first, and exit 1 happens only when no sessions are found.",
+    "Reader: hover lines to see the turn. Fact: interaction is by click (click agent, step or file)."
+  ],
+  "missing": [
+    "Exit 139 is a segfault when there is no display, because the window is never checked after InitWindow.",
+    "A transcript field rename silently drops events, with exit 0 and no warning.",
+    "Runtime flow: a reader thread polls transcripts into a mutex queue, which a per-frame loop drains, applies and draws; Q/Esc frees and exits 0.",
+    "AI blame works by replaying every change on the file as it was, so each line of today's file carries its change and turn; a turn is a prompt until the next one, and only turns that change files count.",
+    "Other ways in: --dump/--structure-dump/--context-dump NDJSON/JSON output, the abstract unix socket protocol, and -a hosting the server.",
+    "It writes nothing to disk and recomputes everything from transcripts, repo and git at each start; it can also follow agents live and use --watch."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11898,
+      "output_tokens": 2265,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09289,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUC6Ynce4ueg1W1YTpL"
+    },
+    "reader_cost_usd": 0.02836,
+    "cost_usd": 0.12125
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 47
+  }
+}

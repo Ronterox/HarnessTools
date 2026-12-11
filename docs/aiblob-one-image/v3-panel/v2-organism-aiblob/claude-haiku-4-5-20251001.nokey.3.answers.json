@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps the app's AI edits by processing timeline data and analyzing AI-generated changes. It creates a visual representation of how AI edits flow through the application's pipeline, tracking changes from initial analysis through serving and verification.",
+    "who_uses_it": "cannot tell",
+    "how_to_start_it": "Execute make timeline followed by make serve commands as shown in the entry point.",
+    "how_to_interact": "Users interact through a web interface at http://server:8790 showing web/index.html, with visualization and step controls visible in the interface.",
+    "what_goes_in": "Projects located in ~/.claude/projects/ directory, fed into the analyze.py pipeline.",
+    "what_comes_out": "A visual timeline map showing AI edits with web/timeline.json output and verification results displayed on web/index.html at http://server:8790.",
+    "run_order": [
+      "make timeline",
+      "make serve",
+      "analyze.py processes input",
+      "areas.py and diffs.py analyze changes",
+      "labels.py applies relabel-at 0.2",
+      "live.py and liveserve.py serve updates",
+      "web/timeline.json and web/index.html display results",
+      "Verification app security check"
+    ],
+    "parts": [
+      {
+        "name": "analyze.py",
+        "role": "Central analysis engine processing AI edits"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Creates timeline data structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Analyzes affected areas in edits"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences with relabel-at 0.2"
+      },
+      {
+        "name": "labels.py",
+        "role": "Applies labeling to edits"
+      },
+      {
+        "name": "live.py",
+        "role": "Live update feed generator"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data output format"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Web UI renderer"
+      },
+      {
+        "name": "http.server:8790",
+        "role": "HTTP server for web interface"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "External code parsing"
+      },
+      {
+        "name": "llama-server",
+        "role": "External AI model server"
+      },
+      {
+        "name": "tests/",
+        "role": "Testing suite"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Experiment resource tracking"
+      },
+      {
+        "name": "Verification app security",
+        "role": "Security verification layer"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "timeline.py",
+        "areas.py",
+        "diffs.py",
+        "labels.py",
+        "live.py",
+        "liveserve.py",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Input must come from ~/.claude/projects/ directory",
+      "--root flag has no steps",
+      "--lag 60 applies to liveserve.py",
+      "--relabel-at 0.2 applies to diffs.py",
+      "Timeline is generated before serving",
+      "Web interface runs on port 8790"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py import",
+        "what_stops_working": "Experiment resource tracking and verification"
+      },
+      {
+        "what_fails": "--root parameter",
+        "what_stops_working": "Root directory processing (marked as having no steps)"
+      },
+      {
+        "what_fails": "Llama-server unavailable",
+        "what_stops_working": "AI model-based analysis and edit generation"
+      },
+      {
+        "what_fails": "tree-sitter unavailable",
+        "what_stops_working": "Code parsing and area analysis"
+      }
+    ],
+    "confusing": [
+      "The exact nature of 'AI edits' the app maps is not explicitly defined",
+      "What 'replay.py' does and how it connects to the main flow is unclear",
+      "The 'orphan' and 'hub' components shown are not labeled with clear roles",
+      "Whether this is a development tool, monitoring tool, or production system is ambiguous",
+      "The blob icon's specific purpose is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 998,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00867,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijAMoW36WTVwQjHuHsZ",
+      "structured": true
+    },
+    "cost_usd": 0.00867
+  }
+}

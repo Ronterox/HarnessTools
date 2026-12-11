@@ -1,0 +1,169 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask where a person registers, logs in, and keeps a list of notes such as Groceries and Trip ideas. Notes can be shared read-only through a share link with a token, and the app stores data in a SQLite database (instance/notes.sqlite).",
+    "who_uses_it": "A person (alice, bob) who registers and logs in to manage their own notes; anyone with a share link can view a shared note read-only; a program (curl scripts) can call the JSON API with a bearer token.",
+    "how_to_start_it": "Run 'flask --app app run --port 58417' from the app directory (the image shows this command and that the server runs on http://127.0.0.1:58417); the SECRET_KEY must be set. Running 'flask --app app run' without the port or from the wrong folder fails with an error about not finding the Flask application.",
+    "how_to_interact": "Open the site in a browser at 127.0.0.1:58417 and use the pages: Register at /auth/register, Log in, view Your notes at /notes/1, add or edit notes, Stop sharing or create a share link, and open a shared note at /share/<token>. Programs can use the /api/notes endpoints with an Authorization: Bearer token header.",
+    "what_goes_in": "Registration and login form data (username and password), note content such as title and text, share requests, and API requests with a bearer token and JSON bodies.",
+    "what_comes_out": "HTML pages (notes, forms, share links, error pages), JSON from /api/notes, and HTTP status codes such as 200, 204, 401, 403, 404, 429 and 500.",
+    "run_order": [
+      "Start the Flask server with flask --app app run --port 58417",
+      "Browser or program sends a request to a route",
+      "Login-required check in auth.py validates the user and token",
+      "Rate limiting returns 429 if the user exceeded the request allowance",
+      "Route handler in notes.py processes the request",
+      "models.py and db.py read or write the SQLite database in instance/notes.sqlite",
+      "Templates rendered with Jinja return HTML, or the API returns JSON",
+      "Errors are handled by errors.py and returned as 403, 404 or 500 responses"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point that is started with flask run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login and the login_required check, and returns 401 for bad credentials and 429 for too many requests"
+      },
+      {
+        "name": "notes.py",
+        "role": "Routes for listing, viewing, editing, deleting and sharing notes, including the API"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers that return 403, 404 and 500 pages"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints used by programs with bearer tokens"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest tests, which passed 22 tests in 13.66s"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes and users"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "api.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite",
+        "aiblob/demo/app"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "hashlib",
+        "secrets",
+        "clock",
+        "Jinja",
+        "SQLite",
+        "browser",
+        "the person (user)",
+        "the program (client)"
+      ]
+    },
+    "rules": [
+      "Notes are private to their owner unless shared",
+      "Shared notes are read-only and visible via a share token",
+      "Access to notes requires login (login_required)",
+      "Requests are rate limited, returning 429 Too Many Requests when a user exceeds the allowance",
+      "Passwords must be at least 8 characters",
+      "Usernames must be unique (Username is already taken)",
+      "API requests need a valid bearer token, else 401 Unauthorized",
+      "Access to a note the user cannot read returns 403 Forbidden",
+      "DELETE on a note returns 204 when successful",
+      "Stop sharing removes the share link"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong login credentials",
+        "what_stops_working": "Login fails with 'Invalid username or password' and 401 responses; user cannot access notes"
+      },
+      {
+        "what_fails": "Too many requests from one user",
+        "what_stops_working": "Requests return 429 Too Many Requests until the allowance resets"
+      },
+      {
+        "what_fails": "Accessing a note without permission",
+        "what_stops_working": "Page shows 403 Forbidden"
+      },
+      {
+        "what_fails": "Missing note or unknown route",
+        "what_stops_working": "Page shows 404 Not Found"
+      },
+      {
+        "what_fails": "Database schema change such as ALTER TABLE adding a column not matching the code",
+        "what_stops_working": "Share and notes requests return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Server started from wrong folder or without app specified",
+        "what_stops_working": "Flask fails with 'Failed to find Flask application' and does not start"
+      },
+      {
+        "what_fails": "Server stopped with Ctrl+C",
+        "what_stops_working": "All pages and API stop responding"
+      }
+    ],
+    "confusing": [
+      "The exact structure of the notes table and the database columns is not shown",
+      "Whether SECRET_KEY is set from an environment variable or in code is not clear",
+      "The exact rate limit values and reset time are not shown",
+      "How the share token is generated and how long it lasts is unclear",
+      "The role of the aiblob/demo folder versus the app folder is not clear",
+      "The 'pinned' column added via ALTER TABLE is not explained",
+      "The meaning of the '429' box and the mention of an allowed request count is partly unclear",
+      "Whether the program and person actors use different accounts is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2001,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00154,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikSEehyBHEEaVXZJQb4",
+      "structured": true
+    },
+    "cost_usd": 0.00154
+  }
+}

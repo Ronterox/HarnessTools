@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets that it maps AI coding sessions into a step-by-step visual timeline, but misses the blob concept (entry point plus the code only it reaches) and wrongly adds user authentication to the input."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers working with AI agents and browsing with ?step and ?live=1 is right; misses drill-down, keyboard controls, diffs views and the supervising angle."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Names make timeline and make serve, but presents them as alternatives rather than build-then-serve, and omits the port and the live commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay → analyze → areas/clusters → label → timeline.json → page order is broadly right; diffs and labelling are misplaced, and labelling actually rewrites the already-written file."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The core modules are listed with roughly correct roles; diffs.py and label.py roles are off, and web/atlas is treated as core when it is an experiment."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and tree-sitter, browser, http.server and transcripts are correct; misses git, the local llama-server model, Pillow and Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Quotes some thresholds (500/50, 0.2, lag 60) without their meaning, invents an authentication rule, and misses the blob/hub/orphan, step and fold rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts.py ModuleNotFoundError is exact; the schema and labels cases are described as warnings when they fail silently."
+    }
+  },
+  "false_beliefs": [
+    "Reader: input requires user authentication (auth.login route). Fact: auth.login is a route in the analyzed Flask demo app; aiblob has no authentication.",
+    "Reader: diffs.py computes differences between steps. Fact: diffs.py stores texts by hash; the page computes the hunks.",
+    "Reader: label.py labels clusters and areas. Fact: it labels blobs with names from a local model, cached by function hashes.",
+    "Reader: removing .schema makes some steps show warnings. Fact: 0 errors; the page silently treats every step as full and shows 1 blob and 0 edges.",
+    "Reader: a corrupted labels.json makes labelling show warnings. Fact: no error; there are 0 cache hits, all labels vanish, and the cache is rewritten as {}.",
+    "Reader: web/atlas/ is part of the main visualization. Fact: it is an uncommitted experiment page.",
+    "Reader: clusters.py uses SPLIT_LINES=500 and SPLIT_FUNCS=50. Fact: the 500-line / 50-function cut rule belongs to the areas/Zoner pass; clusters apply to 12+ functions in 3+ call groups."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub, unreached code is an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree.",
+    "Labels come from a local llama-server model (Qwen 4B), cached in demo/labels.json, and are kept until 20% of the blob changes.",
+    "Live mode: live.py writes the store, liveserve.py pushes steps over server-sent events, and steps become final after 60 s.",
+    "Line types: main call, error-path call, shared data, file reference; plus the size rules (fold under 20 lines, at most 12 areas).",
+    "Core vs experiment split: the uncommitted reviewer-trial pages, and resource_facts.py missing from live.py CODE."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13755,
+      "output_tokens": 2366,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10234,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioCqAKTHnk23g1wnWJr"
+    },
+    "reader_cost_usd": 0.04308,
+    "cost_usd": 0.14542
+  }
+}

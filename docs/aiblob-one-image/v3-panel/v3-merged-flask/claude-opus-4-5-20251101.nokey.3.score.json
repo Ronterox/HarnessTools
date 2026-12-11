@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notebook with registration, own notes, read-only share links and API access, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main routes and Bearer auth, but omits edit/delete/share/unshare, the token page and the X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, install flask and pytest, run pytest, then flask --app app run; matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layer walk-through (auth→notes→models→db→templates) with no create_app startup, no login_required redirect, no share step and no close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with roughly correct roles, but roles are thin; for example, models.py also holds all the SQL."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own list is correct; the external list misses Werkzeug, secrets/OS randomness, hmac and the browser's cookie/SameSite role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets lockout 5 in 10 minutes, password minimum and unique username, but mislabels the 403 rule and misses the share and two-keys rules and the title limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The added column causing 500 and missing templates are right; the SECRET_KEY item is vague and the lockout is described as normal behaviour, not as abuse of another user's account."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'Authentication required for note access (403 Forbidden)'. In fact, a user who is not logged in gets a 302 redirect to /auth/login; 403 is returned only when a logged-in user opens someone else's note.",
+    "Reader says a missing SECRET_KEY makes session management fail. In fact, a random key is generated at each start; sessions work until a restart, which logs every browser out."
+  ],
+  "missing": [
+    "Share rule: sharing twice keeps the same link; 'Stop sharing' kills it and re-sharing makes a new link",
+    "Two keys, two doors: the login cookie does not open the API, the token does not open the browser pages, and regenerating the token revokes the old one",
+    "Logout only clears the browser's copy of the cookie (an old cookie still works), and a restart without SECRET_KEY logs everyone out",
+    "Anyone can lock out another user with 5 wrong guesses, and 20 parallel guesses bypass the lockout entirely",
+    "Startup and request flow: create_app → init_app → blueprints; load_logged_in_user and login_required redirect; close_db on teardown",
+    "Title must be 1–200 characters after trimming and username 1–64 characters; login itself has no length cap"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11526,
+      "output_tokens": 2069,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08748,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin35QveUxDLXshUQGGv"
+    },
+    "reader_cost_usd": 0.04338,
+    "cost_usd": 0.13086
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by recording and visualizing the steps, blobs (code areas), and call relationships produced during a Claude AI coding session. It builds a navigable timeline of snapshots showing how code evolves, with an interactive graph map of routes, entry points, error handlers, tests, and their connections. It supports live recording, replay, labeling, and study of these sessions.",
+    "who_uses_it": "Developers who want to analyze, review, or study AI-assisted coding sessions (specifically Claude AI sessions).",
+    "how_to_start_it": "Run 'make -s timeline' to build the timeline. Run 'make serve' or 'make -s live NAME=demo &' to start the live server (serves on 127.0.0.1:18790 or 18791). Run 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask' for live serving. Access via browser at http://127.0.0.1:18790/.",
+    "how_to_interact": "Via a web browser: navigate steps (step forward/back with arrows or esc), click/wheel into areas, use breadcrumb to go up, drag pans, follow steps that fly to the edited blob. Click blobs to open a chip/function card. Use the Areas, Follow, Review, Legend controls. Use '/?step=18' URL param to jump to a step.",
+    "what_goes_in": "Claude AI coding session data stored in ~/.claude/projects/ (scratchpad/preview files), git history, source code analyzed by tree-sitter and lang_*.py scripts, producing web/timeline.json with steps, blobs, edges, diffs, and labels.",
+    "what_comes_out": "An interactive web visualization (web/index.html, web/atlas/) showing a graph map of the coding session with blobs, call lines, diffs per step, thumbnail images (thumbs.py), labels (demo/labels.json), and a timeline player. Also web/timeline.json as the data file.",
+    "run_order": [
+      "Claude AI coding session occurs, writing to ~/.claude/projects/",
+      "analyze.py + lang_*.py parse source code and extract blobs/edges",
+      "timeline.py assembles steps into web/timeline.json",
+      "diffs.py computes diffs between steps",
+      "areas.py + clusters.py compute spatial groupings",
+      "label.py / livelabel.py assign labels (using llama-server)",
+      "thumbs.py generates thumbnail images",
+      "liveserve.py / study_server.py serve web/index.html to browser",
+      "replay.py replays sessions; live.py records live sessions",
+      "Browser renders interactive map; user navigates steps and blobs"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Records live AI coding session data from ~/.claude/projects/"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded sessions step by step"
+      },
+      {
+        "name": "analyze.py + lang_*.py",
+        "role": "Parses source code to extract blobs, routes, edges using tree-sitter"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Assembles all step data into web/timeline.json"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between timeline steps"
+      },
+      {
+        "name": "areas.py + clusters.py",
+        "role": "Computes spatial area groupings for the visualization"
+      },
+      {
+        "name": "label.py / livelabel.py",
+        "role": "Assigns and updates labels for blobs, using LLM"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Generates thumbnail images for each step"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the web interface live"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Serves the atlas/study view"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main browser UI for navigating the session map"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Primary data file holding all steps, blobs, edges"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stores blob labels"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas/overview visualization files"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "timeline.py",
+        "diffs.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "livelabel.py",
+        "liveserve.py",
+        "study_server.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "demo/labels.json",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter (parsing)",
+        "llama-server (LLM labeling)",
+        "git (version history)",
+        "nvidia-smi (GPU info)",
+        "http.server (Python built-in serving)",
+        "browser (Chrome/Firefox for UI)",
+        "Pillow (image processing for thumbs)",
+        "~/.claude/projects/ (Claude AI session data)"
+      ]
+    },
+    "rules": [
+      "Blobs are classified as: route, entry, error handler, tests, shared hub, hook, command, orphan/unreached, referenced file, text file",
+      "Lines represent: call on main path, call from error branch, shared data (spokes), data shared by >3 blobs, code names a file, passed as callback",
+      "Stains indicate blob change over 6 steps: modified, mostly deleted, new blob, code moved in, lit for 2s on create/modify/delete",
+      "Folds: a satellite blob folds into a big blob; a piece cut from a big blob gets a 'bite'",
+      "Pure additions leave no stain; blob grows instead",
+      "Unresolved calls at end are flagged (e.g., 2/168 = 1.6%)",
+      "Error exits and function complexity are tracked per blob",
+      "'record_failure' is a one-liner used once: fold it into login (example rule shown)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing Python module (e.g., resource_facts)",
+        "what_stops_working": "'make -s timeline' fails with ModuleNotFoundError and make exits with Error 1; timeline is not built"
+      },
+      {
+        "what_fails": "timeline.diffs/index.json.gz returns 404",
+        "what_stops_working": "Diffs cannot be loaded for a step; diff view shows error instead of changes"
+      },
+      {
+        "what_fails": "llama-server unavailable",
+        "what_stops_working": "Labeling (label.py/livelabel.py) cannot assign LLM-generated labels to blobs"
+      },
+      {
+        "what_fails": "~/.claude/projects/ data missing or malformed",
+        "what_stops_working": "live.py and replay.py cannot record or replay sessions"
+      }
+    ],
+    "confusing": [
+      "The exact distinction between liveserve.py and study_server.py roles is not fully clear",
+      "The internal data format of web/timeline.json beyond step/blob/edge is partially readable",
+      "Some terminal output text is too small to read fully",
+      "The exact role of web/atlas/ vs web/index.html is ambiguous",
+      "lang_*.py filenames suggest multiple language files but names are not specified",
+      "The 'stain' mechanic timing (settle over 6 steps) is described but exact algorithm unclear",
+      "LIVE_SERVE_ARGS=--no-ask flag purpose is not explained in the image"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1736,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03707,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimbyYzpGGHny47eHCsq",
+      "structured": true
+    },
+    "cost_usd": 0.03707
+  }
+}

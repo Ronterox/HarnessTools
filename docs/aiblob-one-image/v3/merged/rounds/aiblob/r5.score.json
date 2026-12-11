@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→stepwise map via timeline.json and the page, but never says what a blob is or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising or reviewing an AI session is right; scrubber, stepping, drilling in and the button names are right, but keys and per-function snippets/diffs are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve, ?step=N and make live/live-serve are right; live omits PROJECT/ROOT and model labelling setup is absent."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas/clusters→label→timeline.json→page is right; the per-step tree snapshots, delta compaction and in-browser rebuild are missing, and the cut thresholds are misplaced in analyze."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules and roles are right, including atlas as experimental; roles stay shallow and livelabel and thumbs are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is fine; external names transcripts, tree-sitter, browser and http.server but misses git, llama-server/Qwen, Pillow and Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Quotes the 500/50, 0.2 and lag-60 numbers without their meaning; no blob/hub/orphan rule, step rule, fold or area limits, or stability rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts ModuleNotFoundError and the partial view after schema removal match; labels case is roughly right but lacks the detail (0 hits, cache wiped to {}, live restores)."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'Large files are split at SPLIT_LINES=500 / SPLIT_FUNCS=50' (in analyze.py); fact: blobs (not files) of 500+ lines or 50+ functions are cut, in the areas.py post-pass.",
+    "Reader reports '40 edges, 5 errors'; fact: these are edge counts (main 40, error-path 5), not errors.",
+    "Reader says diffs.py 'handles diffs between steps'; fact: diffs.py stores file texts by hash and the page computes the hunks itself."
+  ],
+  "missing": [
+    "A blob is an entry point (route, CLI main, test) plus the code only it reaches; shared code is a hub, unreached code is an orphan.",
+    "Marks on the map (hairs, bites, stains, Skins/Twins) show what each edit changed.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; Edits that do not fit are kept as applied:false.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps become final after 60 s and committed steps never change; blobs don't move.",
+    "Labels come from a local llama-server Qwen model (optional, GPU) and are cached by function hashes; without the model, blobs keep structural names.",
+    "Other break cases: wrong --root gives 0 steps with exit 0; corrupt ?src shows a misleading message; the live server keeps serving from memory when the store is damaged."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14298,
+      "output_tokens": 2152,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10023,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimPESqQkvGXXxvKo5Kw"
+    },
+    "reader_cost_usd": 0.03033,
+    "cost_usd": 0.13056
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 28,
+    "words": 42
+  }
+}

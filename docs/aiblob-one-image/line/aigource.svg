@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200">
+<defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V14" stroke="#5F6A76" stroke-width="1" opacity=".16"/></pattern></defs>
+<style>text{font-family:'Fira Sans','Ubuntu','Segoe UI','Helvetica Neue','DejaVu Sans',sans-serif;fill:#F2F5F8}.title{font-family:'Fira Sans Condensed','Fira Sans','Ubuntu Condensed','Arial Narrow','DejaVu Sans Condensed',sans-serif;font-weight:800;font-size:42px}.subt{font-size:18px}.tag{font-weight:600;font-size:15px}.tag2{font-size:14px}.nick{font-weight:600;font-size:22px}.why{font-size:15px}.rule{font-weight:600;font-size:15px}.file{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.meta{font-style:italic;font-size:14px}.pill{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.brk{font-weight:600;font-size:15px}.brk2{font-size:15px}.o1{font-weight:600;font-size:16px}.o2{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.o3{font-size:14px}.th{font-weight:600;font-size:15px}.tn{font-weight:600;font-size:17px}.tc{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.tcmd{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.ts{font-size:14px}.key{font-size:14px}.gut{font-weight:600;font-size:14px}.trk{font-size:15px}.trkb{font-weight:600;font-size:15px}.tier{font-style:italic;font-size:14px}.why,.trk{fill:#B7C1CC}.rule,.trkb{fill:#FFC42E}.meta{fill:#8894A3}.subt{fill:#B7C1CC}.brk{fill:#FF5245}.brk2{fill:#FF9D93}.o1{fill:#C3CBD4}.o2,.o3{fill:#929DA9}.title{letter-spacing:.2px}</style>
+<g id="bg">
+<rect width="1920" height="1200" fill="#0A0E13"/>
+<rect width="1920" height="712" fill="#10161D"/>
+<rect y="712" width="1920" height="488" fill="url(#hatch)"/>
+</g>
+<g id="drop">
+<path d="M604,311 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="604" cy="962" r="4" fill="#5F6A76"/>
+<path d="M640,728 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="640" cy="962" r="4" fill="#5F6A76"/>
+<rect x="566" y="962" width="330" height="77" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1004,505 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1004" cy="962" r="4" fill="#5F6A76"/>
+<rect x="984" y="962" width="262" height="76" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1368,615 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1368" cy="962" r="4" fill="#5F6A76"/>
+<rect x="1348" y="962" width="250" height="76" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1790,822 V848" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1790" cy="848" r="4" fill="#5F6A76"/>
+<rect x="1700" y="848" width="190" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1790,906 V982" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1790" cy="982" r="4" fill="#5F6A76"/>
+<rect x="1700" y="982" width="190" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+</g>
+<g id="track">
+<path d="M500,712 L522.0,712.0 Q548,712 548.0,686.0 L548.0,326.0 Q548,300 574.0,300.0 L1678,300" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M1090,494 L1678,494" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M1320,494 L1342.0,494.0 Q1368,494 1368.0,520.0 L1368,604" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M900,712 L922.0,712.0 Q948,712 948.0,686.0 L948.0,520.0 Q948,494 974.0,494.0 L1150,494" stroke="#FFC42E" stroke-width="6" fill="none" stroke-linejoin="round"/>
+</g>
+<g id="main">
+<path d="M256,712 H1678" stroke="#E3E8EE" stroke-width="14" fill="none"/>
+<path d="M626,712 H1114.9333333333334" stroke="#FFC42E" stroke-width="14" fill="none"/>
+</g>
+<g id="plat">
+<rect x="288" y="697.0" width="32.96666666666667" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="640" y="697.0" width="104.1" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1066" y="697.0" width="32.93333333333333" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="604" y="290.0" width="176.03333333333333" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+<rect x="1004" y="484.0" width="133.2" height="20" rx="10.0" fill="#FFC42E" stroke="#FFC42E" stroke-width="3"/>
+<rect x="1352" y="594.0" width="32.53333333333333" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+</g>
+<g id="pill">
+<path d="M269,708 L274,712 L269,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M477,708 L482,712 L477,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1497,708 L1502,712 L1497,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1637,708 L1642,712 L1637,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="748.0" y="699" width="148.1" height="26" rx="13" fill="#0D1218" stroke="#FFC42E" stroke-width="1.6"/>
+<text x="822.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">Event → EvQueue</text>
+<rect x="1179.0" y="481" width="106.1" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="1232.0" y="499.0" class="pill" text-anchor="middle" fill="#F2F5F8">AnSnapshot</text>
+<rect x="1218.0" y="699" width="64.0" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="1250.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">Scene</text>
+<rect x="1272.9" y="761" width="190.1" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="1368.0" y="779.0" class="pill" text-anchor="middle" fill="#F2F5F8">unix socket · NDJSON</text>
+</g>
+<g id="crack">
+<path d="M613,814 L613,822 L635,816 L643,824 L667,818 L667,810 L643,816 L635,808 Z" fill="#0D1218"/>
+<path d="M613,819 L635,811 L643,821 L667,813" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="678.0" y="806.0" class="brk" text-anchor="start">Claude Code renames one field</text>
+<text x="678.0" y="825.0" class="brk2" text-anchor="start">→ every change made by a command</text>
+<text x="678.0" y="844.0" class="brk2" text-anchor="start">vanishes: exit 0, no warning</text>
+<path d="M977,860 L977,868 L999,862 L1007,870 L1031,864 L1031,856 L1007,862 L999,854 Z" fill="#0D1218"/>
+<path d="M977,865 L999,857 L1007,867 L1031,859" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1042.0" y="858.0" class="brk" text-anchor="start">no git → the tree shows only</text>
+<text x="1042.0" y="877.0" class="brk2" text-anchor="start">files the history touched</text>
+<path d="M1763,944 L1763,952 L1785,946 L1793,954 L1817,948 L1817,940 L1793,946 L1785,938 Z" fill="#0D1218"/>
+<path d="M1763,949 L1785,941 L1793,951 L1817,943" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1752.0" y="938.0" class="brk" text-anchor="end">no display → segfault (exit 139)</text>
+<text x="1752.0" y="957.0" class="brk2" text-anchor="end">dump and server still work</text>
+</g>
+<g id="text">
+<text x="40.0" y="62.0" class="title" text-anchor="start">A film of what AI agents did to your repo, and which prompt wrote each line</text>
+<text x="40.0" y="97.0" class="subt" text-anchor="start">It replays Claude Code sessions (agents are “actors”, prompts “turns”, tool calls “steps”), follows them live, and blames every line of today’s code on an AI change.</text>
+<text x="1890.0" y="44.0" class="tag" text-anchor="end" fill="#B7C1CC" letter-spacing="1.5">AIGOURCE = AI + gource</text>
+<text x="1890.0" y="66.0" class="tag2" text-anchor="end" fill="#8894A3">“gource for coding agents” · 28,191 lines of C in src/</text>
+<text transform="translate(19,421.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#8894A3">ABOVE THE LINE · THIS CODEBASE'S OWN CODE</text>
+<text transform="translate(19,911.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#929DA9">BELOW · OUTSIDE, BORROWED AND TRUSTED</text>
+<text x="40.0" y="866.0" class="tier" text-anchor="start" fill="#929DA9">libraries loaded into</text>
+<text x="40.0" y="884.0" class="tier" text-anchor="start" fill="#929DA9">our own process</text>
+<text x="40.0" y="992.0" class="tier" text-anchor="start" fill="#929DA9">other programs, files,</text>
+<text x="40.0" y="1010.0" class="tier" text-anchor="start" fill="#929DA9">the machine</text>
+<path d="M289,695 V554" stroke="#3A4654" stroke-width="1.5"/>
+<text x="300.0" y="576.0" class="nick" text-anchor="start">🎛️ the switchboard</text>
+<text x="300.0" y="596.0" class="why" text-anchor="start">reads the flags, picks the mode:</text>
+<text x="300.0" y="615.0" class="why" text-anchor="start">window, dump or server</text>
+<rect x="299" y="628" width="68.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="306.0" y="644.0" class="file" text-anchor="start">main.c</text>
+<text x="300.0" y="661.0" class="meta" text-anchor="start">989 lines with event.c, util.c</text>
+<text x="300.0" y="679.0" class="meta" text-anchor="start">· plain C names</text>
+<path d="M641,695 V534" stroke="#3A4654" stroke-width="1.5"/>
+<text x="652.0" y="556.0" class="nick" text-anchor="start">📥 the reader</text>
+<text x="652.0" y="576.0" class="why" text-anchor="start">finds this repo’s sessions, tails them</text>
+<text x="652.0" y="595.0" class="why" text-anchor="start">↻ own thread, every 100 ms</text>
+<path d="M657,604 L662,609 L657,614 L652,609 Z" fill="#FFC42E"/>
+<text x="668.0" y="614.0" class="rule" text-anchor="start">whose change is it? the agent’s,</text>
+<text x="668.0" y="633.0" class="rule" text-anchor="start">or guessed from a failed command</text>
+<rect x="651" y="646" width="248.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="658.0" y="662.0" class="file" text-anchor="start">ingest.c · transcript.c +2</text>
+<text x="652.0" y="679.0" class="meta" text-anchor="start">3,123 lines · ingest = take in</text>
+<path d="M1067,695 V534" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1078.0" y="556.0" class="nick" text-anchor="start">🎭 the stage’s memory</text>
+<text x="1078.0" y="576.0" class="why" text-anchor="start">the scene now + all history,</text>
+<text x="1078.0" y="595.0" class="why" text-anchor="start">so you can seek back</text>
+<path d="M1083,604 L1088,609 L1083,614 L1078,609 Z" fill="#FFC42E"/>
+<text x="1094.0" y="614.0" class="rule" text-anchor="start">how big is a change? lines ÷ file</text>
+<text x="1094.0" y="633.0" class="rule" text-anchor="start">size → minor, notable, major</text>
+<rect x="1077" y="646" width="221.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1084.0" y="662.0" class="file" text-anchor="start">model.c · timeline.c +1</text>
+<text x="1078.0" y="679.0" class="meta" text-anchor="start">988 lines · model.c holds “Scene”</text>
+<path d="M605,288 V169" stroke="#3A4654" stroke-width="1.5"/>
+<text x="616.0" y="191.0" class="nick" text-anchor="start">🧠 the context rebuilder</text>
+<text x="616.0" y="211.0" class="why" text-anchor="start">an agent’s exact context at every API call · its own, second transcript reader</text>
+<text x="616.0" y="230.0" class="why" text-anchor="start">↻ on a worker, when you press X</text>
+<rect x="615" y="243" width="194.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="622.0" y="259.0" class="file" text-anchor="start">context.c · pyjson.c</text>
+<text x="616.0" y="276.0" class="meta" text-anchor="start">5,281 lines · pyjson = Python’s json.dumps, byte for byte</text>
+<path d="M1005,482 V344" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1016.0" y="366.0" class="nick" text-anchor="start">🔍 the blame engine</text>
+<text x="1016.0" y="386.0" class="why" text-anchor="start">↻ replays every change on a worker, kept warm</text>
+<path d="M1021,395 L1026,400 L1021,405 L1016,400 Z" fill="#FFC42E"/>
+<text x="1032.0" y="405.0" class="rule" text-anchor="start">AI blame: each line of today’s file carries</text>
+<text x="1032.0" y="424.0" class="rule" text-anchor="start">the change, and the prompt, that wrote it</text>
+<rect x="1015" y="437" width="311.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1022.0" y="453.0" class="file" text-anchor="start">analysis.c · metrics.c · engine.c</text>
+<text x="1016.0" y="470.0" class="meta" text-anchor="start">3,996 lines · engine = analysis without a window</text>
+<text x="1400.0" y="576.0" class="nick" text-anchor="start">📡 the blame server</text>
+<text x="1400.0" y="596.0" class="why" text-anchor="start">answers editors, needs no window</text>
+<rect x="1399" y="605" width="77.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1406.0" y="621.0" class="file" text-anchor="start">serve.c</text>
+<text x="1400.0" y="645.0" class="meta" text-anchor="start">976 lines · one file = the wire protocol</text>
+<text x="580.0" y="987.0" class="o1" text-anchor="start">Claude Code’s session recordings</text>
+<text x="580.0" y="1007.0" class="o2" text-anchor="start">~/.claude/projects/&lt;repo&gt;/*.jsonl</text>
+<text x="580.0" y="1026.0" class="o3" text-anchor="start">an internal, undocumented format</text>
+<text x="998.0" y="987.0" class="o1" text-anchor="start">git</text>
+<text x="998.0" y="1006.0" class="o3" text-anchor="start">which files exist, ignore rules,</text>
+<text x="998.0" y="1025.0" class="o3" text-anchor="start">old versions of a file</text>
+<text x="1362.0" y="987.0" class="o1" text-anchor="start">your editor: Neovim</text>
+<text x="1362.0" y="1006.0" class="o3" text-anchor="start">colours each line by AI turn;</text>
+<text x="1362.0" y="1025.0" class="o3" text-anchor="start">opens the line you click</text>
+<text x="1714.0" y="873.0" class="o1" text-anchor="start">raylib 5.5</text>
+<text x="1714.0" y="892.0" class="o3" text-anchor="start">window, input, drawing</text>
+<text x="1714.0" y="1007.0" class="o1" text-anchor="start">X11 + OpenGL</text>
+<text x="1714.0" y="1026.0" class="o3" text-anchor="start">the display itself</text>
+<path d="M40,1114 H1880" stroke="#3A4654" stroke-width="1"/>
+<g transform="translate(40,1152)"><path d="M0,0 H46" stroke="#E3E8EE" stroke-width="12"/></g>
+<text x="96.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">one run, start → out</text>
+<g transform="translate(253.40625,1152)"><rect x="0" y="-10" width="46" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/></g>
+<text x="309.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a part (length = lines of code)</text>
+<g transform="translate(525.78125,1152)"><path d="M0,0 H46" stroke="#FFC42E" stroke-width="12"/><path d="M58,-6 l6,6 l-6,6 l-6,-6 Z" fill="#FFC42E"/></g>
+<text x="601.8" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">business rule</text>
+<g transform="translate(716.375,1152)"><path d="M0,0 H40" stroke="#8796A6" stroke-width="5"/></g>
+<text x="766.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">another way through · background work</text>
+<g transform="translate(1048.15625,1152)"><rect x="0" y="-11" width="42" height="22" rx="11" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/></g>
+<text x="1100.2" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">what is handed over</text>
+<g transform="translate(1259.0,1152)"><path d="M0,0 H42" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6"/></g>
+<text x="1311.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">outside: handed off here</text>
+<g transform="translate(1497.6875,1152)"><path d="M0,3 L11,-5 L19,5 L32,-3" stroke="#FF5245" stroke-width="4.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1539.7" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a break, and what stops</text>
+<g transform="translate(1720.53125,1152)"><circle cx="10" cy="0" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/><text x="10" y="5" class="th" text-anchor="middle" fill="#B7C1CC">?</text></g>
+<text x="1750.5" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">not verified</text>
+</g>
+<g id="term">
+<rect x="30" y="578" width="226" height="244" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<path d="M48,593 l13,8 l-13,8 Z" fill="#E3E8EE"/>
+<text x="70" y="607" class="th" fill="#F2F5F8" letter-spacing="3">START</text>
+<text x="48.0" y="638.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ make</text>
+<text x="48.0" y="661.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ cd your-repo</text>
+<text x="48.0" y="684.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ …/build/aigource</text>
+<text x="48.0" y="746.0" class="ts" text-anchor="start" fill="#B7C1CC">or your editor starts</text>
+<text x="48.0" y="765.0" class="tc" text-anchor="start" fill="#F2F5F8">aigource --serve</text>
+<text x="48.0" y="798.0" class="meta" text-anchor="start" fill="#8894A3">needs X11 + OpenGL</text>
+<rect x="1662" y="126" width="234" height="696" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<rect x="1680" y="142" width="14" height="14" rx="2" fill="#E3E8EE"/>
+<text x="1704" y="155" class="th" fill="#F2F5F8" letter-spacing="3">OUT</text>
+<text x="1680.0" y="180.0" class="ts" text-anchor="start" fill="#B7C1CC">one window, three screens</text>
+<text x="1680.0" y="199.0" class="ts" text-anchor="start" fill="#B7C1CC">keys space ←/→ S X Q · click</text>
+<circle cx="1690" cy="216" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="1690" y="221" class="th" text-anchor="middle" fill="#B7C1CC">?</text>
+<text x="1706.0" y="221.0" class="meta" text-anchor="start">not launched in this check</text>
+<path d="M1662,236 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<path d="M1662,400 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<path d="M1662,610 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1680.0" y="276.0" class="tn" text-anchor="start" fill="#F2F5F8">🪟 Context · key X</text>
+<rect x="1678" y="290" width="100" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/>
+<text x="1680.0" y="331.0" class="ts" text-anchor="start" fill="#B7C1CC">one agent’s context, as windows</text>
+<text x="1680.0" y="350.0" class="tc" text-anchor="start" fill="#F2F5F8">cview.c cwin.c clay.c</text>
+<text x="1680.0" y="370.0" class="meta" text-anchor="start" fill="#8894A3">2,992 lines · c… = context</text>
+<circle cx="1847.203125" cy="364" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="1847.203125" y="369" class="th" text-anchor="middle" fill="#B7C1CC">?</text>
+<text x="1680.0" y="470.0" class="tn" text-anchor="start" fill="#F2F5F8">🗺️ Structure · key S</text>
+<rect x="1678" y="484" width="170" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/>
+<text x="1680.0" y="525.0" class="ts" text-anchor="start" fill="#B7C1CC">the repo today, per-line blame</text>
+<text x="1680.0" y="544.0" class="tc" text-anchor="start" fill="#F2F5F8">sview.c + 3 more</text>
+<text x="1680.0" y="564.0" class="meta" text-anchor="start" fill="#8894A3">5,093 lines · s… = structure</text>
+<circle cx="1858.140625" cy="558" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="1858.140625" y="563" class="th" text-anchor="middle" fill="#B7C1CC">?</text>
+<text x="1680.0" y="688.0" class="tn" text-anchor="start" fill="#F2F5F8">🎥 Stage</text>
+<rect x="1678" y="702" width="63" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/>
+<text x="1680.0" y="743.0" class="ts" text-anchor="start" fill="#B7C1CC">the film: agents walk to files</text>
+<text x="1680.0" y="762.0" class="tc" text-anchor="start" fill="#F2F5F8">render.c</text>
+<text x="1680.0" y="782.0" class="meta" text-anchor="start" fill="#8894A3">1,893 lines · the frame loop</text>
+</g>
+</svg>

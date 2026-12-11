@@ -1,0 +1,185 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live by monitoring bashEditDiff changes from Claude projects and reconstructing the codebase through a series of transformations. It processes these changes through various analysis and compilation stages, ultimately displaying the modified code in a visual interface with XM and OpenGL rendering capabilities.",
+    "who_uses_it": "Developers who want to see live replays of code edits made by Claude.",
+    "how_to_start_it": "Run 'make' followed by 'cd your-repo && /path/to/build/aigource', then start the serve process with 'aigource --serve'.",
+    "how_to_interact": "Users interact through Neovim editor and a visual Stage interface that displays code changes, with controls including 'space' navigation buttons and a displayed helper/routine system.",
+    "what_goes_in": "bashEditDiff events from ~/.claude/projects/ directory containing code edit diffs.",
+    "what_comes_out": "A rendered visual display of code transformations and structure, shown through X11+OpenGL graphics and the Stage interface.",
+    "run_order": [
+      "bashEditDiff monitors for changes",
+      "main.c receives and processes diffs",
+      "Structure analysis annotates code sections",
+      "transcript.c extracts transformation sequence",
+      "model.c builds computational representation",
+      "context.c stores change context with minor/notable/major classifications",
+      "analysis.c performs structural analysis",
+      "renderer.c prepares visual output",
+      "sview.c manages code view rendering",
+      "cvview.c displays context visualization",
+      "serve.c nvim.c provides Neovim integration",
+      "Neovm displays in editor",
+      "tree-sitter parses syntax",
+      "raylib renders graphics",
+      "Stage visualizes changes",
+      "tests validate results"
+    ],
+    "parts": [
+      {
+        "name": "bashEditDiff",
+        "role": "Monitors and captures code edit differences from Claude projects"
+      },
+      {
+        "name": "main.c",
+        "role": "Entry point that receives and routes edit events"
+      },
+      {
+        "name": "Structure",
+        "role": "Analyzes and annotates code structure"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Extracts and sequences transformations"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds computational model of changes"
+      },
+      {
+        "name": "context.c",
+        "role": "Stores and categorizes change context"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Performs structural analysis"
+      },
+      {
+        "name": "renderer.c",
+        "role": "Prepares rendering output"
+      },
+      {
+        "name": "sview.c",
+        "role": "Manages code view display"
+      },
+      {
+        "name": "cvview.c",
+        "role": "Displays context visualization"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves replay interface"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Integrates with Neovim editor"
+      },
+      {
+        "name": "Neovm",
+        "role": "Text editor integration"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Syntax tree parsing"
+      },
+      {
+        "name": "raylib",
+        "role": "Graphics rendering"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual change display interface"
+      },
+      {
+        "name": "X11+OpenGL",
+        "role": "Display server and graphics API"
+      },
+      {
+        "name": "DISPLAY",
+        "role": "Output visualization"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "bashEditDiff",
+        "main.c",
+        "Structure",
+        "transcript.c",
+        "model.c",
+        "context.c",
+        "analysis.c",
+        "renderer.c",
+        "sview.c",
+        "cvview.c",
+        "serve.c",
+        "nvim.c",
+        "Stage"
+      ],
+      "external": [
+        "Neovm",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git"
+      ]
+    },
+    "rules": [
+      "Changes are categorized as minor, notable, or major",
+      "Context must be tracked alongside code changes",
+      "Transformations are sequenced in order",
+      "Analysis precedes rendering",
+      "Tests validate draft changes"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "No code changes are captured, entire replay cannot proceed (exit 0)"
+      },
+      {
+        "what_fails": "Structure analysis",
+        "what_stops_working": "Code annotations fail and downstream analysis is unreliable"
+      },
+      {
+        "what_fails": "renderer.c or display pipeline",
+        "what_stops_working": "Visual output cannot be shown (exit 139)"
+      },
+      {
+        "what_fails": "tests in draft",
+        "what_stops_working": "Validation fails and changes may not be safely replayed"
+      }
+    ],
+    "confusing": [
+      "The exact flow between AI blame, Structure, and analysis.c is not entirely clear from the diagram",
+      "Whether serve.c communicates directly with Neovim or through another mechanism is ambiguous",
+      "The specific nature of what 'exit 0' and 'exit 139' represent is inferred from context but not explicitly stated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1134,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00934,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiimkWro6mSqaJxabk1W",
+      "structured": true
+    },
+    "cost_usd": 0.00934
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code sessions, structure/context views and per-line AI authorship, but misses live following and wrongly limits input to edit events."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right and S/X/Q/L/space// keys appear, but the key list is muddled and dumps, socket requests and the editor click-through are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, running in the repo, --help and --serve are right; it offers `DISPLAY= --shot` as headless, omits X11/OpenGL needs, and only implies the transcript location."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A module list rather than a flow; it misses history loading before the window, the reader thread, the frame loop, the exit-1 path and the shutdown steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main components are named with plausible roles; metrics and pyjson are missing and analysis is given a dubious 'why-decided' role."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is largely correct (raylib, yyjson, tree-sitter, git, X11, Neovim, transcripts); socat and jq are not app dependencies."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Line attribution and the friction flags are roughly right, but 'only edit/create/delete counted' is wrong, and change size, 'you' changes and the turn definition are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions → exit 1, no display → segfault 139, and the renamed field → fewer events are all right; it misses that the failure is silent with exit 0, and the library item is vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: only edit/create/delete tool events are counted from transcripts. Fact: file reads are also replayed (agents move to the files they read), and Read events survive the field-rename test.",
+    "Reader: `DISPLAY= aigource --shot x.png` is the headless screenshot. Fact: with no display, --shot segfaults (exit 139); only --dump and --serve work headless.",
+    "Reader's run order puts analysis/engine after the views are drawn. Fact: analysis runs on a background worker and is swapped in at a frame's start; it is not a sequential step after drawing."
+  ],
+  "missing": [
+    "All history is read before the first frame, and a reader thread then polls transcripts every 100 ms (live follow) through a mutex queue drained each frame.",
+    "Business rules: change size (minor/notable/major thresholds); unexplained changes become 'you' under --watch; a turn is a prompt until the next one and only exists if it changed a file.",
+    "Renaming a transcript field silently drops events with exit 0 and no warning; corrupt or garbage input is also silently ignored.",
+    "The socket protocol: an abstract unix socket keyed by sha1(root) with NDJSON requests (blame, subscribe, focus, quit...), and -a makes the window host the server.",
+    "Headless dump modes: --dump, --structure-dump, --context-dump.",
+    "Nothing is persisted: everything is recomputed from transcripts, the repo and git at each start, and git missing shrinks the tree to touched files only."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12277,
+      "output_tokens": 1858,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08627,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidXVHMGPrhqJ7e2EkY3"
+    },
+    "reader_cost_usd": 0.03191,
+    "cost_usd": 0.11818
+  }
+}

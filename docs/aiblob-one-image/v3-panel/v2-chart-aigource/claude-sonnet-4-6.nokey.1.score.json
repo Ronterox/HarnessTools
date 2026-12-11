@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and per-line AI blame from Claude transcripts are right, but it lists the app's own source files as inputs and says it 'records' edits."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim users plus the stage, structure and context screens are named; missing are clicks, keys, CLI dumps and the socket protocol, and it wrongly limits users to Neovim."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, cd repo && aigource, --dump and --serve are right; missing are the Linux/X11/OpenGL needs and the transcript location requirement."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is a list of files, not the real flow; it misses reading history before the first frame, the reader thread, the frame loop and Q/Esc exit."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Shallow roles, and analysis.c and context.c are misdescribed; the structure/context screen modules, engine, nvim.c and tests/draft are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main externals are right (transcripts, git, raylib, X11/OpenGL, Neovim); yyjson, tree-sitter and Neovim's grammars are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Size classification and per-turn blame are mentioned without thresholds or replay logic; the other items are modes or failures, not rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No-display is roughly right but misses the segfault and that dump/serve still work; the bashEditDiff effect is wrong (events silently dropped, exit 0)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: analysis.c classifies edits minor/notable/major. Fact: the size classification is in model.c; analysis.c replays changes for line blame.",
+    "Reader: turns are classified minor/notable/major. Fact: changes are classified by lines ÷ max(file size before, average file size).",
+    "Reader: a bashEditDiff failure breaks the pipeline and makes analysis or transcript processing fail. Fact: renaming the field silently drops command-made create/edit/delete events, with exit 0 and no warning.",
+    "Reader: inputs include source files such as main.c and render.c. Fact: those are aigource's own code; the inputs are transcripts, repo files and git.",
+    "Reader: the tool records AI edits. Fact: it writes nothing of its own; it rebuilds everything from Claude Code transcripts at each start."
+  ],
+  "missing": [
+    "Blame works by replaying every change on the file as it was then, so each line of today's file carries the change and turn that wrote it.",
+    "The run flow: flags, then reading all history before the first frame, then a reader thread polling every 100 ms, then the frame loop (drain, apply, layout, draw), then exit on Q/Esc; no sessions gives exit 1.",
+    "With no display it segfaults (exit 139) without checking the window; --dump and --serve are unaffected.",
+    "The serve protocol: a Linux abstract unix socket carrying NDJSON requests (blame, subscribe, focus, quit); -a hosts it from the window.",
+    "The size thresholds (under 0.15 minor, up to 1 notable, above that major), plus the friction and whose-change rules (cmdguess for failed commands, 'you' with --watch).",
+    "The externals yyjson, tree-sitter and Neovim's grammars, and that the transcript format is an undocumented Claude Code internal."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11724,
+      "output_tokens": 1952,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08594,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijrm56mFqhDcBxqSNzQ"
+    },
+    "reader_cost_usd": 0.02805,
+    "cost_usd": 0.11399
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by analyzing code changes (diffs) across steps, clustering them into areas, labeling them, and producing an interactive visual timeline/atlas that can be viewed in a browser. It supports both static timeline generation and a live mode that updates as the coding session progresses.",
+    "who_uses_it": "Developers who want to visualize and understand AI coding sessions (e.g., from ~/.claude/projects/).",
+    "how_to_start_it": "Run `make -s timeline` to generate a static timeline, or `make -s live NAME=demo` for live mode. The web UI is served via `make serve` on http://127.0.0.1 and accessed at /index.html or /index.html?live=1.",
+    "how_to_interact": "View the interactive visualization in a browser at web/index.html, navigate between steps using ?step=N parameters, and explore the graph/atlas visualization. In live mode, it auto-updates with --lag 60.",
+    "what_goes_in": "AI coding session data from ~/.claude/projects/, parsed via tree-sitter for code analysis.",
+    "what_comes_out": "web/timeline.json data file, an interactive web visualization (web/index.html), and a web/atlas/ directory with visual maps of code changes across steps.",
+    "run_order": [
+      "replay.py reads coding session data",
+      "analyze.py and lang_*.py parse code using tree-sitter",
+      "areas.py clusters code changes",
+      "clusters.py groups areas",
+      "Output is passed through with SPLIT_LINES=500, SPLIT_FUNCS=50",
+      "label.py labels clusters (--relabel-at 0.2)",
+      "diffs.py processes diffs",
+      "timeline.py generates web/timeline.json",
+      "web/index.html serves the visualization in browser",
+      "For live mode: live.py and liveserve.py serve updates with --lag 60 to web/atlas/"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Reads/replays the AI coding session data"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code changes"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific parsers for code analysis"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies areas of code changes"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Clusters related code areas together"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters with meaningful names"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Processes code diffs between steps"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Generates the timeline.json output"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Interactive browser-based visualization frontend"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live mode session tracking"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates to the web frontend"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Contains atlas visualization assets"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      },
+      {
+        "name": "User authentication",
+        "role": "Route auth via auth.login"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES = 500, SPLIT_FUNCS = 50 control splitting thresholds",
+      "--relabel-at 0.2 controls when relabeling occurs",
+      "--lag 60 sets the delay for live mode",
+      "Label.py uses cache hits and applies relabel-at threshold"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Removing resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError - module not found, some paths fail while others succeed"
+      },
+      {
+        "what_fails": "Deleting .schema",
+        "what_stops_working": "Schema-dependent operations fail (shown with warning indicators)"
+      },
+      {
+        "what_fails": "Missing or invalid demo/labels.json",
+        "what_stops_working": "Labeling pipeline produces warnings/partial failures"
+      }
+    ],
+    "confusing": [
+      "The test failure diagrams at the bottom are small and partially unreadable",
+      "The exact flow between label.py and diffs.py is ambiguous - unclear if parallel or sequential",
+      "User authentication box's relationship to the rest of the system is unclear",
+      "Some terminal text in screenshots is too small to read fully",
+      "The connection between web/atlas/ and liveserve.py is shown with dashed lines, unclear if optional"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1125,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0465,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio8DVbs1Tq8qzRvFgDA",
+      "structured": true
+    },
+    "cost_usd": 0.0465
+  }
+}

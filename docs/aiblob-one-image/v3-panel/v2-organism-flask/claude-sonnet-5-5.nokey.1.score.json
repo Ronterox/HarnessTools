@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with owner-only notes, read-only share links and a token API; inputs and outputs are correctly listed."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and their doors (browser, Bearer API, share URL) with the matching actions."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's cd, pip install, flask run, 127.0.0.1:5000 and pytest commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Rough layering is right (request, gate, notes.py, models, db, template, response) but generic; it misattributes the API token check to auth.py and omits create_app/init_app, register and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files are named with broadly correct roles; it puts token checks in auth.py instead of api.py and omits requirements.txt."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right; external misses Werkzeug, secrets/OS randomness, the browser and the cookie signing trust."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers login gate, 401 API, 5-strike lockout, hashing, share read-only and 403. Misses: lockout applies even to the right password, same share link on re-share, token regeneration revoking the old one, input limits, 404 vs 403."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists normal error responses rather than real failure modes: restart logout, cookie replay after logout, lockout DoS, parallel-guess bypass, schema mismatch."
+    }
+  },
+  "false_beliefs": [
+    "Reader says auth.py checks the bearer token (and the share token); in fact API tokens are checked by api.py token_required and share tokens by notes.py shared/models.get_note_by_share_token."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs every browser out (random key each start); notes, tokens and share links survive.",
+    "Anyone can lock a user out with 5 wrong passwords for their username; even the correct password then gets 429 for 10 minutes.",
+    "Logout only clears the browser copy; replaying the old cookie stays logged in.",
+    "Concurrent wrong guesses bypass the lockout (count checked before the slow hash, recorded after).",
+    "No migrations, and columns must match dataclass fields; adding a column breaks every note page with 500.",
+    "The login cookie does not open the API and the API cannot edit or share; X-API-Token is an alternative header; regenerating the token revokes the old one."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11872,
+      "output_tokens": 1621,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07991,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii26iK19p6kKVNLtmsU"
+    },
+    "reader_cost_usd": 0.02807,
+    "cost_usd": 0.10798
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replayed as a blob map with areas, diffs, inputs and outputs, but not that a blob is one thing the app does (entry point plus code only it reaches) or the 'see what the AI did without reading code' aim."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and most keys, URL and Follow are right; misses the supervising-an-agent framing and wrongly says clicking a blob shows a snippet."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline, static http.server, make live / live-serve and the status endpoint."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Omits transcript reading and replay at the start, puts labelling before grouping, and treats timeline.py as a later step instead of the driver."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules have correct roles; misses live.py as the writer, lumps study_server with liveserve, and gives replay a vague role."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own and external lists match the sheet well: tree-sitter, llama-server, git, Pillow, nvidia-smi, browser, http.server and the transcripts."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Line styles, orphan, folding and the 0.2 label threshold are roughly right; misses the core blob/hub definition, what a step is, and live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts deletion and missing diffs are correct; the schema removal effect is vague and unresolved calls is not really a failure."
+    }
+  },
+  "false_beliefs": [
+    "Reader: clicking a blob shows its snippet. Fact: clicking a blob drills down; clicking a function shows its snippet.",
+    "Reader: label.py runs before areas.py/clusters.py and timeline.py. Fact: timeline.py drives replay, analysis and grouping, and labels are applied last."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub, unreached code an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory tree (replay.py comes first).",
+    "Labels come from an optional local model (llama-server with Qwen) and are cached; a blob keeps its name until 20% of it changed.",
+    "Live mode is a writer process (live.py) plus a read-only server; steps become final after 60 s and committed steps never change.",
+    "Removing schema silently shows 1 blob and 0 edges at the last step.",
+    "The core is committed and separate from the uncommitted experiment pages; resource_facts.py is missing from live CODE, so changing it gives a stale warm start."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14267,
+      "output_tokens": 1980,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09667,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimXhDsfyvzi5SZi7itz"
+    },
+    "reader_cost_usd": 0.07457,
+    "cost_usd": 0.17124
+  }
+}

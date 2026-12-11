@@ -1,0 +1,7 @@
+aiblob $ .venv/bin/python timeline.py $SESSIO
+N --root /elsewhere --no-timings -o web/empty
+.json
+web/empty.json: 0 steps, 0 blobs and 0 areas
+at end, edges main=0 error=0 data=0 ref=0, 0.
+02s (parse 0ms, analyze 0ms), 0.00 MB
+unresolved calls at end: 0/0 (0.0%)

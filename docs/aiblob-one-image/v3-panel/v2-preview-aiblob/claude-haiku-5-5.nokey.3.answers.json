@@ -1,0 +1,174 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session: it reads a session's timeline and files (timeline.json, label.py, analyze.py, areas.py) and renders them as blobs, areas and stains in a browsable web view (web/index.html) showing steps, diffs, labels and test results. The diagram shows the pipeline from a live session through replay.py, timeline.py, label.py and diffs.py into the web view and a study server.",
+    "who_uses_it": "The diagram labels a 'developer' at the top who runs the commands and opens the web view.",
+    "how_to_start_it": "Shown in terminal panels: run 'make -s timeline' to build the timeline; run 'make serve' or 'make -s live NAME=demo &' then 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask &'; serve web with 'cd web && python3 -m http.server 18790 --bind 127.0.0.1' and open http://127.0.0.1:18790/ with the browser address /?step=18.",
+    "how_to_interact": "In the web view: click a blob or wheel to zoom into an area, click a page to open its file card, space to play, left/right arrows for step, esc to go back, L for legend, A for areas, F to follow each step, and breadcrumb or backspace to go up; drag pans.",
+    "what_goes_in": "A session's timeline.json, the scratchpad session files under /tmp/claude-1000/ (labels demo/labels.json), the project files under ~/.claude/projects/ and the git repository, plus live status from the live server.",
+    "what_comes_out": "timeline.json, labels.json, the rendered web view of blobs, areas, diffs and steps, live status JSON such as {\"ready\":true,\"steps\":18}, and a schema file web/noschema.json produced by jq.",
+    "run_order": [
+      "live.py captures the live session into live/NAME/",
+      "liveserve.py and livelabel.py serve the live status and labels",
+      "replay.py replays the session",
+      "analyze.py and lang_*.py analyze the files",
+      "areas.py clusters the files into areas",
+      "timeline.py builds the timeline",
+      "label.py labels the steps into demo/labels.json",
+      "diffs.py and thumbs.py compute diffs and thumbnails",
+      "web/index.html renders the result for the developer",
+      "web/atlas and study_server.py serve the atlas"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "captures the live session into live/NAME/"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live status on a local port"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "live labelling of steps"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays the recorded session"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyses code and languages in files"
+      },
+      {
+        "name": "areas.py",
+        "role": "clusters files into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds timeline.json from steps"
+      },
+      {
+        "name": "label.py",
+        "role": "assigns labels to steps, stored in demo/labels.json"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between steps"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "creates thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "main browsable web view"
+      },
+      {
+        "name": "web/atlas and study_server.py",
+        "role": "atlas view and study server"
+      },
+      {
+        "name": "timeline.json",
+        "role": "stored timeline data"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stored step labels"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite runner shown as tests blob"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/atlas",
+        "study_server.py",
+        "timeline.json",
+        "demo/labels.json",
+        "tests/"
+      ],
+      "external": [
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "~/.claude/projects/",
+        "python3",
+        "make"
+      ]
+    },
+    "rules": [
+      "timeline and labels are kept in timeline.json and demo/labels.json",
+      "stains mark modified, new blob, mostly deleted, code moved in states",
+      "a step shows changed line counts (for example +305 -0)",
+      "live server runs with --no-ask",
+      "web view opened at /?step=18"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "make -s timeline after rm resource_facts.py",
+        "what_stops_working": "timeline build fails with ModuleNotFoundError: No module named 'resource_facts' and make exits with Error 1"
+      },
+      {
+        "what_fails": "the web view lookup of diffs/index.json.gz",
+        "what_stops_working": "diffs unavailable (404) for the step, so diffs cannot be shown"
+      },
+      {
+        "what_fails": "jq schema extraction from web/timeline.json",
+        "what_stops_working": "web/noschema.json is not produced"
+      }
+    ],
+    "confusing": [
+      "Exact role of livelabel.py versus label.py is unclear",
+      "Meaning of the 'areas' versus 'blobs' terms is only partly explained",
+      "The 'thumbs.py' and 'atlas' parts are not described in detail",
+      "Several panels are too small to read, including parts of the legend and some stains",
+      "Whether the 'live' server and replay are the same pipeline is unclear",
+      "The purpose of the red and yellow arrows is not stated"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1885,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00148,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimKw3F6scRot2gHoy9X",
+      "structured": true
+    },
+    "cost_usd": 0.00148
+  }
+}

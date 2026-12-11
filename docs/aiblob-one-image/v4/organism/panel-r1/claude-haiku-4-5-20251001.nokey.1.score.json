@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with share links is right, but it omits the API token that lets scripts list, add and delete notes, and it frames sharing as between users."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Covers only browser users; misses programs holding an API token and anonymous share-link holders. The browser flow described is accurate."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, install requirements, `flask --app app run` and `python3 -m pytest -q` all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level flow is right (register/login, create, view, share, logout), but there is no code path such as create_app, the cookie loader, gates or the stranger opening a share link."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Core modules are named with mostly right reasons. app.py is wrongly called routing, db.py omits the query helpers, models.py is credited with login attempts, and templates, requirements and the sqlite file are missing."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Nearly all endpoints are listed correctly. GET /auth/token is missing, and POST /auth/token actually regenerates the token rather than generating and returning it."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Users and login_attempts fields are exact. Note adds a 'shared' field, which exists only in the API JSON output, not in the table or dataclass."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Broadly right split. Own omits db.py and templates; external omits Werkzeug, hashlib/secrets, the browser and the OS."
+    }
+  },
+  "false_beliefs": [
+    "Reader: models.py defines data models for login attempts. Fact: models.py holds only User and Note; login_attempts handling lives in auth.py.",
+    "Reader: Note has a 'shared' field. Fact: the notes table and dataclass have share_token; 'shared' is a boolean computed only for API JSON output.",
+    "Reader: app.py handles request routing. Fact: app.py builds and wires the app; routes live in the blueprints in auth.py, notes.py and api.py.",
+    "Reader: POST /auth/token generates and returns an API token. Fact: GET /auth/token shows the token (minted at sign-up); POST regenerates it and revokes the old one."
+  ],
+  "missing": [
+    "A second door for programs: the JSON API is opened with a personal API token (Bearer or X-API-Token header), not the login cookie.",
+    "Share links are read-only and open to anyone with the link, with no account needed.",
+    "GET /auth/token page that shows the user's API token.",
+    "templates/ folder (the HTML pages) and instance/notes.sqlite (the data file created at run time) as components.",
+    "db.py's query/execute helpers and table definitions; models.py holds all the SQL for users and notes.",
+    "The API note JSON shape {id, user_id, title, body, created_at, updated_at, shared}, which never includes the share token."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12057,
+      "output_tokens": 2008,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08839,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiurA3rFFGA9erzAd2ym"
+    },
+    "reader_cost_usd": 0.01029,
+    "cost_usd": 0.09868,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-user notes, secret read-only share links and a token JSON API, matching the fact sheet."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correctly names the three user types and their flows, but wrongly says scripts fetch the token via GET /auth/token, and omits the X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, flask --app app run, 127.0.0.1:5000 and pytest all match; misses the python3 app.py alternative and the need to start inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible module-level flow (auth → notes/api → models → db → templates/errors), but no create_app setup, cookie load and login redirect, or close_db teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers all seven Python files, templates and tests with roughly right but shallow reasons; errors.py is unsure, and requirements.txt and instance/notes.sqlite are missing."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "13 endpoints listed with correct effects; misses logout, unshare, token regenerate and the GET form pages."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "User and Note fields are exact; the login_attempts table and the API note JSON shape are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external lists Flask, Jinja, SQLite and pytest but omits Werkzeug, hashlib/secrets, the signed-cookie session and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Scripts call GET /auth/token to get an API token'. Fact: /auth/token is a page for a browser user logged in with the cookie; the token does not open it, and a script gets its token from that user."
+  ],
+  "missing": [
+    "Browser cookie and API token are separate doors: the cookie does not open the API, and neither key opens the other's routes",
+    "POST /auth/logout, POST /notes/<id>/unshare and POST /auth/token (regenerate, which revokes the old token) endpoints",
+    "login_attempts table (failed logins only) as part of the data model",
+    "Request lifecycle: create_app wiring, load_logged_in_user reading the cookie, login_required redirecting to /auth/login?next=, close_db after each request",
+    "instance/notes.sqlite as the data file created at start, and requirements.txt",
+    "Alternative start with python3 app.py, which must be run from inside the app folder"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12617,
+      "output_tokens": 1570,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08187,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChitSGzn7ZXQtxjhxdQg6"
+    },
+    "reader_cost_usd": 0.0323,
+    "cost_usd": 0.11417,
+    "rubric": "purpose"
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 62
+  }
+}

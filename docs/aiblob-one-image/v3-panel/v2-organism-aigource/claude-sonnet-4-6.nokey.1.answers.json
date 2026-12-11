@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live by reading Claude's project transcripts and rendering a visual, step-by-step playback of AI-made code edits. It integrates with Neovim to show edits in-editor and provides an 'AI blame' view that attributes each line of code to specific AI turns. It categorises changes as minor, notable, or major and displays context about each turn.",
+    "who_uses_it": "Developers who use Claude Code (an AI coding assistant) and want to review, replay, or understand the history of AI-made edits in their codebase.",
+    "how_to_start_it": "Build and run with: make, then cd your-repo && /path/to/build/aigource. To serve for Neovim integration run: aigource --serve",
+    "how_to_interact": "Once running, the user interacts via Neovim (nvim.c / serve.c integration) and a Stage UI navigated with space, left-arrow, and right-arrow keys. The user can step through replay frames of edits.",
+    "what_goes_in": "Claude Code project transcripts stored in ~/.claude/projects/, git history of the repository, and source files parsed via tree-sitter. bashEditDiff diffs are also ingested.",
+    "what_comes_out": "A live replay of code edits shown in Neovim and an X11+OpenGL UI (raylib-based Stage). AI blame annotations per line, turn metadata (turns, changes, lines, depth), and categorised change markers (minor/notable/major) come out.",
+    "run_order": [
+      "User runs make and launches aigource in their repo",
+      "aigource reads ~/.claude/projects/ transcripts",
+      "transcript.c parses the transcript",
+      "analysis.c analyses turns and changes",
+      "context.c builds context for each turn",
+      "model.c models the edit sequence",
+      "render.c renders frames",
+      "cview.c and sview.c provide code and structure views",
+      "ui.c drives the Stage UI with X11+OpenGL via raylib",
+      "aigource --serve connects to Neovim via serve.c and nvim.c",
+      "User steps through replay in Stage or Neovim",
+      "Exit: clean exit (exit 0) or crash (exit 139)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses Claude Code project transcripts from ~/.claude/projects/"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses AI turns and code changes"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context information for each turn"
+      },
+      {
+        "name": "model.c",
+        "role": "Models the sequence of edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the replay frames"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view of the codebase"
+      },
+      {
+        "name": "cview.c",
+        "role": "Code/context view"
+      },
+      {
+        "name": "ui.c",
+        "role": "Stage UI controller"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data to Neovim"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration layer"
+      },
+      {
+        "name": "AI blame",
+        "role": "Attributes each line of code to specific AI turns with metadata"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "context.c",
+        "model.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "AI blame"
+      ],
+      "external": [
+        "Neovim",
+        "git",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Claude Code / ~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Changes are classified as minor, notable, or major based on size/impact",
+      "AI blame flags: 1 turn followed by a prompt that reads like a correction ('That's wrong, the greeting broke')",
+      "AI blame flags: 1 turn where you interrupted",
+      "AI blame flags: 1 change where the last build/test failed after it",
+      "AI blame flags: 1 change with no build or test after it in the turn",
+      "AI blame flags: 1 change made without reading that code first (no read, cat, or sed in of it in the agent's context)",
+      "Exit 0 on clean completion; exit 139 (segfault) on crash with DISPLAY issues"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY environment variable missing or X11 unavailable",
+        "what_stops_working": "The Stage UI (X11+OpenGL/raylib renderer) crashes with exit 139"
+      },
+      {
+        "what_fails": "bashEditDiff failure (shown with error/stop icon)",
+        "what_stops_working": "Diff ingestion fails, edit replay may be incomplete or halt"
+      },
+      {
+        "what_fails": "Neovim serve connection failure",
+        "what_stops_working": "aigource --serve cannot push replays to Neovim, in-editor view stops working"
+      }
+    ],
+    "confusing": [
+      "The exact classification thresholds for minor/notable/major changes are not fully legible",
+      "Some node connection arrows and their directionality are ambiguous in the diagram",
+      "The AI blame panel text is partially too small to read completely",
+      "It is unclear whether cview.c is 'context view' or 'code view'",
+      "The role of the robot/chat-bubble icon on the left is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1273,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03012,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiidDmCQL2zS6AMqQ85g",
+      "structured": true
+    },
+    "cost_usd": 0.03012
+  }
+}

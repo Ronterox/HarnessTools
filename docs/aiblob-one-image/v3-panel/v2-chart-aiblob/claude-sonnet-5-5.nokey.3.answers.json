@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude transcripts under ~/.claude/projects/) into an interactive app map. Python scripts replay the session step by step, analyze it into blobs/hubs/orphans, fold and cut areas, label them using a local llama-server, and write JSON files that index.html renders in the browser as a node graph and a blob-area view.",
+    "who_uses_it": "A developer (person icon at a terminal) who ran an AI coding session and wants to see it as a map. Not stated explicitly.",
+    "how_to_start_it": "In a terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, `make live-serve NAME=x LABELS=…`. Then open 127.0.0.1:8790/?step=18 in a browser.",
+    "how_to_interact": "Open the page in the browser, step through the session with the step parameter, and press Space (shown with a play arrow) to play/advance. A cursor is shown clicking between the two views. The label step can use --relabel-at 0.2.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, plus make command arguments (NAME, PROJECT, ROOT, LABELS) and optionally demo/labels.json labels.",
+    "what_comes_out": "web/timeline.json (for the replay mode) and live/NAME/ data (for live mode), served by index.html as two browser views: a dark node-graph map and a blob/area map with labels.",
+    "run_order": [
+      "User runs make commands in the terminal",
+      "timeline.py (replay mode, blue) or live.py (live mode, green) reads ~/.claude/projects/",
+      "replay.py steps through the session",
+      "analyze.py builds blobs, hubs and orphans (uses tree-sitter)",
+      "areas.py folds and cuts areas",
+      "label.py labels areas via llama-server, using demo/labels.json (purple)",
+      "Results written to web/timeline.json or live/NAME/",
+      "liveserve.py serves live data (live mode)",
+      "index.html renders in the browser at 127.0.0.1:8790",
+      "User views the graph and area map and presses Space to step"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry for replay mode (blue path)"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry for live mode (green path)"
+      },
+      {
+        "name": "replay.py",
+        "role": "Reads transcripts and replays them step by step"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Finds blobs, hubs and orphans (uses tree-sitter)"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas using the LLM; cached in demo/labels.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Replay data store"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live data store"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data to the page"
+      },
+      {
+        "name": "index.html",
+        "role": "Front-end showing the map views"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stored labels"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "web/timeline.json",
+        "live/NAME/",
+        "liveserve.py",
+        "index.html",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude transcripts)",
+        "Claude/AI agent (robot)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Replay mode uses the blue path and live mode uses the green path",
+      "Labels are relabeled at a threshold given by --relabel-at 0.2",
+      "Labels come from demo/labels.json cache, and the failure panels show it affecting results",
+      "Step is selected via ?step=N"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails (red burst in the first panel)",
+        "what_stops_working": "Everything downstream fails: the blue, green and purple lanes all end in red X marks."
+      },
+      {
+        "what_fails": "demo/labels.json is bad or missing (second panel)",
+        "what_stops_working": "Replay and live still succeed (green checks), but labelling fails (red X)."
+      },
+      {
+        "what_fails": "schema problem (third panel)",
+        "what_stops_working": "Replay is only partly working (half circle) while live and labelling succeed."
+      }
+    ],
+    "confusing": [
+      "Small icons and tiny text in the browser screenshots are unreadable",
+      "The exact meaning of the three bottom panels and resource_facts.py is not explained",
+      "Role of the 'blob hub orphan' and 'step' annotations is only labeled",
+      "Dotted lines to external tools are not explained in detail",
+      "The LABELS=… argument values are truncated"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1657,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02738,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik3kXfWuP7vKLo6Drfc",
+      "structured": true
+    },
+    "cost_usd": 0.02738
+  }
+}

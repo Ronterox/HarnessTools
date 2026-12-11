@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code sessions, AI blame, change size, context; but frames it as a graph of file nodes with edit paths and lists source files as input."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing Claude Code work, keys and mouse, Neovim via --serve are right; misses the screens (S/X), dumps, socket protocol details."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then cd repo && aigource, or --serve; correct but omits X11/OpenGL need and transcript location requirement details."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order is loosely plausible but has tree-sitter structure parsing producing source-file nodes, misses reader thread, event queue, frame loop, no-sessions exit 1."
+    },
+    "parts_and_roles": {
+      "score": 0,
+      "reason": "Parts list empty."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and external git/Neovim/tree-sitter/raylib/X11/transcripts mostly right; calls bashEditDiff an external tool and misses yyjson."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, blind edits and minor/notable/major right; lacks size thresholds, ownership attribution, turn definition, blame replay method."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No-display segfault correct; others are feature flags misread as failures and the bashEditDiff failure claimed to halt replay with an error icon."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it visualizes a graph of source files connected by edit paths; fact: the stage is a folder tree with agents moving to files, and structure is icicle/treemap/floating nodes.",
+    "Reader lists aigource's own source files (main.c, analysis.c...) as what goes in; fact: inputs are the target repo's files and transcripts, not aigource's own sources.",
+    "Reader calls bashEditDiff an external tool; fact: it is a field name in Claude Code transcripts.",
+    "Reader says a transcript parsing error makes bashEditDiff fail with a red zigzag/error icon halting replay; fact: a renamed field silently drops command-made events with exit 0 and no warning, and corrupt lines are silently skipped.",
+    "Reader says structure (S) is parsed via tree-sitter into file nodes as a run step; fact: tree-sitter only finds functions; structure comes from replaying changes for blame, and missing grammars only lose function nodes."
+  ],
+  "missing": [
+    "Components and their roles (ingest/transcript, model, render, analysis/engine, sview, context, serve, nvim)",
+    "Three screens: Stage, Structure (S), Context (X) and what each shows",
+    "Entry flow: reader thread polling transcripts into a mutex event queue drained by the frame loop; exit 1 when no sessions found",
+    "--serve unix-socket NDJSON blame protocol (blame, subscribe, focus, quit, handover) and -a hosting it",
+    "Silent failures: renamed transcript field drops command-made changes with no warning; missing git shrinks tree; missing grammars drop function nodes",
+    "Attribution rules: Edit/Write/bashEditDiff are the agent's, --watch untracked changes are 'you', turn = prompt until next, size thresholds 0.15/1"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11723,
+      "output_tokens": 1109,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06907,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiY4i6jfNkw4vyoWU4r"
+    },
+    "reader_cost_usd": 0.02769,
+    "cost_usd": 0.09676
+  }
+}

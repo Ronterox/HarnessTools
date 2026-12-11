@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay/follow/blame of Claude edits from transcripts, window views, dump and serve; per-line attribution to prompts is only implied."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewers and Neovim via --serve are right, and S/X/Q are correct; flags, dumps, mouse clicks and the socket requests are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, make test, then cd repo && build/aigource matches the fact sheet; requirements (X11 display, transcripts) are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Has flags → transcripts → render → Q, but treats analysis and serve as main-line steps and misses the reader thread, frame loop and the no-sessions exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are named with roughly right roles, but analysis's blame replay is vague, and ingest, engine, nvim.c and the cview/sview screens are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the externals (transcripts, git, raylib/X11/OpenGL, Neovim) are right; yyjson and tree-sitter grammars are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only change-size grading is right; turns are vague, the other two are not rules, and one is false."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Display loss and bashEditDiff loss are right in outline; misses the segfault and that the loss is silent."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Replay is checked against a display being available' — fact: the window is never checked after InitWindow; with no display it segfaults (exit 139).",
+    "Reader puts analysis.c in the main pipeline between transcript reading and model/render — fact: analysis runs on a background engine worker for blame and the structure screen; the stage path is ingest → event queue → model_apply → draw."
+  ],
+  "missing": [
+    "Line-level AI blame: each line of today's code mapped to the AI change and prompt (turn) that wrote it, computed by replaying every change.",
+    "Runtime flow: a reader thread polls transcripts every 100 ms into a mutex queue, which the frame loop drains; no sessions → exit 1 before any window.",
+    "Business rules: whose change it is (bashEditDiff, cmdguess, 'you' under --watch), what a turn is (subagents belong to the parent's turn; only turns that change files exist), friction flags.",
+    "Requirements: an X11/OpenGL display and transcripts under ~/.claude/projects/<slug>; also yyjson and Neovim's tree-sitter grammars as external deps.",
+    "Socket interface: abstract unix socket carrying NDJSON requests (blame, subscribe, focus, quit…); -a hosts the server from the window; editor focus works both ways.",
+    "Failure behaviour: a renamed transcript field silently drops command-made edits with exit 0; corrupt input is silently ignored."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11490,
+      "output_tokens": 2284,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09164,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chije9qwoVzSdVRMtqQgk"
+    },
+    "reader_cost_usd": 0.02512,
+    "cost_usd": 0.11676
+  }
+}

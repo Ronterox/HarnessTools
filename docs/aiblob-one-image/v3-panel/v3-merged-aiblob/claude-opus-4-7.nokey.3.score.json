@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay into a browsable map of steps, blobs, areas and edges, but does not say a blob is one thing the app does or that the point is seeing the AI's changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, plus browser URLs and the buttons are right; misses the role of supervising a coding agent and the keyboard and drill-down interactions."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Names make timeline, make serve and make live with the right outputs, but merges serve with timeline and omits make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad order replay → analyze → areas/clusters → write → serve is right, but it places labelling before the timeline write and pairs diffs with labelling."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with plausible roles; it treats the experimental web/atlas as core and is vague on diffs and live labelling."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, browser and http.server are correct externals; it misses git, the local llama-server model, Pillow and Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the 500/50 cut and the 20% relabel threshold, but not the blob definition, step definition, fold or area limits, or the live 60 s finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion is exact; the schema and labels cases are partly right but imprecise."
+    }
+  },
+  "false_beliefs": [
+    "Reader says `make serve` runs `make timeline` first; in fact make serve is only `cd web && python3 -m http.server 8790`, and make timeline is a separate target.",
+    "Reader orders label.py before timeline.py writes timeline.json; in fact timeline.py writes the file first and label.py then rewrites it in place.",
+    "Reader pairs diffs.py with producing labels and says it 'computes diffs'; in fact diffs.py stores texts by hash, the page computes the hunks, and labels come only from label.py.",
+    "Reader lists web/atlas/ as a core part of the app's output; in fact it is an uncommitted experiment page."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code becomes orphans.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree, and the result is stored as deltas.",
+    "Labels come from a local llama-server Qwen model and are cached; the GPU is optional and blobs keep structural names without it.",
+    "Live mode needs a separate liveserve process (make live-serve, port 8791) that pushes steps over server-sent events; steps become final after 60 s.",
+    "Fold blobs under 20 lines, allow at most 12 areas, and treat ref as a fourth edge type.",
+    "Wrong --root silently yields 0 steps; a corrupt labels cache drops all labels and rewrites the cache as {}."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13807,
+      "output_tokens": 1946,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09415,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio3Gqd9WgQ2jGMwphNY"
+    },
+    "reader_cost_usd": 0.06414,
+    "cost_usd": 0.15829
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code edits, Gource-likeness, AI blame and Neovim serving, but misses live following, per-prompt blame and that dumps are NDJSON events."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer plus Neovim consumer are right, and the window keys S/X/Q, --dump and --serve are named; misses clicks, the socket protocol, outbound editor jump and other dumps."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, make test, then cd your-repo && build/aigource match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The parse → read transcripts → model → render → quit shape is right; misses root resolution, event queue, reader thread, the no-session exit 1, and misattributes panel drawing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core files have roughly correct roles (model classifies change size, analysis uses git); misses ingest/event, engine, sview/cview, nvim.c, and mislabels the roles of ui.c and context.c."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the external transcripts, git, raylib/X11/OpenGL and Neovim are correct; misses yyjson, tree-sitter with Neovim grammars, and inotify//proc."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Minor/notable/major and turns are mentioned without thresholds or definitions; misses AI blame replay, change ownership, the 'you' changes, and friction flags."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Both scenarios are right in kind (no display; bashEditDiff field) but miss specifics: segfault exit 139, silent loss of command-made edits with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader: --dump writes a 'text report' — fact: it prints NDJSON events (structure/context dumps give JSON).",
+    "Reader: ui.c draws the Structure panel — fact: the structure screen is sview.c/sinsp.c/slayout.c/ssearch.c; ui.c is shared fonts/text/syntax.",
+    "Reader: context.c draws the Context panel — fact: context.c rebuilds the agent's context data; cview.c/cwin.c/clay.c draw the context screen."
+  ],
+  "missing": [
+    "AI blame works by replaying every change so each line of today's file maps to the change and prompt that wrote it, and is served over an abstract unix socket NDJSON protocol (blame, subscribe, focus, quit…).",
+    "Reader thread polls transcripts every 100 ms into a mutex event queue drained each frame; live following and --watch via inotify.",
+    "No sessions for the root gives exit 1 before any window, whereas --serve stays up; no display makes the window path segfault.",
+    "Change ownership rules: Edit/Write and bashEditDiff belong to the agent, failed commands' files are guessed, untracked changes are 'you'; size thresholds 0.15/1; friction flags.",
+    "Components ingest.c/event.h (the Event contract), engine.c (warm analysis on a worker), nvim.c (click-to-open in Neovim), and draft/ as test oracle.",
+    "Externals yyjson and tree-sitter (using Neovim's installed grammars); no network at run time and nothing written to disk."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11639,
+      "output_tokens": 2043,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08742,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijjSmZxek2SA9o8AiKp"
+    },
+    "reader_cost_usd": 0.06599,
+    "cost_usd": 0.15341
+  }
+}

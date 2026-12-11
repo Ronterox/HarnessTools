@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing AI-assisted code changes in a graphical interface. It parses Claude Code transcripts/diffs from ~/.claude/projects/ and renders an interactive visualization showing code structure, changes, and analysis across multiple C source files.",
+    "who_uses_it": "Developers who use Claude Code and want to visualize/review AI-generated code edits",
+    "how_to_start_it": "Run 'make' then 'cd your-repo && /path/to/build/aigource' or use 'aigource --serve' for server mode",
+    "how_to_interact": "Through a graphical UI with Neovim integration, using keyboard navigation (space, arrow keys), viewing staged changes, and interacting with the visual node graph showing file relationships",
+    "what_goes_in": "Claude Code transcripts/diffs from ~/.claude/projects/ directory (bashEditDiff format), git repository data",
+    "what_comes_out": "Visual display showing code structure, AI blame annotations, change analysis (minor/notable/major), and staged code views",
+    "run_order": [
+      "Parse bashEditDiff from ~/.claude/projects/",
+      "Load transcript data (transcript.c)",
+      "Analyze code structure (analysis.c, Structure)",
+      "Process context (context.c)",
+      "Build model (model.c)",
+      "Render visualization (render.c)",
+      "Display in UI (ui.c, sview.c, cview.c)",
+      "Output to DISPLAY via X11+OpenGL/raylib"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode handling"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parse Claude transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Code analysis"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering logic"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "AI blame",
+        "role": "Track AI-authored code"
+      },
+      {
+        "name": "Structure",
+        "role": "Code structure visualization"
+      },
+      {
+        "name": "Stage",
+        "role": "Staging area for changes"
+      },
+      {
+        "name": "helper function",
+        "role": "Helper utilities showing line authorship"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "serve.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "nvim.c",
+        "AI blame",
+        "Structure",
+        "Context"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Changes classified as minor, notable, or major",
+      "Flags for: turns followed by correction prompts, interrupted turns, failed builds/tests, changes without build/test, changes without reading code first",
+      "Tracks who wrote each line (AI vs human)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Exit 0",
+        "what_stops_working": "Normal termination (success)"
+      },
+      {
+        "what_fails": "Exit 139 (SIGSEGV)",
+        "what_stops_working": "Display/rendering crashes (shown in red DISPLAY area)"
+      }
+    ],
+    "confusing": [
+      "Some node labels partially obscured",
+      "Exact data flow between components unclear",
+      "Helper function panel text is small and hard to read"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 877,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04081,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiijXwkXsn4m8HSU3Q1T",
+      "structured": true
+    },
+    "cost_usd": 0.04081
+  }
+}

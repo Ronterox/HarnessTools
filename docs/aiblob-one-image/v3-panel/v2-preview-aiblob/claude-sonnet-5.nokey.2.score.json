@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the session-to-map idea, inputs and outputs, but misses that a blob is an entry point plus its reachable code and the 'without reading code' goal."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Generic developer, though not identified as supervising an AI agent; the keys and clicks are largely right (Space, arrows, Esc, F, click blob)."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve / http.server, plus live mode; the port and 'aiblob make -s' prefix are slightly off and live-serve is not described exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is muddled: replay and label are placed after serving, and the transcript → replay → analyze → areas → delta → label → page chain is not given."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are listed with roughly right roles, but diffs.py is described as computing diffs (it stores texts by hash) and replay's role is vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is mostly correct, but it lists data files as own code and omits Node and the transcripts' record-shape trust."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly UI behaviours; the satellites, stains and unresolved-calls items are only near the core rules, and blob definition, step definition, size thresholds and the 20% rule are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets ModuleNotFoundError and the missing-diffs case; the schema-removal consequence is wrong and the test-suite item is invented."
+    }
+  },
+  "false_beliefs": [
+    "Removing the schema 'produces invalid noschema.json, breaking visualization': in fact the page shows 0 errors but treats all steps as full, giving 1 blob and 0 edges at the last step.",
+    "diffs.py 'computes diffs between steps': in fact it stores texts by hash, and the page computes the hunks.",
+    "thumbs.py 'generates thumbnail images for steps': in fact it makes 64px thumbnails of image files in the app.",
+    "Test suite failure turns a 'test suite view' empty: no such view exists."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are code shared by several entries and orphans are unreached code.",
+    "The user is a developer supervising a coding agent; labels are written for non-programmers.",
+    "Pipeline order: transcripts → replay into a file tree per edit → analyze → areas/clusters → deltas into timeline.json → cached labels → the page rebuilds the steps.",
+    "Size rules: blobs under 20 lines are folded, 500+ lines are cut, at most 12 areas; a label is kept until 20% of the blob changes.",
+    "Live mode: steps become final after 60 s; the writer and server are separate processes that hand off via the store files.",
+    "resource_facts.py is missing from live CODE, so changing it keeps a stale warm store; a corrupt labels cache silently wipes the labels."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14357,
+      "output_tokens": 1006,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07755,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimVFEdYYtB7bdEHvWwR"
+    },
+    "reader_cost_usd": 0.03047,
+    "cost_usd": 0.10802
+  }
+}

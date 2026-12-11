@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, follow and AI blame from Claude transcripts with three views, dump and serve; per-line 'which prompt wrote it' is only implied."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Right users and the S/X/Q keys, dump and serve; misses clicks on agents/steps/files, the socket protocol and that the Neovim plugin starts the server itself."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, optional make test, then cd your-repo && /path/to/build/aigource, plus --dump and --serve, matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough module sequence that mixes modes and puts dump after model; misses the event queue, reader thread, frame loop, no-session exit 1 and serve binding before reading."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Main files named, but several roles are vague or misplaced; ingest, engine, metrics, the sview/cview families and nvim.c are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own/external split is correct but omits yyjson, tree-sitter with Neovim's grammars, and the undocumented transcript format as a dependency."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major size classes (no thresholds); misses change ownership, the turn definition, the blame replay and friction flags."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display and bashEditDiff cases are right in direction; misses the segfault, the silent loss of command edits, and other failures."
+    }
+  },
+  "false_beliefs": [
+    "Reader: analysis.c groups edits into turns using git. Fact: turns are defined from prompts in the transcripts; analysis replays changes for line blame, and git only lists files, ignore rules and old versions.",
+    "Reader: --dump output comes after model.c builds the edit model. Fact: --dump prints events straight after reading (steps 1-4) without the scene model.",
+    "Reader: context.c is the Context view. Fact: context.c rebuilds an agent's context; the view is drawn by cview.c/cwin.c/clay.c.",
+    "Reader: serve.c sends AI blame to Neovim. Fact: the Neovim plugin starts the server and sends requests over an abstract unix socket; the server answers and pushes 'changed'/'handover'."
+  ],
+  "missing": [
+    "AI blame replays every change so each line of today's file maps to the AI change and prompt that wrote it",
+    "Run flow: reader thread fills an event queue that the frame loop drains; exit 1 when no sessions are found; --serve binds its socket before reading",
+    "Business rules: whose change it is (Edit/Write and bashEditDiff are the agent's, guessed files for failed commands, 'you' under --watch), turn definition, size thresholds 0.15/1",
+    "No display causes a segfault (exit 139); renaming the bashEditDiff field silently drops command-made edits with exit 0",
+    "Socket protocol: NDJSON requests over a Linux abstract unix socket; the -a window also hosts the server",
+    "Other external dependencies: yyjson, tree-sitter with Neovim's grammars, and the undocumented Claude Code transcript format"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11567,
+      "output_tokens": 2031,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08689,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijgfo4ti7KHJUsPE4AQ"
+    },
+    "reader_cost_usd": 0.05166,
+    "cost_usd": 0.13855
+  }
+}

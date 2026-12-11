@@ -1,0 +1,14 @@
+app $ curl -s -H "Authorization: Bearer $TOKE
+N" 127.0.0.1:58417/api/notes | jq -c '.[]|{id
+,title,shared}'
+{"id":1,"title":"Groceries","shared":true}
+{"id":2,"title":"Trip ideas","shared":false}
+app $ curl -s -H "Authorization: Bearer $TOKE
+N" -H 'Content-Type: application/json' -d '{"
+title":"from a script"}' 127.0.0.1:58417/api/
+notes | jq -c '{id,title}'
+{"id":3,"title":"from a script"}
+app $ curl -X DELETE -H "Authorization: Beare
+r $TOKEN" -w '%{http_code}\n' 127.0.0.1:58417
+/api/notes/3
+204

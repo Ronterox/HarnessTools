@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow, AI blame from Claude transcripts plus git is right; 'live screen captures' is off and the folder-tree film is vague."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The users are right, but the interaction is vague and wrong in parts (logout icons); it misses the three screens and keys S/X, the socket and dumps."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then cd repo && build/aigource, plus flags is correct; it omits the X11/OpenGL and transcript requirements."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is mostly invented: model classifying turns, context invalid paths, starting from --dump/--serve; it misses the reader thread and frame loop."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "It names many real files, but roles are wrong (model.c as classifier, ui.c as pencil editing, Context and Structure as data structures)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own C files and externals (git, raylib, X11/OpenGL, Neovim, transcripts) are mostly right; it misses yyjson and tree-sitter, and lists screens as parts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The minor/notable/major size rule is roughly there (but applied to turns, not changes); the others are wrong or vague."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "It identifies no-DISPLAY and the bashEditDiff field as failure points, but the effects are vague or wrong (no segfault, no silent loss of command-made edits)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: model.c classifies turns into minor/notable/major. Fact: model.c holds the stage's scene, and size classes apply to individual changes (lines ÷ file size), not turns.",
+    "Reader: some context paths are marked invalid (X) and excluded. Fact: X is the key that opens the Context screen for an agent.",
+    "Reader: Context and Structure are data structures. Fact: they are screens (Structure via S, Context via X).",
+    "Reader: the run starts with --dump or --serve, possibly from Neovim. Fact: the typical run is plain window mode; --dump and --serve are alternate paths.",
+    "Reader: the output includes 'live screen captures'. Fact: it is an animated window; --shot PNG is only a test hook.",
+    "Reader: bashEditDiff is a database issue. Fact: it is a Claude Code transcript field; renaming it silently drops command-made create/edit/delete events, with exit 0.",
+    "Reader: ui.c handles the editing/pencil icon. Fact: ui.c covers fonts, text and code colouring.",
+    "Reader: the Q/exit icons may mean logout. Fact: Q quits the window."
+  ],
+  "missing": [
+    "Rule: a turn is a prompt until the next prompt in that session, subagents belong to the parent's turn, and only turns that changed a file exist.",
+    "AI blame works by replaying every change on the file as it was then, so each line of today's file carries the change that wrote it.",
+    "No display leads to a segfault (exit 139) because the window is never checked; a renamed transcript field silently drops events with exit 0.",
+    "The three screens: Stage, Structure (S) and Context (X), with mouse and key interaction.",
+    "The --serve unix-socket NDJSON blame server used by the Neovim plugin, and the -a host mode.",
+    "The run order: a reader thread tails JSONL into an event queue, the frame loop drains it, applies it to the scene and draws; no sessions leads to exit 1."
+  ],
+  "total": 11,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11780,
+      "output_tokens": 1189,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0709,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijmW2ajVz7RkN5on9Dc"
+    },
+    "reader_cost_usd": 0.02748,
+    "cost_usd": 0.09838
+  }
+}

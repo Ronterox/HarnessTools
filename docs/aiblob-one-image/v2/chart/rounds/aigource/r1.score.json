@@ -1,0 +1,74 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of AI agent edits from Claude transcripts, git blame, three screens; but misreads --serve as serving the UI and misses live follow and per-line prompt blame purpose."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "User roughly right, misses the Neovim plugin as a programmatic user; keys S/X/Q guessed with wrong meanings (S as search), no socket, dumps, clicks."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and cd repo && build/aigource correct; misses X11/OpenGL need and that --serve is headless."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vaguely right start (main, transcript, render), but order and roles muddled; misses reader thread, event queue, frame loop, exit-1 on no sessions."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several files named with partly wrong roles (context.c for Structure, model.c using tree-sitter, serve.c opening Neovim)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and external raylib, git, Neovim, tree-sitter, transcripts correct; misses yyjson, X11/OpenGL."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "Describes diagram lanes, not any business rule (change ownership, turn definition, blame replay, size, friction)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Names the right failure points (DISPLAY, bashEditDiff, git) but effects misdescribed: no display segfaults; rename silently drops command edits; git shrinks tree."
+    }
+  },
+  "false_beliefs": [
+    "Reader: --serve serves the interactive UI with Stage/Structure/Context. Fact: --serve is headless, a blame socket server for editors; the window is the default mode.",
+    "Reader: serve.c opens edits in Neovim. Fact: serve.c answers NDJSON blame requests over a unix socket; nvim.c opens lines in Neovim.",
+    "Reader: context.c builds the view for the Structure screen. Fact: context.c rebuilds an agent's context window for the Context screen; Structure is sview.c etc.",
+    "Reader: model.c uses tree-sitter. Fact: model.c is the stage scene state; tree-sitter is used by syntax.c.",
+    "Reader: S is near search. Fact: S switches to the Structure screen; search is '/'.",
+    "Reader: with DISPLAY failing, screen lanes fail cleanly while others succeed. Fact: window mode segfaults (exit 139); only --dump/--serve are unaffected."
+  ],
+  "missing": [
+    "Business rules: change attribution (Edit/Write/bashEditDiff, guessed commands, 'you' with --watch), what a turn is, replay-based AI blame",
+    "--serve is a headless socket blame server used by the Neovim plugin (abstract unix socket, NDJSON requests)",
+    "Run flow: reader thread polling transcripts into a mutex event queue drained each frame; exit 1 when no sessions",
+    "Bashediff rename silently drops all command-made edits with exit 0; no display causes segfault",
+    "Live following (-l/--watch) and per-line attribution to a prompt",
+    "Requirements: Linux with X11/OpenGL; aigource writes nothing to disk, recomputes each start"
+  ],
+  "total": 10,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11702,
+      "output_tokens": 1112,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06905,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhU9PSCmXSAAoNjLBahH"
+    },
+    "reader_cost_usd": 0.02694,
+    "cost_usd": 0.09599
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 41
+  }
+}

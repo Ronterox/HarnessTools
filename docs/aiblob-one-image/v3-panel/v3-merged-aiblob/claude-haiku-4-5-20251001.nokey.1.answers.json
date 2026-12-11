@@ -1,0 +1,136 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by analyzing Python code, organizing it into structured visualizations showing relationships between files and components. It processes source code through analysis tools to generate interactive timeline and cluster maps that display the code structure and dependencies.",
+    "who_uses_it": "Developers who want to visualize and understand the structure of their AI coding projects.",
+    "how_to_start_it": "Run 'make serve' from the developer interface to start the application.",
+    "how_to_interact": "Users interact through a web browser accessing web/index.html, navigating through timeline and cluster visualizations at different steps (e.g., ?step=9, ?step=18), and viewing code maps with authentication.",
+    "what_goes_in": "Python source code files from ~/.claude/projects/ directory, specifically processed through analyze.py, areas.py, clusters.py, and replay.py.",
+    "what_comes_out": "Interactive visualizations including timeline.json, cluster maps, label data (labels.py, diffs.py), and an HTML web interface displaying the code structure and relationships.",
+    "run_order": [
+      "Developer initiates 'make serve'",
+      "timeline.py processes the session",
+      "analyze.py, areas.py, clusters.py analyze code structure",
+      "replay.py handles replay functionality",
+      "web/timeline.json is generated",
+      "label.py and diffs.py create labeling and diff data",
+      "web/index.html serves the visualization in browser",
+      "User authentication is performed",
+      "Live server updates via live.py and liveserve.py",
+      "web/atlas/ resources are accessed"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Processes and structures the coding session timeline"
+      },
+      {
+        "name": "analyze.py, areas.py, clusters.py",
+        "role": "Analyzes code structure and identifies clusters and areas"
+      },
+      {
+        "name": "replay.py",
+        "role": "Enables replay of the coding session"
+      },
+      {
+        "name": "label.py",
+        "role": "Creates labels for code elements"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Generates diff information"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web interface for visualization"
+      },
+      {
+        "name": "live.py, liveserve.py",
+        "role": "Provides live server functionality and updates"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Contains web resources and assets"
+      },
+      {
+        "name": "tests/",
+        "role": "Testing infrastructure"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "analyze.py",
+        "areas.py",
+        "clusters.py",
+        "replay.py",
+        "label.py",
+        "diffs.py",
+        "web/index.html",
+        "live.py",
+        "liveserve.py",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES and SPLIT_FUNCS parameters set to 500, 50",
+      "web/timeline.json must have relabel-at 0.2 version",
+      "User authentication is required to access visualizations",
+      "Live tag 60 controls update frequency"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "Resource analysis and facts generation"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema validation for code structure"
+      },
+      {
+        "what_fails": "demo/labels.json unavailable",
+        "what_stops_working": "Label data display in visualizations"
+      }
+    ],
+    "confusing": [
+      "The exact purpose of the three failure scenarios at the bottom is unclear - they may represent intentional breaks for testing or undesirable states",
+      "The relationship between 'tree-sitter' and 'free-sitter' is ambiguous",
+      "What specific schema is referenced in del(.schema) is not specified",
+      "The meaning of 'relabel-at 0.2' parameter is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1017,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00876,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioDuXXQVBDtKDDrQs9o",
+      "structured": true
+    },
+    "cost_usd": 0.00876
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures the private notebook, read-only share links, the notes API, SQLite storage and the login lockout. It omits edit in the summary but mentions it elsewhere."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and their doors with the right pages and endpoints. It does not say how the API token is sent."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's install, test and run commands exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The general flow through the auth/api/notes gates to models, db and templates is right. It lacks concrete steps (register, create, share, logout) and the per-request DB close."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main files and their roles are correct but generic (models.py is vague). Tests and requirements.txt are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own list is right and Flask, SQLite, Jinja and the browser are named. It misses Werkzeug, hashlib/hmac, secrets, the OS clock and the dev server."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Correct rule set (token, login, ownership, read-only share, lockout) but without specifics: 5 strikes in 10 minutes, 404 vs 403, input limits, separate keys, stable share link."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Plausible coarse failures (templates missing, DB gone, SECRET_KEY, lockout). It misses the real subtle breaks: old cookie still valid after logout, parallel guesses beating the lockout, lockout of another user, schema/dataclass mismatch."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists MAX_FAILED_LOGINS as configuration; it is a hard-coded constant in auth.py, not an external setting.",
+    "Reader implies a missing SECRET_KEY makes browser sessions fail; a random key is generated at each start, so sessions work and are only lost on restart."
+  ],
+  "missing": [
+    "Lockout specifics: 5 failures per username within 10 minutes gives 429 even with the right password, so anyone can lock out another user.",
+    "Logout only clears the browser's cookie; resending the old cookie still logs in, because the server keeps no session list.",
+    "The API token is sent as Bearer or X-API-Token; the login cookie does not open the API, and the API cannot edit or share.",
+    "Concurrent wrong guesses bypass the lockout, because the count is checked before the slow hash and recorded after.",
+    "There are no migrations; columns must exactly match the dataclass fields or every note page returns 500.",
+    "Input limits: username 1–64 characters, password at least 8, title 1–200; sharing twice keeps the same link and unshare revokes it."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11845,
+      "output_tokens": 1934,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08606,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijEgXFNbh96JLHwzGy7"
+    },
+    "reader_cost_usd": 0.02804,
+    "cost_usd": 0.1141
+  }
+}

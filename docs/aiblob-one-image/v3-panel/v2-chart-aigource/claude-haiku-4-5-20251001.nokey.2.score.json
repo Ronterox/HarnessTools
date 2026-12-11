@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'replays, follows, blames AI edits' but misses that input is Claude Code transcripts and frames it as code-flow analysis of source code."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user is right, but the reader calls it web-based (it is a raylib X11 window) and omits the keys, dumps, socket, and the Neovim plugin as a client."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Gives make, then cd repo && build/aigource, plus --serve; omits the X11/OpenGL need and the transcript location."
+    },
+    "entry_to_exit": {
+      "score": 0,
+      "reason": "An invented pipeline (user/Neovim request, model analyzes code); no flag parse, ingest thread, frame loop, or exit path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "File names are real, but the roles are mostly wrong or generic (model.c is not code analysis, transcript.c does not 'record'); screens and features are listed as parts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Externals largely right: transcripts, git, raylib/X11/OpenGL, Neovim. Misses yyjson and tree-sitter."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "None of the real business rules (change ownership, turn definition, blame replay, size classes, friction flags); 'tracked through git' is wrong."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Names the two real failure points (no display, bashEditDiff rename) but not the effects: segfault with exit 139, and command-made edits silently vanishing."
+    }
+  },
+  "false_beliefs": [
+    "'web-based Stage interface': it is a native raylib/X11/OpenGL window, with no web UI.",
+    "'Code must be tracked through git': git is optional; without it the tree just shrinks to files the history touched, and the run still exits 0.",
+    "'Processes source code through analysis stages... showing code flow': the main input is Claude Code JSONL transcripts, and it shows agent actions and line authorship, not code flow.",
+    "'model.c: core analysis and code modeling': model.c holds the stage's scene state (Scene); line-blame analysis is in analysis.c.",
+    "'transcript.c records and manages code transcript data': it reads and parses Claude Code transcripts into events and writes nothing.",
+    "Run order starting with 'User/Neovim initiates request': window mode starts from the command line; Neovim is only a socket client in serve mode."
+  ],
+  "missing": [
+    "Input is Claude Code JSONL transcripts under ~/.claude/projects/<slug>/; the app writes nothing to disk and recomputes everything at each start.",
+    "Business rules: whose change it is (Edit/Write and bashEditDiff are the agent's, unexplained changes under --watch are 'you'); a turn is a prompt until the next; blame comes from replaying every change; size classes minor/notable/major.",
+    "Real flow: parse flags → read all history → exit 1 if no sessions → reader thread → window frame loop that drains events, applies them to the scene and draws → Q/Esc exits.",
+    "Socket server (--serve or -a): an abstract unix socket speaking NDJSON (blame, subscribe, focus, quit), used by the Neovim plugin for AI blame.",
+    "Failure effects: no display gives a segfault (exit 139); a renamed transcript field silently drops command-made edits with exit 0 and no warning; corrupt input is silently skipped.",
+    "Headless modes --dump, --structure-dump and --context-dump, plus the screen keys (S for structure, X for context)."
+  ],
+  "total": 8,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11383,
+      "output_tokens": 1193,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06939,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijydY7EdwXAAYCeS9k5"
+    },
+    "reader_cost_usd": 0.00853,
+    "cost_usd": 0.07792
+  }
+}

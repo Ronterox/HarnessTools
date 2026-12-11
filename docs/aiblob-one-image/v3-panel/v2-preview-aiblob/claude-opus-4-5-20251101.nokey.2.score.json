@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets an AI-session map with blobs, steps and changes, but misses the blob-as-feature idea and treats the code tree, not the transcript, as the main input."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers supervising Claude are named correctly, and click drill-down, arrow keys and Esc are right; play, legend, areas and follow keys are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve is right, but the ports (18790/18791) are trial ports, NAME= is wrong for serve, and make live is missing before live-serve."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order is scrambled: no transcript replay step, label placed before timeline and areas, and timeline described as coming from source analysis."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are listed with roughly correct but shallow roles; label.py's model naming and replay's per-edit file trees are not explained."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Mostly right, but resource_facts is wrongly called external, and Claude transcripts and Node are omitted."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Blob kinds and line types are noted, but the blob definition, size thresholds, 20% relabel rule, step definition and live finality are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Missing resource_facts and missing diffs match the sheet; the third case is trivial and failure behaviours like the corrupt labels cache and wrong root are absent."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists resource_facts as external; it is aiblob's own (uncommitted) module imported by analyze.py.",
+    "Reader says make timeline generates timeline.json 'from source analysis'; it replays Claude transcripts into per-edit file trees, then analyzes them.",
+    "Reader orders label.py before clusters/areas/timeline; labels are applied last, after timeline.py writes timeline.json.",
+    "Reader says make serve uses port 18790; its default is 8790 (18790 was only used in a trial)."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub and unreached code an orphan.",
+    "Pipeline: replay.py turns the transcript's file-writing tool calls into one in-memory file tree per step, and timeline.py stores deltas between steps.",
+    "label.py names blobs with a local llama-server/Qwen model and caches the names, keeping a name until 20% of the blob changes.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas.",
+    "Live mode: live.py writes a store and liveserve.py serves it over server-sent events; steps are final only after 60 s.",
+    "Failure behaviours such as a corrupt labels cache silently wiping labels and a wrong --root yielding 0 steps."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14058,
+      "output_tokens": 2046,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09715,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimjB31Y7Zeh1XZ38VD1"
+    },
+    "reader_cost_usd": 0.04743,
+    "cost_usd": 0.14458
+  }
+}

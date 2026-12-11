@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay into a visual timeline with blobs and areas, but misses what a blob is (an entry point plus the code only it reaches) and the goal of seeing AI edits without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, browser with step URLs, and terminal are right; misses the supervising-an-agent framing, drill-down, keys and diff marks."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Mentions make serve and make live with the step and live URLs, but wrongly says make serve builds the timeline and omits make timeline and make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay, analyze, areas/clusters order is right, but label is placed before timeline.py writes the file, and timeline.py is the driver, not a later stage."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with plausible roles; label and diffs roles are slightly off, and atlas, an experiment, is treated as core."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are correct as far as they go, but miss git, the local llama-server model and Pillow."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Correct thresholds (500/50, 0.2, lag 60), but misses the core rules: what a blob, hub, orphan and step are, folding under 20 lines, at most 12 areas, committed steps final."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts and schema cases match; the labels case is roughly right but misses the silent cache wipe and the live restore."
+    }
+  },
+  "false_beliefs": [
+    "Reader: `make serve` runs `make -s timeline`. Fact: make serve is only `cd web && python3 -m http.server 8790`; the map is built by `make timeline`.",
+    "Reader: label.py labels areas/clusters. Fact: it labels blobs, keyed by their sorted function hashes.",
+    "Reader: label.py runs before timeline.py emits timeline.json. Fact: timeline.py writes the file and label.py then rewrites it in place.",
+    "Reader: live mode is opened after `make live` alone. Fact: the page needs `make live-serve` (port 8791) as well.",
+    "Reader: diffs.py computes diffs. Fact: it stores texts by hash; the page computes the hunks."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans; lines are calls and shared data.",
+    "Purpose: the developer supervising a coding agent sees what the AI changed to the app without reading code.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree.",
+    "Labels come from a local llama-server (Qwen 4B), cached in demo/labels.json; without the model, blobs keep structural names.",
+    "Drill-down into blobs with diff marks (Skins/Twins, hairs, bites, stains) and the keyboard controls.",
+    "Live mode is a separate writer and a read-only server: steps become final after 60 s and committed steps never change."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13783,
+      "output_tokens": 2244,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10001,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio2UvdHcefbSVaEwN25"
+    },
+    "reader_cost_usd": 0.0634,
+    "cost_usd": 0.16341
+  }
+}

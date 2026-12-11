@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a developer tool that replays and blames AI-driven code edits, showing which AI 'turns' (edits) changed which lines of code. It parses Claude session transcripts, correlates them with file diffs, and visualizes blame, context, structure and timeline data for AI-made changes.",
+    "who_uses_it": "Developers who use AI coding agents (like Claude) and want to audit, review, or blame AI-made edits to their codebase.",
+    "how_to_start_it": "Run 'make -j8' to build (produces 2.2M build/aigource binary), then run 'cd your-repo && aigource' or 'aigource -a --dump' in a repo. Can also run 'aigource --serve 2>/dev/null' to start a server mode queried via echo/socat/jq commands.",
+    "how_to_interact": "Interact via terminal commands/flags (e.g. -a --dump), keyboard shortcuts (S, X, Q shown in boxes) to switch between views (stage, structure/icicle/treemap, context), and by sending JSON commands like blame requests over a socket (socat ABSTRACT-CONNECT) piped through jq.",
+    "what_goes_in": "Claude session transcripts/logs (from ~/.claude/projects/), source code files (e.g. src/app.py, src/lib.c), git repo data, and user commands/queries (like blame requests).",
+    "what_comes_out": "Visual outputs: code views with line-by-line blame annotations, context breakdowns (system/injected/tool/prompt/thinking/result token counts), structure maps (icicle/treemap), timelines of edits, and JSON blame results for specific files/lines.",
+    "run_order": [
+      "developer builds aigource via make",
+      "developer runs 'cd your-repo && aigource' to stage",
+      "aigource reads and parses Claude transcript turns (read/edit file actions)",
+      "main.c coordinates flow, sending data to transcript.c",
+      "transcript.c processes turn data, passes to render.c",
+      "render.c generates code+structure+context views via sview.c, cview.c",
+      "ui.c/syntax.c render code text; analysis.c/engine.c compute blame/context stats",
+      "nvim.c integrates with Neovim; context.c tracks token/context metadata",
+      "serve.c exposes a socket interface for external queries (e.g. blame)",
+      "results displayed to developer or returned as JSON"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point/coordinator, starts the flagged flow"
+      },
+      {
+        "name": "transcript.c",
+        "role": "parses and stores Claude session transcript turns"
+      },
+      {
+        "name": "render.c",
+        "role": "renders views combining transcript and code data"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap) of code blame"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view showing call breakdown (system/tool/prompt tokens)"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode, exposes socket interface for queries like blame"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and timeline tracking of edits with RING_NOTABLE_AT marker"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI rendering and code syntax highlighting"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis engine computing blame/stats from transcripts and diffs"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "context.c",
+        "role": "tracks context/token usage data per call"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "testing and draft development area"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "serve.c",
+        "model.c",
+        "timeline.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "context.c"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/ (data store)",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Groups turns by pattern: e.g. '1 turn followed by a prompt that reads like a correction'",
+      "Flags '1 turn you interrupted'",
+      "Flags '1 change where the last build/test failed after it'",
+      "Flags '1 change with no build or test after it in the turn'",
+      "Blame mapping assigns specific lines to specific AI turns/actors",
+      "RING_NOTABLE_AT 0.15f threshold marks notable points in timeline"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff (editing diffs via sed)",
+        "what_stops_working": "diff display/tracking partially breaks (half-filled status indicators), e.g. 'sed -i s/bashEditDi...' causing inconsistent state"
+      },
+      {
+        "what_fails": "Running with DISPLAY= unset (no X11 display)",
+        "what_stops_working": "Segmentation fault (core dumped), exit code 139 - entire GUI fails to start"
+      },
+      {
+        "what_fails": "Running aigource with empty/no Claude session data",
+        "what_stops_working": "'aigource: no Claude sessions found' error, exit code 1 - app cannot find transcripts to analyze"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'S', 'X', 'Q' key shortcuts not explained",
+      "Precise relationship/dataflow between model.c/timeline.c and render.c unclear",
+      "Meaning of 'turn (task-notification)' entry in the left transcript box",
+      "Exact protocol used by serve.c over ABSTRACT-CONNECT socket not fully explained",
+      "What RING_NOTABLE_AT 0.15f specifically controls"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1949,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0303,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinJpjKhsz7za8zRdUFF",
+      "structured": true
+    },
+    "cost_usd": 0.0303
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "image": "v6/frames/aic.svg",
+  "facts": "facts/aic.md",
+  "key": null,
+  "rubric": "purpose",
+  "view": "frames",
+  "grader": "claude-opus-5-5",
+  "reader_effort": "medium",
+  "repeats": 2,
+  "conditions": [
+    "nokey"
+  ],
+  "created": "2026-12-07 02:16",
+  "models": [
+    {
+      "id": "claude-opus-5-5",
+      "display_name": "Claude Opus 5.5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "display_name": "Claude Sonnet 5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-haiku-4-5-20251001",
+      "display_name": "Claude Haiku 4.5",
+      "max_tokens": 64000,
+      "image_input": true,
+      "structured": true,
+      "effort": null,
+      "group": "weaker"
+    }
+  ],
+  "excluded": [],
+  "runs": [
+    {
+      "model": "claude-opus-5-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 2,
+        "entry_to_exit": 2,
+        "component_reasons": 2,
+        "endpoints": 3,
+        "data_model": 2,
+        "own_vs_external": 1
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.39914,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 4162
+    },
+    {
+      "model": "claude-opus-5-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 2,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 2,
+        "entry_to_exit": 2,
+        "component_reasons": 2,
+        "endpoints": 3,
+        "data_model": 2,
+        "own_vs_external": 2
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.40615,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 4343
+    },
+    {
+      "model": "claude-sonnet-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 2,
+        "entry_to_exit": 2,
+        "component_reasons": 2,
+        "endpoints": 3,
+        "data_model": 2,
+        "own_vs_external": 2
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.2785,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 4872
+    },
+    {
+      "model": "claude-sonnet-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 2,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 2,
+        "entry_to_exit": 2,
+        "component_reasons": 2,
+        "endpoints": 3,
+        "data_model": 2,
+        "own_vs_external": 2
+      },
+      "false_beliefs": 4,
+      "cost_usd": 0.28427,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 4539
+    },
+    {
+      "model": "claude-haiku-4-5-20251001",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 14,
+      "scores": {
+        "purpose": 1,
+        "users_and_interaction": 2,
+        "how_to_run": 2,
+        "entry_to_exit": 1,
+        "component_reasons": 2,
+        "endpoints": 2,
+        "data_model": 2,
+        "own_vs_external": 2
+      },
+      "false_beliefs": 7,
+      "cost_usd": 0.17662,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 2590
+    },
+    {
+      "model": "claude-haiku-4-5-20251001",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 2,
+      "status": "ok",
+      "total": 15,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 2,
+        "how_to_run": 2,
+        "entry_to_exit": 1,
+        "component_reasons": 2,
+        "endpoints": 2,
+        "data_model": 2,
+        "own_vs_external": 2
+      },
+      "false_beliefs": 5,
+      "cost_usd": 0.17542,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 2191
+    }
+  ],
+  "cost_usd": 1.7201,
+  "aggregate": {
+    "all.nokey": {
+      "n": 6,
+      "total": 16.833333333333332,
+      "false_beliefs": 3.5,
+      "criteria": {
+        "purpose": 2.3333333333333335,
+        "users_and_interaction": 2.3333333333333335,
+        "how_to_run": 2.0,
+        "entry_to_exit": 1.6666666666666667,
+        "component_reasons": 2.0,
+        "endpoints": 2.6666666666666665,
+        "data_model": 2.0,
+        "own_vs_external": 1.8333333333333333
+      }
+    },
+    "all.key": {
+      "n": 0,
+      "total": null,
+      "false_beliefs": null,
+      "criteria": {
+        "purpose": null,
+        "users_and_interaction": null,
+        "how_to_run": null,
+        "entry_to_exit": null,
+        "component_reasons": null,
+        "endpoints": null,
+        "data_model": null,
+        "own_vs_external": null
+      }
+    },
+    "strong.nokey": {
+      "n": 4,
+      "total": 18.0,
+      "false_beliefs": 2.25,
+      "criteria": {
+        "purpose": 2.75,
+        "users_and_interaction": 2.5,
+        "how_to_run": 2.0,
+        "entry_to_exit": 2.0,
+        "component_reasons": 2.0,
+        "endpoints": 3.0,
+        "data_model": 2.0,
+        "own_vs_external": 1.75
+      }
+    },
+    "strong.key": {
+      "n": 0,
+      "total": null,
+      "false_beliefs": null,
+      "criteria": {
+        "purpose": null,
+        "users_and_interaction": null,
+        "how_to_run": null,
+        "entry_to_exit": null,
+        "component_reasons": null,
+        "endpoints": null,
+        "data_model": null,
+        "own_vs_external": null
+      }
+    },
+    "weaker.nokey": {
+      "n": 2,
+      "total": 14.5,
+      "false_beliefs": 6.0,
+      "criteria": {
+        "purpose": 1.5,
+        "users_and_interaction": 2.0,
+        "how_to_run": 2.0,
+        "entry_to_exit": 1.0,
+        "component_reasons": 2.0,
+        "endpoints": 2.0,
+        "data_model": 2.0,
+        "own_vs_external": 2.0
+      }
+    },
+    "weaker.key": {
+      "n": 0,
+      "total": null,
+      "false_beliefs": null,
+      "criteria": {
+        "purpose": null,
+        "users_and_interaction": null,
+        "how_to_run": null,
+        "entry_to_exit": null,
+        "component_reasons": null,
+        "endpoints": null,
+        "data_model": null,
+        "own_vs_external": null
+      }
+    }
+  }
+}

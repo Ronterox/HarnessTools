@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code session transcripts from ~/.claude/projects/, analyzes the edits (including bashEditDiff), and renders the changes as an animated graph in a native window (X11 + OpenGL, raylib). It also shows AI blame, flagged structure and context views, and can serve to Neovim with --serve.",
+    "who_uses_it": "Developers who use Claude Code and want to watch or review its edits. The image shows a person at a terminal and Neovim as a client.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource` from the repo directory. Add `--serve` to connect with the Neovim plugin.",
+    "how_to_interact": "In the Stage view, use the mouse and the space key plus left/right arrows to step through or play the replay. Structure and Context views are shown as alternative modes (S and X keys appear to switch them). In Neovim, the plugin shows the edits, and the git, tree-sitter and Neovim integrations support the views.",
+    "what_goes_in": "Claude Code transcripts (JSONL scroll files) from ~/.claude/projects/, the git repository the command is run from, tree-sitter parsing of source code, and bashEditDiff events from shell edits.",
+    "what_comes_out": "A live animated graph window (Stage) with edit markers of minor, notable and major size, AI blame annotations, a Structure panel with flags such as an interrupted turn or a failing build, and a Context view. With --serve, data goes to Neovim. The process exits with an exit code (0 on success, 139 on a crash).",
+    "run_order": [
+      "Run make to build",
+      "Run aigource from inside the repo (cd your-repo && /path/to/build/aigource)",
+      "main.c starts and reads transcripts",
+      "transcript.c parses ~/.claude/projects/ transcripts (and bashEditDiff)",
+      "model.c builds the data model",
+      "context.c builds context from the agent's turns",
+      "analysis.c analyzes edits, using git and tree-sitter",
+      "sview.c builds the structure view",
+      "cview.c builds the context view",
+      "render.c and ui.c draw the output with X11 + OpenGL via raylib",
+      "serve.c and nvim.c send data to Neovim if --serve is used",
+      "Exit 0 on success, or a failure such as exit 139 on a crash"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that starts the app and coordinates the other parts"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude Code transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "context.c",
+        "role": "builds the context of the agent's turns"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits, including AI blame and flags"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI and text drawing"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves data with --serve"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "test area, marked as passed"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "context.c",
+        "analysis.c",
+        "sview.c",
+        "cview.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ transcripts from Claude Code",
+        "make"
+      ]
+    },
+    "rules": [
+      "Edits are sized as minor, notable or major",
+      "Flags: a turn followed by a prompt that reads like a correction",
+      "Flags: a turn the user interrupted",
+      "Flags: a change where the last build/test failed",
+      "Flags: a change with no build or test afterward",
+      "Flags: a change made without reading that code first",
+      "Code lines show who wrote each line (AI blame)",
+      "Run from within the repo with the full path to the binary",
+      "Exit code 0 means success"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "The display (X11/OpenGL) fails or crashes, shown as exit 139",
+        "what_stops_working": "The window and rendering stop and the replay cannot be shown"
+      },
+      {
+        "what_fails": "The bashEditDiff step fails or hits an error",
+        "what_stops_working": "Shell-based edits are not captured or replayed correctly"
+      },
+      {
+        "what_fails": "Transcripts are missing or unreadable in ~/.claude/projects/",
+        "what_stops_working": "cannot tell exactly, but there is nothing to replay"
+      },
+      {
+        "what_fails": "Neovim or the serve connection is unavailable",
+        "what_stops_working": "cannot tell exactly, but the Neovim view would not work"
+      }
+    ],
+    "confusing": [
+      "Small text in the Structure and Context panels is hard to read",
+      "The exact meaning of the speech-bubble dots, the muted speaker icon, and the dashed lines is unclear",
+      "The S and X key labels and the exact controls are unclear",
+      "The exact data flow between modules (arrow directions) is only partly clear",
+      "What the tests/ draft/ area does is unclear",
+      "The cause of the bashEditDiff failure marker is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1836,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02917,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhULM2tu3MNAycxVeGZw"
+    },
+    "cost_usd": 0.02917
+  }
+}

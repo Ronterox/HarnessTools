@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session: it reads a session's files and turns them into a graph of blobs (functions, routes, files, tests) laid out by area, with a replay view showing steps and diffs. The image shows timeline.json being parsed into blobs, labelled with cache hits and stale titles, and served as a web view at /?step=18.",
+    "who_uses_it": "The image labels the developer as the user, shown at the top next to a browser window of the map.",
+    "how_to_start_it": "Run make -s timeline to build the timeline, then cd web && python3 -m http.server 18790 --bind 127.0.0.1 to serve the web view at http://127.0.0.1:18790/. Also run make serve or make -s live NAME=demo & and make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask for the live server at http://127.0.0.1:18791/.",
+    "how_to_interact": "In the web view, click a blob or wheel into an area, click a page to open its file card, press space to play, use arrow keys for step and esc to go back, and use L for the legend. A is areas, F is follow, and breadcrumbs with backspace move back up.",
+    "what_goes_in": "Session files from the Claude projects scratchpad, such as live/demo and labels/demo, plus web/timeline.json, resource_facts.py and the Python sources analyzed by analyze.py and lang_*.py.",
+    "what_comes_out": "web/timeline.json, demo/labels.json, web/index.html, the diffs and thumbnails view, a live status JSON with ready and steps fields, and web/noschema.json.",
+    "run_order": [
+      "timeline.py builds the timeline from the session",
+      "analyze.py with lang_*.py reads the source files",
+      "areas.py clusters the blobs into areas",
+      "label.py assigns labels into demo/labels.json",
+      "replay.py replays steps into web/timeline.json",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/index.html renders the map for the developer",
+      "liveserve.py and livelabel.py serve the live status"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes sources with lang_*.py"
+      },
+      {
+        "name": "areas.py",
+        "role": "clusters blobs into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline"
+      },
+      {
+        "name": "label.py",
+        "role": "labels blobs into demo/labels.json"
+      },
+      {
+        "name": "diffs.py and thumbs.py",
+        "role": "produce diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "renders the interactive map"
+      },
+      {
+        "name": "liveserve.py and livelabel.py",
+        "role": "serve live status"
+      },
+      {
+        "name": "web/atlas study_server.py",
+        "role": "serves the web atlas"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stores the timeline data"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stores labels"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live session directory"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "liveserve.py",
+        "livelabel.py",
+        "web/atlas study_server.py",
+        "web/timeline.json",
+        "demo/labels.json",
+        "web/noschema.json"
+      ],
+      "external": [
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "~/.claude/projects/",
+        "Python files",
+        "tests/ (test suite runner)"
+      ]
+    },
+    "rules": [
+      "Blob border shows complexity and area lines show size",
+      "Stains mark modified, new, mostly deleted and code moved in steps",
+      "Labels are cached; cache hits and new calls are counted",
+      "A stale title is marked as stale",
+      "Diffs unavailable when the index diffs file returns 404",
+      "Live status is ready only when steps are committed",
+      "Only paths under the scratchpad are accepted for live/demo"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running rm resource_facts.py then make -s timeline",
+        "what_stops_working": "Timeline build fails with ModuleNotFoundError: No module named 'resource_facts', so make exits with Error 1"
+      },
+      {
+        "what_fails": "timeline.diffs/index.json.gz request",
+        "what_stops_working": "Diffs are unavailable (404) and the diff view shows no data"
+      },
+      {
+        "what_fails": "Live server not started or path mismatch",
+        "what_stops_working": "Live status and the live view do not load"
+      },
+      {
+        "what_fails": "Deleting a schema via jq 'del(.schema)' on web/timeline.json",
+        "what_stops_working": "web/noschema.json is produced without the schema, a red-marked failure path"
+      },
+      {
+        "what_fails": "Label cache misses",
+        "what_stops_working": "New LLM calls are needed, shown as new calls in the summary"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the tests/ and web/atlas study_server.py blobs is unclear",
+      "Whether the live server is required for the static map is not shown",
+      "The roles of lang_*.py and livelabel.py are not explained",
+      "The small text in the screenshot is partly unreadable",
+      "The meaning of the orphan and folded blob markers is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1844,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00146,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimKvXjWT8EHPC5M8zpC",
+      "structured": true
+    },
+    "cost_usd": 0.00146
+  }
+}

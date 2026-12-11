@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Only knows it is a Flask notes app; no mention of private notebooks, share links or API."
+    },
+    "users_and_interaction": {
+      "score": 0,
+      "reason": "Cannot tell."
+    },
+    "how_to_run": {
+      "score": 0,
+      "reason": "Cannot tell."
+    },
+    "entry_to_exit": {
+      "score": 0,
+      "reason": "Cannot tell."
+    },
+    "parts_and_roles": {
+      "score": 0,
+      "reason": "Names only Flask, which is external, with no role; no app modules identified."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "Correctly lists Flask as external but cannot tell what is the app's own code."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "Cannot tell."
+    },
+    "breaks": {
+      "score": 0,
+      "reason": "Cannot tell."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Purpose: per-user private text notes with read-only secret share links and a token-protected JSON API",
+    "Three user types: browser user with a login cookie, a script with an API token, and anyone holding a share link",
+    "Run: pip install flask pytest, then flask --app app run or python3 app.py from inside the app folder; data is stored in instance/notes.sqlite",
+    "Key rules: owner-only access (404/403), lockout for 10 minutes after 5 failed logins, the cookie and the API token do not open each other's door, and input length limits",
+    "Components: app.py, db.py, models.py, auth.py, notes.py, api.py, errors.py and templates; SQLite, Jinja, Werkzeug and hashlib are external",
+    "Breaks: a restart without SECRET_KEY logs everyone out, a logged-out cookie still works, others can lock an account out, and a schema change gives 500s"
+  ],
+  "total": 2,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 10398,
+      "output_tokens": 573,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05305,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhQ5212fssfwrsYFyxS8"
+    },
+    "reader_cost_usd": 0.00939,
+    "cost_usd": 0.06244
+  },
+  "baseline_title": "Flask notes app"
+}

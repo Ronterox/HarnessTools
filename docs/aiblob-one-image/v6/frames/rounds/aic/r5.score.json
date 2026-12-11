@@ -1,0 +1,298 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Core idea right (review/steer worker live, compile docs vs activity, ask, submit, hold), but blends the rustc-style file mode into doc compile and says submit/continue go through hooks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim+tmux developer and shell use correctly described with keymaps and subcommands; wrongly says the worker is steered via the /aic-prompts skill."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Init, hooks, restart claude, Neovim setup, :Aic, and Python/smoke test commands all given correctly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Sequence broadly right (init, hooks, watch, compile, ask, submit, hold/continue, exit) but claims aic watch is fs_event-triggered and skips attach/mid-turn absorption details."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "Broad coverage of bin entries, watch/transcript, compiler, worker, nvim, prompts, helpers, tests with accurate reasons."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly the full CLI table, all 8 hook events, most keymaps and ask-float keys with correct effects; only a few (status, usage/unseen, follow, blame variants) missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state.json, diagnostics, trace event, template front matter mostly right; diagnostics list called 'diagnostics[]' not items, and receipt, context file, human/control log shapes absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and main externals (Claude Code, claude -p, tmux, Neovim, git, aigource) right; omits /proc, OMC HUD cache, gitsigns."
+    }
+  },
+  "false_beliefs": [
+    "Reader: submit and continue to the worker go 'through Claude Code hooks'. Fact: words are typed/pasted into the worker's tmux pane; hooks never inject text, only hold/guard.",
+    "Reader: `aic watch` is 'also triggered by fs_event'. Fact: aic watch only polls every 0.3 s; the fs_event watcher is in Neovim.",
+    "Reader: 'The worker can also be steered through the /aic-prompts skill'. Fact: the skill runs `aic history` to turn repeated requests into templates; it does not steer the worker.",
+    "Reader: diagnostics JSON has a 'diagnostics[]' array. Fact: the array is `items`."
+  ],
+  "missing": [
+    "The human's words arrive as real user input: header typed, body pasted as data, never as hook text",
+    "The compiler is strictly read-only and never talks to the worker; fixes come back as data Neovim applies",
+    "Neovim's fs_event/poll watcher on the session dir reloads trace, chat, usage and diagnostics",
+    "One compile session serves all docs and only trace events after compile_upto_seq are sent",
+    "Ask context file and render receipt record shapes; human.jsonl and control.jsonl formats",
+    "Worker absorbs queued input at its next tool call (mid-turn prompt)"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 24081,
+      "output_tokens": 2131,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13894,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjaVrwCHWjqfNwdtVf2r"
+    },
+    "reader_cost_usd": 0.10478,
+    "cost_usd": 0.24372,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 14,
+      "images": 14,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2360,
+            1100
+          ],
+          "px": [
+            1920,
+            894
+          ],
+          "scale": 0.8136
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2330,
+            0,
+            2500,
+            1100
+          ],
+          "px": [
+            1920,
+            844
+          ],
+          "scale": 0.768
+        },
+        {
+          "step": 3,
+          "title": "Its parts",
+          "rect": [
+            0,
+            6420,
+            2380,
+            1000
+          ],
+          "px": [
+            1920,
+            806
+          ],
+          "scale": 0.8067
+        },
+        {
+          "step": 4,
+          "title": "Watch it",
+          "rect": [
+            0,
+            2180,
+            3300,
+            1520
+          ],
+          "px": [
+            1920,
+            884
+          ],
+          "scale": 0.5818
+        },
+        {
+          "step": 5,
+          "title": "Write a doc",
+          "rect": [
+            100,
+            1120,
+            2250,
+            1100
+          ],
+          "px": [
+            1920,
+            938
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 6,
+          "title": "Ask it",
+          "rect": [
+            2150,
+            1120,
+            1850,
+            1180
+          ],
+          "px": [
+            1920,
+            1224
+          ],
+          "scale": 1.0378
+        },
+        {
+          "step": 7,
+          "title": "Steer it",
+          "rect": [
+            3330,
+            1040,
+            3270,
+            1580
+          ],
+          "px": [
+            1920,
+            927
+          ],
+          "scale": 0.5872
+        },
+        {
+          "step": 8,
+          "title": "Worker works",
+          "rect": [
+            3200,
+            1880,
+            3400,
+            1820
+          ],
+          "px": [
+            1920,
+            1027
+          ],
+          "scale": 0.5647
+        },
+        {
+          "step": 9,
+          "title": "Hold it",
+          "rect": [
+            3150,
+            2700,
+            3100,
+            1360
+          ],
+          "px": [
+            1920,
+            842
+          ],
+          "scale": 0.6194
+        },
+        {
+          "step": 10,
+          "title": "Files kept",
+          "rect": [
+            1150,
+            1930,
+            3700,
+            1150
+          ],
+          "px": [
+            1920,
+            596
+          ],
+          "scale": 0.5189
+        },
+        {
+          "step": 11,
+          "title": "Records",
+          "rect": [
+            0,
+            5180,
+            2700,
+            1230
+          ],
+          "px": [
+            1920,
+            874
+          ],
+          "scale": 0.7111
+        },
+        {
+          "step": 12,
+          "title": "At once",
+          "rect": [
+            3020,
+            4280,
+            3580,
+            840
+          ],
+          "px": [
+            1920,
+            450
+          ],
+          "scale": 0.5363
+        },
+        {
+          "step": 13,
+          "title": "One file",
+          "rect": [
+            0,
+            4280,
+            2700,
+            860
+          ],
+          "px": [
+            1920,
+            611
+          ],
+          "scale": 0.7111
+        },
+        {
+          "step": 14,
+          "title": "Ways in",
+          "rect": [
+            2760,
+            5180,
+            2560,
+            1000
+          ],
+          "px": [
+            1920,
+            750
+          ],
+          "scale": 0.75
+        }
+      ],
+      "visual_tokens": 29256,
+      "request_mb": 8.79
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 94,
+    "words": 146
+  }
+}

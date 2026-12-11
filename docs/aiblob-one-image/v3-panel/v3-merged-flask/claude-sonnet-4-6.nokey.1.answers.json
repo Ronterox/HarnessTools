@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application that lets authenticated users create, view, and manage personal notes. It exposes both a browser UI and a REST API, and supports sharing individual notes via a public token link.",
+    "who_uses_it": "Human users (registered/logged-in persons) who access it through a browser, and programs/scripts that access it via the API using a Bearer token.",
+    "how_to_start_it": "cd into the aiblob/demo/app directory, install dependencies with 'pip install -q flask pytest', then run 'flask --app app run --port 58417'. The app becomes available at http://127.0.0.1:58417.",
+    "how_to_interact": "Browser users register at /auth/register, log in at /auth/login, then create notes at /notes/new, view notes at /notes/<id>, and share notes via /share/<token>. Programs interact via GET, POST, DELETE requests to /api/notes with a Bearer token Authorization header.",
+    "what_goes_in": "Username and password for registration/login; note title and body text for note creation; Bearer token in Authorization header for API access.",
+    "what_comes_out": "HTML pages rendering note lists, individual notes, and shared notes; JSON responses from the API containing note id, title, shared flag, and content; HTTP status codes (200, 302, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "User starts Flask server via CLI",
+      "Request hits app.py (entry point)",
+      "auth.py handles login/register routes",
+      "errors.py handles error responses",
+      "notes.py handles note CRUD routes",
+      "api.py handles API routes",
+      "models.py defines data models",
+      "db.py manages database connection",
+      "templates/ renders HTML via Jinja",
+      "instance/notes.sqlite stores data"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point, wires together all blueprints and starts Flask"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration and login routes, enforces rate limiting on failed logins"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, and sharing routes"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints (GET, POST, DELETE /api/notes) authenticated via Bearer token"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages SQLite database connection"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for all browser-facing pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles HTTP error responses"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated test suite (pytest), 22 tests passing"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5 failed attempts within LOGIN_WINDOW_SECONDS = 10 * 60 (10 minutes) triggers 429 Too Many Requests",
+      "Password must be at least 8 characters",
+      "Username must be unique (error: 'Username is already taken')",
+      "Notes are private by default; shared notes are read-only via share token",
+      "API requires Bearer token authorization; missing/invalid token returns 401",
+      "Accessing another user's note returns 403 Forbidden",
+      "Accessing a non-existent note returns 404 Not Found",
+      "Missing SECRET_KEY causes sessions to break (users get redirected, API still works)",
+      "Missing templates/ directory causes 500 Internal Server Error for browser users",
+      "Adding a DB column without migration (e.g. ADD COLUMN pinned) causes 500 Internal Server Error for all users"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY not set",
+        "what_stops_working": "Browser user sessions break (redirects instead of pages); API and share links continue to work"
+      },
+      {
+        "what_fails": "Too many failed login attempts (>5 in 10 min)",
+        "what_stops_working": "User account is rate-limited, login returns 429 Too Many Requests"
+      },
+      {
+        "what_fails": "templates/ directory missing or broken",
+        "what_stops_working": "All browser-facing pages return 500 Internal Server Error; API still works"
+      },
+      {
+        "what_fails": "Database schema change without migration (e.g. ADD COLUMN pinned)",
+        "what_stops_working": "All users (browser and API and share) get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Invalid or missing Bearer token on API",
+        "what_stops_working": "API returns 401 Unauthorized"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "Returns 403 Forbidden"
+      },
+      {
+        "what_fails": "Accessing non-existent note",
+        "what_stops_working": "Returns 404 Not Found"
+      }
+    ],
+    "confusing": [
+      "The exact content of some terminal/browser screenshots is partially unreadable at this resolution",
+      "The role of hashlib is not explicitly labeled (likely used for password hashing in auth.py)",
+      "It is unclear whether the share token is per-note or per-user",
+      "The API token generation mechanism is not shown",
+      "Some error panel icons and labels are partially unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1280,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03023,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimtJw22uiUgd8sA2Cya",
+      "structured": true
+    },
+    "cost_usd": 0.03023
+  }
+}

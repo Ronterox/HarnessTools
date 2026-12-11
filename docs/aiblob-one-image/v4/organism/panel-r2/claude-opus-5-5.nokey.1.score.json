@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Accurately describes a private web notebook with own notes, read-only share links and a token-authenticated JSON API backed by SQLite."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types (browser user, share-link visitor, script with token) and describes their interactions correctly."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install from requirements, flask --app app run at 127.0.0.1:5000, and pytest -q with 22 passed."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow is right, but it is module-level and misses the before-request cookie load, the login_required redirect, create_app wiring and the close_db teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers nearly all components with mostly right reasons. db.py omits schema and query helpers, errors.py is vague, models.py wrongly owns login attempts, and requirements.txt is missing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints are listed with correct methods, paths and effects."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Users and login_attempts are exact. Note adds 'shared', which exists only in the API JSON (share_token is never sent there), mixing the table and the API shape."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right and the main externals (Flask, Jinja, SQLite, hashlib/hmac/secrets, browser) are listed. Missing are the Werkzeug dev server, Flask session/g, and the OS clock/disk."
+    }
+  },
+  "false_beliefs": [
+    "Reader says models.py 'defines and accesses User, Note and login-attempt data'; in fact login_attempts reads and writes live in auth.py (auth.py:54-77), and models.py covers User and Note.",
+    "Reader lists 'shared' as a Note field; it is not a column or dataclass field, only a boolean derived in the API JSON, where share_token is never sent."
+  ],
+  "missing": [
+    "db.py also holds the table schema (created at startup if missing) and the query/execute helpers that commit each statement",
+    "Request lifecycle: load_logged_in_user runs before every request, login_required redirects to /auth/login?next=, and close_db runs after every request",
+    "errors.py returns one error format, JSON under /api/ or with Accept: application/json and HTML otherwise",
+    "The API also accepts an X-API-Token header, the login cookie does not open the API, and the API cannot edit or share notes",
+    "Werkzeug dev server and Flask session/g as delegated pieces; the session is a signed cookie, not server-stored",
+    "Alternative start via python3 app.py; the app must be started from inside the app folder"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12774,
+      "output_tokens": 1640,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0839,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivZsGDhXjTGvPxZ9sv1"
+    },
+    "reader_cost_usd": 0.06726,
+    "cost_usd": 0.15116,
+    "rubric": "purpose"
+  }
+}

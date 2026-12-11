@@ -1,0 +1,165 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repository edits, animating what Claude Code sessions did to a repo. It visualizes the structure, context, and timeline of code changes made by AI agents, showing which files were read, edited, or created across turns.",
+    "who_uses_it": "Developers who use Claude Code AI agent sessions and want to review/replay what the agent did to their repository.",
+    "how_to_start_it": "cd your-repo && /path/to/build/aigource. Build with 'make -j8'. Run with './build/aigource [options] [transcript.jsonl ...]'. It can also be started with 'aigource --serve' for a Neovim plugin connection via socat.",
+    "how_to_interact": "Hover to inspect partners, wheel to scroll panel, click to open, center/path with keyboard, Esc to go back, search, use 1/2/3 views, [ ] for turns. Drag background to pan, title moves a window, wheel to zoom, corner to resize, chip to open. Space calls play, L follows the stage, filter with f, fit with a, X/Esc to go back.",
+    "what_goes_in": "Claude Code session transcript files (transcript.jsonl), repository source code, and .claude/projects/ configuration. It reads turns, file reads/edits/creates from the agent session data.",
+    "what_comes_out": "A visual animated replay showing: structure view (file graph), context view (token usage, turn details with system/injected/text/action/result breakdowns), code blame view (who wrote each line), timeline, and flags highlighting suspicious patterns. Can also output screenshots (aigource --shot x.png) and dump data (aigource -a --dump).",
+    "run_order": [
+      "Build aigource from source (make)",
+      "cd to your-repo directory",
+      "Run aigource with transcript.jsonl files or let it find Claude sessions",
+      "Ingests transcripts and reads repo files",
+      "Model and analysis engine process the session data",
+      "Renders structure, context, and timeline views using raylib/OpenGL",
+      "User navigates turns, inspects file changes, views blame and flags",
+      "Optionally serves data to Neovim plugin via socket"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Ingests and parses Claude session transcript files"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Models the session data and builds timeline of changes"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analyzes patterns and flags suspicious changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "stage",
+        "role": "Stage view showing file structure graph"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and structure inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and context window"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context data (token usage, turn details)"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI components and syntax highlighting"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data to Neovim plugin via socket connection"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration support"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "Editor plugin that connects to aigource server"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "stage",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "context.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "serve.c",
+        "nvim.c",
+        "Neovim plugin",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "tree-sitter",
+        "X11 OpenGL",
+        "git",
+        "your-repo",
+        "~/.claude/projects/",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Flags 1 turn followed by a prompt that reads like a correction ('That's wrong, the greeting broke')",
+      "Flags 1 turn you interrupted",
+      "Flags 1 change where the last build/test after it failed",
+      "Flags 1 change with no build or test after it in the turn",
+      "Flags 1 change made without reading that code first (no Read, cat or sed of it in the agent's context)",
+      "Exits with error code 1 if no Claude sessions found for the repo"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the repo",
+        "what_stops_working": "aigource exits with code 1 and shows 'no Claude sessions found' error"
+      },
+      {
+        "what_fails": "X11 display not available (DISPLAY= or headless)",
+        "what_stops_working": "GLFW fails to open display, fails to initialize, segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "Cannot find transcript.jsonl files",
+        "what_stops_working": "No session data to replay"
+      }
+    ],
+    "confusing": [
+      "Some file labels overlap and are hard to read (e.g., model.c and timeline.c overlap)",
+      "The red dashed lines connecting external dependencies to internal components are hard to trace precisely",
+      "Some terminal output text is small and partially unreadable",
+      "The relationship between structure and context views is not entirely clear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1296,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05078,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim9fHgLsF1duJMVAiFM",
+      "structured": true
+    },
+    "cost_usd": 0.05078
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI edits in a codebase. It processes source code through multiple analysis and rendering stages, allowing users to track and understand how AI has modified code, with outputs displayed in various formats including a stage viewer, context inspector, structure viewer, and an AI blame interface.",
+    "who_uses_it": "Developers who want to track and understand AI-generated code modifications in their projects.",
+    "how_to_start_it": "Run 'make' followed by 'make test', then execute 'cd your-repo && /path/to/build/aigource'. It can be started with '--dump' or '--serve' flags, and requires serving via Neovin.",
+    "how_to_interact": "Users interact through a web interface with multiple outputs: a Stage player for playback, Context inspector, Structure viewer for code organization, a UI component editor, and an AI blame interface that shows which edits were made by AI.",
+    "what_goes_in": "Source code from a user's repository, accessed through the ~/.claude/projects/ directory, with git history and potentially raylib X11 OpenGL graphics library integration.",
+    "what_comes_out": "Multiple visualizations and analyses: a Stage view with playback controls, Context information, Structure diagrams, UI layouts, and an AI blame report showing which code modifications were made by AI.",
+    "run_order": [
+      "User/Neovin initiates",
+      "Build system (make)",
+      "Main entry point (main.c)",
+      "Transcript processing (transcript.c)",
+      "Model analysis (model.c)",
+      "Analysis module (analysis.c)",
+      "Rendering (render.c)",
+      "Context resolution (context.c)",
+      "Structure processing (Structure)",
+      "UI rendering (ui.c)",
+      "Output to Stage, Context, Structure, and AI blame displays"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and primary control flow"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Processes and manages edit transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Manages code model representation"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code and edits for notable/major changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders playback visualization in Stage"
+      },
+      {
+        "name": "context.c",
+        "role": "Provides context information about code"
+      },
+      {
+        "name": "Structure",
+        "role": "Organizes and displays code structure"
+      },
+      {
+        "name": "ui.c",
+        "role": "Renders user interface components"
+      },
+      {
+        "name": "AI blame",
+        "role": "Displays which edits were made by AI"
+      },
+      {
+        "name": "Stage",
+        "role": "Playback viewer with video-like controls"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "Shows bash-level edit differences"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "ui.c",
+        "AI blame",
+        "Stage",
+        "bashEditDiff"
+      ],
+      "external": [
+        "~/.claude/projects/ (file storage)",
+        "git (version control)",
+        "raylib X11 OpenGL (graphics library)",
+        "Neovin (integration framework)"
+      ]
+    },
+    "rules": [
+      "Source code must be from a repository in ~/.claude/projects/",
+      "Edit transcripts are processed to identify notable and major changes",
+      "AI edits are tracked and distinguished from other modifications",
+      "Playback can be controlled with Stage player controls",
+      "Context is resolved and provided alongside structural information",
+      "UI renders according to current code state"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display rendering",
+        "what_stops_working": "Stage playback, visual output of code changes"
+      },
+      {
+        "what_fails": "bashEditDiff processing",
+        "what_stops_working": "Diff-based edit tracking and display"
+      },
+      {
+        "what_fails": "AI blame analysis",
+        "what_stops_working": "Identification and display of AI-made edits"
+      },
+      {
+        "what_fails": "File access",
+        "what_stops_working": "Loading source code from ~/.claude/projects/"
+      },
+      {
+        "what_fails": "Git integration",
+        "what_stops_working": "History tracking and version information"
+      }
+    ],
+    "confusing": [
+      "The exact interaction flow between Neovin and aigource is not fully clear",
+      "Whether --dump and --serve are mutually exclusive or complementary options is unclear",
+      "The 'turn' label on the analysis.c path is not explained",
+      "How 'minor' and 'notable' and 'major' designations on model.c are determined is not specified",
+      "The role of raylib X11 OpenGL in the system is not explicitly stated beyond being present"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1181,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00958,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijxSzL9iMwkz1cSraLg",
+      "structured": true
+    },
+    "cost_usd": 0.00958
+  }
+}

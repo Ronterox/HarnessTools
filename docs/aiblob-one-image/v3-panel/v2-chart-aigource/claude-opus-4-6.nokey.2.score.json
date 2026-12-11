@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay/follow/blame of AI edits from Claude transcripts is right; inputs mostly right; outputs muddled (purple panel, 'rendered code context')."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer and Neovim users are right, but the reader wrongly ties the GUI to --dump and misses the three screens, keys and socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test and running in the repo are correct, but the reader wrongly says --dump starts the visual mode."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is a loose guess with no reader thread, frame loop or exit path, and it misorders model/analysis."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several files are named, but the roles are vague or wrong: context.c, Structure, and model.c reduced to classification only."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, git and raylib/X11/OpenGL are correctly external; yyjson, tree-sitter/Neovim grammars and Neovim itself are missed."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major size rule is captured, without thresholds; the other rules are not rules or are wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Both failures (missing DISPLAY, missing bashEditDiff) are identified, but the effects are inaccurate: segfault, and silent loss of command-made edits."
+    }
+  },
+  "false_beliefs": [
+    "Reader: '--dump' is the GUI/visual Stage mode. Fact: --dump prints NDJSON events with no window; the default (no flag) opens the window.",
+    "Reader: 'Two modes of operation: --dump for visual stage, --serve for Neovim'. Fact: there are many modes; window mode is the default, plus -a, --watch, --shot, --structure-dump and --context-dump.",
+    "Reader: 'bashEditDiff (git diff mechanism)'. Fact: bashEditDiff is a Claude Code transcript field; losing it drops command-made edits silently with exit 0. It does not break all AI blame or edit tracking.",
+    "Reader: 'The tool must be run from within a git repository'. Fact: git is optional; without it the tool still runs, with a smaller tree.",
+    "Reader: context.c 'gathers code context information'. Fact: it rebuilds an agent's exact LLM context window per API call.",
+    "Reader: AI blame is 'shown in purple output panel'. Fact: blame appears per line in the structure inspector and in Neovim via the socket."
+  ],
+  "missing": [
+    "The window has three screens: Stage, Structure (S) and Context (X), with mouse clicks and keyboard keys.",
+    "AI blame works by replaying every change to give each line of today's file its turn, and a turn is defined as one prompt until the next prompt.",
+    "The run flow: history is read before the first frame, then a reader thread polls transcripts every 100 ms and the frame loop drains the event queue each frame; with no sessions the program exits 1.",
+    "--serve uses an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…), and -a lets the window host that server.",
+    "Without a display it segfaults (exit 139); a renamed transcript field silently drops events with exit 0.",
+    "aigource writes nothing to disk and recomputes everything at each start; other external pieces are yyjson, the tree-sitter runtime with Neovim's grammars, and Neovim itself."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11697,
+      "output_tokens": 1174,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07027,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijuXpTYfvDTMpGEaS1y"
+    },
+    "reader_cost_usd": 0.04616,
+    "cost_usd": 0.11643
+  }
+}

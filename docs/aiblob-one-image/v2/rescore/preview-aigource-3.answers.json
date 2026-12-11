@@ -1,0 +1,169 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI coding agents' repo edits (it animates what Claude Code sessions do to a repo). It reads Claude session transcripts, turns them into a timeline of edits, and renders them as visual views (structure, context) with analysis of who wrote each line and flags, shown in an OpenGL window or via a Neovim plugin.",
+    "who_uses_it": "A developer who wants to review or replay what an AI agent (Claude Code) did to a repo; Neovim users via the plugin.",
+    "how_to_start_it": "Build with `make -j8 >/dev/null && ls -sh build/aigource`, then run `./build/aigource --help` or `aigource [options] [transcript.jsonl ...]`. Replay a repo with `aigource` in the repo, e.g. `cd your-repo && /path/to/build/aigource`. Neovim plugin: `aigource --serve 2>/dev/null &` starts a server that nvim talks to over a socket (socat). Headless screenshot: `DISPLAY= aigource --shot x.png`.",
+    "how_to_interact": "In the window: hover to inspect partners, wheel to scroll the panel, click to open, center / path / Esc to go back, / to search, 1 2 3 to switch views, [ ] to step through turns, space to call/play, L to follow the stage, f to fit, X/Esc to go back, drag to pan the background, wheel to zoom, corner to resize, chip to open. Q quits. S and X switch between the structure and context views. From Neovim, a blame request is sent to the server.",
+    "what_goes_in": "Claude Code session transcripts (.jsonl files under ~/.claude/projects/), filtered to edit/create/delete tool events, plus the repo (your-repo) and files like src/app.py and src/lib.c. Command line flags and Neovim requests (cmd blame, file, src/new.py).",
+    "what_comes_out": "An animated replay of the agent's edits in a graphical window, with structure and context views (token counts per call, why it decided, who wrote each line, flags). Also dump output of turns, screenshots (x.png), and JSON answers to the Neovim plugin (e.g. turn prompts like 'Add a greeting fallback').",
+    "run_order": [
+      "Build aigource with make",
+      "Run aigource in your-repo (or with a transcript)",
+      "main.c parses arguments",
+      "transcript.c / ingest.c read Claude session files from ~/.claude/projects/",
+      "model.c / timeline.c build turns and edits into a timeline",
+      "render.c draws the stage (animation)",
+      "sview.c / sinsp.c produce the structure view",
+      "cview.c / cwin.c produce the context view",
+      "analysis.c / engine.c compute authorship and flags",
+      "User interacts with the views; Q quits",
+      "Optionally serve.c answers Neovim plugin requests (nvim.c)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, parses arguments and starts the run"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and ingest Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model of turns and edits, and the timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage/animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and its inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view and its windows"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of authorship, flags and why-decided"
+      },
+      {
+        "name": "context.c",
+        "role": "builds context of each agent call (tokens, reasons)"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for the Neovim plugin"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "asks the server for blame of lines"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "your-repo",
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11 OpenGL",
+        "git",
+        "Neovim",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Only edit, create and delete tool events are counted from transcripts",
+      "Sessions are found per path under ~/.claude/projects/; none means an error",
+      "Flags: a turn followed by a correction prompt, interrupted turn, or changes without a build/test or without reading the code first",
+      "Lines are attributed to the turn that wrote them",
+      "Server stderr is silenced and the Neovim request maps file lines to turn prompts"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the path (empty)",
+        "what_stops_working": "Prints 'aigource: no Claude sessions found' and exits with 1; nothing is replayed"
+      },
+      {
+        "what_fails": "No display available (DISPLAY empty)",
+        "what_stops_working": "GLFW fails to open display, fails to initialize, segfault (exit 139); no window or screenshot"
+      },
+      {
+        "what_fails": "Claude transcript format changes (bashEditDiff field renamed)",
+        "what_stops_working": "Edit counting returns fewer edits (dump counts differ), so replay is incomplete"
+      },
+      {
+        "what_fails": "External libraries such as raylib, OpenGL, yyjson, tree-sitter",
+        "what_stops_working": "Rendering, JSON parsing or syntax highlighting would not work"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots of the views is unreadable",
+      "Exact roles of the dice, flag and lightning icons are unclear",
+      "Which files map to which colored blobs is only approximate",
+      "Exact meaning of the tests/ draft/ dashed region is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2110,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03191,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidVx2sbnMDbRk21Szoh"
+    },
+    "cost_usd": 0.03191
+  }
+}

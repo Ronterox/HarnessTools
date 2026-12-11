@@ -1,0 +1,178 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing AI-generated code changes in a codebase as an interactive stage. It analyzes transcripts of Claude Code sessions, performs AI blame analysis (tracking who wrote each line), and renders the edit history with structural and contextual views.",
+    "who_uses_it": "Developers who use Claude Code and want to visually replay and analyze the AI's code edits in their repositories.",
+    "how_to_start_it": "Run 'make' to build, then 'cd your-repo && /path/to/build/aigource'. Alternatively run 'aigource --serve' for a server mode that integrates with Neovim.",
+    "how_to_interact": "Interactive stage view controlled with space (play/pause), left/right arrows for navigation. It can also serve to Neovim via 'aigource --serve'. There's a visual display showing code structure, blame, context, and rendered views.",
+    "what_goes_in": "Claude Code transcripts/session data from ~/.claude/projects/ (bashEditDiff format), git repository data, and the source code files of the target repo.",
+    "what_comes_out": "A live visual replay of code edits on a stage, showing AI blame annotations (who wrote each line), structural analysis, context views, flags for issues (corrections, interruptions, failed builds, changes without reading code), and test/draft results with pass/fail status.",
+    "run_order": [
+      "User runs make to build aigource",
+      "User navigates to their repo and runs aigource (or aigource --serve)",
+      "Transcripts are loaded from ~/.claude/projects/ in bashEditDiff format",
+      "main.c initializes the application",
+      "analysis.c performs structural and AI blame analysis on the code changes",
+      "transcript.c processes Claude Code session transcripts",
+      "context.c evaluates context with minor/notable/major classifications",
+      "model.c processes the data model",
+      "render.c renders the visual output",
+      "ui.c handles text/UI elements",
+      "sview.c provides structural view",
+      "cview.c provides context view",
+      "serve.c/nvim.c handle Neovim integration if in serve mode",
+      "Output displayed via X11+OpenGL/raylib stage",
+      "tests/draft/ validates results",
+      "Application exits with exit 0 (success) or exit 139 (crash/segfault)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point of the application"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Performs structural analysis and AI blame on code changes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Processes Claude Code session transcripts"
+      },
+      {
+        "name": "context.c",
+        "role": "Evaluates context of changes with minor/notable/major classification"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model processing"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles UI text and interface elements"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structural view component"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view component"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode for external editor integration"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Structure (S)",
+        "role": "Structural representation of code"
+      },
+      {
+        "name": "Context (X)",
+        "role": "Contextual analysis module"
+      },
+      {
+        "name": "AI blame",
+        "role": "Tracks who wrote each line - AI vs human"
+      },
+      {
+        "name": "Stage",
+        "role": "Interactive visual playback display"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "Test suite for validation"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "analysis.c",
+        "transcript.c",
+        "context.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "sview.c",
+        "cview.c",
+        "serve.c",
+        "nvim.c",
+        "AI blame",
+        "Structure",
+        "Context",
+        "Stage"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ (Claude Code data)"
+      ]
+    },
+    "rules": [
+      "Flags turns followed by a correction prompt ('That's wrong, the greeting broke')",
+      "Flags turns where you interrupted the AI",
+      "Flags changes where the last build/test failed",
+      "Flags changes with no build or test after them",
+      "Flags changes made without reading the code first (no Read/Cat/Glob in agent context)",
+      "Classifies context changes as minor, notable, or major",
+      "Tracks who wrote each line via AI blame"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display/rendering crashes",
+        "what_stops_working": "Application exits with exit 139 (segfault), shown with DISPLAY error indicator"
+      },
+      {
+        "what_fails": "Missing or unreadable Claude transcripts from ~/.claude/projects/",
+        "what_stops_working": "No data to replay or analyze"
+      },
+      {
+        "what_fails": "Neovim serve connection fails",
+        "what_stops_working": "Editor integration via serve.c/nvim.c stops working"
+      }
+    ],
+    "confusing": [
+      "Some small text in the helper function panel on the right is hard to read",
+      "The exact data flow arrows between modules have overlapping paths that are hard to trace precisely",
+      "The relationship between the dotted/dashed lines of different colors is not fully explained",
+      "The exit 0 area on the left with the red dashed border and blocked symbol is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1263,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04995,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiigAvdVmFsdPPV4Rhtf",
+      "structured": true
+    },
+    "cost_usd": 0.04995
+  }
+}

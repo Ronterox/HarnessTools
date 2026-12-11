@@ -1,0 +1,178 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook protected by a login: users log in with a username and password, then create, view, edit and share notes stored in a SQLite database through a Flask app. Shared notes are reachable through a share token link that is read-only, and API calls (GET, POST, DELETE on /api/notes) require a Bearer token.",
+    "who_uses_it": "A logged-in user such as alice or bob, a visitor opening a shared link, and an API client (robot icon) sending a Bearer token. Developers run the app and tests from the terminal.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000 in a browser. Tests are run with python3 -m pytest -q.",
+    "how_to_interact": "In the browser: log in at the login page, then use Notes, New note, API token, Log out links; open a share link /share/<token> to view a note read-only. Via API: send GET, POST or DELETE to /api/notes with the header Authorization: Bearer <token>.",
+    "what_goes_in": "Login form username and password, note content and titles, share tokens in the URL, and Bearer tokens in API request headers.",
+    "what_comes_out": "HTML pages (login page, your notes list, a note with Edit and Delete buttons, shared read-only note), a 302 redirect on unauthenticated access, 403 Forbidden or 401 responses for denied access, 429 when rate limited, and JSON note data from the API.",
+    "run_order": [
+      "Start Flask with flask --app app run",
+      "Visitor opens http://127.0.0.1:5000",
+      "Login request is checked by auth.py, with a 302 redirect if not authenticated",
+      "Session cookie is set and the user is sent to notes pages",
+      "notes.py handles reading, creating and editing notes using templates",
+      "models.py and db.py read and write the SQLite database instance/notes.sqlite",
+      "Shared notes are served via /share/<token> as read-only",
+      "API requests with Bearer token go through api.py and return JSON",
+      "Errors are handled in errors.py, showing 403 or 500 pages"
+    ],
+    "parts": [
+      {
+        "name": "Terminal",
+        "role": "Runs the install, test and start commands"
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework serving the app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, logout, sessions and the lock"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note pages and actions"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides the Bearer-token JSON API for notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Shows error pages such as 403 and 500"
+      },
+      {
+        "name": "hashlib",
+        "role": "Hashes passwords"
+      },
+      {
+        "name": "app.py",
+        "role": "Application setup with SECRET_KEY"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Automated tests of the app"
+      },
+      {
+        "name": "SQLite instance/notes.sqlite",
+        "role": "Stores users and notes"
+      },
+      {
+        "name": "Browser pages",
+        "role": "User interface shown to visitors"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py",
+        "SECRET_KEY setting"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "SQLite database file instance/notes.sqlite",
+        "Terminal",
+        "Browser",
+        "pip3 and pytest",
+        "Bearer-token API clients"
+      ]
+    },
+    "rules": [
+      "Notes pages require login; unauthenticated access redirects with 302 to login",
+      "Only the owner can view or edit private notes; others get 403 Forbidden",
+      "Shared notes are read-only for others via share token",
+      "API requests require a valid Authorization: Bearer token",
+      "Repeated login attempts are rate limited and return 429",
+      "Passwords are hashed with hashlib",
+      "Session cookies are signed using SECRET_KEY",
+      "Tests must pass (pytest)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Login with wrong credentials or blocked attempts",
+        "what_stops_working": "User cannot log in; 401 or 429 responses are returned"
+      },
+      {
+        "what_fails": "Missing or invalid Bearer token",
+        "what_stops_working": "API calls to /api/notes are refused with 401 errors"
+      },
+      {
+        "what_fails": "Access to another user's private note",
+        "what_stops_working": "Access is denied with 403 Forbidden"
+      },
+      {
+        "what_fails": "Database file instance/notes.sqlite unavailable or failing",
+        "what_stops_working": "Notes cannot be stored or read; a 500 Internal Server Error is shown"
+      },
+      {
+        "what_fails": "Unauthenticated request to a notes page",
+        "what_stops_working": "User is redirected (302) to the login page instead of seeing notes"
+      },
+      {
+        "what_fails": "Expired or invalid share link token",
+        "what_stops_working": "Shared note cannot be viewed"
+      },
+      {
+        "what_fails": "Tests failing in pytest",
+        "what_stops_working": "Test run fails and the app is not confirmed working"
+      }
+    ],
+    "confusing": [
+      "Whether 401 and 429 responses are the exact status codes shown; only 403, 429, 302 and 500 are clearly visible",
+      "Exact behaviour of the lock icon and the 10 min timer",
+      "Meaning of the hashlib and Jinja labels and the exact role of the cookie and key symbols",
+      "Whether api.py and models.py are the only data code paths",
+      "The Flask label near the middle and how the rate limit works",
+      "Text in the small output box at the bottom is cut off"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1963,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00152,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii16KxvcVcYZjPk7X3V",
+      "structured": true
+    },
+    "cost_usd": 0.00152
+  }
+}

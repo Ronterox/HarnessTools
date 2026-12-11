@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "Aigource is a development tool that replays code changes and assigns blame to AI edits. It processes source code modifications through a pipeline that transcribes changes, renders them for analysis, and displays both the visual state and contextual information about which edits were AI-generated versus human-made.",
+    "who_uses_it": "Developers",
+    "how_to_start_it": "Run 'aigource $ make -jB' to build, then 'cd your-repo && aigource' to analyze a repository, optionally with '--serve 2>/dev/null' flag, or use 'your-repo $ aigource -> --dump' to dump output",
+    "how_to_interact": "Users interact through a terminal interface displaying code structure, timeline, and context. They can view the treemap visualization, examine AI edits in the manifest-at-call display, and navigate through rendered code analysis and sview interface.",
+    "what_goes_in": "Source code repository files and AI edit metadata from the .claude/projects/ directory",
+    "what_comes_out": "Rendered visualizations showing code structure, identified AI edits, context information, and analysis results displayed through sview and cview interfaces",
+    "run_order": [
+      "Developer runs make -jB to build aigource",
+      "Source code is provided from repository",
+      "transcript.c processes and transcribes code changes",
+      "render.c generates visual representations",
+      "model.c timeline.c analyzes edit patterns",
+      "ui.c syntax.c formats user interface",
+      "sview.c displays structure and treemap",
+      "analysis.c engine.c evaluates edit context",
+      "nvim.c integrates editor context",
+      "cview.c shows contextual blame information",
+      "serve.c delivers output to user display",
+      "Neovim displays final results"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Processes and transcribes code changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Generates visual representations of code"
+      },
+      {
+        "name": "model.c timeline.c",
+        "role": "Analyzes edit patterns and history"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "Formats user interface and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "Displays code structure and treemap visualization"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "Evaluates and identifies AI edits"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Integrates Neovim editor context"
+      },
+      {
+        "name": "cview.c",
+        "role": "Shows contextual information and blame assignment"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves output to display interface"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "Diffs bash edits for detection"
+      },
+      {
+        "name": "DISPLAY",
+        "role": "Renders final visualization output"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "model.c",
+        "timeline.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "serve.c"
+      ],
+      "external": [
+        "yyison",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "bash"
+      ]
+    },
+    "rules": [
+      "Carry on with the helper function",
+      "Add a greeting fallback",
+      "Change when the last buildevent after it failed",
+      "Change with or build or test after it's the turn"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "Bash edit detection fails, unable to identify script changes"
+      },
+      {
+        "what_fails": "DISPLAY environment or core dump",
+        "what_stops_working": "Visual rendering fails, segmentation fault prevents output display"
+      },
+      {
+        "what_fails": "AI edit identification",
+        "what_stops_working": "Cannot determine which edits are AI-generated, blame assignment fails"
+      }
+    ],
+    "confusing": [
+      "Some text in the display boxes is too small or blurred to read precisely",
+      "The exact relationship between model.c and timeline.c roles is unclear",
+      "The specific greeting fallback rule meaning is ambiguous",
+      "The 'tests/ draft' dashed box purpose is unclear - appears to be input or storage location",
+      "Exact error handling flow between components is not fully visible"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1050,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00893,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinfuoFup4Rd4RSwbpWG",
+      "structured": true
+    },
+    "cost_usd": 0.00893
+  }
+}

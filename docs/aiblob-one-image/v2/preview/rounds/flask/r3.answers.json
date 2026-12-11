@@ -1,0 +1,177 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: users register and log in, create and view their own notes (e.g. 'Groceries'), and can share a note read-only through a secret share link. It also has a token-protected JSON API (/api/notes) that programs can call with a Bearer token, and notes are stored in a SQLite file.",
+    "who_uses_it": "Three kinds of users: a person (logged-in user such as alice or bob, using a browser), anyone holding a share link (read-only view without logging in), and a program (script using curl with an API token). Developers also run it and its tests.",
+    "how_to_start_it": "In the demo folder: 'cd app', 'pip install -q flask pytest', optionally run tests with 'python3 -m pytest -q' (22 passed), then 'flask --app app run --port 58417'. The app is then at http://127.0.0.1:58417. Run it from the folder that contains app.py (python3 app.py); running from inside app/ fails with 'Failed to find Flask application'.",
+    "how_to_interact": "In a browser: visit /auth/register to register, log in, use the nav links (Notes, New note, API token, Log out), view / edit / delete notes at /notes/<id>, click share to get a link /share/<token> and stop sharing. Programs use curl with 'Authorization: Bearer $TOKEN' against /api/notes (GET, POST with JSON, DELETE).",
+    "what_goes_in": "Username and password on the register/login forms, note title and body text, share/stop-sharing actions, an API token in the Authorization header, JSON bodies like {\"title\":\"from a script\"}, and a SECRET_KEY setting.",
+    "what_comes_out": "HTML pages (register, login, your notes list, a note, shared read-only note), JSON from the API (id, title, shared fields; 204 on delete), and error responses: 'Invalid username or password', 'Password must be at least 8 characters', 429 Too Many Requests, 403 Forbidden, 404 Not Found, 500 Internal Server Error, and JSON 401 {\"error\":\"Unauthorized\"}.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417 (app.py creates the app)",
+      "Visitor opens / and is redirected to /auth/login if not logged in (302)",
+      "Register at /auth/register (username, password of at least 8 characters)",
+      "Log in; auth.py checks the hashed password and sets a session cookie",
+      "Open / to see 'Your notes' (rendered via templates/ from notes.py using models.py and db.py)",
+      "Create/open /notes/1, edit or delete, and optionally share to get /share/<token>",
+      "Anyone with the share link views the read-only note; programs call /api/notes with a Bearer token via api.py",
+      "Errors are handled by errors.py (403, 404, 500, 401 JSON); data lives in instance/notes.sqlite"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that creates and starts the Flask app"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest test suite (22 tests passing)"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login, logout, login_required, failed-login limit (MAX_FAILED_LOGINS)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, view, edit, delete, share/stop sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs using token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (403, 404, 500, JSON unauthorized)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data"
+      },
+      {
+        "name": "login_required",
+        "role": "Decorator that protects pages for logged-in users"
+      },
+      {
+        "name": "token_required",
+        "role": "Decorator that protects API endpoints with a Bearer token"
+      },
+      {
+        "name": "get_owned_note",
+        "role": "Helper that returns a note only if owned by the user, otherwise 403/404"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Secret used to sign sessions"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "tests/",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "login_required",
+        "token_required",
+        "get_owned_note",
+        "MAX_FAILED_LOGINS",
+        "instance/notes.sqlite (its data file)"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "hashlib",
+        "secrets",
+        "SQLite",
+        "time/clock module",
+        "web/cookie (session) support",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Username and password required; password must be at least 8 characters",
+      "Wrong credentials show 'Invalid username or password'",
+      "After MAX_FAILED_LOGINS failed attempts the user gets 429 Too Many Requests for a time",
+      "Notes pages require login (login_required); unauthenticated visits are redirected to login",
+      "Users can only access their own notes: others get 403 Forbidden; missing notes give 404 Not Found",
+      "Shared notes are read-only via secret /share/<token> link and sharing can be stopped",
+      "API requests need a valid Bearer token, otherwise 401 JSON 'Unauthorized'",
+      "Unexpected errors return a generic 500 'An unexpected error occurred.'"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running flask from the wrong folder (inside app/) so the Flask app can't be found",
+        "what_stops_working": "The server doesn't start at all"
+      },
+      {
+        "what_fails": "Database schema mismatch (e.g. ALTER TABLE notes ADD COLUMN pinned) without code update",
+        "what_stops_working": "Shared pages, API /api/notes and login return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "That user is blocked with 429 for a while"
+      },
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "API calls return 401 Unauthorized"
+      },
+      {
+        "what_fails": "Missing SECRET_KEY / session issues",
+        "what_stops_working": "cannot tell exactly; login sessions likely rely on it"
+      },
+      {
+        "what_fails": "Accessing someone else's note or an unknown note",
+        "what_stops_working": "Request returns 403 or 404 instead of the note"
+      }
+    ],
+    "confusing": [
+      "Small text in terminal screenshots is partly cut off or hard to read",
+      "Exact relationships of the dependency hexagons (clock, globe/cookie icons) are not labeled",
+      "Whether the SECRET_KEY failure mode causes a specific error is unclear",
+      "The time limit of the 429 lockout and the value of MAX_FAILED_LOGINS are not shown",
+      "How the API token is obtained (the 'API token' page) is not shown in detail"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2375,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03456,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTWzaH4hBq84J1LRMmt"
+    },
+    "cost_usd": 0.03456
+  }
+}

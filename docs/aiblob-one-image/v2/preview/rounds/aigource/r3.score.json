@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code agent edits from transcripts, the views and per-line AI blame, but omits live following and watch mode."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right and many GUI controls are listed, but some keys are muddled and the socket name is wrong."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`make -j8`, then cd into the repo and run the binary, plus --serve and --shot are correct; it omits the X11/OpenGL requirement and misuses -a."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a module-by-module list rather than the actual flow (parse, pre-read history, reader thread, frame loop, Q/Esc exit) and has no parallel workers."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Major file groups are roughly right, but event.c, metrics, slayout/ssearch, clay, watch and cmdguess are missing, and pyjson/nvim roles are slightly off."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, X11/GL, git, Neovim, transcripts and the repo is all correct."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Friction flags (correction, untested, blind) are partly right; it misses blame by replay, the turn definition, change-size thresholds and the change-ownership rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions (exit 1), no display (segfault 139) and transcript-field changes are correct; the server-down case is wrong because the plugin starts its own server."
+    }
+  },
+  "false_beliefs": [
+    "Reader says that if the server is not running, the plugin's blame queries cannot be answered; in fact the plugin starts `aigource --serve` itself, as a headless server doing a cold replay.",
+    "Reader says pyjson handles JSON parsing; in fact yyjson parses, and pyjson reproduces Python's json.dumps byte for byte to rebuild the context.",
+    "Reader gives the socket as `ABSTRACT-CONNECT:aigource`; in fact the abstract socket name is `aigource/<16 hex of sha1(root)>`.",
+    "Reader says S is for the stage; in fact S switches to the Structure screen (the stage is the default)."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on the file as it was then, so each line of today's file maps to the change and prompt that wrote it.",
+    "The real run flow: all history is read before the first frame, then a reader thread polls every 100 ms into a mutex queue, which the frame loop drains while analysis builds run on a worker and are swapped in.",
+    "Live following and --watch with inotify, where changes no transcript accounts for are attributed to \"you\".",
+    "The turn definition: a prompt until the next one, with subagents belonging to the parent turn, and only turns that changed files exist.",
+    "Headless modes: --dump (NDJSON), --structure-dump and --context-dump, and the socket requests (blame, subscribe, focus, quit, etc.).",
+    "Silent failures: a renamed transcript field or corrupt input gives exit 0 with no warning, and the app writes nothing to disk but recomputes everything at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12308,
+      "output_tokens": 2241,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09405,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVFsc9E5sok2oQEFstf"
+    },
+    "reader_cost_usd": 0.03246,
+    "cost_usd": 0.12651
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 47
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repo edits. It reads agent session transcripts (Claude transcripts under ~/.claude/projects/), parses them into a timeline of turns, tool calls and edits, and renders them as a visualization (git-source-style structure/treemap view and a context view) using raylib with X11/OpenGL, with an optional Neovim plugin that serves blame-style lookups.",
+    "who_uses_it": "A developer (shown as 'developer') who wants to review what AI agents changed in a repo; Neovim users via the plugin.",
+    "how_to_start_it": "Build with `make -j8 >/dev/null` (produces d/aigource), then run `cd your-repo && aigource`. Other shown invocations: `aigource -a --dump` to dump the transcript timeline, and `aigource --serve 2>/dev/null` for the Neovim plugin, which is fed JSON commands such as echo '{\"cmd\":\"blame\",...}' piped via socat to ABSTRACT-CONNECT:aigource.",
+    "how_to_interact": "In the stage window, press S for the structure view (code lines with who wrote each line, treemap), X for the context view (context at a call, token categories), and Q to quit. In Neovim, the plugin sends blame requests to the aigource serve process, which returns the turns and prompts that wrote a line. Terminal use via --dump prints text.",
+    "what_goes_in": "Source repo being replayed, Claude session transcripts (JSONL events with ts, kind, actor, text, prompt) from ~/.claude/projects/, plus command-line flags and, for the plugin, JSON requests with cmd/file/line.",
+    "what_comes_out": "A graphical stage window showing the replay (structure view with per-line authorship, and context view showing token breakdown by system, injected, text, action, tools, prompt, thinking, result), a text dump of turns and edits, and JSON blame results for the Neovim plugin, e.g. runs and turns with prompt text like 'Add a greeting fallback'.",
+    "run_order": [
+      "Developer builds with make -j8 to produce aigource",
+      "Developer runs aigource inside the repo (cd your-repo && aigource)",
+      "transcript.c reads ~/.claude/projects/ transcript JSONL (via yyjson) and parses turns",
+      "model.c and timeline.c build the model and timeline of edits",
+      "render.c draws the stage window using raylib, with ring notable-at threshold (RING_NOTABLE_AT 0.15f)",
+      "User presses S to get sview.c (structure view) or X for cview.c (context view), which use analysis.c engine and ui.c syntax highlighting",
+      "Neovim plugin path: serve.c answers requests from nvim.c/Neovim over a socket",
+      "User presses Q to quit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; handles CLI and starts the app"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses agent transcripts into events"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model of edits and timeline of turns"
+      },
+      {
+        "name": "render.c",
+        "role": "main rendering of the stage window"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (code with who wrote each line, treemap)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view (token breakdown at a call)"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of the edits/context"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration code"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode answering blame requests from the plugin"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and draft area"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "editor plugin that queries aigource --serve"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/",
+        "Neovim plugin"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Ring notable at threshold: RING_NOTABLE_AT 0.15f",
+      "Turns flagged as notable: a turn followed by a prompt that reads like a correction (e.g. 'That's wrong'), a turn you interrupted, a change where the last build/test after it failed, a change with no build or test after it in the turn",
+      "Task-notification turns are shown separately from human turns",
+      "Context view categorises tokens as system, injected, text, action, tools, prompt, thinking, result",
+      "Plugin serve output stderr discarded (2>/dev/null)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: a sed -i command (s/bashEditDiff...) edits files via bash",
+        "what_stops_working": "Bash-edit diffs are not captured; shown failing for the desktop/stage, transcript and plugin paths (red X on all three)"
+      },
+      {
+        "what_fails": "DISPLAY= set to empty when running aigource",
+        "what_stops_working": "The stage window (graphical) crashes with segmentation fault (core dumped), exit 139; transcript and plugin paths still work"
+      },
+      {
+        "what_fails": "No Claude sessions found (empty ~/.claude/projects, 'aigource: no Claude sessions found', exit 1)",
+        "what_stops_working": "The stage and transcript paths fail; the plugin path still works"
+      }
+    ],
+    "confusing": [
+      "Emoji icons stand in for component names and the exact meaning of some is unclear",
+      "Exact filenames such as model.c timeline.c and analysis.c engine.c are grouped, so boundaries are ambiguous",
+      "Dashed lines to external libraries are hard to attribute to specific modules",
+      "Small text in terminal panels is partly illegible",
+      "Meaning of the third failure scenario's mailbox icon is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2113,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03194,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijtDW7JkTNVNHnDpt5o"
+    },
+    "cost_usd": 0.03194
+  }
+}

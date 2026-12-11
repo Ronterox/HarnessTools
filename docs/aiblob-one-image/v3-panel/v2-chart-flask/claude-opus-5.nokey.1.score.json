@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Core notebook, share link and token API are right, but it invents API rate limiting that returns 429."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Correctly names the browser user, the API-token client and the anonymous share-link visitor, with how each interacts."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented commands exactly, including the cd into the app folder and the optional tests."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible generic request pipeline, but it misses create_app/db init and the before-request cookie loader, and wrongly puts validation in models."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are right; models is vague and tests and requirements are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; externals miss Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership, the share link, both gates and failed-login counting, but invents general request rate limiting and omits thresholds and input limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The SECRET_KEY and templates cases are right; the lockout effect is overstated and DB loss is described roughly."
+    }
+  },
+  "false_beliefs": [
+    "The reader says the JSON API has request rate limiting that returns 429. In fact, 429 comes only from the per-username failed-login lockout (5 failures in 10 minutes).",
+    "The reader says a lockout makes the browser's note pages fail. In fact, it only blocks new logins; already-open browser sessions, API tokens and share links keep working.",
+    "The reader says models.py validates data. In fact, input checks live in auth.py, notes.py and api.py; models.py only maps rows and runs the SQL."
+  ],
+  "missing": [
+    "Lockout rule: 5 failed logins for one username within 10 minutes gives 429 even with the right password, so anyone can lock out another user; parallel guesses bypass the count.",
+    "Logout only empties the browser's cookie; resending the old cookie still logs you in.",
+    "SECRET_KEY is random on each start unless set, so a restart logs everyone out.",
+    "There are no migrations: table columns must match the dataclass fields exactly, or note loading fails with a 500.",
+    "The cookie does not open the API, and regenerating the API token revokes the old one; the API cannot edit or share.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; sharing twice keeps the same link."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11908,
+      "output_tokens": 1631,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08025,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijKkM5SbR1UaCcjyre8"
+    },
+    "reader_cost_usd": 0.07136,
+    "cost_usd": 0.15161
+  }
+}

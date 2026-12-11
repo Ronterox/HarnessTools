@@ -1,0 +1,171 @@
+{
+  "answers": {
+    "what_it_does": "aiblob builds a map of the app that an AI edits. It reads Claude session logs from ~/.claude/projects/, analyzes the code (analyze.py, areas.py, timeline.py, label.py, diffs.py, replay.py) into a timeline (web/timeline.json), and serves a browser view (web/index.html) that shows the app's structure with a replayable timeline of edits.",
+    "who_uses_it": "A developer (the person at the laptop) who works with an AI coding assistant (the robot) and wants to see what the AI changed. The image does not name the user explicitly.",
+    "how_to_start_it": "In a terminal run `make timeline` to build the timeline, then `make serve` to start the server. Open http://server at port 8790 (http.server 8790) in a browser. The `--root` flag points at the target app. `--relabel-at 0.2` is an option on the labelling step. Live mode runs via live.py and liveserve.py.",
+    "how_to_interact": "In the browser, the user views the map of the app (the web/index.html graph with nodes such as notes, auth, errors, db, static, templates) and a timeline player at the bottom. The user can scrub or step through it with play/prev/next controls, with the Space key, and with a URL parameter such as /?step=18. Hovering or clicking nodes is implied by the mouse icon.",
+    "what_goes_in": "Claude session transcripts (scroll icons) from ~/.claude/projects/, plus the target app's source code (passed with --root). The tree-sitter parser and llama-server (an LLM) also feed the analysis and labelling. Tests in tests/ are used too.",
+    "what_comes_out": "web/timeline.json, a timeline of edits that is served to the browser. The browser shows an interactive map of the app (nodes and edges, e.g. routes, auth, notes, db, static, templates) and a replay of edits step by step (e.g. step 18/18) with test results. On failure it shows ModuleNotFoundError.",
+    "run_order": [
+      "User runs make timeline in the terminal",
+      "replay.py reads the session logs in ~/.claude/projects/ and replays the edits",
+      "analyze.py analyzes the code (using tree-sitter) and reads blob/hub structure and orphans",
+      "areas.py groups the code into areas",
+      "timeline.py builds the timeline",
+      "label.py names the areas (using llama-server, with --relabel-at 0.2), diffs.py computes diffs",
+      "web/timeline.json is written",
+      "User runs make serve, which starts http.server on port 8790",
+      "Browser loads web/index.html and shows the map and timeline",
+      "Live path: live.py and liveserve.py stream live updates into the browser view"
+    ],
+    "parts": [
+      {
+        "name": "make timeline / make serve",
+        "role": "Terminal commands that build the timeline and serve the web view"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Source of Claude session logs"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session edits"
+      },
+      {
+        "name": "live.py",
+        "role": "Live reading of sessions"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Pushes live updates to the browser"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code; blob, hub and orphan handling"
+      },
+      {
+        "name": "areas.py",
+        "role": "Groups code into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser front end showing the map"
+      },
+      {
+        "name": "http.server 8790",
+        "role": "Serves the web files"
+      },
+      {
+        "name": "tests/",
+        "role": "Tests"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Part that fails with ModuleNotFoundError; sits in experiments"
+      },
+      {
+        "name": "experiments",
+        "role": "Experimental area, appears outside the core"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "analyze.py",
+        "areas.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "experiments",
+        "resource_facts.py",
+        "make targets"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/ session logs",
+        "browser",
+        "http.server (Python standard library)",
+        "the AI assistant (Claude)"
+      ]
+    },
+    "rules": [
+      "A file with no steps is flagged (has no steps)",
+      "Orphan nodes are handled separately from blob and hub",
+      "relabel happens at a threshold of 0.2 (--relabel-at 0.2)",
+      "The --root flag sets the root of the project to analyze",
+      "Server runs on port 8790",
+      "The timeline is addressed by step (?step=18)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "The run stops with a crash (X and explosion) and the pipeline output is lost"
+      },
+      {
+        "what_fails": "A session or app with no steps (has no steps)",
+        "what_stops_working": "Nothing to replay, so the timeline is empty"
+      },
+      {
+        "what_fails": "--root path wrong or missing (red zigzag at --root)",
+        "what_stops_working": "The analysis cannot find the code, so the timeline cannot be built"
+      }
+    ],
+    "confusing": [
+      "The tiny text in the browser panel is only partly readable",
+      "The dashed red 'has no steps' shape is not clearly explained",
+      "The exact meaning of the blob/hub/orphan icons is unclear",
+      "What resource_facts.py does and why it fails is unclear",
+      "Whether live.py output goes directly to the browser is a guess from the orange dashed line",
+      "The role of the tests/ blob is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1989,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0307,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVRxenTRy6HjmznYRZi"
+    },
+    "cost_usd": 0.0307
+  }
+}

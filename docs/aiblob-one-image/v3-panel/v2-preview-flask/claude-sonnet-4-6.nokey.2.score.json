@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-note share links and a JSON API; the inputs and outputs are listed accurately."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Three user types are right and the Bearer header is named; it misses X-API-Token, invents a /notes list route, and skips that the cookie does not open the API."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Directory and flask run are right, but the 'pip install -a' flag is wrong, it wrongly says SECRET_KEY is required, and it omits python3 app.py on port 5000."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered flow in the wrong order (auth before routing); no create_app/init_db, before_request user load or close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main parts are listed with roughly correct roles; it misses the public share page in notes.py and says errors.py handles only 3 codes."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external dependencies (Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock, browser) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, password length, unique username, lockout, read-only share and token gating are captured; it lacks the 5-in-10-minute specifics, the title limits, same-link-on-reshare and token revocation."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly lists normal error responses; the schema-change 500 is partially right, but the real failure modes (restart logout, stale cookie after logout, lockout of others, concurrent-guess bypass) are missing."
+    }
+  },
+  "false_beliefs": [
+    "'A SECRET_KEY must be configured': it is optional; app.py generates a random one at each start, at the cost of logging users out on restart.",
+    "'pip install -a flask pytest': there is no -a flag; the documented command is pip3 install --user flask pytest (or install from requirements.txt).",
+    "Run order puts the auth check before app.py routes to a blueprint: routing happens first, then the before_request cookie load and the per-view login_required/token_required decorators.",
+    "errors.py 'handles 403, 404, 500': it handles seven status codes (errors.py:5).",
+    "The schema change causes 500 'on affected API endpoints': every page that loads a note fails, including browser pages and share links, and a create still saves the note despite the 500."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs out every browser; data, tokens and share links survive.",
+    "Lockout is 5 failures per username within 10 minutes and returns 429 even with the right password, so anyone can lock out another user.",
+    "Logout only clears the browser's copy of the cookie; a resent old cookie is still logged in.",
+    "20 simultaneous wrong guesses all get 401 and none is locked out, because the count is checked before the slow hash and recorded after.",
+    "Two separate keys: the login cookie does not open the API, the API token is not a login, and regenerating the token revokes the old one.",
+    "There are no migrations: table columns must exactly match the dataclass fields, so a database edit breaks every note load."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12171,
+      "output_tokens": 2078,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09024,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikiGJcptG84gsox8XBU"
+    },
+    "reader_cost_usd": 0.03186,
+    "cost_usd": 0.1221
+  }
+}

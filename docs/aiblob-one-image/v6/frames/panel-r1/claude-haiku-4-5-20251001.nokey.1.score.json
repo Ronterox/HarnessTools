@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with CRUD and read-only share links is right, but it omits that scripts can list, add and delete notes with a personal API key."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The browser flow is described well; programs using the API token and anonymous share-link viewers are not named as user types."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, pytest and flask --app app run from the app folder all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Startup wiring and the user journey are right; it misses the per-request cookie load, the login_required redirect, logout and the close_db teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Most reasons are right, but app.py is credited with Flask's job instead of building and wiring the app; models.py and tests are absent; errors.py's JSON/HTML switch is missed."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Nearly all routes are listed, but several effects are wrong (201/204 instead of 302 redirects) and the GET edit form is missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "users and login_attempts are exact; notes wrongly gains a 'shared' boolean column."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is mostly right; the template names are partly invented, and the browser, OS clock/disk and dev server roles are not listed."
+    }
+  },
+  "false_beliefs": [
+    "Reader: POST /notes/new returns 201 on success. Fact: it redirects with 302 to /notes/<id>.",
+    "Reader: POST /notes/<id>/delete returns 204. Fact: it redirects with 302 to / and flashes 'Note deleted.' (204 is the API delete).",
+    "Reader: POST /auth/register returns 429 on too many attempts. Fact: 429 lockout applies to login, not registration.",
+    "Reader: the notes table has a 'shared BOOLEAN' column. Fact: the table has only share_token; 'shared' is a derived field in the API JSON.",
+    "Reader: app.py is the core web framework handling routing and sessions. Fact: app.py is the factory that builds and wires the app; Flask does routing and sessions."
+  ],
+  "missing": [
+    "A second user type: scripts holding an API token can list, add and delete their own notes via /api/notes (Bearer or X-API-Token header).",
+    "models.py: the User/Note dataclasses and all SQL load/save functions.",
+    "The per-request flow: load_logged_in_user reads the cookie, login_required redirects to /auth/login?next=, and close_db runs after each request.",
+    "The note-edit form (GET /notes/<id>/edit) and the 302 redirects that follow browser actions.",
+    "errors.py answers in JSON or HTML depending on the client, not just HTML.",
+    "tests/test_app.py: 22 pytest checks through a fake browser client."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13195,
+      "output_tokens": 1805,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08888,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjTvC1kw9sZEz2NYSekB"
+    },
+    "reader_cost_usd": 0.02824,
+    "cost_usd": 0.11712,
+    "rubric": "purpose"
+  }
+}

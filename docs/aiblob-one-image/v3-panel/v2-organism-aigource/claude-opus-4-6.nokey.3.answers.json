@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing AI-generated code changes in a codebase as an interactive stage. It analyzes transcripts of Claude Code sessions, performs AI blame analysis (tracking who wrote each line), and renders the structure and context of changes with flags for quality issues like corrections, interruptions, and untested changes.",
+    "who_uses_it": "Developers who use Claude Code and want to review, replay, and visualize the AI's edits to their codebase.",
+    "how_to_start_it": "Run 'make' to build, then 'cd your-repo && /path/to/build/aigource' or 'aigource --serve' for a server mode.",
+    "how_to_interact": "Via a stage view using keyboard controls (space, left arrow, right arrow) to step through the replay. It can also be served via Neovim integration (serve.c, nvim.c). Changes are categorized as minor, notable, or major.",
+    "what_goes_in": "Claude Code transcripts from ~/.claude/projects/ directory, git repository data, and bashEditDiff information.",
+    "what_comes_out": "A live visual replay of code edits on a stage, with AI blame annotations showing who wrote each line, quality flags (corrections, interruptions, failed builds, untested changes, unread code), and structured/context views of the codebase.",
+    "run_order": [
+      "User runs make to build aigource",
+      "User runs aigource from their repo directory (or aigource --serve)",
+      "Transcripts are read from ~/.claude/projects/",
+      "transcript.c parses the transcripts",
+      "analysis.c performs AI blame analysis",
+      "structure (Structure) and context (Context) are computed",
+      "model.c builds the internal model",
+      "render.c renders the visual output",
+      "ui.c handles text/UI elements",
+      "sview.c and cview.c provide structure and context views",
+      "Stage displays the replay with X11+OpenGL via raylib",
+      "User navigates with space/arrow keys",
+      "Process exits with exit 0 (success) or exit 139 (crash/segfault)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point of the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses Claude Code transcripts from ~/.claude/projects/"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Performs AI blame analysis, tracking turns, changes, and flagging issues"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the internal data model of code changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles UI text and interface elements"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view - displays code structure"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view - displays code context"
+      },
+      {
+        "name": "context.c",
+        "role": "Computes context with minor/notable/major classifications"
+      },
+      {
+        "name": "Structure",
+        "role": "Computes structural representation of the codebase"
+      },
+      {
+        "name": "Context",
+        "role": "Manages context information with severity levels"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the visualization (server mode)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Stage",
+        "role": "The visual display/playback interface with navigation controls"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "Structure",
+        "Context",
+        "Stage",
+        "tests/ draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "Claude Code transcripts (bashEditDiff)"
+      ]
+    },
+    "rules": [
+      "AI blame tracks who wrote each line of code",
+      "Flags turns followed by correction prompts ('That's wrong, the greeting broke')",
+      "Flags turns where the user interrupted the AI",
+      "Flags changes where the last build/test failed",
+      "Flags changes with no build or test after them",
+      "Flags changes made without reading the code first (no Read/Cat/Glob in agent context)",
+      "Changes are classified as minor, notable, or major"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Segmentation fault or crash",
+        "what_stops_working": "Process exits with exit 139 (shown with DISPLAY error and crash icon)"
+      },
+      {
+        "what_fails": "Missing or unreadable transcripts from ~/.claude/projects/",
+        "what_stops_working": "No data to replay"
+      },
+      {
+        "what_fails": "X11/OpenGL display unavailable",
+        "what_stops_working": "Stage rendering fails (DISPLAY error shown)"
+      }
+    ],
+    "confusing": [
+      "Some small text in the analysis panel is hard to read at this resolution",
+      "The exact data flow between some modules (dotted vs solid lines, different colors) is ambiguous",
+      "The relationship between the red dashed error regions and the main flow is not fully clear",
+      "The role of 'tests/ draft/' with the checkmark is unclear - whether it's input or output"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1206,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04853,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiihUHgaB1utfC6YfR8c",
+      "structured": true
+    },
+    "cost_usd": 0.04853
+  }
+}

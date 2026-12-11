@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of Claude Code agent work on a repo is right, but per-line AI blame is underplayed and serve is misread as live-following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer users are right and the playback keys are partly right, but the Neovim program user and the S/X screen switching are missed."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and cd repo && aigource are correct, but --serve is described as following a live session."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a coarse ingest→model→render flow plus build steps; no reader thread, frame loop, history-before-first-frame, or exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are matched to roughly correct roles; serve.c and analysis.c roles are off (blame server, line-blame replay)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External deps are listed correctly, but tests/draft is wrongly called external and 'stage' is listed as a file."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (failing/untested, blind changes, corrections) and line attribution are right; change-size, turn-definition and ownership rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-sessions exit 1 and the no-DISPLAY segfault match exactly; the third failure is vague and the silent field-rename loss is missed."
+    }
+  },
+  "false_beliefs": [
+    "'aigource --serve to follow a live session' / serve.c 'serves live session data': --serve is a headless AI-blame server over a unix socket for editors; live following is -l/the reader thread.",
+    "'tests/draft/' listed as external: draft/ and tests/ are the project's own code (the prototype kept as test oracle).",
+    "'numbers 1 2 3 to switch views': screens are switched with S (structure) and X (context on an agent)."
+  ],
+  "missing": [
+    "Core feature: AI blame, where each line of today's code is attributed to the AI change and prompt, served to the Neovim plugin over an abstract unix socket.",
+    "A renamed transcript field (e.g. bashEditDiff) silently drops command-made edits with exit 0 and no warning.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Runtime flow: all history is read before the first frame, a reader thread polls every 100 ms into a mutex queue, the frame loop drains it, and Q/Esc frees and exits 0.",
+    "Headless outputs: --dump, --structure-dump and --context-dump produce NDJSON/JSON.",
+    "Business rules on change size (minor/notable/major), what counts as a turn, and attributing unexplained changes to 'you' under --watch."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12117,
+      "output_tokens": 1827,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08501,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim1Qag22gugQvwc6rnR"
+    },
+    "reader_cost_usd": 0.03049,
+    "cost_usd": 0.1155
+  }
+}

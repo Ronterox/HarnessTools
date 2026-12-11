@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets 'map of the app an AI edits' with transcripts in and timeline.json/page out, but never says a blob is a feature or that marks show each edit's change."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, make commands, viewing the page with ?step=18 and Space/arrow stepping are right; drill-down, areas and the live page are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline and make serve on port 8790 are correct, but they are given as alternatives rather than a sequence, and live mode is absent."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay→analyze→areas→timeline→json→label chain is right; it wrongly routes liveserve through the 8790 static server and omits the browser rebuilding steps."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "The main modules are named, but several roles are vague or wrong (blob/hub/orphan as storage, diffs computing, live.py as server driver, resource_facts for experiments)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own list and the main externals (transcripts, tree-sitter, llama-server) are right; git, Node and the browser are missing, and concepts are listed as parts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Quotes the 0.2 relabel and lag 60 flags without their meaning; the blob definition, step definition and size rules are absent."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The 'has no steps' symptom of a wrong root is partly right; the resource_facts failure is misattributed, and the liveserve failure is speculative."
+    }
+  },
+  "false_beliefs": [
+    "Reader: blob, hub, orphan are 'internal storage and connection components'. Fact: they are map concepts — a blob is an entry point plus the code only it reaches, a hub is code shared by several entries, an orphan is unreached code.",
+    "Reader: resource_facts.py 'provides resource facts to experiments', and deleting it stops experiments. Fact: analyze.py imports it, so timeline.py, label.py and liveserve.py die with ModuleNotFoundError; it concerns Flask context fields.",
+    "Reader: liveserve.py serves through http.server 8790. Fact: 8790 is the static `make serve`; the live server runs on port 8791.",
+    "Reader: diffs.py computes differences between versions. Fact: it stores file texts by hash; the page computes the hunks.",
+    "Reader: a wrong --root means the tool cannot locate the project. Fact: edits outside the root are dropped, it exits 0 with a valid empty file, and the page says 'has no steps'."
+  ],
+  "missing": [
+    "What a blob is (an entry point plus the code only it reaches; hubs, orphans) and that marks show what each edit changed",
+    "A step is one file-changing tool call replayed onto a file tree; timeline.json stores deltas per step",
+    "Rules: fold blobs under 20 lines, cut 500+ lines, at most 12 areas; a label is kept until 20% changes; live steps become final after 60 s",
+    "Labels come from a local llama-server model and are cached in demo/labels.json; without the model, blobs keep their structural names",
+    "Live mode: `make live` plus `make live-serve` on 8791, pushing steps to the page over server-sent events",
+    "Real failure modes: a corrupt labels cache silently wipes all labels; a missing schema field draws 1 blob; resource_facts.py is missing from live.py CODE, which leaves the live store stale"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13948,
+      "output_tokens": 2626,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10831,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiqzjjWi4RzcE9Kg1wE"
+    },
+    "reader_cost_usd": 0.00132,
+    "cost_usd": 0.10963
+  }
+}

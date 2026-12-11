@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with sharing links, a token API and SQLite storage; listing MAX_FAILED_LOGINS as an input is a small slip."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three client types and the main routes, but misses the token header formats, that the cookie does not open the API, and that the API cannot edit or share."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented cd / pip install / pytest / flask --app app run sequence and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The order of the doors and layers is right, but it is generic: no before-request cookie load, no redirect to login, no close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules and roles are correct but thin (db.py also holds the schema and helpers), and tests and requirements.txt are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right; the external list omits Werkzeug, hashlib/hmac, secrets, the OS clock and the disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has the right rules (ownership, token, login, read-only share, lockout) but lacks specifics: 5 failures in 10 minutes per username, 404 vs 403, input limits, token regeneration revoking the old one."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Plausible scenarios with correct isolation of the three doors, but it misses the observed specifics: logout replay, the parallel-guess gap, the schema-column 500s, and lockout of other people's accounts."
+    }
+  },
+  "false_beliefs": [
+    "Reader says browser login/session fails if SECRET_KEY is missing; in fact a random key is generated at each start, so login works until a restart, which logs everyone out."
+  ],
+  "missing": [
+    "Lockout is per username: 5 failures within 10 minutes gives 429 even with the right password, so anyone can lock out another user.",
+    "Logout only clears the browser's copy; resending an old cookie still logs in, because the server keeps no session list.",
+    "Concurrent wrong guesses bypass the lockout, since the count is checked before the slow hash and recorded after.",
+    "There are no migrations: table columns must exactly match the dataclass fields, or note pages answer 500.",
+    "API auth uses Authorization: Bearer or X-API-Token; the login cookie does not open the API; the API cannot edit or share.",
+    "Input limits: username 1–64 characters (case-sensitive), password at least 8, title 1–200; login has no username length cap."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11866,
+      "output_tokens": 1777,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.083,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijHAurfje7oKE5PejKh"
+    },
+    "reader_cost_usd": 0.05674,
+    "cost_usd": 0.13974
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a developer tool that replays and blames AI-driven code edits made by assistants like Claude. It analyzes transcripts of AI coding sessions, shows which lines of code were written by which actor/turn, visualizes context usage per call, and can serve data over sockets or integrate with Neovim.",
+    "who_uses_it": "Developers who use AI coding assistants (e.g. Claude) and want to audit, review, or blame AI-made edits in their codebase.",
+    "how_to_start_it": "Build with 'make -j8', then run from a repo with 'cd your-repo && aigource' or 'aigource -a --dump'. Can also run 'aigource --serve 2>/dev/null' to start a serve mode, or 'DISPLAY= aigource' for headless/X11 modes.",
+    "how_to_interact": "Via terminal commands and flags (e.g. -a, --dump, --serve), via a GUI with structure/context views (icicle, treemap), via keyboard shortcuts (S for stage, X for context, Q for serve commands), and via Neovim integration.",
+    "what_goes_in": "AI session transcripts (turns, actors, prompts, timestamps), source code files (e.g. src/app.py, src/lib.c), Claude session data from ~/.claude/projects/, and piped JSON commands like blame requests.",
+    "what_comes_out": "Annotated code showing who wrote each line, context breakdowns (system/injected/text/action/tools/prompt/thinking/result token counts), rule-based summaries of turns (e.g. corrections, interruptions), diffs, and blame JSON output.",
+    "run_order": [
+      "developer runs 'make -j8' to build aigource",
+      "developer runs 'aigource -a --dump' in a repo to capture/stage transcript data",
+      "stage phase processes transcript into structured turns",
+      "structure/context views analyze code and context per call",
+      "results rendered via sview.c/cview.c/render.c and output through Neovim or serve.c"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point of the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "parses and stores AI turn transcripts"
+      },
+      {
+        "name": "render.c",
+        "role": "renders UI/output views"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap of code blame)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view (token usage per call)"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves data over sockets (abstract connect)"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and timeline tracking of edits"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI rendering and code syntax highlighting"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "core analysis engine for blame/context logic"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "context.c",
+        "role": "context extraction and token categorization"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "testing and draft code directories"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "serve.c",
+        "model.c",
+        "timeline.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "context.c"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Each turn in a transcript is attributed to an actor (e.g. claude-sl, human)",
+      "Lines of code are attributed to whoever wrote them in a turn",
+      "Context usage is broken down into categories: system, injected, text, action, tools, prompt, thinking, result",
+      "Detects patterns like 'turn followed by a correction prompt', 'turn you interrupted', 'change where last build/test failed', 'change with no build/test after it'",
+      "RING_NOTABLE_AT threshold (0.15f) used to flag notable events in timeline"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff command fails (sed -i)",
+        "what_stops_working": "Partial breakage across monitor, file, and plug icons shown as half-filled (diff/edit process degraded)"
+      },
+      {
+        "what_fails": "Running with DISPLAY= (no X11 display)",
+        "what_stops_working": "Segmentation fault (core dumped), exit code 139; monitor fails but file/plug still succeed"
+      },
+      {
+        "what_fails": "Running aigource with no Claude sessions found",
+        "what_stops_working": "Error 'aigource: no Claude sessions found', exit code 1; monitor and file fail, plug succeeds"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'S', 'X', 'Q' keyboard shortcuts not fully explained",
+      "Relationship between 'stage' step and the dotted circle around it unclear",
+      "Purpose of 'RING_NOTABLE_AT 0.15f' value not explained",
+      "Whether 'serve.c' connects only via Unix abstract sockets or also network sockets unclear",
+      "Exact meaning of the colored dots (red/green/yellow) next to each component unclear",
+      "How Neovim integration works in practice (plugin, RPC, etc.) not detailed"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1821,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02902,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinK6737fyA7BMkCNm1E",
+      "structured": true
+    },
+    "cost_usd": 0.02902
+  }
+}

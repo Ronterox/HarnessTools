@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application built with Flask where users log in and manage personal notes. It supports user authentication, note creation/editing/deletion, read-only sharing via tokens, and a REST API protected by bearer tokens. Notes are stored in a SQLite database.",
+    "who_uses_it": "Registered users (e.g. alice, bob) who log in to manage their own private notes, plus API clients/bots using bearer tokens, and anonymous visitors who can open shared read-only links.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; then run 'flask --app app run'. The app serves at http://127.0.0.1:5000. Tests run with 'python3 -m pytest -q'.",
+    "how_to_interact": "Via a web browser at http://127.0.0.1:5000 using pages like Notes, Log in, Register, New note. Users log in with username/password, view 'Your notes', edit/delete notes, and share links. Programmatic access via REST API with Authorization: Bearer <token>.",
+    "what_goes_in": "Username and password credentials, note content (title, body, shared flag), bearer/API tokens, and share tokens via /share/<token>.",
+    "what_comes_out": "Rendered HTML note pages (Your notes, Trip plan, shared read-only views), JSON note data via the API, and error pages (401, 403 Forbidden, 429, 500 Internal Server Error, 302 redirects).",
+    "run_order": [
+      "User starts app with flask --app app run",
+      "app.py loads SECRET_KEY and sets up Flask",
+      "Request hits auth.py for login/token checks",
+      "notes.py handles note routes",
+      "models.py / db.py read/write SQLite instance/notes.sqlite",
+      "templates/ rendered via Jinja",
+      "Response (HTML or JSON) returned to user, errors handled by errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication, login, password hashing, token checks"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note routes (view/create/edit/delete/share)"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API for GET POST DELETE /api/notes with bearer auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (401, 403, 429, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "pytest",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "web browser"
+      ]
+    },
+    "rules": [
+      "Login required to access private notes (302 redirect if not authenticated)",
+      "Shared notes are read-only for others (Share link, 'Shared read-only by alice')",
+      "403 Forbidden for notes not readable/owned by the requester",
+      "API requires Authorization: Bearer <token>",
+      "Invalid credentials/token rejected (401)",
+      "Rate limiting / lockout (429, 10 min)",
+      "Passwords hashed via hashlib",
+      "Users only see their own notes unless shared"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Invalid login / missing cookie",
+        "what_stops_working": "Login fails, redirect, access denied (302/401)"
+      },
+      {
+        "what_fails": "Accessing a note without permission",
+        "what_stops_working": "403 Forbidden, note not readable"
+      },
+      {
+        "what_fails": "Missing/invalid SECRET_KEY on restart",
+        "what_stops_working": "Sessions/tokens invalidated, must re-login"
+      },
+      {
+        "what_fails": "Too many attempts",
+        "what_stops_working": "429 rate limit, locked for 10 min"
+      },
+      {
+        "what_fails": "Database error / deleted sqlite file",
+        "what_stops_working": "500 Internal Server Error, notes unavailable"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 10 min / 429 lockout",
+      "The red-dashed restart diagram showing cookie/key/link arrows",
+      "Whether api.py and notes.py share token logic",
+      "The eye icon near notes.py (visibility indicator?)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1601,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06704,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii92z2A7TBb5MkHfSKe",
+      "structured": true
+    },
+    "cost_usd": 0.06704
+  }
+}

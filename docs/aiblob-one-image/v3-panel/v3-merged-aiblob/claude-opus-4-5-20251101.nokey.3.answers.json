@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI coding sessions, analyzing code changes across steps to create an interactive timeline visualization. It processes project data through analysis and clustering to generate a web-based atlas view showing code evolution and relationships.",
+    "who_uses_it": "Developers working with AI coding assistants (specifically Claude projects based on ~/.claude/projects/ path shown)",
+    "how_to_start_it": "Run 'make serve' or 'aiblob $ make -s timeline' from command line. Access via browser at HTTP on 127.0.0.1, with optional parameters like /?step=9 or /index.html?live=1",
+    "how_to_interact": "Through a web browser interface showing interactive graph visualizations. Users can navigate between steps (/?step=9, /?step=18), use live mode with --lag 60 parameter, and authenticate via user authentication system.",
+    "what_goes_in": "Project data from ~/.claude/projects/, code files processed by tree-sitter parser, with configuration parameters like SPLIT_LINES=500, SPLIT_FUNCS=50, and --relabel-at 0.2",
+    "what_comes_out": "web/timeline.json data file, web/index.html visualization, web/atlas/ directory, interactive step-by-step code evolution maps viewable in browser",
+    "run_order": [
+      "replay.py processes project history",
+      "timeline.py generates timeline data",
+      "analyze.py, lang_*.py perform code analysis via tree-sitter",
+      "areas.py, clusters.py group and cluster code elements",
+      "label.py applies labels (with --relabel-at 0.2 threshold)",
+      "diffs.py computes differences",
+      "web/timeline.json is generated",
+      "web/index.html serves the visualization",
+      "live.py and liveserve.py handle live updates via http.server"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Processes and replays project history"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Generates timeline data structure"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Performs code analysis"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific parsing modules"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies code areas/regions"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related code into clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to code elements"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences between versions"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session updates"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates to browser"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web visualization interface"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas visualization assets"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "timeline.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES = 500 (line threshold for splitting)",
+      "SPLIT_FUNCS = 50 (function threshold for splitting)",
+      "--relabel-at 0.2 (relabeling threshold)",
+      "--lag 60 (lag parameter for live mode)",
+      "User authentication required (route = auth = auth.login)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError - module not found, causes pipeline failures"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema deletion causes processing issues (shown with warning indicators)"
+      },
+      {
+        "what_fails": "demo/labels.json missing or corrupted",
+        "what_stops_working": "Labeling process fails (shown with warning indicators)"
+      }
+    ],
+    "confusing": [
+      "Small text in terminal windows is partially unreadable",
+      "Exact flow between some components unclear due to overlapping arrows",
+      "Some file paths and error messages truncated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1015,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04426,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioBchh4nejQp6teuVnu",
+      "structured": true
+    },
+    "cost_usd": 0.04426
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aiblob converts an AI session (Claude project history stored in ~/.claude/projects/) into an interactive visual app map. It analyzes the session using code analysis tools, segments it into areas, labels them, and serves an interactive graph visualization in a browser. It supports both a one-shot timeline mode and a live/streaming mode.",
+    "who_uses_it": "Developers or researchers who want to visualize and explore AI coding sessions as interactive node graphs.",
+    "how_to_start_it": "Run via Makefile commands from the terminal: 'make timeline' to build the timeline, 'make serve' to serve it, 'make live NAME=x PROJECT=\"dir...\" ROOT=...' for live mode, 'make live-serve NAME=x LABELS=...' to serve live output. The web UI is accessible at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "The user views and navigates the interactive graph in a browser (served by liveserve.py via index.html). They can step through the visualization (URL param ?step=18 suggests step-based navigation). The Space key appears to advance steps.",
+    "what_goes_in": "Claude AI session data from ~/.claude/projects/ (conversation/project history). Optional parameters: NAME, PROJECT path, ROOT, LABELS, and --relabel-at threshold (e.g. 0.2).",
+    "what_comes_out": "web/timeline.json (timeline data), demo/labels.json (area labels), live/NAME/ directory (live output files), and an interactive browser-based graph visualization (index.html served at localhost:8790).",
+    "run_order": [
+      "User runs make timeline or make live with parameters",
+      "timeline.py or live.py is invoked to read Claude session data from ~/.claude/projects/",
+      "replay.py steps through the session, emitting steps",
+      "analyze.py processes each step, using tree-sitter for code parsing and llama-server for LLM analysis, identifying blob hub and orphan nodes",
+      "areas.py folds and cuts the graph into labeled areas",
+      "label.py applies labels (using --relabel-at 0.2 threshold), producing demo/labels.json",
+      "Output is written to web/timeline.json and/or live/NAME/",
+      "liveserve.py serves index.html to the browser",
+      "User views and steps through the interactive graph in the browser"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Builds the full session timeline from Claude project data"
+      },
+      {
+        "name": "live.py",
+        "role": "Runs the pipeline in live/streaming mode for a named session"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps one at a time, feeding them into the analysis pipeline"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis engine: parses code, identifies graph nodes (blob hub, orphans), builds the app map"
+      },
+      {
+        "name": "areas.py",
+        "role": "Segments the graph into areas by folding and cutting regions"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels the areas in the graph, supports re-labeling at a threshold"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "HTTP server that serves the web UI for live sessions"
+      },
+      {
+        "name": "index.html",
+        "role": "Frontend visualization UI rendered in the browser"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "JSON data file output containing the full timeline"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "JSON file containing area labels for the demo/session"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Output directory for live session data files"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Appears to be a component whose failure breaks multiple pipeline outputs (shown in break diagrams)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/",
+        "resource_facts.py"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI session storage)",
+        "tree-sitter (code parsing library)",
+        "llama-server (local LLM server for analysis/labeling)",
+        "browser (Chrome/web browser for UI)"
+      ]
+    },
+    "rules": [
+      "Sessions are processed step by step via replay.py",
+      "Graph nodes are classified as blob hub or orphan during analysis",
+      "Areas are created by folding and cutting the graph",
+      "Labels are applied to areas; re-labeling is triggered at a configurable threshold (--relabel-at 0.2)",
+      "Live mode requires NAME and PROJECT parameters",
+      "Schema validation is enforced (schema break panel shown)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails",
+        "what_stops_working": "All three pipeline outputs (timeline, live serve, labels) fail — shown by all red X marks in the first break panel"
+      },
+      {
+        "what_fails": "demo/labels.json is missing or corrupt",
+        "what_stops_working": "The labels stage fails (red X on labels node), though timeline and serve may still partially work — second break panel"
+      },
+      {
+        "what_fails": "Schema validation fails",
+        "what_stops_working": "The analyze/areas stage fails (red X), but liveserve and labels downstream may still partially succeed — third break panel"
+      }
+    ],
+    "confusing": [
+      "The exact role and content of resource_facts.py is not explained in the image",
+      "The distinction between the three break scenarios at the bottom is not fully labeled — only the failing component name is shown",
+      "What 'blob hub orphan' means semantically is unclear",
+      "The --relabel-at 0.2 parameter's exact effect on labeling logic is not described",
+      "Whether llama-server is used for labeling, analysis, or both is ambiguous",
+      "The 'Space' button interaction in the UI is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1374,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03164,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikEpvPSvuCikkcRdRp7",
+      "structured": true
+    },
+    "cost_usd": 0.03164
+  }
+}

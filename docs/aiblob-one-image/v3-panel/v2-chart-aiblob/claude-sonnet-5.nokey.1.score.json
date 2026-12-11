@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session → replayable app map, but misses that blobs are features (entry point plus code only it reaches) and that edit marks show what the AI changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers reviewing Claude sessions, using make and browser clicks/Space, is right; misses the supervising-an-agent angle, drill-down and the keyboard set."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline / make serve / live commands and the URL with ?step=18."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Core replay→analyze→areas→timeline.json→label→browser order is right, but live and batch paths are mixed and liveserve is put into the main path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly right roles, but some are wrong (areas using tree-sitter, labels.json as definitions, analyze on 'session data'); clusters and diffs are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and the key externals (transcripts, tree-sitter, llama-server, browser) are right; git, Pillow and the GPU tools are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the 0.2 relabel threshold touches a real rule; misses the blob/hub/orphan definition, the step definition, size thresholds and live finality."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Names the right three failure points but describes outcomes wrongly; the real failures are silent (stale warm start, labels dropped, 1 blob drawn)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: areas.py folds/cuts 'using tree-sitter'. Fact: tree-sitter parsing happens in analyze.py and the lang_*.py files; areas.py is a post-pass over blobs.",
+    "Reader: demo/labels.json is 'label definitions input'. Fact: it is a cache of model-generated labels, keyed by function hashes.",
+    "Reader: label.py applies labels via llama-server in the timeline build. Fact: make timeline uses only the cache, with the server pointed at a dead port; no model runs.",
+    "Reader: analyze.py analyzes 'session data'. Fact: it analyzes the source-file snapshot that replay.py produces for each step.",
+    "Reader: liveserve.py serves the combined data to index.html in the main run. Fact: the batch path is served by a plain static http.server (make serve); liveserve is only for live mode.",
+    "Reader: a failing resource_facts.py breaks the entire live pipeline. Fact: changing it goes undetected, and the live writer warm-starts with the stale store; only deleting it causes ModuleNotFoundError.",
+    "Reader: a demo/labels.json failure breaks the pipeline at label.py. Fact: there is no error; 0 cache hits, labels vanish from timeline.json and the cache is rewritten as {} (the live server blanks and restores them).",
+    "Reader: schema validation fails between analyze.py and label.py. Fact: schema is a timeline.json field read by the page; when it is missing, the page silently draws 1 blob and 0 edges, with no error."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub, unreached code is an orphan; lines are calls, error paths, shared data and file references.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; marks (hairs, bites, stains) show what each edit changed.",
+    "Stability rules: a label is kept until 20% of the blob changes, live steps become final after 60 s, and blobs never move as steps arrive.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "Labels come from an optional local Qwen model and are stored only in a content-keyed cache; without a model, blobs keep structural names.",
+    "The real failure modes are silent: a stale live store, labels dropped, a wrong --root giving an empty map, a missing diffs folder still allowing drill-down."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14054,
+      "output_tokens": 2758,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.11138,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik9guJKn6NCe59LzSGE"
+    },
+    "reader_cost_usd": 0.02787,
+    "cost_usd": 0.13925
+  }
+}

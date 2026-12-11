@@ -1,0 +1,7 @@
+app $ curl -s 127.0.0.1:58417/api/notes
+{"error":"Unauthorized","message":"The server
+ could not verify that you are authorized to
+access the URL requested. You either supplied
+ the wrong credentials (e.g. a bad password),
+ or your browser doesn't understand how to su
+pply the credentials required.","status":401}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay into a step-by-step labelled map, but not what a blob is (entry point plus code only it reaches) or the goal of seeing AI edits without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing an AI session, stepping and drilling into the map, and live follow are right; keys, drill-down diffs and areas toggles are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has make timeline, make serve, make live and ?live=1; misses make live-serve, port 8790 and the transcript prerequisite."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The order replay → analyze → areas/clusters → timeline.json → label → serve → browser is correct; per-step snapshots, deltas and client-side rebuild are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly right roles; diffs.py and atlas are unclear, label.py is said to label clusters rather than blobs, and livelabel/thumbs are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own/external split is sensible (transcripts, tree-sitter, browser, http.server); git, the llama-server model, Pillow and Node are missed."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 split, 60 s lag and localhost-only, but misstates the 20% relabel rule and omits the blob, hub and orphan definitions, the line types and what a step is."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts removal → ModuleNotFoundError is right; schema removal and labels degradation are roughly right but imprecise (1 blob shown, labels file was corrupted not removed)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: labels are regenerated when below the --relabel-at 0.2 threshold. Fact: a blob keeps its label until 20% of it has changed, so relabelling happens at or above the threshold.",
+    "Reader: files are split at 500 lines / 50 functions. Fact: blobs of 500+ lines or 50+ functions are cut.",
+    "Reader: label.py labels clusters. Fact: it names blobs, keyed by their function hashes.",
+    "Reader: without schema the map renders blank. Fact: it draws, but the last step shows 1 blob and 0 edges instead of 32 and 102."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; shared code is a hub, unreached code is an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree, and the map shows what each edit changed.",
+    "Labels come from a local llama-server model (Qwen 4B) and are cached in demo/labels.json; without the model, blobs keep structural names.",
+    "Lines mean main call, error-path call, shared data and file reference.",
+    "Live mode separates committed steps (final once older than now − 60 s) from the provisional tail, with liveserve pushing steps by server-sent events.",
+    "timeline.json stores deltas after step 0, and the page rebuilds every step from them; diffs are an optional hashed-text sidecar."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13986,
+      "output_tokens": 1915,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09424,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinnPRqd89MCBCPm2oKs"
+    },
+    "reader_cost_usd": 0.02721,
+    "cost_usd": 0.12145
+  }
+}

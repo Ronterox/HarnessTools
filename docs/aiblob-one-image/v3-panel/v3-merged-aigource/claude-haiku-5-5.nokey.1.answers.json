@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits. It reads the Claude session transcript (~/.claude/projects/) produced by an aigource run, and shows which turn or prompt wrote each line of code, plus timelines and context of tool calls.",
+    "who_uses_it": "A developer working in a repo where Claude (an AI agent) edits code; the diagram shows the developer as the starting actor, and Neovim as a viewer client.",
+    "how_to_start_it": "Run 'cd your-repo && aigource' in the terminal, or 'aigource --serve 2>/dev/null' to serve data to Neovim; 'aigource -a --dump' dumps the transcript; 'make -j8' builds aigource to build/aigource.",
+    "how_to_interact": "Use the sview (structure/code blame view) and cview (context view) panels, the timeline of turns, and the Neovim client; pressing keys S, X, Q appears to switch between views, but this is not fully explained.",
+    "what_goes_in": "The Claude transcript JSON (for example lines with ts, kind, actor, name, text, prompt) stored under ~/.claude/projects/, plus the repo source files being edited.",
+    "what_comes_out": "Replayed timeline of turns, per-line blame showing which prompt wrote each line, context call summaries, and Neovim output via serve.c; on failure, error messages such as 'no Claude sessions found'.",
+    "run_order": [
+      "developer runs aigource in the repo",
+      "transcript.c reads the transcript from ~/.claude/projects/",
+      "main.c dispatches the command",
+      "render.c draws the timeline",
+      "model.c timeline and ui.c syntax process the data",
+      "sview.c and cview.c show blame and context",
+      "nvim.c and serve.c send results to Neovim"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that dispatches commands"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses the Claude transcript"
+      },
+      {
+        "name": "model.c timeline",
+        "role": "builds the timeline of turns and edits"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the timeline output"
+      },
+      {
+        "name": "ui.c syntax",
+        "role": "syntax highlighting for display"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure and blame view of code"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view of tool calls"
+      },
+      {
+        "name": "analysis.c engine",
+        "role": "analyzes edits and causes"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves data to Neovim client"
+      },
+      {
+        "name": "context.c",
+        "role": "holds context call information"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests folder, shown as draft"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c timeline",
+        "render.c",
+        "ui.c syntax",
+        "sview.c",
+        "cview.c",
+        "analysis.c engine",
+        "nvim.c",
+        "serve.c",
+        "context.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "a turn is followed by a prompt that reads like a correction is flagged",
+      "a change where the last build/test failed is flagged",
+      "a change with no build or test after it in the turn is flagged",
+      "RING_NOTABLE_AT 0.15f threshold appears to mark notable items",
+      "bashEditDiff must run a sed edit on the source file"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "transcript not found or no Claude sessions",
+        "what_stops_working": "no blame or timeline is shown; error 'aigource: no Claude sessions found' is printed with exit code 1"
+      },
+      {
+        "what_fails": "DISPLAY not set (X11 OpenGL)",
+        "what_stops_working": "the GUI fails with a segmentation fault (core dumped), exit 139"
+      },
+      {
+        "what_fails": "bashEditDiff sed edit fails",
+        "what_stops_working": "the diff check fails with exit code 6"
+      },
+      {
+        "what_fails": "Neovim serve channel",
+        "what_stops_working": "the Neovim client receives no data"
+      }
+    ],
+    "confusing": [
+      "the meaning of the S, X, Q key labels is not explained",
+      "the icons and dashed/solid lines between parts are not explained",
+      "the meaning of the yellow and red markers on the timeline is unclear",
+      "the stage box and its role are not explained",
+      "the purpose of tests/ draft/ is unclear",
+      "the 'aigource' spelling and name are ambiguous, and the 'RING_NOTABLE_AT' label is unexplained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1599,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00134,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin7YhMqAt4t1hLQaacu",
+      "structured": true
+    },
+    "cost_usd": 0.00134
+  }
+}

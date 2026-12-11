@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code transcripts from ~/.claude/projects/ and shows the files, functions and lines the AI changed as an animated map, with AI blame markers and a stage view of the edit history. The diagram suggests it can also serve edits to Neovim.",
+    "who_uses_it": "A developer who runs Claude Code on a repo and wants to watch or review the AI's edits; the diagram shows a person at a terminal as the starting user.",
+    "how_to_start_it": "Run make, then cd your-repo && /path/to/build/aigource; optionally run aigource --serve to feed Neovim.",
+    "how_to_interact": "Press space or use the arrow keys to step through the replay on the Stage; a mouse is shown in the diagram alongside the space and arrow keys.",
+    "what_goes_in": "Claude Code transcripts from ~/.claude/projects/, and the repo's source files such as main.c, transcript.c and ui.c.",
+    "what_comes_out": "A live replay of edits on the map, AI blame markers per file, a stage view of each edit, and an exit status (exit 0 on success, exit 139 on a crash shown in the diagram).",
+    "run_order": [
+      "make builds the aigource binary",
+      "cd into your-repo and run /path/to/build/aigource",
+      "aigource reads transcripts from ~/.claude/projects/",
+      "main.c parses the transcript and builds the structure of files and functions",
+      "transcript.c, analysis.c, model.c, render.c, ui.c, sview.c, context.c and cview.c process and display the edits",
+      "AI blame markers are shown on the map",
+      "the stage replays each edit with space or arrow keys",
+      "tests/draft/ runs and the program exits with exit 0 or exit 139"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that parses input and drives the structure"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and processes the Claude Code transcript"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes the edits"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the data model of edits"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the output"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface and stage controls"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves edits to Neovim"
+      },
+      {
+        "name": "context.c",
+        "role": "context view of the code"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view display"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "test files"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "sview.c",
+        "serve.c",
+        "context.c",
+        "cview.c",
+        "nvim.c",
+        "tests/draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "Claude Code transcripts in ~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Line changes are marked as minor, notable or major",
+      "Edits are tagged by origin, such as a prompt, a read, or a change without a build or test",
+      "The app replays changes in order",
+      "bashEditDiff entries are tracked from the transcript"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Transcript reading fails on the bashEditDiff step",
+        "what_stops_working": "The replay of those edits stops, shown by the red marker"
+      },
+      {
+        "what_fails": "The program crashes",
+        "what_stops_working": "The run ends with exit 139 and the display stops"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the Stage panel and its controls is unclear",
+      "Which parts are called by which is not clear from the arrows",
+      "The role of tests/draft/ is not stated",
+      "Whether the bashEditDiff failure is a crash or a skipped edit is not clear",
+      "How aigource --serve connects to Neovim is not fully shown",
+      "The meaning of the red and cyan dashed borders is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1410,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00125,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiQyHUWAvMUUFRJa39T",
+      "structured": true
+    },
+    "cost_usd": 0.00125
+  }
+}

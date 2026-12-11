@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→replay→analyze→map, but misses that a blob is one feature (entry point plus code only it reaches) and that marks show each edit's change."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, browser stepping, clicking blobs and the buttons are right; misses the supervising-an-agent framing, keyboard controls and drill-down/diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Commands for timeline, serve and live are roughly right, but it wrongly claims make serve builds the timeline and omits port 8790."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas→write→label→page order is right; misattributes serving to timeline.py and omits delta compaction."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with mostly correct roles; timeline.py is wrongly given a serving role and the local model behind label.py is missed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, browser and http.server are correct externals; misses git, the local llama-server model, Pillow and Node."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Cut thresholds 500/50, the 20% relabel rule, the 60 s lag and local-only binding are right; misses the blob/hub/orphan definition, step definition, fold <20 and max 12 areas."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion, schema removal (partial map) and labels-cache cases match well; the labels case is framed as missing rather than corrupt, and live label blanking is missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader: `make serve` builds the timeline and serves it. Fact: make serve only runs http.server in web/; make timeline builds.",
+    "Reader: timeline.py serves timeline.json over HTTP. Fact: timeline.py only writes the file; serving is python http.server (make serve) or liveserve.py.",
+    "Reader: it groups files into areas. Fact: blobs are features (an entry point plus the code only it reaches), not files, and areas group blobs."
+  ],
+  "missing": [
+    "A blob = entry point plus functions only it reaches; hubs are shared code, orphans are unreached code",
+    "Marks/diffs (hairs, bites, stains) show what each edit changed",
+    "Labels come from a local llama-server Qwen model and are cached in demo/labels.json; without it, blobs keep structural names",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas after step 0",
+    "Live mode: the writer process feeds a store in live/NAME/; liveserve pushes steps via server-sent events; committed steps never change",
+    "Fold blobs under 20 lines, at most 12 areas, clusters inside big blobs"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14371,
+      "output_tokens": 1706,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0916,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChintJpBsMarVw8SZDNEk"
+    },
+    "reader_cost_usd": 0.07787,
+    "cost_usd": 0.16947
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application where users can register, log in, and create/manage text notes. Notes can be shared read-only via a token link, and there's an API for programmatic access with bearer token authentication.",
+    "who_uses_it": "A person (via browser), anyone with a share link (read-only), and a program/script (via API with token).",
+    "how_to_start_it": "Run 'cd aiblob/demo/app', then 'pip install -q flask pytest', then 'python3 -m pytest -q' to test, then 'flask --app app run --port 58417' to start the server, which runs on http://127.0.0.1:58417.",
+    "how_to_interact": "Users interact through a web browser via forms (login, register, new note, notes list) and links (API token, share link, logout); programs interact via curl/HTTP requests with Authorization Bearer token to /api/notes endpoints.",
+    "what_goes_in": "Username/password for registration and login, note titles and content, API bearer tokens, share tokens in URLs.",
+    "what_comes_out": "Rendered HTML pages (login, register, notes list, note detail, shared view), JSON responses from the API, HTTP status codes (200, 302, 401, 403, 404, 429, 500), error messages.",
+    "run_order": [
+      "User runs pip install and pytest",
+      "User starts Flask app on port 58417",
+      "User visits /auth/register to create account",
+      "User visits /auth/login?next=/ to log in",
+      "User is redirected to / (Your notes) showing note list",
+      "User can visit /notes/new to create a note",
+      "User can visit /notes/1 to view/edit a specific note",
+      "User can generate a share link via /share/<token>",
+      "Program can call /api/notes with Bearer token for CRUD operations"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point that starts the server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, authentication logic"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, editing, and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints for notes with token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes and users"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for rendering pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses (401, 403, 404, etc.)"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60 (login lockout window)",
+      "Password must be at least 8 characters",
+      "Username is already taken (uniqueness enforced)",
+      "API requires Bearer token authorization (401 if missing/invalid)",
+      "Notes access requires ownership or share permission (403/404 otherwise)",
+      "Shared notes via token link are read-only"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many failed login attempts (5 within 10 minutes)",
+        "what_stops_working": "Login returns 429 Too Many Requests, user locked out temporarily"
+      },
+      {
+        "what_fails": "SECRET_KEY rotated/changed",
+        "what_stops_working": "Person's session breaks (302 redirect to login), but anyone/program links and tokens still work (200/302)"
+      },
+      {
+        "what_fails": "Database schema change (ADD COLUMN pinned)",
+        "what_stops_working": "Causes 500 Internal Server Error for person and anyone, program also fails"
+      },
+      {
+        "what_fails": "templates/ directory deleted",
+        "what_stops_working": "Person's browser view breaks, anyone's share view breaks, but program's API (JSON, no templates needed) still works"
+      },
+      {
+        "what_fails": "Accessing another user's note (/notes/1)",
+        "what_stops_working": "Returns 403 Forbidden or 404 Not Found"
+      },
+      {
+        "what_fails": "Invalid or missing API token",
+        "what_stops_working": "API returns 401 Unauthorized with error JSON message"
+      }
+    ],
+    "confusing": [
+      "Exact relationship/difference between 'anyone' and 'program' actors is only partially distinguished (one via share link, other via curl+token)",
+      "The exact meaning of the dice icons (⚄, ⚂) next to role icons is unclear",
+      "It's unclear what the checkmark icon under 'tests/' circle represents exactly",
+      "The precise schema or fields of models.py are not shown",
+      "The exact API endpoints beyond GET/POST/DELETE /api/notes are not detailed"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1707,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02788,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimkYoUaNFS7PSLKfKPq",
+      "structured": true
+    },
+    "cost_usd": 0.02788
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→visual timeline, static and live, but misses the core blob idea (one blob per app feature: entry point plus the code only it reaches) and wrongly lists web/atlas as live output."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Generic 'developers' and URL ?step= navigation only; no play, step keys, drill-down, legend or areas; misreads --lag."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve and make live are right, but the live page comes from make live-serve on port 8791, not make serve."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Replay, analyze, areas, clusters is right, but label is placed before timeline writes the file, diffs is shown as a separate stage, and live is said to feed web/atlas."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Roles are shallow or wrong (clusters 'group changes', labels go on 'clusters'); web/atlas is called live assets; the demo app's auth blob is listed as an aiblob part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, browser and http.server are right; git, the local llama-server model and Pillow are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 thresholds, 0.2 relabel and 60 s lag, but misattributes or vaguely explains them and misses the blob, step and edge definitions."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The resource_facts deletion is right; schema removal is vague, and the labels.json case is wrong (it fails silently and wipes the cache)."
+    }
+  },
+  "false_beliefs": [
+    "web/atlas/ is the asset directory for live mode and liveserve.py serves updates to it; actually atlas is an untracked experiment page, and live mode serves index.html?live=1 via liveserve.",
+    "'User authentication (route > auth > auth.login)' is a part of aiblob; actually it is a blob of the demo Flask app shown on the map.",
+    "clusters.py 'groups changes into clusters' and label.py labels clusters; actually clusters are call communities inside big blobs, and labels name blobs.",
+    "The 500-line / 50-function thresholds control cluster splitting; actually they are areas.py's cut of big blobs.",
+    "label.py runs before timeline.py generates timeline.json; actually label.py rewrites timeline.json after it is written.",
+    "A corrupt labels.json makes the labeling pipeline fail; actually there is no error: 0 cache hits, the labels vanish, and the cache is rewritten as {}.",
+    "The live UI is served via make serve; actually it is served by make live-serve (liveserve.py, port 8791).",
+    "--lag 60 is a delay on live updates; actually it is the age after which a step becomes final (committed) rather than provisional."
+  ],
+  "missing": [
+    "A blob is an entry point (route, CLI main, test, error handler) plus every function only it reaches; hubs are shared code, orphans are dead code.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree; timeline.json stores deltas between steps.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached by content hash; a blob keeps its name until 20% of it changes.",
+    "Lines on the map are main call, error-path call, shared data and file reference.",
+    "Interaction details: Space to play, arrow keys to step, click a blob to drill down, diff marks (Skins/Twins, hairs/bites).",
+    "Real failure behaviour: removing the schema field gives silent wrong rendering (1 blob instead of 32); a wrong --root gives 0 steps; a missing .diffs folder shows 'diffs unavailable'."
+  ],
+  "total": 11,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14013,
+      "output_tokens": 2458,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10521,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio9VDBj3uMvVLdVhZo2"
+    },
+    "reader_cost_usd": 0.04713,
+    "cost_usd": 0.15234
+  }
+}

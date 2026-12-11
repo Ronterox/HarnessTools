@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that lets authenticated users create, view, edit, and delete personal text notes. Notes can optionally be shared publicly via a unique token-based link, allowing read-only access by anyone with the link.",
+    "who_uses_it": "Three types of users: a logged-in person (authenticated user who manages their own notes), anyone with a share link (read-only public access to a shared note), and programs/scripts accessing via API with a Bearer token.",
+    "how_to_start_it": "Install dependencies with 'pip install -a flask pytest', then run 'flask --app app run --port 58417'. The app serves at http://127.0.0.1:58417. A SECRET_KEY must be configured. Running without correct app name causes an error; use 'flask --app app run'.",
+    "how_to_interact": "Via a web browser using HTML pages (register, log in, view notes list, create/edit/delete notes, generate share links). Also via HTTP API using curl with Bearer token authorization for programmatic access to /api/notes endpoints.",
+    "what_goes_in": "Username and password for registration/login; note title and body text; Bearer token in Authorization header for API access; share token in URL for public note access.",
+    "what_comes_out": "HTML pages showing notes list, individual notes, register/login forms; JSON responses from the API (note objects with id, title, shared status); share links; HTTP error responses (401, 403, 404, 429, 500).",
+    "run_order": [
+      "User sends HTTP request to Flask app",
+      "auth.py checks login_required or token_required decorator",
+      "Request routed to notes.py or auth.py handler",
+      "models.py defines data structures",
+      "db.py accesses instance/notes.sqlite database",
+      "templates/ renders HTML response or api.py returns JSON",
+      "errors.py handles error responses (403, 404, 500)",
+      "Response returned to client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, wires everything together"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration, login, and authentication logic including login_required decorator"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations (create, read, update, delete, share/unshare)"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints for programmatic access with token authentication"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages database connection and queries to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles HTTP error responses (403, 404, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering web pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated test suite (pytest), 22 tests passing"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock (rate limiting)",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must not already be taken",
+      "Login required to access notes (login_required decorator)",
+      "API access requires Bearer token (token_required decorator)",
+      "Users can only access their own notes; accessing another user's note returns 403 Forbidden",
+      "Shared notes are readable by anyone with the token link (read-only)",
+      "Non-shared or non-existent notes return 404 Not Found on share URL",
+      "Too many failed login attempts returns 429 Too Many Requests",
+      "Unexpected server errors return 500 Internal Server Error",
+      "Schema changes to DB (e.g. adding a column) can cause 500 errors until migration is applied"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Database schema mismatch (e.g. missing column after ALTER TABLE)",
+        "what_stops_working": "API and web endpoints return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing or wrong SECRET_KEY",
+        "what_stops_working": "Session management breaks; app may not start correctly"
+      },
+      {
+        "what_fails": "Running flask without correct --app parameter",
+        "what_stops_working": "Flask fails to find the application and cannot start"
+      },
+      {
+        "what_fails": "Too many login requests from one user",
+        "what_stops_working": "Login endpoint returns 429 Too Many Requests, blocking further login attempts temporarily"
+      },
+      {
+        "what_fails": "Unauthorized API request (missing/invalid token)",
+        "what_stops_working": "API returns 401 Unauthorized, no data returned"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "Returns 403 Forbidden, note content not shown"
+      }
+    ],
+    "confusing": [
+      "The exact rate-limiting mechanism (the 'clock' external dependency) is not fully explained",
+      "The share token generation method is not clearly shown",
+      "It is unclear if the API token is the same as the session or a separate token",
+      "The 'secrets' external dependency role is only implied (likely token generation)",
+      "Some terminal text is small and partially unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1264,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02999,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikforb9YVGxqzfzskhC",
+      "structured": true
+    },
+    "cost_usd": 0.02999
+  }
+}

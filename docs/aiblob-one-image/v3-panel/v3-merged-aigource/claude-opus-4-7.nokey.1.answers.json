@@ -1,0 +1,170 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude AI coding sessions from a repository and attributes (blames) edits to AI turns, showing a timeline, structure, code lines with authorship, and per-call context breakdown.",
+    "who_uses_it": "Developers who use Claude AI coding sessions in their repositories.",
+    "how_to_start_it": "From inside a repo run `aigource` (e.g. `cd your-repo && aigource`). Options shown: `aigource -a --dump` to dump transcript JSON, and `aigource --serve 2>/dev/null` to run a server queryable via socat on an ABSTRACT socket, plus `make -j8` to build it (2.2M build/aigource).",
+    "how_to_interact": "A graphical TUI/GUI (raylib + X11/OpenGL) with keyboard shortcuts (S for structure/icicle/treemap view, X for context view, Q to quit), plus a Neovim integration and a serve mode that answers JSON queries like `{\"cmd\":\"blame\",\"file\":\"src/new.py\"}` over an abstract socket via socat.",
+    "what_goes_in": "A git repository and Claude session transcripts from `~/.claude/projects/` (JSON lines with ts, kind, actor, name, text, prompt fields).",
+    "what_comes_out": "Visualizations of the session: a turn/edit transcript, staged file states, code view with per-line authorship and correction/interruption annotations, context usage per call (system/injected/text/action vs tools/prompt/thinking/result tokens), and blame answers (line ranges per prompt) via the serve interface.",
+    "run_order": [
+      "developer builds with make",
+      "run `aigource` in a repo",
+      "main.c entry",
+      "transcript.c reads Claude sessions from ~/.claude/projects/",
+      "model.c / timeline.c build the model",
+      "render.c with ui.c/syntax.c draws views",
+      "sview (structure) and analysis/engine compute views",
+      "cview + context.c show per-call context",
+      "nvim.c integrates with Neovim; serve.c answers queries",
+      "exit with Q"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "program entry"
+      },
+      {
+        "name": "transcript.c",
+        "role": "ingest Claude session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model of turns/edits"
+      },
+      {
+        "name": "timeline.c",
+        "role": "timeline of events (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering engine"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI widgets"
+      },
+      {
+        "name": "syntax.c",
+        "role": "syntax highlighting (tree-sitter)"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analysis of code/edits"
+      },
+      {
+        "name": "engine.c",
+        "role": "analysis engine"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "context/token accounting per call"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode answering JSON queries over abstract socket"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Attribute each line to who wrote it (human vs Claude turn/prompt)",
+      "Flag turns followed by a correction-like prompt",
+      "Flag turns the user interrupted",
+      "Flag changes where the last build/test failed",
+      "Flag changes with no build or test after them in the turn",
+      "RING_NOTABLE_AT threshold 0.15f for notable timeline events",
+      "Must be run inside a repo with Claude sessions present"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff issue patched via `sed -i s/bashEditDi...`",
+        "what_stops_working": "edit diffing from bash (8 broken → 6 after fix)"
+      },
+      {
+        "what_fails": "Running without DISPLAY (`DISPLAY= aigource`)",
+        "what_stops_working": "Segmentation fault (core dumped, exit 139); GUI cannot start, though transcript and serve still work"
+      },
+      {
+        "what_fails": "Run in a directory with no Claude sessions (`empty $ aigource`)",
+        "what_stops_working": "Exits with `aigource: no Claude sessions found` (exit 1); GUI/transcript unavailable, serve still ok"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of some file pairs shown together (ui.c syntax.c, analysis.c engine.c, model.c timeline.c)",
+      "Precise keybindings beyond S/X/Q",
+      "What the orange refresh icons on transcript.c and render.c denote",
+      "Exact schema of the serve JSON protocol beyond the one example"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1796,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07194,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinQUZnxFZdyhsowiLyB",
+      "structured": true
+    },
+    "cost_usd": 0.07194
+  }
+}

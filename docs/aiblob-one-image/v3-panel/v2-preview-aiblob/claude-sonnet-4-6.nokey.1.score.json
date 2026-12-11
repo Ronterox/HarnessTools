@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-interactive-map, transcript inputs and timeline.json output, but calls blobs 'code changes' rather than app features."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Reviewing developers and step/drill/follow/Esc interaction are right; misses keys and treats a blob click as a snippet."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline / make serve / live commands are right, but serve is on port 8790, not 18790."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Analyze→areas→timeline→label→serve order is roughly right, but it starts with live.py instead of replay.py and misplaces the diffs and thumbs roles."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with plausible roles; clusters, diffs and thumbs are misdescribed and replay is vague."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own modules plus external tree-sitter, git, llama-server, nvidia-smi, browser, Pillow, http.server and transcripts are all correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Blob kinds, line types, stains and folds/cuts are captured; the core blob definition, step definition, size thresholds and the 20%/60s stability rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts ModuleNotFoundError and the diffs 404 are correct; model unavailability is vague (the map never waits, blobs keep structural names)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: blobs are 'code changes made during a session'. Fact: a blob is one thing the app does, an entry point plus the code only it reaches; steps are the edits.",
+    "Reader: clusters.py 'clusters areas for visualization layout'. Fact: clusters are call communities inside one big blob.",
+    "Reader: thumbs.py 'generates thumbnail images for each step'. Fact: it shrinks image files to 64 px thumbnails.",
+    "Reader: make serve runs on port 18790. Fact: Makefile serves on 8790; 18790 was a trial port.",
+    "Reader: live.py capturing events is the first stage of the build. Fact: the batch path uses replay.py to read transcripts and replay edits onto a file tree; live.py is a separate live-mode writer.",
+    "Reader: diffs.py generates diffs between steps. Fact: it stores texts by hash; the page computes the hunks."
+  ],
+  "missing": [
+    "A blob = entry point + code only it reaches; shared code is a hub, unreached code an orphan.",
+    "replay.py turns transcript tool calls into one in-memory file tree per edit (step); edits that don't fit are kept as applied:false.",
+    "timeline.json stores deltas against step 0 (schema 6); the page rebuilds every step from them.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps are final after 60 s and committed steps never change.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas.",
+    "Labels come from a local Qwen model via llama-server and are cached by function hashes; a corrupt cache silently wipes all labels."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14620,
+      "output_tokens": 2284,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10416,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimeMeLkvyJzZ7rrc5Fv"
+    },
+    "reader_cost_usd": 0.03425,
+    "cost_usd": 0.13841
+  }
+}

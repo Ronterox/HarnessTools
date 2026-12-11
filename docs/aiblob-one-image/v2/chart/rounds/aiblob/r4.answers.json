@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude session logs under ~/.claude/projects/) into an interactive app map. It replays the session step by step, analyzes it into blob/hub/orphan nodes, folds/cuts into areas, optionally labels areas using a local llama-server, and writes web/timeline.json which index.html renders as a graph viewed at a local address.",
+    "who_uses_it": "A developer (the person icon at a terminal) who has had an AI coding session and wants to visualize it as a map of the app.",
+    "how_to_start_it": "In a terminal run: make timeline; make serve; make live NAME=x PROJECT=\"dir…\" ROOT=…; make live-serve NAME=x LABELS=… . Then open 127.0.0.1:8790/?step=18 (timeline view) or 127.0.0.1:8791 (live-serve view). Optional flag --relabel-at 0.2 for labeling.",
+    "how_to_interact": "Open the page in a browser and view the graph map; a Space key (with a play icon and a level/bar indicator) appears to play/step through the timeline, a mouse cursor is shown, and the URL ?step=N selects a step. Further interaction details cannot be read.",
+    "what_goes_in": "Claude session files from ~/.claude/projects/ (read by replay), command-line parameters (NAME, PROJECT, ROOT, LABELS), and optionally labels from demo/labels.json and an LLM (llama-server) and tree-sitter parsing.",
+    "what_comes_out": "web/timeline.json, live/NAME/ data, demo/labels.json, and the index.html graph viewer in the browser showing an app map of nodes (blobs, hubs, orphans) and areas, served at 127.0.0.1:8790 and 127.0.0.1:8791.",
+    "run_order": [
+      "User runs make commands in the terminal (timeline, serve, live, live-serve)",
+      "timeline.py replays the session via replay.py, reading ~/.claude/projects/ step by step",
+      "live.py follows a session live (clock icon) and feeds the same replay",
+      "analyze.py classifies nodes as blob, hub or orphan (using tree-sitter)",
+      "areas.py folds, cuts and groups into areas",
+      "label.py optionally names areas using llama-server, with --relabel-at 0.2, saving demo/labels.json",
+      "timeline output goes to web/timeline.json; live output goes to live/NAME/",
+      "index.html renders web/timeline.json at 127.0.0.1:8790/?step=18; liveserve.py serves live/NAME/ at 127.0.0.1:8791",
+      "User views the map in the browser, steps with Space"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Batch pipeline entry that builds the timeline from a session"
+      },
+      {
+        "name": "live.py",
+        "role": "Live pipeline entry following a session as it runs"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes into blob, hub, orphan nodes"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts nodes into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas, storing in demo/labels.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data store"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live data store"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label store"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser viewer of the map"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data at 127.0.0.1:8791"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (AI session logs from the AI agent)",
+        "tree-sitter",
+        "llama-server"
+      ]
+    },
+    "rules": [
+      "Nodes are classified as blob, hub or orphan",
+      "Areas are made by fold and cut",
+      "Relabeling happens at a threshold of 0.2 (--relabel-at 0.2)",
+      "Pipeline runs in order replay then analyze then areas then label",
+      "Only local 127.0.0.1 addresses are served"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails (first lane panel)",
+        "what_stops_working": "All three lanes downstream (timeline, live, labels) fail with red X; no output"
+      },
+      {
+        "what_fails": "demo/labels.json fails (second panel)",
+        "what_stops_working": "Labeling lane fails with red X, while timeline and live lanes still succeed"
+      },
+      {
+        "what_fails": "schema problem (third panel)",
+        "what_stops_working": "Timeline lane only partially completes (half-filled orange) while live and label lanes still succeed"
+      }
+    ],
+    "confusing": [
+      "Small terminal text is truncated (ROOT=…, LABELS=…)",
+      "Exact meaning of the three bottom failure panels and lane icons is inferred",
+      "Role of tree-sitter and the dotted line is inferred from the icon",
+      "Unclear what resource_facts.py and schema are in the pipeline",
+      "Screenshot contents are too small to read"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1834,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02915,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVcEqtphZxAibZQRMkp"
+    },
+    "cost_usd": 0.02915
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "aiblob analyzes a coding session/repository by parsing code with tree-sitter, clustering and labeling code areas, and building an interactive visual timeline/atlas of the session that can be replayed or served live. It also supports a live mode that streams coding steps as they happen, and a replay mode from stored project logs.",
+    "who_uses_it": "developers working with AI coding sessions, viewed in a browser",
+    "how_to_start_it": "run 'make serve' or 'aiblob $ make -s timeline' to generate the timeline, and 'aiblob $ make -s live NAME=demo &' for live mode; then open the index.html (e.g. /index.html?live=1) in a browser served via http.server on 127.0.0.1",
+    "how_to_interact": "navigate through generated web pages (/?step=9, /?step=18, etc.) in a browser, viewing node-link diagrams of the atlas, stepping through the timeline, inspecting clusters/areas, and viewing test results and diffs",
+    "what_goes_in": "source code blobs from ~/.claude/projects/, configuration values (SPLIT_LINES, SPLIT_FUNCS, --relabel-at, --lag), and live coding session data",
+    "what_comes_out": "web/timeline.json, web/index.html, web/atlas/ visualizations, diffs.py outputs, tests/ results, and JSON status like {\"ready\":true,\"steps\":18}",
+    "run_order": [
+      "developer runs make serve / replay.py",
+      "replay.py reads ~/.claude/projects/ and feeds analyze.py",
+      "analyze.py uses tree-sitter to parse code into areas.py/clusters.py",
+      "areas/clusters pass through relabel step (--relabel-at 0.2) into label.py",
+      "label.py produces diffs.py and web/timeline.json",
+      "web/index.html renders the atlas and timeline from timeline.json",
+      "browser requests pages (/?step=9, /?step=18) via http.server",
+      "live.py/liveserve.py stream live session updates (--lag 60) to web/atlas/ and index.html",
+      "user views tests/ results and web/atlas/ diagrams in browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "reads stored project session data and replays it"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "parses source code using tree-sitter, language-specific logic"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "groups parsed code into areas and clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "assigns labels/titles to clusters, supports relabeling"
+      },
+      {
+        "name": "diffs.py",
+        "role": "tracks code differences"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the step-by-step timeline of the session"
+      },
+      {
+        "name": "web/index.html",
+        "role": "renders the visual atlas and timeline interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file describing session steps"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "visualization output directory"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "serves live coding session updates"
+      },
+      {
+        "name": "tests/",
+        "role": "holds test results/status"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "external code parser"
+      },
+      {
+        "name": "http.server",
+        "role": "external server serving the web pages"
+      },
+      {
+        "name": "browser",
+        "role": "external client viewing visualizations"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "live.py",
+        "liveserve.py",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 determine how code is split for parsing",
+      "--relabel-at 0.2 threshold controls when clusters get relabeled",
+      "--lag 60 controls delay for live streaming updates",
+      "cache hits reduce redundant label calls (0 new calls, 0 stale titles shown in log)",
+      "server runs on 127.0.0.1 only"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError occurs; developer and live/satellite views break (red X), browser view still works (green check)"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "test runner view partially breaks (half green/orange) while developer and satellite views remain working"
+      },
+      {
+        "what_fails": "demo/labels.json deleted (trash icon)",
+        "what_stops_working": "developer and browser views partially fail (half status), satellite/live view remains working"
+      }
+    ],
+    "confusing": [
+      "exact meaning of the colored half-circle status icons (green/orange/red) is unclear",
+      "relationship between 'satellite' icon and live.py/liveserve.py role is ambiguous",
+      "purpose of the dashed lines connecting tests/ and web/atlas/ to other nodes is unclear",
+      "the precise difference between 'areas' and 'clusters' processing steps is not fully explained",
+      "meaning of icons like lock (User authentication) and its role in the pipeline is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1814,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02895,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinupUfXVhghY9mXAd8E",
+      "structured": true
+    },
+    "cost_usd": 0.02895
+  }
+}

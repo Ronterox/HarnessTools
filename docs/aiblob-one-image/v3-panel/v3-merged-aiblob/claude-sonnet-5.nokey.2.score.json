@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session → visual timeline of code changes, but misses the blob concept (entry point plus the code only it reaches) and lists experiment and atlas items as outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer replaying AI sessions with ?step and live mode is right; misses drill-down, keys and play controls, and the supervising-an-agent framing."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Names make timeline, make serve and make live, but treats make serve as a build and make live as the server, missing make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Middle order (replay → analyze → areas/clusters → label → page) is right, but starts with make serve and has label.py writing to diffs.py and index.html."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules have roughly correct roles; web/atlas and the 'atlas view' are misread, and diffs.py and label.py are imprecise."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is fine and externals include transcripts, tree-sitter, browser and http.server; misses git, llama-server/model and Pillow."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the 500/50 cut, the 0.2 relabel and the 60 s lag, though loosely worded; misses what a blob, hub, orphan, line and step are, and adds a spurious auth rule."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The resource_facts deletion is right; the schema removal effect is wrong and the labels case is only partly right."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'make serve' builds or starts the pipeline. Fact: make serve only runs a static http.server in web/; make timeline builds the map.",
+    "Reader: 'make live NAME=demo' starts live serving. Fact: make live runs the writer (live.py); make live-serve runs the server.",
+    "Reader: label.py writes to diffs.py and web/index.html. Fact: label.py writes labels into timeline.json and the labels cache.",
+    "Reader: web/timeline.json is generated after labelling. Fact: timeline.py writes it first, then label.py rewrites it in place.",
+    "Reader: web/atlas/ stores visualization output and index.html is an 'atlas view'. Fact: atlas is an uncommitted experiment page (a concept demo of the fixture app).",
+    "Reader: 'user authentication required for certain routes' is a rule. Fact: that comes from the demo app being mapped, not an aiblob rule.",
+    "Reader: removing the schema field breaks the test runner while everything else stays fine. Fact: the page shows 0 errors, but the last step draws 1 blob and 0 edges instead of 32 and 102.",
+    "Reader: SPLIT_LINES/SPLIT_FUNCS split files. Fact: they cut blobs of 500+ lines or 50+ functions."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub per module and unreached code is an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree; the page reads deltas between steps.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached; blobs keep their structural names without the model.",
+    "Lines on the map are main calls, error-path calls, shared data and file references; marks show what each edit changed.",
+    "Live mode is two processes: live.py writes the store, liveserve.py serves it over server-sent events on port 8791; committed steps never change.",
+    "Corrupting labels.json makes the build silently drop all labels and rewrite the cache as {}."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13943,
+      "output_tokens": 2262,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10101,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinvoSvtkqbJde6ehQZ4"
+    },
+    "reader_cost_usd": 0.02682,
+    "cost_usd": 0.12783
+  }
+}

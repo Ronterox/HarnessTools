@@ -1,0 +1,134 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that works as a private notebook: people sign up and keep their own text notes, and any note can get one secret read-only share link. A script can use the same notes through a JSON API with a personal key/token.",
+    "who_uses_it": "People using a browser (signed-up users with their own notes), anyone with a share link (no account, read-only), and a script using the JSON API with a personal token.",
+    "how_to_start_it": "Run `flask --app app run` from inside the app folder; the browser then goes to 127.0.0.1:5000.",
+    "how_to_interact": "In a browser at 127.0.0.1:5000 using plain forms with no JavaScript: sign up, log in, list/write/edit/delete/share notes. Anyone with the link opens /share/<token> with no account. A script calls /api/notes to list, add and delete notes as JSON.",
+    "what_goes_in": "Browser requests with plain forms (sign-up, login, note text), share-link visits to /share/<token>, and script requests to /api/notes with a personal token.",
+    "what_comes_out": "One answer per request: an HTML page or a redirect (302) for browsers, JSON for the script, and an error answer (JSON or HTML depending on who asked) when a request is refused.",
+    "run_order": [
+      "Start with `flask --app app run`",
+      "The builder (app.py) wires every door together once at start; Flask's dev server maps HTTP, threads, URL to function",
+      "A browser request arrives; the cookie holds the user_id",
+      "The doorman (auth.py) handles sign-up and login, reads the cookie and sets g.user",
+      "The note pages (notes.py) list, write, edit, delete and share notes via get_note(id)",
+      "The record keeper (models.py) defines User and Note and loads/saves them with query(sql)",
+      "The drawer (db.py) opens and closes the SQLite file and runs queries",
+      "The paper (templates/) renders HTML, with Jinja escaping what users typed",
+      "Answer goes out as an HTML page or redirect; refusals go via the no desk (errors.py)",
+      "Script path: the robots' door (api.py) at /api/notes takes a token and returns JSON",
+      "Share path: /share/<token> skips login and goes straight to one note"
+    ],
+    "parts": [
+      {
+        "name": "app.py (the builder)",
+        "role": "Wires every door together once at start; create_app is the name Flask's command line looks for (37 lines)"
+      },
+      {
+        "name": "auth.py (the doorman)",
+        "role": "Sign-up, login, reads the cookie; locks out after 5 wrong passwords in 10 min (login_attempts) (170 lines)"
+      },
+      {
+        "name": "notes.py (the note pages)",
+        "role": "List, write, edit, delete, share notes; mine only: 404 if missing, 403 if someone else's (104 lines)"
+      },
+      {
+        "name": "models.py (the record keeper)",
+        "role": "Defines what a User and a Note are, and all SQL about them; dataclasses with load/save functions (130 lines)"
+      },
+      {
+        "name": "db.py (the drawer)",
+        "role": "Defines the tables; opens and closes the connection, schema init, query helpers (87 lines)"
+      },
+      {
+        "name": "api.py (the robots' door)",
+        "role": "JSON API blueprint: list, add, delete notes as JSON; cannot edit or share (67 lines)"
+      },
+      {
+        "name": "errors.py (the no desk)",
+        "role": "Error handlers: every refusal gets one answer (36 lines)"
+      },
+      {
+        "name": "templates/ (the paper)",
+        "role": "9 HTML template files, Flask's default template folder (114 lines)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "templates/"
+      ],
+      "external": [
+        "Flask + Werkzeug dev server",
+        "the browser (keeps the login session cookie that Flask signs)",
+        "the SQLite file instance/notes.sqlite",
+        "Jinja (escapes what users typed)"
+      ]
+    },
+    "rules": [
+      "Two keys, two doors: the token never opens the browser door, the cookie never opens the API door",
+      "5 wrong passwords in 10 minutes locks the user out (login_attempts)",
+      "Notes pages are mine only: 404 if the note is missing, 403 if it is someone else's",
+      "Anyone with a share link can read one note without login; share is read-only and 'stop sharing' kills the link",
+      "The API can list, add and delete notes but cannot edit or share",
+      "Every refusal gets one answer, JSON or HTML depending on who asked",
+      "The session is a cookie Flask signs; the server stores no session list",
+      "Jinja escapes what users typed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Restart without SECRET_KEY",
+        "what_stops_working": "Every browser is logged out"
+      },
+      {
+        "what_fails": "20 wrong guesses at the same instant",
+        "what_stops_working": "Nobody is locked out (the lockout fails to apply)"
+      },
+      {
+        "what_fails": "Add a column by hand to the database",
+        "what_stops_working": "Every note page is a 500"
+      }
+    ],
+    "confusing": [
+      "Break marker positions are only partly clear in the diagram",
+      "The exact meaning of the unmarked pill-shaped handed-over items is not labeled",
+      "Which part sits at which pill in the run line is inferred from the layout",
+      "Legend item 'not verified' is not applied to anything visible",
+      "Where the share/error side paths rejoin the main run is hard to follow",
+      "Whether the personal key and token are the same thing is not stated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1865,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02946,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhPzjnbgksspqhsKvSox"
+    },
+    "cost_usd": 0.02946
+  }
+}

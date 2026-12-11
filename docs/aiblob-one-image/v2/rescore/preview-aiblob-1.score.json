@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-moving-map, steps, stains, inputs and outputs, but misdefines a blob as files/areas of code."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names the developer reviewing an AI session and gives accurate keys, buttons, drill-down and snippet cards."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, http.server and live/live-serve are right, though it uses the trial ports and never names make serve or port 8790."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad order is right, but diffs are placed after labelling and the tree replay and delta steps are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules and roles are correct; the experiment pages are unclear and tests are vague."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The external list matches the fact sheet closely (tree-sitter, llama-server, git, nvidia-smi, Pillow, browser, transcripts); only Node is missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gives legend-level visual rules but misses the blob definition, the 20% label rule, the 60 s finality rule and the size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and the missing diffs are described accurately; the schema case is 'cannot tell' and most other failure modes are absent."
+    }
+  },
+  "false_beliefs": [
+    "Reader says blobs are 'files/areas of code'; a blob is an entry point plus every function only it reaches (hubs and orphans otherwise).",
+    "Reader says 'Stains last 2 s'; a stain is a mark for rewritten or deleted code that stays.",
+    "Reader runs diffs.py/thumbs.py as a step after labelling; diffs are written by timeline.py --diffs during the build, before label.py."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans.",
+    "Label stability: a blob keeps its name until 20% of it changed; labels come from a cache keyed by function hashes.",
+    "Live mode: a step is final only once older than 60 s; committed steps never change and the tail is provisional.",
+    "Removing the schema field silently shows 1 blob and 0 edges; a corrupt labels cache wipes all labels without an error.",
+    "A wrong --root gives 0 steps and a valid empty map with exit 0.",
+    "resource_facts.py is missing from live.py's CODE list, so a live store is not rebuilt when it changes (the guarding test fails today)."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14942,
+      "output_tokens": 2115,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10207,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidPwo4gi1n22o2n64eX"
+    },
+    "reader_cost_usd": 0.03599,
+    "cost_usd": 0.13806
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays the repo edits made by AI agents. It reads Claude transcripts from ~/.claude/projects/, parses them into turns, analyzes them (using git), and renders the result as a visualization (raylib) with a Stage view, context and structure views, and an AI blame view. It can also dump JSON output or serve to a Neovim integration.",
+    "who_uses_it": "Developers who work with AI coding agents (Claude) in a repo and want to review the agents' edits; Neovim users are also shown as a client via --serve.",
+    "how_to_start_it": "Build it with `make` (and `make test` to test), then cd into your repo and run `/path/to/build/aigource` (shown as `cd your-repo && /path/to/build/aigource`). Flags shown: `--dump` (JSON output path) and `--serve` (Neovim path). Keys S, X and Q appear as controls.",
+    "how_to_interact": "Interact through the graphical raylib window: the keys S, X and Q are labeled on the diagram (S near structure, X near context, Q near the last view). They appear to toggle the Structure and Context views and quit or switch the view. From Neovim, the --serve mode lets the editor connect. Exact key meanings cannot be told.",
+    "what_goes_in": "Claude agent transcripts from ~/.claude/projects/, the current git repository (read via git), and the command-line flags (--dump, --serve) and user key presses.",
+    "what_comes_out": "A JSON dump (with --dump), an on-screen visualization (Stage playback, Context view, Structure view), an AI blame view, and served data for Neovim (--serve), which returns AI blame information.",
+    "run_order": [
+      "User builds with make and runs aigource inside a repo (main.c)",
+      "main.c starts up and chooses the mode (dump, interactive, or serve)",
+      "transcript.c reads transcripts from ~/.claude/projects/ and splits them into turns",
+      "model.c builds the model of the edits",
+      "analysis.c analyzes the turns, using git",
+      "render.c draws the replay with raylib: Stage, context.c, Structure, ui.c (using tree-sitter)",
+      "serve.c answers Neovim in --serve mode, producing AI blame",
+      "Outputs: JSON dump, Stage playback, Context view, Structure view, AI blame"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; starts the app and routes the modes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses agent transcripts into turns"
+      },
+      {
+        "name": "model.c",
+        "role": "Holds the data model of the edits"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits; uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the replay with raylib"
+      },
+      {
+        "name": "context.c",
+        "role": "Context view logic"
+      },
+      {
+        "name": "Context",
+        "role": "Context display, toggled with X"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure display, toggled with S"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI code; uses tree-sitter"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves Neovim with AI blame output"
+      },
+      {
+        "name": "turn",
+        "role": "Unit of an agent exchange passed through the pipeline"
+      },
+      {
+        "name": "Stage",
+        "role": "Output view with playback"
+      },
+      {
+        "name": "AI blame",
+        "role": "Output view or list of AI-attributed lines"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "tree-sitter",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Transcripts are read from ~/.claude/projects/",
+      "Run from inside the repo being analyzed",
+      "Mode flags: --dump (JSON) or --serve (Neovim)",
+      "Keys S, X and Q toggle views or quit (exact meaning cannot be told)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "transcript.c fails (bottom-left panel)",
+        "what_stops_working": "Transcript reading fails, so all downstream outputs fail (dump, Stage, Context, Structure, blame)"
+      },
+      {
+        "what_fails": "Display failure (raylib), shown as DISPLAY",
+        "what_stops_working": "On-screen views (Stage, Context, Structure) stop working; the JSON dump and blame still work"
+      },
+      {
+        "what_fails": "bashEditDiff failure",
+        "what_stops_working": "Edit detection from bash edits fails, so some views and the blame are incomplete"
+      },
+      {
+        "what_fails": "git failure",
+        "what_stops_working": "The analysis/blame output stops working, but the other outputs still partly work"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the S, X, Q keys",
+      "The bottom four panels are small, so the exact failure effects are partly guesswork",
+      "The role of model.c versus transcript.c is not explained",
+      "The meaning of the blue square beside Q",
+      "bashEditDiff is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1735,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02816,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUKDpHrZZ3k2pvdjEsA"
+    },
+    "cost_usd": 0.02816
+  }
+}

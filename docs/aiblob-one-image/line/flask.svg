@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200">
+<defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V14" stroke="#5F6A76" stroke-width="1" opacity=".16"/></pattern></defs>
+<style>text{font-family:'Fira Sans','Ubuntu','Segoe UI','Helvetica Neue','DejaVu Sans',sans-serif;fill:#F2F5F8}.title{font-family:'Fira Sans Condensed','Fira Sans','Ubuntu Condensed','Arial Narrow','DejaVu Sans Condensed',sans-serif;font-weight:800;font-size:42px}.subt{font-size:18px}.tag{font-weight:600;font-size:15px}.tag2{font-size:14px}.nick{font-weight:600;font-size:22px}.why{font-size:15px}.rule{font-weight:600;font-size:15px}.file{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.meta{font-style:italic;font-size:14px}.pill{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.brk{font-weight:600;font-size:15px}.brk2{font-size:15px}.o1{font-weight:600;font-size:16px}.o2{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.o3{font-size:14px}.th{font-weight:600;font-size:15px}.tn{font-weight:600;font-size:17px}.tc{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.tcmd{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.ts{font-size:14px}.key{font-size:14px}.gut{font-weight:600;font-size:14px}.trk{font-size:15px}.trkb{font-weight:600;font-size:15px}.tier{font-style:italic;font-size:14px}.why,.trk{fill:#B7C1CC}.rule,.trkb{fill:#FFC42E}.meta{fill:#8894A3}.subt{fill:#B7C1CC}.brk{fill:#FF5245}.brk2{fill:#FF9D93}.o1{fill:#C3CBD4}.o2,.o3{fill:#929DA9}.title{letter-spacing:.2px}</style>
+<g id="bg">
+<rect width="1920" height="1200" fill="#0A0E13"/>
+<rect width="1920" height="712" fill="#10161D"/>
+<rect y="712" width="1920" height="488" fill="url(#hatch)"/>
+</g>
+<g id="drop">
+<path d="M288,728 V836" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="288" cy="836" r="4" fill="#5F6A76"/>
+<rect x="268" y="836" width="262" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M542,728 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="542" cy="962" r="4" fill="#5F6A76"/>
+<rect x="522" y="962" width="300" height="77" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1298,728 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1298" cy="962" r="4" fill="#5F6A76"/>
+<rect x="1278" y="962" width="300" height="77" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1540,728 V836" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1540" cy="836" r="4" fill="#5F6A76"/>
+<rect x="1520" y="836" width="196" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+</g>
+<g id="track">
+<path d="M256,300 L1010.0,300.0 Q1036,300 1036.0,326.0 L1036.0,686.0 Q1036,712 1062.0,712.0 L1064,712" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M1460,712 L1484.0,712.0 Q1510,712 1510.0,686.0 L1510.0,326.0 Q1510,300 1536.0,300.0 L1728,300" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M256,494 L760.0,494.0 Q786,494 786.0,520.0 L786.0,686.0 Q786,712 812.0,712.0 L814,712" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M1440,712 L1460.0,712.0 Q1486,712 1486.0,686.0 L1486.0,520.0 Q1486,494 1512.0,494.0 L1728,494" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+</g>
+<g id="main">
+<path d="M256,712 H1728" stroke="#E3E8EE" stroke-width="14" fill="none"/>
+<path d="M528,712 H911.2" stroke="#FFC42E" stroke-width="14" fill="none"/>
+</g>
+<g id="plat">
+<rect x="288" y="697.0" width="32" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="542" y="697.0" width="136.0" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="814" y="697.0" width="83.2" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1064" y="697.0" width="104.0" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1298" y="697.0" width="69.60000000000001" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1540" y="697.0" width="91.2" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="430" y="290.0" width="53.6" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+<rect x="1534" y="484.0" width="28.8" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+</g>
+<g id="pill">
+<path d="M269,708 L274,712 L269,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1043,708 L1048,712 L1043,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1417,708 L1422,712 L1417,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1703,708 L1708,712 L1703,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="335.8" y="699" width="156.5" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="414.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">cookie {user_id}</text>
+<rect x="701.8" y="699" width="72.4" height="26" rx="13" fill="#0D1218" stroke="#FFC42E" stroke-width="1.6"/>
+<text x="738.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">g.user</text>
+<rect x="904.6" y="699" width="122.9" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="966.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">get_note(id)</text>
+<rect x="1180.0" y="699" width="106.1" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="1233.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">query(sql)</text>
+</g>
+<g id="crack">
+<path d="M514,688 L525,688 L517,707 L526,715 L519,736 L508,736 L515,715 L506,707 Z" fill="#0D1218"/>
+<path d="M521,688 L511,707 L521,715 L513,736" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="526.0" y="764.0" class="brk" text-anchor="end">restart without SECRET_KEY</text>
+<text x="526.0" y="783.0" class="brk2" text-anchor="end">→ every browser is logged out</text>
+<path d="M634,688 L645,688 L637,707 L646,715 L639,736 L628,736 L635,715 L626,707 Z" fill="#0D1218"/>
+<path d="M641,688 L631,707 L641,715 L633,736" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="560.0" y="764.0" class="brk" text-anchor="start">20 wrong guesses at the same instant</text>
+<text x="560.0" y="783.0" class="brk2" text-anchor="start">→ nobody is locked out</text>
+<path d="M1271,790 L1271,798 L1293,792 L1301,800 L1325,794 L1325,786 L1301,792 L1293,784 Z" fill="#0D1218"/>
+<path d="M1271,795 L1293,787 L1301,797 L1325,789" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1336.0" y="789.0" class="brk" text-anchor="start">add a column by hand</text>
+<text x="1336.0" y="808.0" class="brk2" text-anchor="start">→ every note page is a 500</text>
+</g>
+<g id="text">
+<text x="40.0" y="62.0" class="title" text-anchor="start">A private notebook on the web, with a lock</text>
+<text x="40.0" y="97.0" class="subt" text-anchor="start">People sign up and keep their own text notes · any note can get one secret read-only link · a script can use the same notes with a personal key.</text>
+<text x="1890.0" y="44.0" class="tag" text-anchor="end" fill="#B7C1CC" letter-spacing="1.5">FLASK NOTES APP · aiblob/demo/app</text>
+<text x="1890.0" y="66.0" class="tag2" text-anchor="end" fill="#8894A3">631 lines of Python in 7 files · every file is named for its one job in the build spec (SPEC.md)</text>
+<text transform="translate(19,421.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#8894A3">ABOVE THE LINE · THIS CODEBASE'S OWN CODE</text>
+<text transform="translate(19,911.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#929DA9">BELOW · OUTSIDE, BORROWED AND TRUSTED</text>
+<text x="40.0" y="866.0" class="tier" text-anchor="start" fill="#929DA9">libraries loaded into</text>
+<text x="40.0" y="884.0" class="tier" text-anchor="start" fill="#929DA9">our own process</text>
+<text x="40.0" y="992.0" class="tier" text-anchor="start" fill="#929DA9">other programs, files,</text>
+<text x="40.0" y="1010.0" class="tier" text-anchor="start" fill="#929DA9">the machine</text>
+<path d="M289,695 V536" stroke="#3A4654" stroke-width="1.5"/>
+<text x="300.0" y="558.0" class="nick" text-anchor="start">🔧 the builder</text>
+<text x="300.0" y="578.0" class="why" text-anchor="start">wires every door together,</text>
+<text x="300.0" y="597.0" class="why" text-anchor="start">once, at start</text>
+<rect x="299" y="610" width="68.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="306.0" y="626.0" class="file" text-anchor="start">app.py</text>
+<text x="300.0" y="643.0" class="meta" text-anchor="start">37 lines · SPEC: “the entry point”;</text>
+<text x="300.0" y="661.0" class="meta" text-anchor="start">create_app is the name Flask’s</text>
+<text x="300.0" y="679.0" class="meta" text-anchor="start">command line looks for</text>
+<path d="M543,695 V553" stroke="#3A4654" stroke-width="1.5"/>
+<text x="554.0" y="575.0" class="nick" text-anchor="start">🚪 the doorman</text>
+<text x="554.0" y="595.0" class="why" text-anchor="start">sign-up, login, reads your cookie</text>
+<path d="M559,604 L564,609 L559,614 L554,609 Z" fill="#FFC42E"/>
+<text x="570.0" y="614.0" class="rule" text-anchor="start">5 wrong passwords in 10 min</text>
+<text x="570.0" y="633.0" class="rule" text-anchor="start">→ locked out (login_attempts)</text>
+<rect x="553" y="646" width="77.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="560.0" y="662.0" class="file" text-anchor="start">auth.py</text>
+<text x="554.0" y="679.0" class="meta" text-anchor="start">170 lines · the spec names it</text>
+<path d="M815,695 V535" stroke="#3A4654" stroke-width="1.5"/>
+<text x="826.0" y="557.0" class="nick" text-anchor="start">📒 the note pages</text>
+<text x="826.0" y="577.0" class="why" text-anchor="start">list, write, edit, delete, share</text>
+<path d="M831,586 L836,591 L831,596 L826,591 Z" fill="#FFC42E"/>
+<text x="842.0" y="596.0" class="rule" text-anchor="start">mine only: 404 if missing,</text>
+<text x="842.0" y="615.0" class="rule" text-anchor="start">403 if someone else’s</text>
+<rect x="825" y="628" width="86.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="832.0" y="644.0" class="file" text-anchor="start">notes.py</text>
+<text x="826.0" y="661.0" class="meta" text-anchor="start">104 lines · SPEC: “CRUD</text>
+<text x="826.0" y="679.0" class="meta" text-anchor="start">blueprint for notes”</text>
+<path d="M1065,695 V554" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1076.0" y="576.0" class="nick" text-anchor="start">🧾 the record keeper</text>
+<text x="1076.0" y="596.0" class="why" text-anchor="start">what a User and a Note are,</text>
+<text x="1076.0" y="615.0" class="why" text-anchor="start">and all SQL about them</text>
+<rect x="1075" y="628" width="95.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1082.0" y="644.0" class="file" text-anchor="start">models.py</text>
+<text x="1076.0" y="661.0" class="meta" text-anchor="start">130 lines · SPEC: “dataclasses</text>
+<text x="1076.0" y="679.0" class="meta" text-anchor="start">and their load/save functions”</text>
+<path d="M1299,695 V536" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1310.0" y="558.0" class="nick" text-anchor="start">🗄️ the drawer</text>
+<text x="1310.0" y="578.0" class="why" text-anchor="start">defines the tables;</text>
+<text x="1310.0" y="597.0" class="why" text-anchor="start">opens, asks, closes</text>
+<rect x="1309" y="610" width="59.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1316.0" y="626.0" class="file" text-anchor="start">db.py</text>
+<text x="1310.0" y="643.0" class="meta" text-anchor="start">87 lines · SPEC:</text>
+<text x="1310.0" y="661.0" class="meta" text-anchor="start">“connection, schema</text>
+<text x="1310.0" y="679.0" class="meta" text-anchor="start">init, query helpers”</text>
+<path d="M1541,695 V573" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1552.0" y="595.0" class="nick" text-anchor="start">📄 the paper</text>
+<text x="1552.0" y="615.0" class="why" text-anchor="start">9 HTML template files</text>
+<rect x="1551" y="628" width="104.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1558.0" y="644.0" class="file" text-anchor="start">templates/</text>
+<text x="1552.0" y="661.0" class="meta" text-anchor="start">114 lines · Flask’s default</text>
+<text x="1552.0" y="679.0" class="meta" text-anchor="start">template folder</text>
+<path d="M431,288 V169" stroke="#3A4654" stroke-width="1.5"/>
+<text x="442.0" y="191.0" class="nick" text-anchor="start">🤖 the robots’ door</text>
+<text x="442.0" y="211.0" class="why" text-anchor="start">list, add, delete notes as JSON — cannot edit or share</text>
+<path d="M447,220 L452,225 L447,230 L442,225 Z" fill="#FFC42E"/>
+<text x="458.0" y="230.0" class="rule" text-anchor="start">two keys, two doors: the token never opens the browser door, the cookie never opens this one</text>
+<rect x="441" y="243" width="68.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="448.0" y="259.0" class="file" text-anchor="start">api.py</text>
+<text x="442.0" y="276.0" class="meta" text-anchor="start">67 lines · SPEC: “JSON API blueprint”</text>
+<path d="M1535,482 V345" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1546.0" y="367.0" class="nick" text-anchor="start">⛔ the “no” desk</text>
+<text x="1546.0" y="387.0" class="why" text-anchor="start">every refusal gets</text>
+<text x="1546.0" y="406.0" class="why" text-anchor="start">one answer</text>
+<rect x="1545" y="419" width="95.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1552.0" y="435.0" class="file" text-anchor="start">errors.py</text>
+<text x="1546.0" y="452.0" class="meta" text-anchor="start">36 lines · SPEC:</text>
+<text x="1546.0" y="470.0" class="meta" text-anchor="start">“error handlers”</text>
+<text x="300.0" y="459.0" class="trk" text-anchor="start">🔗 no login: this visitor walks past the doorman, straight to one note</text>
+<path d="M306,469 L311,474 L306,479 L301,474 Z" fill="#FFC42E"/>
+<text x="318.0" y="479.0" class="trkb" text-anchor="start">share = one secret link, read-only; “stop sharing” kills it</text>
+<text x="282.0" y="861.0" class="o1" text-anchor="start">Flask + Werkzeug dev server</text>
+<text x="282.0" y="880.0" class="o3" text-anchor="start">HTTP, threads, URL → function</text>
+<text x="536.0" y="987.0" class="o1" text-anchor="start">the browser keeps the login</text>
+<text x="536.0" y="1007.0" class="o2" text-anchor="start">session = a cookie Flask signs</text>
+<text x="536.0" y="1026.0" class="o3" text-anchor="start">the server stores no session list</text>
+<text x="1292.0" y="987.0" class="o1" text-anchor="start">the data: one SQLite file</text>
+<text x="1292.0" y="1007.0" class="o2" text-anchor="start">instance/notes.sqlite</text>
+<text x="1292.0" y="1026.0" class="o3" text-anchor="start">“instance” = Flask’s folder for data</text>
+<text x="1534.0" y="861.0" class="o1" text-anchor="start">Jinja</text>
+<text x="1534.0" y="880.0" class="o3" text-anchor="start">escapes what users typed</text>
+<path d="M40,1114 H1880" stroke="#3A4654" stroke-width="1"/>
+<g transform="translate(40,1152)"><path d="M0,0 H46" stroke="#E3E8EE" stroke-width="12"/></g>
+<text x="96.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">one run, start → out</text>
+<g transform="translate(253.40625,1152)"><rect x="0" y="-10" width="46" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/></g>
+<text x="309.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a part (length = lines of code)</text>
+<g transform="translate(525.78125,1152)"><path d="M0,0 H46" stroke="#FFC42E" stroke-width="12"/><path d="M58,-6 l6,6 l-6,6 l-6,-6 Z" fill="#FFC42E"/></g>
+<text x="601.8" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">business rule</text>
+<g transform="translate(716.375,1152)"><path d="M0,0 H40" stroke="#8796A6" stroke-width="5"/></g>
+<text x="766.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">another way through · background work</text>
+<g transform="translate(1048.15625,1152)"><rect x="0" y="-11" width="42" height="22" rx="11" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/></g>
+<text x="1100.2" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">what is handed over</text>
+<g transform="translate(1259.0,1152)"><path d="M0,0 H42" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6"/></g>
+<text x="1311.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">outside: handed off here</text>
+<g transform="translate(1497.6875,1152)"><path d="M0,3 L11,-5 L19,5 L32,-3" stroke="#FF5245" stroke-width="4.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1539.7" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a break, and what stops</text>
+<g transform="translate(1720.53125,1152)"><circle cx="10" cy="0" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/><text x="10" y="5" class="th" text-anchor="middle" fill="#B7C1CC">?</text></g>
+<text x="1750.5" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">not verified</text>
+</g>
+<g id="term">
+<rect x="30" y="140" width="226" height="664" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<path d="M48,155 l13,8 l-13,8 Z" fill="#E3E8EE"/>
+<text x="70" y="169" class="th" fill="#F2F5F8" letter-spacing="3">START</text>
+<text x="48.0" y="200.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ flask --app app run</text>
+<text x="48.0" y="223.0" class="meta" text-anchor="start" fill="#8894A3">from inside the app folder</text>
+<path d="M30,236 H256" stroke="#3A4654" stroke-width="1.5"/>
+<text x="48.0" y="277.0" class="tn" text-anchor="start" fill="#F2F5F8">🤖 a script</text>
+<text x="48.0" y="300.0" class="ts" text-anchor="start" fill="#B7C1CC">with a personal token</text>
+<text x="48.0" y="319.0" class="tc" text-anchor="start" fill="#F2F5F8">/api/notes</text>
+<path d="M30,390 H256" stroke="#3A4654" stroke-width="1.5"/>
+<text x="48.0" y="471.0" class="tn" text-anchor="start" fill="#F2F5F8">🔗 anyone with the link</text>
+<text x="48.0" y="494.0" class="ts" text-anchor="start" fill="#B7C1CC">no account</text>
+<text x="48.0" y="513.0" class="tc" text-anchor="start" fill="#F2F5F8">/share/&lt;token&gt;</text>
+<path d="M30,584 H256" stroke="#3A4654" stroke-width="1.5"/>
+<text x="48.0" y="662.0" class="tn" text-anchor="start" fill="#F2F5F8">👤 you, in a browser</text>
+<text x="48.0" y="685.0" class="tc" text-anchor="start" fill="#F2F5F8">127.0.0.1:5000</text>
+<text x="48.0" y="748.0" class="ts" text-anchor="start" fill="#B7C1CC">plain forms,</text>
+<text x="48.0" y="767.0" class="ts" text-anchor="start" fill="#B7C1CC">no JavaScript</text>
+<rect x="1728" y="140" width="168" height="664" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<rect x="1746" y="156" width="14" height="14" rx="2" fill="#E3E8EE"/>
+<text x="1770" y="169" class="th" fill="#F2F5F8" letter-spacing="3">OUT</text>
+<text x="1746.0" y="200.0" class="ts" text-anchor="start" fill="#B7C1CC">one answer</text>
+<text x="1746.0" y="219.0" class="ts" text-anchor="start" fill="#B7C1CC">per request</text>
+<path d="M1728,236 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1746.0" y="279.0" class="tn" text-anchor="start" fill="#F2F5F8">🤖 JSON</text>
+<text x="1746.0" y="332.0" class="ts" text-anchor="start" fill="#B7C1CC">for the script</text>
+<path d="M1728,390 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1746.0" y="471.0" class="tn" text-anchor="start" fill="#F2F5F8">⛔ an error</text>
+<text x="1746.0" y="526.0" class="ts" text-anchor="start" fill="#B7C1CC">JSON or HTML,</text>
+<text x="1746.0" y="545.0" class="ts" text-anchor="start" fill="#B7C1CC">by who asked</text>
+<path d="M1728,584 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1746.0" y="672.0" class="tn" text-anchor="start" fill="#F2F5F8">📄 an HTML page</text>
+<text x="1746.0" y="750.0" class="ts" text-anchor="start" fill="#B7C1CC">or a redirect (302)</text>
+</g>
+</svg>

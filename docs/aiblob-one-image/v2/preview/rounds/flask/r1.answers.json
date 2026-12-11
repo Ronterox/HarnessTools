@@ -1,0 +1,178 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that works as a private notebook: users register and log in with a password, then create and view notes (e.g. 'Groceries') stored in a SQLite file. Notes can be shared read-only through a share link, and a JSON API with a bearer token can list and create notes.",
+    "who_uses_it": "Registered users such as alice and bob, who use the web pages with a password. Scripts or programs use the API with a token. Developers run the tests and the server.",
+    "how_to_start_it": "Install dependencies with 'pip install -q flask pytest'. Run the tests with 'python3 -m pytest -q' (22 passed). Start the server with 'flask --app app run --port 58417'. It then serves at http://127.0.0.1:58417. Running 'flask run' without --app fails because no Flask application is found.",
+    "how_to_interact": "In a browser, go to /auth/register to register, then log in. Use the pages: Notes list (/), New note, API token, Log out, note page /notes/1 with Edit, Delete and Stop sharing, and the share page /share/<token>. From the command line, use curl against /api/notes with an 'Authorization: Bearer $TOKEN' header (GET, POST with JSON, DELETE).",
+    "what_goes_in": "Username and password on the register form. Note title and body (e.g. milk, eggs, coffee). Edit, delete and share actions. A bearer API token and JSON ({\"title\":\"from a script\"}) in API calls. A share token in the share URL.",
+    "what_comes_out": "HTML pages (register, Your notes list, note view, shared read-only note). JSON from the API (list of notes with id, title, shared flag). Error pages and messages: 'Invalid username or password.', 'Password must be at least 8 characters.', 429 Too Many Requests, 403 Forbidden, 500 Internal Server Error, and JSON {\"error\":\"Unauthorized\"}. DELETE returns HTTP code 204. Data is saved in instance/notes.sqlite.",
+    "run_order": [
+      "Run tests (pytest) and start the app with flask --app app run --port 58417",
+      "Open /auth/register and register a username and password",
+      "Log in with the password",
+      "See the 'Your notes' page at /",
+      "Create, view, edit or delete notes at /notes/1",
+      "Optionally share a note, producing a link /share/<token> that others can view read-only; Stop sharing revokes it",
+      "Optionally get an API token and call /api/notes with a Bearer header",
+      "Data is read and written through models.py/db.py in SQLite; errors go through errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point that the flask --app command loads and which wires the other modules together."
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login and logout with passwords; the register/login pages and rate limiting (429) hang off it."
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, view, edit, delete, share link and the shared view."
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API secured by a bearer token."
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling pages and responses such as 403 Forbidden and 500."
+      },
+      {
+        "name": "models.py",
+        "role": "Data models used by the other modules."
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite."
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for the pages."
+      },
+      {
+        "name": "tests/",
+        "role": "pytest tests (22 passed)."
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data."
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework."
+      },
+      {
+        "name": "Werkzeug",
+        "role": "Library underneath Flask."
+      },
+      {
+        "name": "hashlib",
+        "role": "Password hashing."
+      },
+      {
+        "name": "secrets",
+        "role": "Generates tokens."
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine for templates/."
+      },
+      {
+        "name": "SQLite",
+        "role": "Database engine."
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "hashlib",
+        "secrets",
+        "Jinja",
+        "SQLite",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Registration needs a password of at least 8 characters",
+      "Login failure shows 'Invalid username or password.'",
+      "Too many requests from a user gets 429 Too Many Requests",
+      "Users cannot open notes they do not own: 403 Forbidden",
+      "A share link gives read-only access to a note until sharing is stopped",
+      "The API needs a valid bearer token, otherwise 'Unauthorized'",
+      "Page access needs a login (password), the API needs a token, and shared notes need the share token"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running 'flask run' without --app app (Flask cannot find the application)",
+        "what_stops_working": "The server does not start."
+      },
+      {
+        "what_fails": "Database schema out of step with the code (the ALTER TABLE notes ADD COLUMN pinned example)",
+        "what_stops_working": "Sharing and the API notes calls return 500 Internal Server Error; login still returns 200."
+      },
+      {
+        "what_fails": "Unexpected error in models/db",
+        "what_stops_working": "Pages show '500 Internal Server Error: An unexpected error occurred.'"
+      },
+      {
+        "what_fails": "Rate limit exceeded",
+        "what_stops_working": "User gets 429 and cannot continue for now."
+      },
+      {
+        "what_fails": "Missing or wrong API token",
+        "what_stops_working": "API returns an Unauthorized error."
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "A 403 Forbidden page is shown."
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the icons (lock, ruler, stopwatch, dots on browser windows) is only inferred",
+      "Some terminal text is cut off or small",
+      "How the dots indicate login type (password, share link, API token) is inferred",
+      "Exact routes for login, new note and token are not fully shown",
+      "The exact cause of 500 errors is inferred from the sqlite3 ALTER TABLE command"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2112,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03193,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSX1ErAHPpfhtAGdmFd"
+    },
+    "cost_usd": 0.03193
+  }
+}

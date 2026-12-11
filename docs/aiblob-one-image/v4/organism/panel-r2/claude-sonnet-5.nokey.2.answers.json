@@ -1,0 +1,203 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application where authenticated users can create, edit, delete, and view personal notes. Notes can optionally be shared via unique read-only share links accessible without login, and an API with token authentication allows programmatic access to notes.",
+    "who_uses_it": "Registered human users (via browser, e.g. 'alice') who log in to manage their own notes, and external scripts/robots that authenticate via API token to interact with notes programmatically.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install -r requirements.txt; run with 'flask --app app run' (serves at http://127.0.0.1:5000); run tests with 'python3 -m pytest -q' (shown passing 22 tests in 13.54s).",
+    "how_to_interact": "Users interact through a web browser: register/log in with username and password, view 'Your notes' list, create/edit/delete notes, generate share links for read-only access, and share/unshare notes. Non-logged-in visitors can view shared notes via a /share/<token> link. Programmatic users send HTTP requests to /api/notes endpoints with an Authorization: Bearer <token> header, and can regenerate their API token from a token page.",
+    "run_order": [
+      "User installs dependencies and starts the Flask app",
+      "User registers an account (POST /auth/register) or logs in (POST /auth/login)",
+      "Logged-in user views their notes list (GET /notes/new or /)",
+      "User creates a new note (POST /notes/new)",
+      "User can view, edit (GET/POST /notes/<id>/edit), or delete (POST /notes/<id>/delete) a note",
+      "User can share a note (POST /notes/<id>/share) generating a share link, or unshare it (POST /notes/<id>/unshare)",
+      "Anyone with the share link can view the note read-only (GET /share/<token>)",
+      "User can log out (POST /auth/logout)",
+      "Alternatively, external clients use an API token (GET/POST /auth/token) to call GET/POST /api/notes or DELETE /api/notes/<id> for programmatic note management"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Main Flask application entry point that starts the server and ties routes together"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication: login, registration, password hashing with hashlib/hmac/secrets, and failed login tracking"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Handles note-related web routes: creating, editing, deleting, sharing, and listing notes"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides token-based API access to notes for external scripts/clients"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines data models (Note, User) and their relationships"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Handles database connection and queries against the SQLite database"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles error cases (e.g. 403, 404, 401, 429 responses) shown as a warning icon"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja2 HTML templates for rendering the web pages (login, notes list, edit forms, etc.)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file storing notes, users, and login attempts persistently"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Shows the list of the logged-in user's notes ('Your notes')"
+      },
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Displays login form and processes login submission; can return 401 or 429 on failure/rate limiting"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Displays registration form and processes new user registration"
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Shows and regenerates the user's API token"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs the user out"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Displays form for and creates a new note"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Shows a specific note's details; can return 403 or 404"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Displays edit form for and updates an existing note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Generates a share link (token) for a note so it can be viewed read-only"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Removes sharing access for a note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes a note and shows confirmation ('Note deleted.')"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Publicly shows a shared note in read-only mode without requiring login"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "Lists notes (GET) or creates a new note (POST) via API using Bearer token authentication"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Deletes a note via API, returning 204 on success"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "login_attempts (DB table)",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite",
+        "requirements.txt"
+      ],
+      "external": [
+        "Flask",
+        "Jinja2",
+        "SQLite",
+        "pip3",
+        "python3/pytest"
+      ]
+    },
+    "confusing": [
+      "The exact relationship between MAX_FAILED_LOGINS=5 and the 429 rate-limit response is not fully explained",
+      "It's unclear whether errors.py is a standalone module or just error-handling logic within other files",
+      "The precise flow connecting arrows between components (e.g., cookie icon with red X, key icon) is visually ambiguous",
+      "Unclear if there's a separate admin interface or just regular user accounts",
+      "Not clear how share tokens expire or are invalidated besides 'unshare'"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5374,
+      "output_tokens": 2206,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03281,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivYPsRDfcMmj69DAufR",
+      "structured": true
+    },
+    "cost_usd": 0.03281,
+    "rubric": "purpose"
+  }
+}

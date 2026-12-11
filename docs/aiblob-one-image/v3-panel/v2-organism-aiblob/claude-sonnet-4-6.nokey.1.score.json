@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcripts→timeline map of AI edits with step-through; misses blob = entry point + reachable code concept and 'without reading code'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising/reviewing AI edits, Space/arrows/?step; misses drill-down, legend, areas keys."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline, make serve, port 8790, /?step=18 all correct."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough order of replay→analyze→areas→label, but timeline.py placed after label, diffs misrole, and live mode wrongly inserted into the batch path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Core modules listed with vague roles; areas.py and diffs.py misdescribed, blob/hub treated as parts, 'experiments/' folder invented."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list (tree-sitter, llama-server, transcripts, http.server) correct; misses git, browser; puts concepts and data files in own."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Relabel 0.2 and lag 60 hinted but unexplained; orphan wrong; root rule wrong (exits 0 with empty file)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Wrong root and resource_facts deletion partially right but outcomes wrong; model-down effect wrong (map keeps structural names)."
+    }
+  },
+  "false_beliefs": [
+    "Wrong/empty --root 'fails immediately with error, nothing produced' — actually exit 0, a valid empty file, page says 'has no steps'.",
+    "resource_facts.py missing breaks only 'the experiments component' — actually timeline.py, label.py and liveserve.py die since analyze.py imports it.",
+    "llama-server unavailable makes 'labeling step fails' — labels come from cache; without model blobs keep structural names and map never waits.",
+    "tree-sitter unavailable makes analysis fail — grammars are optional; that language becomes plain file/text blobs.",
+    "Orphans are 'blobs not connected to hub' — orphans are code reached by no entry point.",
+    "liveserve.py serves live updates as part of the make serve run — live mode is a separate path (make live / live-serve, port 8791); make serve is a static http.server.",
+    "areas.py 'identifies areas of code that were edited' — it folds/cuts blobs and groups them into areas for readable sizes.",
+    "timeline.py runs after label.py to assemble output — timeline.py writes timeline.json first, label.py then rewrites it in place.",
+    "There is an 'experiments/' folder — experiment files are untracked files scattered in web/, demo/, root."
+  ],
+  "missing": [
+    "A blob = an entry point plus code only it reaches; hubs shared, orphans unreached; lines are calls/error paths/shared data/refs",
+    "A step is one file-changing tool call replayed onto an in-memory tree; deltas between steps stored in timeline.json",
+    "Live mode: live.py writer polls transcripts, step final after 60 s; liveserve.py read-only server pushes via SSE; live = batch byte-equal",
+    "Size rules: fold under 20 lines, cut at 500 lines/50 functions, max 12 areas, clusters",
+    "Labels cache keyed by function hashes; 20% change rule keeps names stable; corrupt cache silently wipes labels",
+    "Drill-down into blobs with diffs (Skins/Twins, hairs/bites) and marks showing what each edit changed"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14195,
+      "output_tokens": 1185,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08048,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij5XexCrZopatoFi5xc"
+    },
+    "reader_cost_usd": 0.0323,
+    "cost_usd": 0.11278
+  }
+}

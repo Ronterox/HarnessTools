@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with CRUD and read-only share links is right, but it omits the scripted access to the same notes with a personal API key."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and share-link recipients are covered, but programs holding an API token are missing as a user type and interaction mode."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Folder, requirements install, the pytest command and flask --app app run on 127.0.0.1:5000 all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user-level flow (redirect to login, register, list, create, share, stranger view, logout) is right, but it skips app startup and table creation and names no functions."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Six of eleven components are named with accurate reasons; app.py, templates, tests, requirements.txt and the instance database are missing."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Nearly every route is listed, but it invents GET /api/notes/<id> and gives the browser delete a 204 instead of a redirect."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "All three tables are listed with exactly the right fields."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Mostly right, but it lists Flask's register_blueprint() as own code and omits Werkzeug and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists 'GET /api/notes/<id>' returning a single note; the API has only GET/POST /api/notes and DELETE /api/notes/<id>.",
+    "Reader says POST /notes/<id>/delete gives '204/403/404'; it actually redirects (302) to / with 'Note deleted.'",
+    "Reader lists register_blueprint() as the app's own code; it is a Flask method that app.py only calls."
+  ],
+  "missing": [
+    "Programs/scripts using a personal API token are a distinct user type (Authorization: Bearer or X-API-Token header).",
+    "app.py's create_app factory as the entry point that sets config, creates instance/, inits the DB and registers the blueprints.",
+    "templates/ (9 HTML files; base.html holds nav, CSS and messages) as a component.",
+    "instance/notes.sqlite as the runtime data file, created at start.",
+    "The browser cookie and the API token are separate keys; neither opens the other's door.",
+    "The Werkzeug dev server as the external HTTP layer; python3 app.py as an alternative start command."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12382,
+      "output_tokens": 1472,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07897,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjGfGNVVhevAV3GcSJ59"
+    },
+    "reader_cost_usd": 0.07389,
+    "cost_usd": 0.15286,
+    "rubric": "purpose"
+  }
+}

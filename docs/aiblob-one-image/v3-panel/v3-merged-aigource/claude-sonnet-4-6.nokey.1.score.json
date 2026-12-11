@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus per-line AI blame from Claude transcripts, but misses the animated film-like stage and live following, and wrongly says the UI is served over a socket."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Users are right, and S/X/Q, the Neovim socket and dump mode are noted, but it calls the window a terminal TUI and omits the stage screen and CLI flags."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and 'cd repo && aigource' are right, but 'DISPLAY= aigource' as headless is wrong (it segfaults) and '-a --dump' is dubious."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic module list in rough order; misses ingest, the reader thread and event queue, and misassigns parsing to model/timeline and blame serving to nvim.c."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most module roles are roughly right, but serve.c and nvim.c are mischaracterised, and ingest, metrics and context.c are missing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and external raylib, yyjson, tree-sitter, git, X11/OpenGL, Neovim and transcripts are all correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the 0.15 size threshold, per-line blame and friction flags (failing/untested/correction), but misses who owns a change and what a turn is."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault and no-sessions exit 1 are exact; the bashEditDiff case is misdescribed as errors rather than silent event loss."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it is a terminal TUI; it is a raylib/OpenGL X11 graphical window.",
+    "Reader says 'DISPLAY= aigource' runs headlessly; with no display the window mode segfaults (exit 139). Only --dump/--serve work headless.",
+    "Reader says serve.c 'serves the UI' over a socket; it serves blame data via NDJSON requests, not the UI.",
+    "Reader says nvim.c communicates blame results to Neovim in serve mode; nvim.c is the outbound open-in-editor RPC, and serve.c answers the plugin.",
+    "Reader says a bashEditDiff problem causes processing errors; in fact a renamed field silently drops command-made edits with exit 0 and no warning.",
+    "Reader says model.c/timeline.c parse the transcript; parsing is done by ingest.c and transcript.c into Event records.",
+    "Reader says results are shown or piped out on exit; the window closes and returns 0, and nothing is written."
+  ],
+  "missing": [
+    "The stage screen: an animated replay of agents moving over the folder tree with beams and rings, plus live following of sessions.",
+    "Ingest pipeline: reader thread tails ~/.claude/projects JSONL, tr_feed builds Events, mutex queue drained each frame.",
+    "Serve protocol: abstract unix socket keyed by sha1(root), with blame/subscribe/focus/quit requests and handover.",
+    "Dependence on the undocumented Claude Code transcript format, which fails silently when fields change.",
+    "Business rules for ownership: Edit/Write and bashEditDiff are the agent's, cmdguess guesses for failed commands, --watch attributes unaccounted changes to 'you'; plus what a turn is.",
+    "Nothing is persisted: everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12126,
+      "output_tokens": 2059,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08968,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinWqotx9WQnC1YBTEBq"
+    },
+    "reader_cost_usd": 0.03207,
+    "cost_usd": 0.12175
+  }
+}

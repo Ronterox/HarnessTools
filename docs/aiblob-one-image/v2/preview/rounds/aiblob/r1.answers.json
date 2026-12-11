@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (stored under ~/.claude/projects/) into an interactive map of blobs and edges. It analyzes the session into a web/timeline.json of steps, blobs and areas, labels the areas, and serves a web page (web/index.html) that replays the session step by step with a timeline scrubber and legend.",
+    "who_uses_it": "A developer who has had an AI coding session and wants to view or replay it as a map.",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json, then `cd web && python3 -m http.server 18790 --bind 127.0.0.1` and open http://127.0.0.1:18790/ (e.g. /?step=18). For live mode: `make -s live NAME=demo` and `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`, which serves http://127.0.0.1:18791/ and a /live/status endpoint.",
+    "how_to_interact": "In the browser the user views the blob map and steps through the session with a timeline scrubber (play, step back/forward, Space, arrow keys, Esc, L for the legend). Top-bar buttons are Areas, Follow, Review and Legend. The mouse can zoom and pan into areas, and hovering shows details such as stains and symbols.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, plus the repo's source files and tests. Tool dependencies include tree-sitter, llama-server, git, a browser and http.server. Optionally, a live NAME.",
+    "what_comes_out": "web/timeline.json (e.g. 18 steps, 32 blobs, 5 areas, 0.15s to build), demo/labels.json, and the interactive map page in the browser. Live mode produces live/NAME/ with a status of {ready:true, steps:18}.",
+    "run_order": [
+      "Read the session from ~/.claude/projects/",
+      "analyze.py with lang_*.py parses the code and analyzes the session (using tree-sitter)",
+      "areas.py and clusters.py group blobs into areas",
+      "label.py names the areas (via llama-server) and writes demo/labels.json",
+      "timeline.py writes web/timeline.json",
+      "replay.py replays the steps; diffs.py and thumbs.py make diffs and thumbnails",
+      "http.server serves web/index.html",
+      "The developer opens /?step=N and scrubs the timeline",
+      "In live mode, live.py, liveserve.py and livelabel.py commit steps into live/NAME/ and serve status"
+    ],
+    "parts": [
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyze the session and source code per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "group blobs into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "label areas, writing demo/labels.json"
+      },
+      {
+        "name": "timeline.py",
+        "role": "build web/timeline.json"
+      },
+      {
+        "name": "replay.py",
+        "role": "replay the session steps"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "generate diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "the interactive map viewer"
+      },
+      {
+        "name": "live.py / liveserve.py / livelabel.py",
+        "role": "live mode: cold start, serve and label live sessions"
+      },
+      {
+        "name": "web/atlas/ / study_server.py",
+        "role": "atlas and study server (role not fully shown)"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live session data store"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stored area labels"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "timeline data file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "timeline.py",
+        "replay.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "web/atlas/",
+        "study_server.py",
+        "tests/",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "git",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Labels are cached: label.py reports cache hits, kept labels, new calls and stale titles",
+      "Unresolved calls are counted (2/148, 1.4%)",
+      "Edges are colored by type: call on the main path, call from an error handler, shared data",
+      "Blob border color encodes the area (route, entry, error handler, tests, hub, hook, command, orphan)",
+      "Blob size encodes the lines of code; line width encodes the count",
+      "Stains show the size of a change",
+      "Live mode with --no-ask",
+      "The server binds only to 127.0.0.1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "A missing Python module (e.g. resource_facts) makes `make timeline` fail with ModuleNotFoundError",
+        "what_stops_working": "The timeline is not built, so there is no web/timeline.json"
+      },
+      {
+        "what_fails": "web/timeline.json lacks a schema key (the jq 'del(.schema)' test writes web/noschema.json)",
+        "what_stops_working": "The viewer apparently shows a blank or empty map"
+      },
+      {
+        "what_fails": "The llama-server labeler is unavailable",
+        "what_stops_working": "Area labels cannot be generated, apart from cached ones"
+      },
+      {
+        "what_fails": "A live server that is not ready",
+        "what_stops_working": "The live status check and live view"
+      }
+    ],
+    "confusing": [
+      "Many labels are very small and unreadable",
+      "The meaning of the bubble icons (…) and lightning bolts is not explained, but the bolts appear to be failure marks",
+      "The exact roles of web/atlas/ and study_server.py are unclear",
+      "The exact data flow between modules is shown only by arrows and line styles",
+      "Whether the tool is a command-line tool, a web app, or both is not explicit"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "low",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2049,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0313,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVyn4C9EeShmbGHVBLj"
+    },
+    "cost_usd": 0.0313
+  }
+}

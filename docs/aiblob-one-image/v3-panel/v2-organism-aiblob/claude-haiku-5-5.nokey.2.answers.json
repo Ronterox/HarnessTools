@@ -1,0 +1,180 @@
+{
+  "answers": {
+    "what_it_does": "The image depicts aiblob, a tool that maps the app AI edits. A developer runs make timeline or make serve; a replay.py and live.py pipeline reads files from ~/.claude/projects/ and passes data through blob and hub components to analyze.py, areas.py, timeline.py, diffs.py and label.py, producing web/timeline.json and web/index.html served on http.server 8790. Experiments and tests/ sit alongside, and a resource_facts.py failure shows a ModuleNotFoundError.",
+    "who_uses_it": "A developer at a terminal, shown by the person icon with the command prompt; an AI agent (robot icon with chat bubble) edits the app.",
+    "how_to_start_it": "Run make timeline to build the timeline, or make serve to start the server; the web page is served at http.server 8790.",
+    "how_to_interact": "Open the web/index.html page in a browser and step through the timeline with the playback controls (step=18, Space, arrow keys); the scrubber and controls are shown in the viewer panel.",
+    "what_goes_in": "Claude project files from ~/.claude/projects/ and the AI edit data they contain.",
+    "what_comes_out": "web/timeline.json, the web/index.html visualisation, and served pages on http.server 8790.",
+    "run_order": [
+      "Developer runs make timeline or make serve from the terminal",
+      "replay.py reads files from ~/.claude/projects/ (via --root)",
+      "live.py handles live updates with --lag 60",
+      "blob and hub pass data between components",
+      "analyze.py and areas.py process the data",
+      "timeline.py and diffs.py build the timeline (--relabel-at 0.2)",
+      "label.py labels the results",
+      "web/timeline.json is written and web/index.html is served on http.server 8790",
+      "User views the timeline in the browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays recorded AI session data from the project folder"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live input with a lag setting"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyses the incoming data"
+      },
+      {
+        "name": "areas.py",
+        "role": "Groups analysed data into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences between steps"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels timeline entries"
+      },
+      {
+        "name": "blob",
+        "role": "Data container passed between components"
+      },
+      {
+        "name": "hub",
+        "role": "Central connector for components"
+      },
+      {
+        "name": "orphan",
+        "role": "Unattached item that does not connect to the flow"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Parses source code"
+      },
+      {
+        "name": "llama-server",
+        "role": "Language model server used by the app"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live output"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Web page displaying the timeline"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "experiments",
+        "role": "Experimental code area"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Provides resource facts; fails with ModuleNotFoundError"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "timeline.py",
+        "diffs.py",
+        "label.py",
+        "blob",
+        "hub",
+        "orphan",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments",
+        "resource_facts.py"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "http.server 8790",
+        "AI agent (robot)",
+        "developer terminal"
+      ]
+    },
+    "rules": [
+      "Input is read from ~/.claude/projects/ via --root",
+      "Relabeling happens at a threshold of 0.2 (--relabel-at 0.2)",
+      "Live processing has a lag of 60 (--lag 60)",
+      "Playback advances in steps (step=18)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "The experiments path fails and the dependent chain stops"
+      },
+      {
+        "what_fails": "has no steps: the replay has no steps to run",
+        "what_stops_working": "replay.py produces no timeline output"
+      },
+      {
+        "what_fails": "orphan component is disconnected from hub",
+        "what_stops_working": "Data from that component does not reach the rest of the pipeline"
+      }
+    ],
+    "confusing": [
+      "Arrow directions and the exact data flow between blob, hub and analyze.py are unclear",
+      "Meaning of orphan and its connection is unclear",
+      "Purpose of tree-sitter and llama-server relative to the flow is unclear",
+      "Whether tests/ and experiments are run automatically is unclear",
+      "Text in the small viewer panels is unreadable",
+      "Meaning of the --lag 60 and --relabel-at 0.2 values is not explained",
+      "The green box in the has no steps area is unlabeled"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1706,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00139,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiqNdLGKWZ5ptAQ2pEy",
+      "structured": true
+    },
+    "cost_usd": 0.00139
+  }
+}

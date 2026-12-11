@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the AI-session map with blobs, call/data lines, steps and diffs, but treats the input as project source code rather than the recorded transcript and misdefines steps."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Keys and clicks are accurate, but the user is just 'a developer', not someone supervising an AI agent."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline, live and live-serve targets plus a static http.server for the page, with ports."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists only top-level commands; misses reading transcripts, replaying edits onto a tree, analyzing, grouping and delta compaction, and puts live mode in sequence instead of as a separate path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles; live.py (the writer) is missing and the roles of replay.py and diffs.py are vague or slightly off."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Good external list (tree-sitter, llama-server, git, Pillow, browser), but it omits the Claude Code transcripts, the main external input."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Catches folding small items, orphans and the 0.2 relabel threshold, but misses the blob definition, the step definition, the size thresholds and live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and the missing diffs folder are right; the schema-removal effect is missed and 'unresolved calls' is not really a break."
+    }
+  },
+  "false_beliefs": [
+    "Reader says steps are 'commits/turns'; a step is one file-changing tool call replayed onto the tree.",
+    "Reader says the input is project source code in the project directory ~/.claude/projects/; that folder holds Claude Code session transcripts, which are the actual input.",
+    "Reader says diffs.py 'computes diffs'; it stores texts by hash, and the page computes the hunks.",
+    "Reader says that without the diffs file 'no stain shown'; the fact sheet says map and drill-down still work and the bar shows 'diffs unavailable'."
+  ],
+  "missing": [
+    "The input is the recorded Claude Code transcript, replayed edit by edit into one snapshot per step.",
+    "A blob is an entry point plus the code only it reaches; shared code becomes a hub and unreached code an orphan.",
+    "Pipeline internals: replay → analyze (tree-sitter per language) → areas/clusters → deltas → timeline.json → labels → page rebuilds the steps.",
+    "Live mode: live.py writes the store, liveserve.py serves it over server-sent events; a step is final after 60 s and committed steps never change.",
+    "Removing the schema field silently shows the last step as 1 blob and 0 edges.",
+    "resource_facts.py is missing from live.py's CODE list, so changing it gives a stale warm start, and a committed test fails today."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14389,
+      "output_tokens": 2006,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09768,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimY26w99Td9x4MvS1ZS"
+    },
+    "reader_cost_usd": 0.07709,
+    "cost_usd": 0.17477
+  }
+}

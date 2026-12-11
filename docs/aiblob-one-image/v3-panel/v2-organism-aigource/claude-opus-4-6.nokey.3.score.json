@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay, AI blame, structure and context views, and transcripts as input. It blurs replay with live following and never states that blame names the AI change and prompt behind each line."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Names developers and the stage keys. It misses the S and X screens, clicking, the dump modes, and the socket protocol, and does not see the Neovim plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then running aigource in the repo, plus --serve, is correct. It omits the needs: Linux, an X11/OpenGL display, and transcripts under ~/.claude/projects."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is a module list, not the real flow. It misses flag parsing, reading all history first, the reader thread, the frame loop, S/X swaps, and quitting with Q or Esc. It treats exit 139 as a normal ending."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core files are roughly right. context.c is misdescribed, serve.c is vague, screens are listed as components, and ingest, engine, metrics and event are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own and external split is sound. It misses yyjson, the filesystem with inotify, and the fact that tree-sitter grammars come from Neovim."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets blame, the correction, failing and untested flags, changes made without reading, and minor/notable/major. It misses who owns a change (including 'you' and guessing from commands), what a turn is, and the size thresholds."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Has the no-display segfault, split across two entries. It misses the silent drop when a transcript field is renamed, the no-sessions exit 1, missing git, and missing grammars."
+    }
+  },
+  "false_beliefs": [
+    "context.c 'computes context with minor/notable/major classifications': in fact context.c rebuilds an agent's exact context per API call, and the size classes are computed in model.c.",
+    "The run order puts analysis.c and structure/context computation before model and render: in fact analysis runs on a background worker swapped in at a frame's start, and context is loaded only when X is pressed.",
+    "serve.c 'serves the visualization': in fact it is a headless blame server on a unix socket answering NDJSON requests such as blame and subscribe.",
+    "Exit 139 is presented as a normal way the process exits: it is a segfault when no display is available."
+  ],
+  "missing": [
+    "The socket protocol (--serve or -a, an abstract unix socket speaking NDJSON) and the Neovim plugin as a programmatic user",
+    "Renaming a transcript field such as bashEditDiff silently drops all command-made changes, with exit 0 and no warning",
+    "The real flow: parse flags, read all history before the first frame, start the reader thread, run the frame loop, swap screens with S/X, quit with Q/Esc",
+    "Rules for who owns a change (guessing from commands, 'you' under --watch) and what a turn is (subagents belong to the parent's turn; only turns that changed a file exist)",
+    "The headless dump modes: --dump, --structure-dump and --context-dump",
+    "The Event/EvQueue contract plus the ingest, engine and metrics components"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11870,
+      "output_tokens": 2639,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10026,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiijsMZgYif8U4cR97xc"
+    },
+    "reader_cost_usd": 0.04853,
+    "cost_usd": 0.14879
+  }
+}

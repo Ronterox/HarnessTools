@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow and AI blame from Claude transcripts is right, but --serve is wrongly cast as an interactive view."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers, Stage/Structure (S)/Context (X) screens, Q to quit and Neovim are right; the plugin as a programmatic socket client and the click actions are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test and running from the repo are correct; the Linux X11/OpenGL display requirement and other key flags are missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gets the loose order main, transcripts, render, quit; misses the reader thread, read-all-before-first-frame, the exit-1 path and the frame loop, and puts in a spurious classification step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main, transcript, render, context and serve roles are roughly right; analysis (line-blame replay), model (scene state) and ui (fonts/text) are vague or off."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Neovim, transcripts, git, raylib, X11 and OpenGL are correctly external; yyjson and tree-sitter/Neovim grammars are not mentioned."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Minor/notable/major is right but has no thresholds; the other two 'rules' are wrong or are not business rules; attribution, turns and blame replay are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display breaking the UI while dump works, and the bashEditDiff degradation, are roughly right; it misses the segfault and the silent nature, and wrongly says serve fails."
+    }
+  },
+  "false_beliefs": [
+    "Reader: aigource can 'serve an interactive view' / '--serve (interactive)'. Fact: --serve is headless; it runs a blame socket server for editors, with no window.",
+    "Reader: with no DISPLAY, 'UI/serve mode fails'. Fact: only window mode fails (with a segfault); --dump and --serve are unaffected.",
+    "Reader: there are 'two modes: --dump and --serve'. Fact: the default is window mode, plus --structure-dump, --context-dump, --shot, -a and --watch.",
+    "Reader: model.c's role is to classify changes. Fact: model.c holds the stage scene state (Scene); the size classification is only a small part of it."
+  ],
+  "missing": [
+    "--serve is a headless NDJSON blame server on an abstract unix socket, used by the Neovim plugin to colour lines by AI turn (it is also hosted by -a).",
+    "AI blame works by replaying every change on the file as it was then, so each line of today's code maps to a change and a prompt (analysis.c).",
+    "Run flow: a reader thread polls transcripts every 100 ms into an event queue drained each frame; all history is read before the first frame; no sessions means exit 1.",
+    "Business rules: who owns a change (Edit/Write and bashEditDiff are the agent's, failed commands are guessed, unexplained changes under --watch are 'you'); a turn is a prompt until the next one, and only turns that changed a file exist.",
+    "The no-display failure is a segfault (exit 139), and a renamed transcript field silently drops events with exit 0 and no warning.",
+    "It needs Linux with an X11/OpenGL display; it writes nothing to disk and recomputes everything from transcripts, the repo and git at each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11157,
+      "output_tokens": 1873,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08209,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijqDLbnmsoBjzXegt2F"
+    },
+    "reader_cost_usd": 0.0547,
+    "cost_usd": 0.13679
+  }
+}

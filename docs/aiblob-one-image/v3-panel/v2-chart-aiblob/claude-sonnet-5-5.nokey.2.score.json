@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Transcripts → blob map with labels is right, but misses that blobs are entry points plus their code and that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Generic 'developer visualizing sessions' rather than one supervising an AI agent; only Space and ?step=, no drill-down, keys or buttons."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline, make serve, the live commands and /?step=18 all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay → analyze → areas → label → output → serve → browser is broadly right, but labelling is placed before the write; it actually rewrites timeline.json afterwards. Deltas and clusters are omitted."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are correct; clusters, diffs and livelabel are missing, 'failure strips' is not a part, and label.py labels blobs, not areas."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, llama-server and the browser are correctly external; git, Node and Pillow are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the 0.2 relabel threshold, which is unexplained; no blob definition, size rules, step definition or stability rule, and one invented rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The three scenarios roughly match (missing module kills tools, bad labels lose labels, missing schema shrinks the map), but the silent behaviour and the live warm-start staleness are missed."
+    }
+  },
+  "false_beliefs": [
+    "'label.py names the areas': it labels blobs (one blob at a time), keyed by function hashes.",
+    "Label step runs before output to web/timeline.json: in fact timeline.py writes the file and label.py then rewrites it in place.",
+    "'when a step fails, downstream steps are not run': bad transcript lines are skipped and an analyzer exception repeats the last good state.",
+    "Bad demo/labels.json makes the label lane 'fail': in fact there is no error; it silently gets 0 cache hits, drops all labels and rewrites the cache as {}.",
+    "The page shows 'two browser views: a node-link graph and a bubble map': it is one canvas map of blobs/areas with drill-down."
+  ],
+  "missing": [
+    "Blob = entry point plus the code only it reaches; hubs are shared code and orphans are unreached code; lines are calls, error paths, shared data and file references.",
+    "The purpose: see what the AI did to the app without reading code; marks such as hairs, bites and stains show each edit's change.",
+    "Step = one file-changing tool call replayed onto one tree; timeline.json stores deltas after step 0.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps become final only after 60 s; size thresholds (fold under 20 lines, cut at 500+ lines, at most 12 areas).",
+    "Interaction: click a blob to drill down, click a function for a snippet, ←/→, A/F/L keys, diff modes 1/2/7/8/9.",
+    "Live failure: changing resource_facts.py while a live store exists gives a stale warm start, because it is missing from CODE (a failing test guards this)."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14055,
+      "output_tokens": 2273,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10168,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik3ErU2haGtfN5NYTcE"
+    },
+    "reader_cost_usd": 0.0279,
+    "cost_usd": 0.12958
+  }
+}

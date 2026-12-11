@@ -1,0 +1,10 @@
+your-repo $ aigource -a --dump | jq -r '"\(.k
+ind) \(.path//.text)"' | grep -E '^(turn|read
+|edit|create)' | head -7
+turn Add a greeting fallback
+read src/app.py
+edit src/app.py
+read src/lib.c
+turn (task-notification)
+edit src/lib.c
+edit src/lib.c

@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users register and log in (session cookie) to create, view, edit, delete and share personal notes stored in SQLite. Notes can be shared read-only via a /share/<token> link, and a JSON API (/api/notes) lets scripts manage notes using a Bearer API token. Login is rate-limited (429 after repeated failures, with a 10 min lockout), and other users' notes return 403 Forbidden.",
+    "who_uses_it": "Three kinds of callers: a logged-in human user in a browser (e.g. alice, bob), an anonymous visitor with a share link (read-only), and a script/bot that calls the API with a Bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run (serves at http://127.0.0.1:5000; uses a SECRET_KEY). Tests: python3 -m pytest -q (tests/test_app.py).",
+    "how_to_interact": "Open http://127.0.0.1:5000 in a browser, register or log in with username/password, then use the Notes, New note, API token and Log out links. Open a note to read, Edit, Delete, or copy its share link. Anyone with the link can read the shared note at /share/<token>. Scripts call GET/POST/DELETE /api/notes with the header 'Authorization: Bearer <token>' and get JSON back.",
+    "run_order": [
+      "Install and start the app with flask --app app run; app.py loads SECRET_KEY and serves on http://127.0.0.1:5000.",
+      "A browser user logs in through auth.py; hashlib verifies the password, a session cookie is set and the user is redirected (302).",
+      "Repeated failed logins are blocked with 429 and a 10-minute lockout.",
+      "notes.py handles note list/create/edit/delete/share, checking ownership; another user's note gives 403 Forbidden.",
+      "models.py and db.py read and write notes and users in SQLite (instance/notes.sqlite).",
+      "templates/ (Jinja) render HTML pages back to the browser.",
+      "Share-link visitors reach /share/<token> and see a read-only note.",
+      "API clients hit /api/notes via api.py with a Bearer token; a missing or invalid token or a cookie-only request gives 401; responses are JSON.",
+      "errors.py turns failures into error pages such as 500 Internal Server Error.",
+      "On restart, sessions persist via SECRET_KEY: the cookie user must log in again per diagram, while token and share-link access still works."
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Flask application entry point; holds SECRET_KEY configuration."
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Login, register and logout; password hashing; login rate limiting (429, 10 min); redirects (302)."
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Browser routes for creating, viewing, editing, deleting and sharing notes, including the share-token view."
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API for notes authenticated by Bearer token; returns 401 when unauthorized."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Data access for users and notes."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "SQLite connection handling."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handlers such as 403 and 500 pages."
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages."
+      },
+      {
+        "name": "tests/test_app.py",
+        "why_it_exists": "pytest test suite."
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file storing data."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Read-only view of a shared note without login."
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "Lists the token owner's notes as JSON (Bearer token required)."
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Creates a note via the API (Bearer token)."
+      },
+      {
+        "method_and_path": "DELETE /api/notes",
+        "what_it_does": "Deletes a note via the API (Bearer token); the exact path, e.g. with an id, cannot tell."
+      },
+      {
+        "method_and_path": "Login, register, notes, new note, edit, delete, API token, logout pages",
+        "what_it_does": "Browser pages shown as links; exact paths and methods cannot tell."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "shared",
+          "created_at",
+          "updated_at",
+          "share token (implied)"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)",
+          "API token (implied)"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "Python 3",
+        "web browser"
+      ]
+    },
+    "confusing": [
+      "The exact meaning of the restart panel: the cookie user appears to get Log in / X after restart while the API token and share link still work.",
+      "The bottom-right panel shows all three caller types reaching a 500 error near the database and a trash can; possibly this happens when the database is deleted, but that is unclear.",
+      "The JSON sample is cut off.",
+      "Exact browser routes and DELETE path are not shown.",
+      "The meaning of the ninja and the triangle flags near auth.py is presumably brute-force attempts."
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "medium",
+      "data_model": "medium",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5376,
+      "output_tokens": 1907,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05964,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisTzvpppkribnJZZ2pH",
+      "structured": true
+    },
+    "cost_usd": 0.05964,
+    "rubric": "purpose"
+  }
+}

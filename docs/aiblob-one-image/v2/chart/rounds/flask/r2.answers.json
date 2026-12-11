@@ -1,0 +1,160 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app called \"Private notebook on the web\" that stores notes in a SQLite database. Notes can be reached through a browser login, a read-only share link (/share/<token>), or a JSON API with an X-API-Token header. It renders HTML pages (notes list, trip plan, shared view) or returns JSON, and shows a 429 Too Many Requests page after too many logins.",
+    "who_uses_it": "Three kinds of callers: a script or bot using the API with a token, an anonymous visitor opening a share link, and a logged-in browser user (the owner, shown as \"alice\").",
+    "how_to_start_it": "In a terminal: pip3 install --user flask pytest; python3 -m pytest -q (run tests); flask --app app run. The app then listens on 127.0.0.1:5000.",
+    "how_to_interact": "Browser: open 127.0.0.1:5000, which redirects to /auth/login?next=/, then log in and use the pages (Notes, New note, API token, Log out, Edit, Delete, Share read-only). Anonymous: open /share/<token>. API: curl -H \"X-API-Token: <token>\" 127.0.0.1:5000/api/notes.",
+    "what_goes_in": "Browser requests with login credentials and a session cookie, share-link tokens in the URL, API requests with an X-API-Token header, and note data (title, body) that the user creates or edits. A SECRET_KEY is also needed to sign the session cookie.",
+    "what_comes_out": "JSON for API calls (a list of notes with body, created_at, id, shared, title, user_id), HTML pages (notes list, read-only shared note, editable note page for the owner), and a 429 Too Many Requests page. Notes are written to instance/notes.sqlite.",
+    "run_order": [
+      "Test the app with pytest, then start it with flask --app app run",
+      "app.py starts the Flask app (it uses Werkzeug and Flask)",
+      "A request arrives from the API client, the share-link visitor or the browser",
+      "API: token_required (api.py) checks the token; share link: the token is checked; browser: auth.py checks the login and session cookie, with login_required",
+      "The note lookup (notes.py) uses get_owned_note to check the user owns the note",
+      "models.py and db.py read or write instance/notes.sqlite",
+      "Errors (errors.py) are turned into pages such as 429",
+      "api.py returns JSON, or templates/ (Jinja) render HTML",
+      "The response goes back to the caller"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point that starts and wires the app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, session cookie, login_required, login rate limit (MAX_FAILED_LOGINS)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages and the share route; uses get_owned_note"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling, e.g. 429 page"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to the SQLite file"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for the pages"
+      },
+      {
+        "name": "Werkzeug",
+        "role": "Web toolkit used by Flask (the monitor icon seems to be Werkzeug)"
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework"
+      },
+      {
+        "name": "browser cookie",
+        "role": "Session cookie holding the login"
+      },
+      {
+        "name": "hashlib",
+        "role": "Hashing, likely for passwords or tokens"
+      },
+      {
+        "name": "secrets",
+        "role": "Generating random tokens"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine used for templates/"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/"
+      ],
+      "external": [
+        "Werkzeug",
+        "Flask",
+        "browser cookie",
+        "hashlib",
+        "secrets",
+        "instance/notes.sqlite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "API calls need a valid X-API-Token (token_required)",
+      "Pages need a logged-in user (login_required)",
+      "A user can only get their own notes (get_owned_note)",
+      "Share links give read-only access through a token",
+      "Too many failed logins (MAX_FAILED_LOGINS in a time window) give 429 Too Many Requests",
+      "Unauthenticated browser visits are redirected to /auth/login?next=/"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY leaks or is guessed",
+        "what_stops_working": "Session cookies can be forged, so login protection fails (shown as a red X on the output side)"
+      },
+      {
+        "what_fails": "The database file (notes.sqlite) breaks or is missing",
+        "what_stops_working": "Notes cannot be read or written; the API, the notes pages and shared pages fail (red X)"
+      },
+      {
+        "what_fails": "Authentication or ownership checks are bypassed or fail",
+        "what_stops_working": "Callers cannot be told apart, so private notes could be exposed or all requests fail"
+      }
+    ],
+    "confusing": [
+      "The three bottom panels are small and only show failure scenarios in red; their exact meaning is inferred",
+      "The exact names of some icons (Werkzeug, Flask, hashlib, secrets) are matched only by the labels and the order of the dotted lines",
+      "MAX_FAILED_LOGINS wording and the exact time window are not fully readable",
+      "Which of the tests are run by pytest is not shown",
+      "The role of models.py versus db.py is not described in the image"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1953,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03034,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSjK8hw9vJ7gBnP8GqR"
+    },
+    "cost_usd": 0.03034
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notebook with read-only share links and a token-based JSON API, with sensible inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names browser users and API clients with Bearer tokens and lists the routes, but does not treat anonymous share-link holders as users and is unsure whether share links need a login."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the same cd, pip install, flask run and pytest commands as the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The generic layered flow is right, but it misses the create_app wiring, the before-request cookie load, the register/session write and close_db teardown, and implies SECRET_KEY is required."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Files and roles are mostly right; it omits auth's lockout and token page and models' SQL, and lists hashlib among the app's own parts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; the external list misses Werkzeug, secrets/hmac, the OS clock and the browser's cookie and SameSite role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the owner-only 403, read-only sharing and the Bearer token for the API, but the lockout rule is vague and the 10 minutes is misassigned to session expiry."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly lists normal error responses rather than real failure modes; the SECRET_KEY point is vague and misses that only sessions are lost on restart."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Sessions expire after 10 minutes'. Fact: sessions have no expiry; 10 minutes is the failed-login lockout window.",
+    "Reader: '429 after too many requests'. Fact: the 429 comes from 5 failed logins for one username within 10 minutes, not from request volume.",
+    "Reader: the app starts 'with SECRET_KEY' / a missing SECRET_KEY breaks the app. Fact: SECRET_KEY is optional and random at each start; without it the app runs, but restarts log everyone out.",
+    "Reader: a db error makes all three access paths fail, requiring restart. Fact: after the database is deleted, the login form and 404 page still render; only data pages return 500."
+  ],
+  "missing": [
+    "Five strikes: 5 failed logins for a username lock it for 10 minutes (429) even with the correct password, so anyone can lock out another user; parallel guesses bypass the count.",
+    "Restarting without SECRET_KEY logs every browser out, while notes, tokens and share links persist; logout does not invalidate the old cookie.",
+    "Two keys, two doors: the cookie does not open the API and the token does not open the browser; the API can only list, create and delete; the X-API-Token header is also accepted; regenerating the token revokes the old one.",
+    "Share links need no account; sharing twice keeps the same link, and stop sharing kills it.",
+    "There are no migrations; table columns must exactly match the dataclass fields, so adding a column causes 500s everywhere.",
+    "Input limits: username 1–64 characters (sign-up only), password at least 8, title 1–200; login has no length cap."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11753,
+      "output_tokens": 2468,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09637,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiDhfZVKDb8xmZxpzTg"
+    },
+    "reader_cost_usd": 0.06674,
+    "cost_usd": 0.16311
+  }
+}

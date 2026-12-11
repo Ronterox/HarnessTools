@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes how an AI (like claude) edits an application's codebase over time, tracking changes through analyze.py, replay.py, and other scripts to build a timeline of edits, relabel them, and serve a visualization with security verification tests.",
+    "who_uses_it": "Developers or engineers using AI coding assistants (e.g., Claude) to monitor and review AI-driven code edits on their applications.",
+    "how_to_start_it": "Run 'make timeline' followed by 'make serve' from a terminal; this starts an http.server on port 8790.",
+    "how_to_interact": "Through a browser-based UI with playback controls (play/pause/step buttons, Space and arrow keys), a step URL parameter (/?step=18), and mouse interaction to navigate the timeline visualization.",
+    "what_goes_in": "Claude project logs from ~/.claude/projects/, source files like analyze.py/areas.py/diffs.py, and app files such as web/index.html and templates/models being edited.",
+    "what_comes_out": "A timeline.json, a rendered web visualization (web/index.html) showing the map of edits, and security verification results/logs (e.g., 'Verifies app security', test resolution percentages).",
+    "run_order": [
+      "make timeline",
+      "analyze.py processes project logs via tree-sitter",
+      "areas.py identifies code areas",
+      "diffs.py computes differences",
+      "timeline.py builds timeline.json",
+      "label.py labels orphan/relabeled nodes using llama-server",
+      "replay.py and live.py/liveserve.py replay or live-serve edits",
+      "make serve starts http.server on port 8790",
+      "web/index.html displays visualization",
+      "user steps through via /?step=N or playback controls"
+    ],
+    "parts": [
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code using tree-sitter to find structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies code areas/regions affected"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between versions"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline.json from diffs/areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels nodes (e.g., orphan) using llama-server"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded edit history"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live tracking of edits"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data, verifies app security"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend visualization of the timeline"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data file representing the edit timeline"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite validating functionality"
+      },
+      {
+        "name": "experiments/",
+        "role": "Area for experimental scripts like resource_facts.py"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Core internal linking mechanism between components"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "timeline.py",
+        "label.py",
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "blob",
+        "hub"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Root nodes must have steps (--root cannot have no steps, shown as error)",
+      "Nodes can be relabeled based on a threshold (--relabel-at 0.2)",
+      "Live updates have a lag parameter (--lag 60)",
+      "Missing modules cause failures (ModuleNotFoundError)",
+      "Orphan nodes are flagged distinctly"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "--root node has no steps",
+        "what_stops_working": "Timeline cannot be generated from that root, shown with red zigzag/error icon"
+      },
+      {
+        "what_fails": "ModuleNotFoundError in experiments/resource_facts.py",
+        "what_stops_working": "That experiment script fails to run, breaking its part of the pipeline"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of 'blob' and 'hub' icons and their connecting arrows is unclear",
+      "Relationship between replay.py, live.py, and liveserve.py is not fully explained",
+      "Purpose of the orphan marker and dotted circle near analyze.py is ambiguous",
+      "The security panel with 'Verifies app security' and templates/models diagram's exact function is unclear",
+      "Meaning of '--lag 60' and '--relabel-at 0.2' parameters not explicitly defined"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1566,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02647,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiiw4eX5bjVWvFVKc7p2",
+      "structured": true
+    },
+    "cost_usd": 0.02647
+  }
+}

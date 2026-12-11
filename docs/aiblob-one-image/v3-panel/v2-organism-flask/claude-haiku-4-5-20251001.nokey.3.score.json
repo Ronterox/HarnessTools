@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets private web notebook with login, SQLite, API; but misattributes Bearer token as general access control and invents 'notebooks', misses share link and script use."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Only names registered browser users; misses API-token programs and anonymous share-link holders; invents 'Trip plan' sections."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented commands exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic login→notes→db→API flow; no register/session/before_request gate, share flow, or teardown; sequence mixes API into browser flow."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Lists all own modules and key externals with mostly right roles, but odd HTTP code tags (db.py 401) and tests '10 min, 429' are wrong/meaningless."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own/external split right; misses Werkzeug, secrets, browser, and the role of the session cookie."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets ownership and auth generally; misses five-strike lockout, share-link semantics, two-keys-two-doors separation, input limits; some items are wrong or plumbing."
+    },
+    "breaks": {
+      "score": 0,
+      "reason": "Generic failure guesses with wrong codes; none match the documented breaks (restart logout, stale cookie after logout, lockout DoS, schema mismatch, etc.)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: db.py failure gives HTTP 401 / db.py role 'HTTP 401' — fact: 401 is for bad login or missing API token; DB failures give 500.",
+    "Reader: notes organized by notebook ('Your notes', 'Trip plan') — fact: there is a single flat 'Your notes' list, no notebooks/sections.",
+    "Reader: 429 comes from API rate limiting or overload — fact: 429 is the login lockout after 5 failed logins for a username in 10 minutes; the API has no rate limit.",
+    "Reader: shared notes have 'shared status marked true' and users can access others' shared notes — fact: sharing creates a secret read-only link /share/<token> usable by anyone without an account; shared bool is only in API output.",
+    "Reader: access control enforced through Bearer token authorization generally — fact: Bearer token is only for the API; the browser uses a signed session cookie and neither opens the other door.",
+    "Reader: app.py does routing — fact: routes live in blueprints (auth.py, notes.py, api.py); app.py only builds and wires the app."
+  ],
+  "missing": [
+    "Five-strike login lockout (5 failed logins in 10 min → 429 even with correct password, survives restart)",
+    "Share = secret read-only link /share/<token>, viewable without an account; unshare kills it",
+    "Two separate keys: cookie for browser, API token (Bearer or X-API-Token) for /api; regenerating revokes old token; API can't edit/share",
+    "Without SECRET_KEY each restart logs everyone out; logout doesn't invalidate the old cookie server-side",
+    "Ownership gate: 404 if missing, 403 if someone else's, also enforced in SQL",
+    "Columns must match dataclass fields (no migrations); adding a column breaks every note page with 500"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11826,
+      "output_tokens": 1104,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06938,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiNhMiE5yqYQcJ3bYXN"
+    },
+    "reader_cost_usd": 0.00982,
+    "cost_usd": 0.0792
+  }
+}

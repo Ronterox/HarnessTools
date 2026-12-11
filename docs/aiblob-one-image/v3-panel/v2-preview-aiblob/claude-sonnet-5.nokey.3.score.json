@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-moving-map with diffs and the transcript input, but treats blobs as functions/files rather than entry point plus the code only it reaches."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing an AI session is right and most keys (Space, arrows, Esc, F, drill-down) match; it misses the non-programmer framing and calls the snippet a 'page/file card'."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, live, live-serve and the web http.server are right, but it invents an 'aiblob' command prefix and omits make serve on port 8790."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists user commands, chaining batch and live as one sequence, and gives none of the internal pipeline (transcripts→replay→analyze→areas→deltas→labels→page)."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles; several are wrong: clusters, areas layout, diffs computing, thumbs per step."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main split is right (tree-sitter, git, llama-server, browser, Pillow external); it lists a nonexistent 'aiblob CLI' and the generated timeline.json as own code."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly UI keys and visual notes; it misses the blob/hub/orphan definition, step definition, size thresholds, 20% label rule and 60 s live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts deletion and missing diffs are right and schema removal is partly right; the schema case is said to break tests, and unresolved calls are not a failure."
+    }
+  },
+  "false_beliefs": [
+    "Calls blobs 'functions (blobs)'; a blob is an entry point plus every function only it reaches.",
+    "Says it is run as an 'aiblob make …' CLI; there is no aiblob CLI, it is `make` run from the aiblob/ folder.",
+    "diffs.py 'computes diffs between steps'; it stores texts by hash, and the page computes the hunks.",
+    "thumbs.py 'generates thumbnail images for steps'; it shrinks image files to 64 px thumbnails.",
+    "clusters.py 'groups blobs into areas'; clusters are call communities inside one big blob, and areas.py groups blobs into areas.",
+    "areas.py 'manages layout'; it folds small blobs, cuts big ones and groups them into areas, while layout is done in index.html.",
+    "Removing schema 'breaks the viewer's test suite run'; the page shows 0 errors but draws the last step as 1 blob and 0 edges.",
+    "Run order makes live capture follow the batch build and shows 'test suite results' on the timeline; live and batch are alternative paths, and tests are not shown on the map."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes a hub per module and unreached code an orphan.",
+    "The pipeline: read transcripts, replay each file-writing tool call onto one in-memory tree (one step per edit), analyze, fold/cut/group, store deltas, add cached labels, page rebuilds and draws.",
+    "Labels come from a local llama-server Qwen model, are cached by function hashes, and a blob keeps its name until 20% of it changes.",
+    "Live mode: a step is final only once older than now − 60 s, committed steps never change, a separate writer and read-only server talk only through files, and the result matches the batch build byte for byte.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas, clusters for 12+ functions.",
+    "Atlas, study, field guide and the other experiment pages are uncommitted reviewer-trial work; resource_facts.py is missing from live.py's CODE list, so editing it does not trigger a cold rebuild."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14693,
+      "output_tokens": 2396,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10669,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimWf2PYrBPadWbEwrNf"
+    },
+    "reader_cost_usd": 0.03338,
+    "cost_usd": 0.14007
+  }
+}

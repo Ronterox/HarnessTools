@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI-driven code edits, reading transcripts from Claude project data and git to visualize changes as they happen. It processes transcripts through analysis and context modules, then renders staged views, live screen captures, and an 'AI blame' output similar to git blame but for AI edits.",
+    "who_uses_it": "Developers using AI coding assistants (e.g. Claude) who want to track, replay, or audit AI-made edits in their codebase, including Neovim users.",
+    "how_to_start_it": "Build and run via: $ make, $ make test, $ cd your-repo && /path/to/build/aigource; can be invoked with flags like --dump or --serve.",
+    "how_to_interact": "Users interact through a rendered UI (Stage view, live screen windows) with controls like play, quit (Q), and exit/logout icons; also through Neovim integration and command-line flags.",
+    "what_goes_in": "Transcript data from ~/.claude/projects/, git repository data, and command-line flags (--dump, --serve); Neovim input.",
+    "what_comes_out": "A staged visual replay, rendered screen captures, and an 'AI blame' annotated view of code attributing lines/edits to AI turns.",
+    "run_order": [
+      "User invokes main.c with --dump or --serve flag (possibly from Neovim)",
+      "main.c loads transcript.c data from ~/.claude/projects/",
+      "transcript.c parses into model.c with minor/notable/major turn classification",
+      "analysis.c processes turns and interacts with git",
+      "context.c and the Context structure build contextual data, with some paths marked invalid (X)",
+      "render.c and Structure render output using raylib/X11/OpenGL",
+      "serve.c handles live serving for AI blame and screen outputs",
+      "ui.c manages edit/display adjustments",
+      "Final outputs sent to Stage, live screen windows, Quit/Exit controls, and AI blame view"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that powers on the app from --dump/--serve or Neovim input"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and stores transcript data from ~/.claude/projects/"
+      },
+      {
+        "name": "model.c",
+        "role": "classifies turns into minor/notable/major categories"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes turns, connects to git for diffing"
+      },
+      {
+        "name": "context.c",
+        "role": "builds context data, feeding into Context structure"
+      },
+      {
+        "name": "Context",
+        "role": "external/data structure representing contextual edit info, with invalid paths marked"
+      },
+      {
+        "name": "render.c",
+        "role": "renders visual output to Stage and screens"
+      },
+      {
+        "name": "Structure",
+        "role": "data structure supporting structured rendering output"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves live output, connects to AI blame feature"
+      },
+      {
+        "name": "ui.c",
+        "role": "handles UI editing/pencil icon, display tweaks"
+      },
+      {
+        "name": "Stage",
+        "role": "play/staged view of replayed edits"
+      },
+      {
+        "name": "AI blame",
+        "role": "final output view attributing code changes to AI turns"
+      },
+      {
+        "name": "Neovim",
+        "role": "external editor integration point"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "render.c",
+        "serve.c",
+        "ui.c",
+        "Context",
+        "Structure",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "Neovim",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Turns are classified as minor, notable, or major",
+      "Some context paths are marked invalid (X) and excluded from rendering",
+      "DISPLAY must be available for rendering; failure here breaks the display pipeline",
+      "bashEditDiff seems tied to database/transcript failures in the second breakdown panel"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY environment not available",
+        "what_stops_working": "Screen/monitor rendering fails (red X and warning icon on monitor), breaking the visual output pipeline for the person icon (user) track"
+      },
+      {
+        "what_fails": "bashEditDiff related database/transcript issue",
+        "what_stops_working": "Causes a break near the database icon, partially degrading output (shown as half-circle/orange icons) affecting person, document, and analysis icon tracks"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the orange half-circle icons in the second bottom panel is unclear",
+      "Relationship between 'S' and 'X' labeled boxes near context.c/analysis.c is unclear",
+      "Meaning of the dotted circle around 'render.c' play icon vs the Stage play icon is ambiguous",
+      "Exact flow/trigger difference between --dump and --serve modes is unclear",
+      "The Q and exit icons' exact function (quit app vs logout) is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1667,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02748,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijk8LLS2ddk912EYyjo",
+      "structured": true
+    },
+    "cost_usd": 0.02748
+  }
+}

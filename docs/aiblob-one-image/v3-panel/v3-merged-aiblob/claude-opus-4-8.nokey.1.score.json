@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replaying the AI session log into a stepped blob and edge map with labels and change tracking, but never says a blob is one thing the app does or that the goal is to see what the AI did without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, browser, step navigation and clicking blobs are right; keyboard controls, drill-down snippets and diff views are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve, make live NAME and the ?step / ?live URLs are correct; make live-serve is missing, and --relabel-at is a label.py flag, not a live-mode option."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay → analyze → areas/clusters → timeline.json → label → serve order is broadly right, but timeline.py is misplaced as a renderer and diffs.py is misdescribed."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The core modules and their roles are mostly right; diffs.py's role is wrong, livelabel.py is missing, and experiment assets (web/atlas) are mixed in with the core."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is correct; git, the local llama-server model and Pillow are missing from the external side."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Lists the 500/50 split and the 0.2 relabel threshold without saying what they mean; the rest are run statistics, not rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts ModuleNotFoundError and the degraded rendering without schema are right; the labels case is described as a deletion rather than a corruption and loses the detail that all labels drop out of timeline.json."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'timeline.py and web/index.html render the visualization' after labelling. In fact timeline.py runs the steps, computes the deltas and writes timeline.json before label.py runs; only the page renders.",
+    "Reader says 'diffs.py computes diffs between steps'. In fact diffs.py stores file texts by hash, and the page computes the hunks itself (index.html:2049)."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes a hub and unreached code an orphan.",
+    "A step is one file-changing tool call replayed onto one in-memory file tree.",
+    "Labels come from a local llama-server model (Qwen 4B), are cached by content key, and a blob keeps its name until 20% of it changes.",
+    "In live mode a separate writer and server hand off through files; steps become committed (final) only after the lag, a provisional tail shows before that, and the page is updated over server-sent events.",
+    "Size rules: fold blobs under 20 lines, at most 12 areas, clusters for 12+ functions in 3+ call groups.",
+    "Drill-down shows per-function diff marks (Skins/Twins, hairs, bites) taken from the optional .diffs sidecar."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14096,
+      "output_tokens": 1941,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0952,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinyekPGHeVWBSHL5VAR"
+    },
+    "reader_cost_usd": 0.07074,
+    "cost_usd": 0.16594
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Session-to-step-map idea, inputs and outputs are right, but it misses that a blob is an entry point plus the code only it reaches."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The user is right and many keys and buttons are right; clicking a blob to drill down and the diff keys are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus a static server works; the live commands omit the needed PROJECT/ROOT, and make serve is not named."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main order is right, but diffs are placed after labelling and the delta/compaction step is missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are right, but live.py (the writer) is missing and the experiment parts are marked unknown."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own vs external split matches the fact sheet well."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Satellites, the 20% label rule and orphans are right; the blob definition, step definition and size thresholds are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Missing resource_facts, the diffs 404 and the removed schema all match; the schema effect is described vaguely."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists callbacks as a link type; the fact sheet's fourth line type is file reference.",
+    "Reader treats git history as a main input; git is used only with --seed-git, --git-reconcile or --diffs.",
+    "Reader places diffs.py as a stage after label.py; diffs are written by timeline.py --diffs during the build.",
+    "Reader says label.py labels areas and functions; it labels blobs, keyed by their function hashes."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; shared code becomes a hub, unreached code an orphan.",
+    "A step is one file-changing tool call replayed onto one in-memory file tree.",
+    "timeline.json stores deltas after step 0 (schema 6), and the page rebuilds every step from them.",
+    "Live mode has live.py as a separate writer process; steps are final only once older than 60 s.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas.",
+    "Corrupting the labels cache silently drops all labels; a wrong --root silently gives 0 steps."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14416,
+      "output_tokens": 1854,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09474,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimPxo2bovFWsE7aJK6o"
+    },
+    "reader_cost_usd": 0.06262,
+    "cost_usd": 0.15736
+  }
+}

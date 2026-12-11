@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI edits made to an application by tracking changes through various processing stages. It orchestrates a pipeline that includes timeline generation, serving, and analysis of AI-related modifications, with the ability to replay and diff the changes.",
+    "who_uses_it": "Developers or researchers working with AI-edited code and wanting to visualize and analyze the editing process.",
+    "how_to_start_it": "Execute the entry point labeled 'make timeline' which starts the application flow.",
+    "how_to_interact": "Users interact through a web interface served at http.server 8790, with controls visible in web/index.html allowing navigation (Space arrow keys), step progression (?step=18), and security verification.",
+    "what_goes_in": "Projects located in ~/.claude/projects/ directory and AI edit data that is processed through the timeline generation.",
+    "what_comes_out": "A web-based visualization showing the timeline of edits, diffs between versions, analysis results, and security verification output.",
+    "run_order": [
+      "make timeline",
+      "make serve",
+      "analyze.py processes timeline data",
+      "areas.py analyzes regions",
+      "diffs.py calculates differences",
+      "labels.py applies labels",
+      "timeline.json generates output",
+      "web/index.html serves visualization",
+      "http.server 8790 hosts interface"
+    ],
+    "parts": [
+      {
+        "name": "analyze.py",
+        "role": "Main analysis engine processing edit data"
+      },
+      {
+        "name": "areas.py",
+        "role": "Analyzes specific areas or regions of changes"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Calculates and tracks differences between versions"
+      },
+      {
+        "name": "labels.py",
+        "role": "Applies or manages labels for edits"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Generates timeline structure of events"
+      },
+      {
+        "name": "live.py",
+        "role": "Provides live update capabilities"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data to web interface"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded edits"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Stores timeline data in JSON format"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for validation"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Code parsing utility"
+      },
+      {
+        "name": "llama-server",
+        "role": "AI model server backend"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "labels.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "replay.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "experiments",
+        "blob hub"
+      ]
+    },
+    "rules": [
+      "--root flag is required (has no steps without it)",
+      "--relabel-at 0.2 controls relabeling behavior",
+      "--lag 60 controls timing lag for live updates",
+      "timeline generation must precede serve",
+      "analysis must complete before visualization"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py module",
+        "what_stops_working": "ModuleNotFoundError occurs and experiments cannot proceed"
+      },
+      {
+        "what_fails": "--root parameter missing",
+        "what_stops_working": "No execution steps are available"
+      }
+    ],
+    "confusing": [
+      "The exact nature of 'AI edits' and what they represent is not explicitly defined",
+      "The relationship between blob and hub components is unclear",
+      "Whether this maps existing edits or generates edits is ambiguous",
+      "The 'orphan' component purpose is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 975,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00855,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijA2aMuhWu9yLnHVrVa",
+      "structured": true
+    },
+    "cost_usd": 0.00855
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly captures live review and steering of a Claude Code worker from Neovim, a read-only compiler checking docs against activity, ask, submit and hold."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim/tmux developer and detailed keymaps are right, but the shell-only user and the worker's indirect use via hooks and /aic-prompts are not named as users."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Prerequisites, aic init, starting claude in tmux, setup plus :Aic, and the Python and smoke tests are all correct."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main flow (init, hook, watch, compile, ask, submit, hold, exit) is right, but it skips the render/preview :w step and the fs_event refresh in Neovim."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "Nearly all Python modules and the Lua client are named with accurate reasons; built-in templates and the skill are only implied."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Almost the full CLI list, most <leader>z keymaps, the :w compile trigger and all 8 hook events, with correct effects; status and buffer-local keys are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state.json, diagnostics, trace event and template front matter are partly right; receipt, context file, human.jsonl and control.jsonl fields are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Main split is right (Claude Code, tmux, Neovim, git, aigource), but /proc, the OMC HUD cache, gitsigns and fcntl locks are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader implies doc compiles produce rustc-style diagnostics; rustc format is for the standalone `aic compile FILE`, while doc compiles write diagnostics JSON shown in quickfix/vim.diagnostic.",
+    "Reader says worker.py renders the prompt template; rendering is done by prompts.py via `aic render` into a preview buffer, and worker.send_rendered only delivers it."
+  ],
+  "missing": [
+    "Submit flow goes through `aic render` to a preview buffer `aic://preview`, and `:w` in it sends; the header is typed and the body pasted so it arrives as real user input.",
+    "Delivery first checks the pane is the live foreground Claude TUI with no dialog on screen, then confirms the header in the transcript.",
+    "Two separate compiler sessions (compile and ask) per worker; each compile sends only trace events after compile_upto_seq.",
+    "The worker is an indirect user: its hooks call aic-hook, and the /aic-prompts skill runs `aic history`.",
+    "human.jsonl (Neovim code saves) and control.jsonl (CLI/hook events) are merged into the trace by the watcher.",
+    "Standalone `aic compile FILE` uses its own per-file session; `aic fix FILE` applies suggestions via `git restore -p` on a private bare repo."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23281,
+      "output_tokens": 2113,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13538,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjaigJayx2DQWHCbREWk"
+    },
+    "reader_cost_usd": 0.19614,
+    "cost_usd": 0.33152,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-user notes, secret read-only share links, token API and SQLite storage all correctly stated."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "All three user kinds named, and the browser, share-link and Bearer-token API interactions are described correctly."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd, pip install from requirements, flask --app app run on 127.0.0.1:5000, and pytest -q with 22 passed all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad order is right, but it skips create_app/init_app table creation, the before-request cookie load, the login_required redirect and close_db teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "10 of 11 components named with mostly right reasons; db.py omits schema and query helpers, notes.py omits the public share page, requirements.txt is absent."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Every endpoint in the fact sheet is listed with the correct method and effect."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "User, login_attempts and the API JSON shape are exact, but the Note record wrongly includes a 'shared' field; the user_id link and unique constraints are not mentioned."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are correct; the external list names Flask, Jinja, SQLite and the stdlib but omits Werkzeug, the browser's role, and OS randomness, clock and disk."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists 'shared' as a field of the Note record; in fact the notes table and Note dataclass have share_token, and 'shared' is a boolean that exists only in the API JSON output."
+  ],
+  "missing": [
+    "Request lifecycle: load_logged_in_user reads the cookie before each request, login_required redirects to /auth/login?next=, and close_db runs after each request",
+    "The create_app factory sets config, makes instance/, creates tables if missing and registers three blueprints plus error handlers",
+    "The API also accepts an X-API-Token header, and the login cookie does not open the API; the API can only list, create and delete, not edit or share",
+    "db.py also holds the table definitions and the query/execute helpers",
+    "Alternative start with python3 app.py, which must be run from inside the app folder",
+    "Werkzeug dev server and the browser (cookie, SameSite) as external dependencies"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12824,
+      "output_tokens": 1732,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08594,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivWzVTtW1EDNtjXYr4j"
+    },
+    "reader_cost_usd": 0.03368,
+    "cost_usd": 0.11962,
+    "rubric": "purpose"
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 68
+  }
+}

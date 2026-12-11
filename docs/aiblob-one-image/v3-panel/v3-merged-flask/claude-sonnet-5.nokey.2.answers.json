@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that lets registered users log in, create, view and edit text notes, and optionally share a note as a read-only link with anyone. It also exposes an authenticated JSON API for programmatic access to notes.",
+    "who_uses_it": "A regular person (browser user, e.g. 'alice'), anonymous link visitors ('anyone' with a shared token), and external programs/scripts using API tokens (curl, 'program').",
+    "how_to_start_it": "Run 'cd aiblob/demo/app', then 'pip install -q flask pytest', then 'python3 -m pytest -q' to run tests, then start the server with 'flask --app app run --port 58417', which serves at http://127.0.0.1:58417.",
+    "how_to_interact": "Via a web browser hitting routes like /auth/login, /auth/register, /notes/new, /notes/1, /share/<token> with forms (username/password, note title/content); or via HTTP requests/curl with an Authorization Bearer token hitting /api/notes endpoints (GET, POST, DELETE).",
+    "what_goes_in": "Usernames and passwords for login/register, note titles and content, API bearer tokens, share tokens in URLs.",
+    "what_comes_out": "Rendered HTML pages (login, register, notes list, note detail, share view), JSON responses from the API (note objects, error messages), HTTP status codes (200, 302, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "User visits /auth/register or /auth/login",
+      "auth.py validates credentials via hashlib and Flask session",
+      "On success redirected to /notes/new or notes list",
+      "notes.py handles note creation/view/edit, rendering via templates/ and Jinja",
+      "models.py manages note data structures and interacts with db.py",
+      "db.py reads/writes instance/notes.sqlite via SQLite",
+      "Shared notes accessible via /share/<token> without login",
+      "External programs call api.py endpoints with Bearer token for JSON access to notes"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, starts the server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, authentication, rate limiting of failed logins"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, editing, and sharing routes"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API for notes, requires Bearer token authentication"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages database connection to SQLite file"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Stores persistent note and user data"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered via Jinja for web pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses (401, 403, 404, 429, 500)"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated tests verifying app behavior"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique ('Username is already taken')",
+      "MAX_FAILED_LOGINS = 5 triggers lockout",
+      "LOGIN_WINDOW_SECONDS = 600 (10*60) defines lockout window",
+      "Unauthenticated access to /notes/1 or /notes/new redirects to login (302)",
+      "API access requires valid Bearer token, else 401 Unauthorized",
+      "Shared notes via /share/<token> are read-only",
+      "Deleting templates/ breaks all rendered pages for person and anyone but not program (API)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Removing/rotating SECRET_KEY",
+        "what_stops_working": "Person's session breaks (login/cookies invalid, shown as 200/302 mismatch) while anyone (shared links) and program (API tokens) remain unaffected"
+      },
+      {
+        "what_fails": "Exceeding MAX_FAILED_LOGINS (simulated 5 failed logins)",
+        "what_stops_working": "Person is locked out (429 Too Many Requests) while anyone and program access still succeed"
+      },
+      {
+        "what_fails": "Adding a new column 'pinned' to notes table without migration",
+        "what_stops_working": "Person and anyone experience failures (500 Internal Server Error) while program/API still partly works for person but breaks for anyone and program per the chart (mixed red/green indicators)"
+      },
+      {
+        "what_fails": "Deleting templates/ folder",
+        "what_stops_working": "Person and anyone can't view rendered pages (fail), but program (API, which returns JSON not HTML) still works"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the dice icons (🎲) next to route boxes is unclear",
+      "The relationship between 'Flask' as both a command (flask --app app run) and an external library icon is ambiguous",
+      "The exact failure semantics in the bottom four scenario panels (which icons mean success/failure for each actor) are not fully explained",
+      "Whether 'program' and 'anyone' are separate roles or overlapping is unclear from icons alone"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1840,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02921,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimkX9WdkV7TxYXMbCWM",
+      "structured": true
+    },
+    "cost_usd": 0.02921
+  }
+}

@@ -1,0 +1,2 @@
+aiblob $ jq -c 'del(.schema)' web/timeline.js
+on > web/noschema.json

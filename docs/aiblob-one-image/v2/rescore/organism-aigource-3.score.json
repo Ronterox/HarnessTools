@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code work from transcripts, the stage/timeline and AI blame, but omits reads/creates/deletes and per-prompt line attribution, and wrongly lists draft tests as an output."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Names the developer and Neovim but only covers space/arrows; misses the S/X screens, clicks, dumps and socket requests, and gives the exit codes wrongly."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd repo && build/aigource, plus --serve for the editor, matches the sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough module chain; misses the reader thread, full history read before the first frame, exit 1 when there are no sessions, the frame loop and Q/Esc shutdown, and wrongly puts context.c on the main path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Mostly correct file names with thin roles; context.c and draft/ are misdescribed, and Stage and AI blame are listed as parts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the main externals are right (Claude transcripts, git, Neovim, tree-sitter, X11/OpenGL, raylib); misses yyjson and that the grammars come from Neovim."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the minor/notable/major size classes, the friction flags and AI blame; misses change ownership (including 'you' changes), the definition of a turn, and replay-based blame."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault (139) is exact and missing transcripts is roughly right; misses the silent loss when a transcript field is renamed, and the audio item is a guess."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'Draft tests (tests/ draft/) are shown as a side output' / 'draft tests': draft/ is the Python/HTML prototype kept as a test oracle, not an output of the app.",
+    "Reader says context.c 'supplies context to the analysis and views' and runs in the main pipeline after analysis: context.c is a separate transcript reader that rebuilds one agent's context window per API call, used only by the X screen and --context-dump.",
+    "Reader says the exit codes are '0 for a clean exit and 139 for a crash': the designed codes are 0/1/2 (1 = no sessions found, 2 = bad usage); 139 is an unchecked segfault bug.",
+    "Reader lists 'Audio or sound muted' as a failure mode: the app has no audio."
+  ],
+  "missing": [
+    "Three screens: Stage, Structure (S) and Context (X), plus clicks on agents, steps and files that open turns and diffs",
+    "A reader thread polls and tails the transcripts and pushes events to a queue drained each frame; all history is read before the first frame and the app then follows live",
+    "Renaming a transcript field such as bashEditDiff silently drops command-made edits with exit 0 and no warning",
+    "AI blame works by replaying every change on the file as it was then; it is served to the Neovim plugin over an abstract unix socket with NDJSON requests, and the plugin starts --serve itself",
+    "With no sessions for the root, window mode prints a message and exits 1 before opening a window, while --serve stays up and answers unknown",
+    "Rules for whose change it is (Edit/Write results and bashEditDiff are the agent's, unexplained changes are 'you' with --watch) and that a turn is a prompt that changed a file"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11892,
+      "output_tokens": 2490,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09737,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chid57hr7bK9hj7imMBM2"
+    },
+    "reader_cost_usd": 0.0283,
+    "cost_usd": 0.12567
+  }
+}

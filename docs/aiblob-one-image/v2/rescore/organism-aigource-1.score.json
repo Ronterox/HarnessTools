@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the animated replay of Claude Code work, the transcript input, and AI blame, but leaves out reads, creates and deletes, live follow, and blame down to the prompt."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names the developer, the Stage, Structure and Context views, the space and arrow keys, and Neovim via serve; misses clicks, dumps, socket requests and the Neovim plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "`make`, then `cd your-repo && /path/to/build/aigource`, plus `--serve`, all match the sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a rough read→process→render pipeline but puts context.c and the views in the main path and misses reading all history before the first frame, the reader thread, exit 1 when there are no sessions, and the frame loop."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are named with plausible roles, but ingest/event/engine/metrics are missing and the ui.c and draft roles are slightly off."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the main externals are right (raylib, git, tree-sitter, Neovim, X11/GL, transcripts); misses yyjson and that the grammars come from Neovim."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, minor/notable/major size and AI blame are right; no thresholds, and the rules for whose change it is and what a turn is are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display segfault (139) is right; missing transcripts is roughly right; misses the silent data loss when a field is renamed and the git or grammar degradation."
+    }
+  },
+  "false_beliefs": [
+    "ui.c is 'UI and input handling via raylib': input is handled in render.c (handle_input); ui.c does fonts, text and code colouring.",
+    "tests/ draft/ are 'draft tests': draft/ is the Python/HTML prototype kept as a test oracle, not tests.",
+    "The Stage is a 'graph/timeline of turns': the Stage is a folder tree with agents moving to files, and the timeline sits at the bottom.",
+    "context.c processes edits in the main run path: context.c is a separate transcript reader used only for the Context screen (X) and --context-dump."
+  ],
+  "missing": [
+    "A Claude Code transcript format change (e.g. renaming bashEditDiff) silently drops events with exit 0 and no warning",
+    "History is read fully before the first frame, then a reader thread polls every 100 ms; with no sessions the app prints a message and exits 1 before any window opens",
+    "Blame works by replaying every change on the file as it was then, linking each line of today's code to the turn and prompt that wrote it",
+    "--serve exposes an abstract unix socket speaking NDJSON (blame, subscribe, focus, quit), and the Neovim plugin starts it",
+    "The no-window modes --dump, --structure-dump and --context-dump",
+    "aigource writes nothing to disk and recomputes everything from transcripts + repo + git at each start"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11782,
+      "output_tokens": 2189,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09091,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChicwpK8s5eJDdhPTfqAz"
+    },
+    "reader_cost_usd": 0.02741,
+    "cost_usd": 0.11832
+  }
+}

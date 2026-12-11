@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow, line blame and structure/context views are right, but the default animated stage screen is barely described."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers and the Neovim plugin over the socket are right, and many keys are listed, but stage clicks (agent, step, file) are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make -j8, the 2.2M binary, running inside the repo, plus the --serve, --shot and dump modes all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic ingest→model→render→exit pipeline; it omits the reader thread, the full history load before the first frame, the exit 1 check and the frame loop details."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main files have plausible roles; event, metrics, watch, cmdguess, slayout, ssearch, clay and pyjson are missing, and draft/ is wrongly called just 'draft material'."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The core split is correct, but socat/jq are listed as dependencies and the Neovim grammars and vendored libraries are not noted."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The friction flags and the blame rule are captured; who owns a change, what counts as a turn and change size are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions → exit 1 and no display → segfault 139 are exact; the field-rename case is muddled and its silent, warning-free loss is not noted."
+    }
+  },
+  "false_beliefs": [
+    "'Needs a display: without DISPLAY it fails' — only window/--shot mode crashes; --dump and --serve work without a display."
+  ],
+  "missing": [
+    "The default Stage screen (agents moving to files, timeline) and its click interactions.",
+    "A renamed transcript field silently drops command-made events with exit 0 and no warning.",
+    "History is read fully by a reader thread before the window opens; the frame loop drains a mutex queue.",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "--serve binds the socket before reading, answers 'building', hands over on quit and exits after idle.",
+    "Business rules: change ownership (agent vs guessed vs 'you'), turn definition, and minor/notable/major change size."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12578,
+      "output_tokens": 1906,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08843,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikz63vR5nbJT793KE16"
+    },
+    "reader_cost_usd": 0.08789,
+    "cost_usd": 0.17632
+  }
+}

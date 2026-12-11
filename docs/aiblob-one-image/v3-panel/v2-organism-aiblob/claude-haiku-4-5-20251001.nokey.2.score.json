@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets map of AI edits from ~/.claude/projects transcripts, served as web visualization; misses blobs-as-features concept and 'without reading code'."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users 'cannot tell'; interaction via web page with ?step and Space is partly right but thin."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline then make serve is exactly right."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order wrong (analyze before timeline/replay, replay omitted, live mixed into batch path, diffs tied to relabel threshold)."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists many real files but roles are vague or wrong; blob/hub/orphan treated as components; misnamed labels.py/liveservo.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and tree-sitter/llama-server/http.server split mostly right, though concepts listed as own components; misses Claude transcripts, git, browser."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "Rules are garbled: 0.2 attached to diffs, 60ms lag, nonsensical root/security rules; none of the real blob/size/step rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "resource_facts ModuleNotFoundError roughly right; --root failure garbled."
+    }
+  },
+  "false_beliefs": [
+    "'diffs.py creates edit diffs with --relabel-at 0.2' — the 0.2 is label.py's rule: a blob keeps its name until 20% of it changed; diffs.py stores texts by hash.",
+    "'Live server uses 60ms lag' — --lag 60 is 60 seconds, a live.py writer setting: steps become final once older than now − 60 s.",
+    "'blob: data storage/hub component' and 'hub: central processing hub' — a blob is an entry point plus the code only it reaches; a hub is code reached from several entries; neither is a software component.",
+    "'orphan: orphaned/unused edit handling' — an orphan is code reached by no entry point (dead code), not a handling component.",
+    "'live.py ... handles live update streaming' — live.py is the writer that follows transcripts into a store; liveserve.py streams to the page.",
+    "Run order puts analyze.py before replay/timeline and live mode in the batch path — the batch flow is timeline.py → replay → analyze → areas/clusters → deltas → label.py → page; live mode is a separate path.",
+    "'Verification app security is enforced' as a rule — not a rule in the fact sheet (only the localhost Host check exists)."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; hubs are shared code, orphans are unreached code; lines are calls and shared data.",
+    "Users: a developer supervising a coding agent, who spots problems from the map without reading code.",
+    "Each step is one file-changing tool call replayed onto an in-memory tree, with deltas stored in timeline.json.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps are final only after 60 s; blobs never move.",
+    "Labels come from a local Qwen model via llama-server and are cached in demo/labels.json; the map works without the model."
+  ],
+  "total": 11,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13876,
+      "output_tokens": 1123,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07796,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijBNZRfVnPCdr4EXjBA"
+    },
+    "reader_cost_usd": 0.00957,
+    "cost_usd": 0.08753
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI coding sessions, showing the relationships between code files, changes, and dependencies as an interactive graph. It tracks steps in a timeline, displays code blobs with their connections, and provides visual analysis of code modifications during AI-assisted development.",
+    "who_uses_it": "Developers working with AI coding assistants (specifically Claude, based on ~/.claude/projects/ reference)",
+    "how_to_start_it": "Run 'make -s timeline' to generate timeline.json, then 'make serve NAME=demo' or 'make -s live-serve NAME=demo' to start a local HTTP server on port 18790/18791 at http://127.0.0.1:18790/",
+    "how_to_interact": "Access via web browser at the served URL with step parameter (/?step=18). Click blobs to see functions, click areas to drill down, use wheel to zoom into areas, navigate with arrow keys, ESC to go back, drag to rearrange nodes.",
+    "what_goes_in": "Code files from a project directory, git history, AI coding session data from ~/.claude/projects/, and labels.json for annotations",
+    "what_comes_out": "Interactive web visualization (web/index.html) showing code blob graphs, timeline.json with step data, visual diffs, thumbnails, and stain analysis showing modified/deleted code",
+    "run_order": [
+      "make -s timeline generates timeline.json from source analysis",
+      "analyze.py and lang_*.py parse code files",
+      "label.py processes demo/labels.json",
+      "clusters.py and areas.py organize code into visual groups",
+      "timeline.py creates the timeline structure",
+      "diffs.py and thumbs.py generate visual diffs and thumbnails",
+      "liveserve.py or http.server serves the web interface",
+      "web/index.html displays interactive visualization in browser"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Main entry point for live mode"
+      },
+      {
+        "name": "replay.py",
+        "role": "Handles replay of coding sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes source code files"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific parsing"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Generates timeline data structure"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related code blobs"
+      },
+      {
+        "name": "areas.py",
+        "role": "Organizes visualization areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Processes labels and annotations"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Generates code diffs"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Creates thumbnail previews"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Live development server"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Live labeling functionality"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Generated timeline data"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Visual atlas resources"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Study/analysis server"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "timeline.py",
+        "clusters.py",
+        "areas.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "liveserve.py",
+        "livelabel.py",
+        "web/index.html",
+        "web/atlas/",
+        "study_server.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "git",
+        "nvidia-smi",
+        "http.server",
+        "browser",
+        "Pillow",
+        "resource_facts"
+      ]
+    },
+    "rules": [
+      "Blobs are categorized as route, entry, error handler, tests, shared hub, hook, command, orphan, referenced file, or text file",
+      "Lines indicate call relationships: solid for main path, dashed red for error branch",
+      "Stains track modifications over steps with colors for modified, mostly deleted, new blob, and code moved in",
+      "Diffs unavailable when timeline.diffs/index.json.gz is missing (404)",
+      "Files can be folded as satellites into larger blobs"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing resource_facts module",
+        "what_stops_working": "make: *** [Makefile:15: timeline] Error 1 - timeline generation fails"
+      },
+      {
+        "what_fails": "Missing timeline.diffs/index.json.gz",
+        "what_stops_working": "Diffs unavailable (404 error) in web interface"
+      },
+      {
+        "what_fails": "HTTP server not running",
+        "what_stops_working": "Cannot access web visualization"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is small and partially obscured",
+      "Exact relationship between all Python modules is not fully clear",
+      "The role of llama-server in the pipeline",
+      "Complete list of supported programming languages"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1142,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04743,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimhLP2doGCmkbVDLDDZ",
+      "structured": true
+    },
+    "cost_usd": 0.04743
+  }
+}

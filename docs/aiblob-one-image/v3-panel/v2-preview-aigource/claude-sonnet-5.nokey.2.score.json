@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and per-line authorship are right, but it wrongly treats the socket as an input of live agent streams."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Users and the Neovim plugin are right; the interaction is partly guessed (1/2/3 views) and omits S/X, the dumps and the socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The build with make, the cd-and-run form, --dump, --serve and --shot all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic pipeline that misses the reader thread, the frame loop, the exit-1 on no sessions and shutdown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are roughly right, but ingest's role is inverted, analysis' blame-replay role is understated and several parts are missed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Externals are correct, but it claims the Neovim plugin (a separate project) as its own."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, blind edits and blame are right; it adds unsupported 'interrupted' and 'why it decided' rules and misses change size and turn definition."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit and no-display segfault are right; the third is vague about the silent field-rename loss."
+    }
+  },
+  "false_beliefs": [
+    "Input includes 'live agent edit/prompt streams via socket' — the socket is an outbound blame server for editors; agents' data come only from transcript files.",
+    "'number keys 1/2/3 to switch views' — screens switch with S (structure) and X (context).",
+    "'X/Esc to go back' — X opens the context screen for an agent.",
+    "ingest.c 'ingests parsed turns into internal model' — ingest finds sessions and tails JSONL, feeding transcript.c, which turns records into events.",
+    "Neovim plugin listed as own — it lives in a separate project (../aic/nvim)."
+  ],
+  "missing": [
+    "The socket is a blame server (--serve / -a) answering blame/subscribe/focus requests per root, not a live stream.",
+    "A reader thread polls transcripts every 100 ms into a mutex event queue, drained each frame; analysis runs on a worker and is swapped in.",
+    "Renaming a transcript field (e.g. bashEditDiff) silently drops events with exit 0 and no warning.",
+    "The change-size rule (minor/notable/major) and the definition of a turn (a prompt until the next, subagents included, only turns that changed files).",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Three screens (stage, structure, context) and headless dumps (--structure-dump, --context-dump)."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11973,
+      "output_tokens": 1807,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08403,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim1FZwGE4nzbrJx8XTB"
+    },
+    "reader_cost_usd": 0.02851,
+    "cost_usd": 0.11254
+  }
+}

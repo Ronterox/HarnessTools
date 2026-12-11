@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Pipeline and outputs (18 steps, 32 blobs, 5 areas) are right, but it calls this a map 'of the session' rather than of the app being edited, and skips edit marks and what a blob is."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer stepping through via URL/step and clicking nodes is right; drill-down, keys, Areas/Legend/Follow and diff views are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus make serve and /?step=N are correct; the port is unknown and live mode omits make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay, analyze, areas/clusters, label, serve order is broadly right, but timeline.json is placed after labelling and the deltas and the page's rebuild are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly correct roles; diffs.py, atlas and the live writer/server split are vague, and the label target is wrong."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and tree-sitter, transcripts, browser and http.server are right; it misses the local llama model, git and Pillow."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "It cites the 500/50 cut, the 0.2 relabel and the 60 s lag, but misses the blob/hub/orphan definition, the step definition, the 20-line fold and the 12-area cap."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and schema removal effects are roughly right; the labels case is described as removal rather than corruption, with vague effects."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the map is of the session ('clustered map of the session'). Fact: it is a map of the application being edited, with blobs = entry point plus the code only it reaches.",
+    "Reader: 'label.py names the clusters'. Fact: label.py names blobs.",
+    "Reader: web/timeline.json is written after label.py. Fact: timeline.py writes it first, then label.py rewrites it in place.",
+    "Reader: '0 kept labels'. Fact: 40 cache hits put the cached labels onto the blobs.",
+    "Reader: live mode is started with make live and the page opened directly. Fact: a separate make live-serve on port 8791 is also needed."
+  ],
+  "missing": [
+    "A blob is an entry point plus the functions only it reaches; hubs and orphans",
+    "Marks and diffs show what each edit changed (drill-down, Skins/Twins, hairs/bites, stains)",
+    "Labels come from a local llama-server Qwen model and are cached by function hashes; blobs keep structural names without it",
+    "A step is one file-changing tool call replayed onto one in-memory tree",
+    "timeline.json stores deltas (schema 6), which the page expands; ports 8790/8791",
+    "Fold blobs under 20 lines, at most 12 areas, and committed live steps never change"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14133,
+      "output_tokens": 2253,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10159,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinnMeS5zJE8igMUirnJ"
+    },
+    "reader_cost_usd": 0.02856,
+    "cost_usd": 0.13015
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing the history of AI-driven code edits as a Gource-style animated graph. It parses Claude session transcripts from ~/.claude/projects/, attributes each line of code to who wrote it (AI blame), and renders the evolving file/commit structure in real time. It also flags suspicious edits such as corrections, interruptions, and changes made without reading code first.",
+    "who_uses_it": "Developers who use Claude Code (AI coding agents) and want to review/replay the agent's edit history on their repository.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`. A serve mode is also available via `aigource --serve` (used with Neovim integration).",
+    "how_to_interact": "Playback is controlled on a stage/timeline with keyboard and mouse: space to play/pause and left/right arrows to step. The stage shows a scrubber timeline; a side panel shows per-function details, flags, and code line authorship.",
+    "what_goes_in": "Claude session transcripts/projects from ~/.claude/projects/, the git repository, source code files, and bashEditDiff/edit events.",
+    "what_comes_out": "A live animated replay/visualization of edits, AI blame (who wrote each line), per-change flags and metrics (turns, changes, +/- lines), and the rendered display window. Exit codes (exit 0 success, exit 139 crash).",
+    "run_order": [
+      "Build with make",
+      "Run aigource in your repo (or aigource --serve)",
+      "Read Claude transcripts from ~/.claude/projects/ and git history",
+      "Parse transcript.c / context.c / model.c structure",
+      "Analyze and compute AI blame and flags (analysis.c)",
+      "Render views (sview.c, cview.c, render.c, ui.c)",
+      "Display via X11 + OpenGL / raylib on the Stage",
+      "User controls playback with space and arrows"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; produces AI blame output"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads/parses Claude session transcript"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context (minor/notable/major changes)"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model of edits"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits, computes flags/structure"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the animation frames"
+      },
+      {
+        "name": "sview.c",
+        "role": "A view component"
+      },
+      {
+        "name": "cview.c",
+        "role": "A view component"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface / stage controls"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode for Neovim integration"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Stage",
+        "role": "Playback timeline with space/arrow controls"
+      },
+      {
+        "name": "AI blame panel",
+        "role": "Shows who wrote each line and flags"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "context.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ transcripts",
+        "make"
+      ]
+    },
+    "rules": [
+      "Attribute each code line to who wrote it (AI blame)",
+      "Flag a turn followed by a prompt that reads like a correction",
+      "Flag a turn you interrupted",
+      "Flag a change where the last build/test failed",
+      "Flag a change with no build or test after it in the turn",
+      "Flag a change made without reading the code first (no Read/cat/sed -n in agent context)",
+      "Classify changes as minor, notable, or major"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Process crash (exit 139 / segfault)",
+        "what_stops_working": "Display stops; replay crashes"
+      },
+      {
+        "what_fails": "Missing/unreadable ~/.claude/projects transcripts",
+        "what_stops_working": "No edit history to replay"
+      },
+      {
+        "what_fails": "Display/graphics (X11+OpenGL/raylib) failure",
+        "what_stops_working": "No visual rendering"
+      }
+    ],
+    "confusing": [
+      "Exact distinction between serve mode and normal mode is unclear",
+      "Role of tree-sitter in the pipeline is not fully shown",
+      "The meaning of the top-right node graph vs the stage timeline is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1562,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06606,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiZQaTxNrhf9mTSTo27",
+      "structured": true
+    },
+    "cost_usd": 0.06606
+  }
+}

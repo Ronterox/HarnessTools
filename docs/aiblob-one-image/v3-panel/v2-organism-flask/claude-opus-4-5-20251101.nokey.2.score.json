@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with CRUD, sharing and API is right, but sharing is described as 'with other users' instead of a public secret link that needs no account."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser, Bearer-token API and /share links are correct; misses that link holders need no account, the X-API-Token header, and that the cookie cannot open the API."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's commands, address and test command exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layer stack; misses create_app wiring, the before-request cookie load, the login_required redirect, the get_owned_note gate and close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All files listed with roughly right roles, but the test suite is badly misdescribed and models.py/errors.py roles are understated."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external list omits Werkzeug, secrets/OS randomness and the browser's cookie and SameSite role."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only generic auth and ownership rules; misses the five-strike lockout, same-link sharing, two-keys separation, token revocation and input limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly generic HTTP error codes; only the restart-logout point loosely matches, without the SECRET_KEY condition."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the test suite has 429 tests and takes about 10 minutes; it has 22 tests that run in 14–18 s.",
+    "Reader says notes are shared 'with other users'; a share link works for anyone who holds it, with no account."
+  ],
+  "missing": [
+    "Five failed logins for one username within 10 minutes lock that username (429), even with the right password, and the lockout survives a restart.",
+    "A share link is a public read-only URL that needs no account; sharing twice keeps the same link, and unsharing then resharing makes a new one.",
+    "Restarting the server without SECRET_KEY logs every browser out; logout does not invalidate the old cookie.",
+    "Cookie and API token are separate keys, neither opens the other door, and regenerating the token revokes the old one.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200.",
+    "There are no migrations: a column mismatch between table and dataclass makes every note page a 500."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11493,
+      "output_tokens": 1528,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07653,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiLygvMF2jbVfEmGbHc"
+    },
+    "reader_cost_usd": 0.04341,
+    "cost_usd": 0.11994
+  }
+}

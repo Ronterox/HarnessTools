@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "A small private note-taking web app built with Flask: users register and log in, then create, view, edit and delete their own notes. Notes can be shared read-only through a /share/<token> link, and there is a JSON API (GET/POST/DELETE /api/notes) authenticated with a Bearer token. Data is stored in a local SQLite file (instance/notes.sqlite) and pages are rendered with Jinja templates.",
+    "who_uses_it": "Three kinds of callers shown: a logged-in human user in a browser (e.g. alice, bob), an anonymous visitor who only has a share link, and a machine/bot client using an API token. Sessions are signed with SECRET_KEY, and API clients must send 'Authorization: Bearer <token>'.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run. Optionally run tests with python3 -m pytest -q. Then open http://127.0.0.1:5000.",
+    "how_to_interact": "Through the browser UI: Notes / New note / API token / Log in / Register / Log out links, a login form with username and password, a note list ('Your notes' with Trip plan (shared), Ideas, Groceries), a note view with Edit, Delete and a 'Share link:' field. Machines interact via GET POST DELETE /api/notes with a Bearer token; anonymous visitors open /share/<token> for a read-only page.",
+    "what_goes_in": "Registration and login credentials (username, password), note titles and bodies, share tokens in URLs, API bearer tokens, and session cookies. Passwords appear to be hashed with hashlib.",
+    "what_comes_out": "Rendered HTML pages (note list, note detail, shared read-only note, error pages such as 403 Forbidden and 500 Internal Server Error), redirects (302) and status codes (401, 429), share links, API tokens, and JSON arrays of notes with fields body, created_at, shared, title, updated_at, user_id.",
+    "run_order": [
+      "Install dependencies and start flask --app app run (app.py loads SECRET_KEY)",
+      "Browser requests http://127.0.0.1:5000 and hits the Flask app",
+      "Request passes through auth.py: session cookie / bearer token / share token is checked",
+      "Unauthenticated browser requests are redirected (302) to the Log in page; bad API tokens get 401",
+      "Authorized requests go to notes.py (HTML routes) or api.py (JSON routes)",
+      "models.py reads/writes notes via db.py against SQLite (instance/notes.sqlite)",
+      "Results are rendered by Jinja templates/ or serialized as JSON; errors.py renders 403/500 pages",
+      "Response returned to browser or API client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point / Flask app factory, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, registration, sessions, cookies, bearer and share-token checks; redirects and 401/429"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note routes: list, create, view, edit, delete, sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for /api/notes with Bearer token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Note/user data model"
+      },
+      {
+        "name": "db.py",
+        "role": "SQLite database access layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling / error pages (403, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite (data file created by app)"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "pytest",
+        "SQLite",
+        "hashlib (Python standard library)",
+        "pip3 / Python 3",
+        "web browser"
+      ]
+    },
+    "rules": [
+      "Unauthenticated browser users are redirected (302) to the log in page",
+      "API requests without a valid Bearer token get 401",
+      "Accessing someone else's note gives 403 Forbidden",
+      "Share links give read-only access ('Shared read-only by alice'), no edit/delete",
+      "Too many failed login attempts are rate limited (429), lockout around 5 failures / 10 minutes",
+      "Passwords are hashed (hashlib), not stored in clear",
+      "Sessions are signed with SECRET_KEY; restarting with a new key invalidates cookies and forces re-login",
+      "Notes are scoped to a user_id; notes carry a shared flag"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY changes / app restart",
+        "what_stops_working": "Existing session cookies become invalid and users must log in again"
+      },
+      {
+        "what_fails": "Missing or wrong bearer token / cookie",
+        "what_stops_working": "API returns 401 and browser access is redirected to login"
+      },
+      {
+        "what_fails": "Repeated failed logins",
+        "what_stops_working": "Account/IP is rate-limited with 429 for about 10 minutes"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "403 Forbidden page instead of the note"
+      },
+      {
+        "what_fails": "SQLite database file deleted or unreachable",
+        "what_stops_working": "500 Internal Server Error for all users (browser, share and API paths all fail)"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of several icons (ninja, eye, broken key, scissors) is only guessable",
+      "Whether the 429 lockout is 5 attempts in 10 minutes is inferred from icons",
+      "Whether the API token is generated per user on the 'API token' page is not spelled out",
+      "The truncated JSON sample at the bottom is partly unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2043,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07809,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii5oy7JY5C6StkPSWwY",
+      "structured": true
+    },
+    "cost_usd": 0.07809
+  }
+}

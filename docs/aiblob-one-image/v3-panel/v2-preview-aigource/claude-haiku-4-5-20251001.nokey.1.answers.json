@@ -1,0 +1,190 @@
+{
+  "answers": {
+    "what_it_does": "Aigource replays AI agents' repository edits by animating Claude Code sessions in a staged visualization. It records and plays back the sequence of changes an AI agent makes to code files, allowing developers to watch the editing process unfold step-by-step rather than just seeing the final result.",
+    "who_uses_it": "Developers who want to understand how AI agents (like Claude) edit code repositories.",
+    "how_to_start_it": "Run 'aigource --serve' command with a transcript.json file argument to start the server. The command format appears to be: aigource --serve <path/to/transcript.json>",
+    "how_to_interact": "Users interact through a web interface (Neovim plugin mentioned) that displays a timeline/stage view showing code changes. They can navigate through the editing sequence, view context, and see diffs of what changed at each step.",
+    "what_goes_in": "A transcript.json file containing the recorded session of an AI agent's edits to a code repository.",
+    "what_comes_out": "A visual replay/animation of the repository edits with syntax highlighting, diffs, and contextual information about what changed and when.",
+    "run_order": [
+      "Parse transcript.json file",
+      "Initialize stage/timeline view",
+      "Display repository structure and context",
+      "Animate code edits step-by-step",
+      "Render diffs and changes",
+      "Output visual representation"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "stage",
+        "role": "Controls the timeline/staging of edits"
+      },
+      {
+        "name": "structure",
+        "role": "Manages repository file structure visualization"
+      },
+      {
+        "name": "context",
+        "role": "Displays contextual information about the code"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses transcript files"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Ingests input data"
+      },
+      {
+        "name": "model.c",
+        "role": "Data modeling"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline management"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering engine"
+      },
+      {
+        "name": "sview.c",
+        "role": "Source code view"
+      },
+      {
+        "name": "sinsp.c",
+        "role": "Source inspection"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "cwin.c",
+        "role": "Context window"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analysis engine"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core execution engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Web server"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "Editor integration for visualization"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "stage",
+        "structure",
+        "context",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "ui.c",
+        "syntax.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "git",
+        "X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Must have a valid transcript.json file to replay",
+      "Edits are shown in the order they occurred in the session",
+      "Each change is visualized with syntax highlighting",
+      "Context is maintained and displayed alongside edits",
+      "Diffs show what changed at each step"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude session found",
+        "what_stops_working": "Cannot replay edits if transcript is missing or invalid"
+      },
+      {
+        "what_fails": "GLFW initialization error",
+        "what_stops_working": "Visual display/rendering fails"
+      },
+      {
+        "what_fails": "File path issues",
+        "what_stops_working": "Cannot locate or access the repository or transcript files"
+      }
+    ],
+    "confusing": [
+      "The exact format and schema of transcript.json is not clearly specified",
+      "Whether this only works with Claude-generated edits or other AI agents",
+      "The relationship between the Neovim plugin and serve.c web server",
+      "What happens if edits conflict or cannot be applied to the current state"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1165,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0095,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimGTB7UAZh4j9AT9je1",
+      "structured": true
+    },
+    "cost_usd": 0.0095
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay/follow/blame of Claude edits from transcripts with Stage and context views, but not per-line attribution to the exact prompt or the read/edit/create/delete detail."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer plus Neovim via --serve is right, but key meanings are unknown and clicks, the Structure screen and the socket requests are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, make test and cd your-repo && build/aigource match the sheet exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A component list laid out as a pipeline; it misses the reader thread, event queue, frame loop, no-sessions exit and the separate serve path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main C files and their roles are mostly right; engine, metrics, nvim.c, ingest and the s*/c* screen files are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct (git, raylib, X11/OpenGL, Neovim, transcripts external) but omits yyjson and tree-sitter grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Minor/notable/major and turns are named without thresholds or definitions; the other two 'rules' are diagram artifacts."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Both scenarios match the sheet's tests, but it misses that no-display segfaults and that bash edits vanish silently with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "'Three input channels (dump, UI, serve)': these are run modes/outputs, not input channels.",
+    "'A run is only successful when all three lanes reach the end': the app has no such rule; each mode runs independently.",
+    "Run order puts serve.c supplying AI blame inside the normal window run: serve runs only with --serve (headless) or -a, and binds its socket before reading anything.",
+    "DISPLAY missing means the UI 'fails' cleanly: per the sheet, window mode segfaults (exit 139) because the window is never checked."
+  ],
+  "missing": [
+    "AI blame attributes every line of today's code to the AI change and prompt (turn) that wrote it, by replaying all changes",
+    "Key meanings: S opens the Structure screen (icicle/treemap/heat modes/inspector), X opens one agent's context window, Q/Esc quits; clicks open turns, diffs and files",
+    "Runtime flow: a reader thread polls transcripts into a mutex event queue drained each frame; analysis builds run on a worker; exit 1 if no sessions",
+    "Serve protocol: abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…); -a lets the window host it",
+    "Failures are silent: a renamed transcript field, corrupt input or missing git give exit 0 with lost data and no warning",
+    "Nothing is persisted; everything is recomputed at each start from transcripts, repo and git"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11566,
+      "output_tokens": 2186,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08998,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijfWoJVdEJvHKhLF38W"
+    },
+    "reader_cost_usd": 0.02543,
+    "cost_usd": 0.11541
+  }
+}

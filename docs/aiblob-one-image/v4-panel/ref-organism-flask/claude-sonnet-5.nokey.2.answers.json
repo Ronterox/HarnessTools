@@ -1,0 +1,189 @@
+{
+  "answers": {
+    "what_it_does": "A private, password-protected web notebook application where logged-in users can create, edit, delete and share notes. It uses Flask with session/cookie auth and an API token auth for programmatic access, storing notes in a SQLite database, with rate limiting and sharing via tokenized links.",
+    "who_uses_it": "Registered individual users (e.g. alice, bob) who log in to write personal notes, and possibly bots/scripts using API tokens to access notes programmatically.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; run tests with 'python3 -m pytest -q'; start the app with 'flask --app app run', then access via http://127.0.0.1:5000.",
+    "how_to_interact": "Via a web browser: register/log in with username and password, create/edit/delete notes through forms rendered by Jinja templates, view a list of notes, share notes via a generated /share/<token> link; alternatively via HTTP API calls (GET/POST/DELETE /api/notes) using an Authorization: Bearer <token> header.",
+    "run_order": [
+      "User runs pip install and starts Flask app",
+      "User (or browser) hits Flask routing layer",
+      "auth.py checks session cookie/login state (redirect 302 if not logged in)",
+      "If authenticated, request goes to notes.py or api.py depending on route",
+      "notes.py/api.py interacts with models.py for data operations",
+      "models.py talks to db.py to read/write SQLite database (instance/notes.sqlite)",
+      "templates/ render HTML response via Jinja for browser requests, or JSON returned for API",
+      "errors.py handles error conditions (401, 403, 429, 500)",
+      "Response returned to client (browser shows page, or API returns JSON)"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "main entry point that launches the Flask application and holds SECRET_KEY for session signing"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "handles login, registration, session cookie creation, and password hashing/locking logic"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "handles web routes for viewing, creating, editing notes via browser"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "handles API routes for notes using token-based authentication"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "defines data objects/queries for notes and users, bridging routes and database"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "manages SQLite database connection and queries"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for rendering pages like login, notes list, note detail"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "centralizes error handling (401, 403, 429, 500) responses"
+      },
+      {
+        "name": "tests/test_app.py",
+        "why_it_exists": "automated tests verifying app behavior, run via pytest"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "cannot tell exactly, likely shows notes list or login page"
+      },
+      {
+        "method_and_path": "GET/POST /login",
+        "what_it_does": "log in form and authentication"
+      },
+      {
+        "method_and_path": "GET/POST /register",
+        "what_it_does": "user registration form and creation"
+      },
+      {
+        "method_and_path": "GET /logout",
+        "what_it_does": "logs the user out, clearing session"
+      },
+      {
+        "method_and_path": "GET /notes",
+        "what_it_does": "lists the logged-in user's notes"
+      },
+      {
+        "method_and_path": "GET/POST /notes/new",
+        "what_it_does": "create a new note"
+      },
+      {
+        "method_and_path": "GET/POST /notes/<id>/edit",
+        "what_it_does": "edit an existing note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "delete a note"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "view a shared, read-only note via token link"
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "list notes via API using bearer token auth"
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "create a note via API"
+      },
+      {
+        "method_and_path": "DELETE /api/notes",
+        "what_it_does": "delete a note via API (likely with id parameter)"
+      },
+      {
+        "method_and_path": "GET /api/token",
+        "what_it_does": "retrieve or generate an API token for the user"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password_hash",
+          "id (implied)"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "body",
+          "created_at",
+          "updated_at",
+          "shared",
+          "user_id"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask framework",
+        "Jinja templating engine",
+        "SQLite database engine",
+        "hashlib (Python standard library for password hashing)",
+        "pytest testing framework"
+      ]
+    },
+    "confusing": [
+      "Exact meaning of some icons (robot, ninja, eye, trash) and their relation to specific routes or security checks is unclear",
+      "The exact API endpoints for DELETE /api/notes (whether id is in path or body) is not specified",
+      "The purpose of the 'hashlib' icon and its connection to specific code is ambiguous",
+      "The dashed red oval boxes comparing login flows (cookie, token, link) with X and checkmarks are not fully explained",
+      "Whether 'restart' icon refers to app restart or session restart is unclear",
+      "The relationship between 429 rate limit icon and lock/clock icons is inferred but not explicit"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "medium",
+      "data_model": "medium",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5374,
+      "output_tokens": 1907,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02982,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisU13X7DR4geD3a2Tn1",
+      "structured": true
+    },
+    "cost_usd": 0.02982,
+    "rubric": "purpose"
+  }
+}

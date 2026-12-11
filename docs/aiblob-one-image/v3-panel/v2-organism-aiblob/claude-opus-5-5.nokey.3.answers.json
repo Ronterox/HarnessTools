@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads AI coding session logs (from ~/.claude/projects/) and builds a visual map of the app the AI edited, showing code areas as blobs and how they change step by step. It replays sessions into a timeline (analyze, areas, diffs, timeline, label) written to web/timeline.json for a web viewer, and also has a live mode that follows a running session with a lag.",
+    "who_uses_it": "A developer who works with an AI coding agent (the robot icon, apparently Claude) and wants to see what the AI changed in their app.",
+    "how_to_start_it": "Run `make timeline` (optionally with --root) to build the timeline, then `make serve`, which starts `http.server 8790`; open web/index.html in a browser. Live mode runs via live.py/liveserve.py with options like --lag 60.",
+    "how_to_interact": "In the browser, step through the timeline with a step slider and play controls, use the Space and arrow keys, use the mouse, or jump to a step with the URL parameter /?step=18.",
+    "what_goes_in": "AI session log files from ~/.claude/projects/, plus the project source code selected via --root (parsed with tree-sitter). Options such as --relabel-at 0.2 and --lag 60 are also inputs.",
+    "what_comes_out": "web/timeline.json, which is shown in web/index.html as a map of code areas (blobs, hubs, orphans grouped as templates, DB, models, auth, tests, API) with labels and a step-by-step timeline of edits. Live mode streams to the web view.",
+    "run_order": [
+      "User runs make timeline (with --root)",
+      "replay.py reads session logs from ~/.claude/projects/",
+      "analyze.py parses code (tree-sitter) into blobs, hubs and orphans",
+      "areas.py groups code into areas",
+      "diffs.py computes per-step diffs",
+      "timeline.py assembles web/timeline.json",
+      "label.py labels areas using llama-server (--relabel-at 0.2)",
+      "User runs make serve, starting http.server 8790",
+      "Browser opens web/index.html and plays the timeline"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays recorded session logs"
+      },
+      {
+        "name": "live.py",
+        "role": "follows a live session"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live updates to the web view (--lag 60)"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes code structure into blobs, hubs and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "forms code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs per step"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "names areas via the LLM"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser viewer"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "timeline data"
+      },
+      {
+        "name": "tests/",
+        "role": "tests"
+      },
+      {
+        "name": "experiments / resource_facts.py",
+        "role": "experimental code"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "timeline.py",
+        "label.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "~/.claude/projects/ logs",
+        "AI coding agent",
+        "make"
+      ]
+    },
+    "rules": [
+      "The --root target must have session steps, or the result is 'has no steps'",
+      "Relabeling happens at the --relabel-at 0.2 threshold",
+      "Live mode lags behind by --lag 60",
+      "Code nodes are classified as blob, hub or orphan"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "A --root that has no session steps",
+        "what_stops_working": "Timeline generation produces nothing ('has no steps')"
+      },
+      {
+        "what_fails": "Running experiments/resource_facts.py",
+        "what_stops_working": "It crashes with ModuleNotFoundError"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of --relabel-at 0.2 and --lag 60 units",
+      "How blob, hub and orphan relate to each other",
+      "Whether the orphan link to experiments means resource_facts.py is orphaned code",
+      "How tree-sitter and llama-server connect to specific scripts"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1508,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05178,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiisaAgESUhUmxpi4GCi",
+      "structured": true
+    },
+    "cost_usd": 0.05178
+  }
+}

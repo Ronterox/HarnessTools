@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow and blame from Claude transcripts is right, but it misreads --serve as an interactive view and does not explain per-line blame of today's code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers and Neovim users are right, as are the stage and the S/X/Q keys; the socket, the dumps, clicking and the editor link are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and cd repo && aigource are correct; the X11/OpenGL and transcript prerequisites are not stated here."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The file sequence is roughly plausible, but it lacks the ingest/event queue, the reader thread, the frame loop and exit, and it mixes modes."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The core files have broadly right roles, but serve.c is wrong, ui.c is vague, and ingest, engine, sview and nvim are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Main externals are right (transcripts, git, raylib/X11/GL, Neovim); yyjson and tree-sitter grammars are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major size rule, without thresholds; the other items are not business rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "It names the right two failures (no DISPLAY, bashEditDiff), but the effects are vague: the segfault and the silent dropping of command-made changes are not stated."
+    }
+  },
+  "false_beliefs": [
+    "Reader: '--serve serves interactive view'. Fact: --serve is a headless blame server on a unix socket, answering NDJSON requests from editors (the Neovim plugin); it shows no view.",
+    "Reader: bashEditDiff breakage makes outputs 'partial/pending (half states)'. Fact: command-made create/edit/delete events silently vanish, exit 0, with no warning."
+  ],
+  "missing": [
+    "AI blame means replaying every change so each line of today's file carries the turn/prompt that wrote it.",
+    "The socket protocol (blame, subscribe, focus, quit…) used by the Neovim plugin, and -a hosting it from the window.",
+    "Live following via a reader thread that polls transcripts into a mutex event queue drained each frame.",
+    "Without a display the app segfaults; --dump and --serve still work.",
+    "Rules for whose change it is (Edit/Write, bashEditDiff, guessed commands, --watch 'you') and what a turn is.",
+    "Nothing is persisted; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11452,
+      "output_tokens": 1913,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08407,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijoHjxRntrMooSV2kE8"
+    },
+    "reader_cost_usd": 0.06121,
+    "cost_usd": 0.14528
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits: it records AI coding-agent sessions (transcripts of turns, file edits, tool calls) and lets a developer replay, inspect, and annotate which AI turn introduced each change. It can also serve its UI over a socket and integrate with Neovim for inline blame views.",
+    "who_uses_it": "Developers who use AI coding agents (specifically Claude) and want to audit, replay, or blame AI-driven edits in their codebase.",
+    "how_to_start_it": "Build with 'make -j8' producing '2.2M build/aigource'. Run in a repo with 'cd your-repo && aigource' or 'your-repo $ aigource -a --dump'. Serve mode: 'aigource --serve 2>/dev/null'. Headless: 'DISPLAY= aigource' (causes segfault). Can also be piped via socat to ABSTRACT-CONNECT:aigource.",
+    "how_to_interact": "Terminal UI with keyboard shortcuts: S (structure view), X (exit/close panel), Q (quit context view). Neovim integration shows inline blame highlights. Users navigate turns, view per-line blame, inspect context at each agent call, and browse the transcript timeline.",
+    "what_goes_in": "A git repository with Claude AI session transcripts stored in ~/.claude/projects/. The transcripts contain JSON records with timestamps, actor names (e.g. claude-3-5), turn kinds, file edits (edit/read/run), and prompts.",
+    "what_comes_out": "A terminal UI showing: per-line 'who wrote each line' blame across the codebase, a replay timeline of AI turns with notable events highlighted, context snapshots per agent call (system/injected/text/action/result token counts), and diff annotations. Also a Neovim buffer with inline blame highlights.",
+    "run_order": [
+      "User builds aigource (make -j8)",
+      "User runs aigource in a repo (cd your-repo && aigource)",
+      "main.c initialises the application",
+      "transcript.c loads Claude session transcripts from ~/.claude/projects/",
+      "model.c / timeline.c parse and model the turn sequence (RING_NOTABLE_AT 0.15f threshold)",
+      "render.c drives the display loop via raylib/X11/OpenGL",
+      "ui.c + syntax.c handle UI layout and syntax highlighting",
+      "sview.c provides the structure/blame view",
+      "analysis.c + engine.c compute blame and notable-turn analysis",
+      "context.c tracks agent context token usage",
+      "nvim.c / serve.c expose Neovim integration and socket server",
+      "User browses blame, timeline, and context panels"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, initialises app"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Loads and parses Claude AI session transcript JSON files"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for turns and sessions"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline of turns; applies RING_NOTABLE_AT 0.15f threshold to highlight notable turns"
+      },
+      {
+        "name": "render.c",
+        "role": "Main render loop, drives display"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI layout and controls"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting for code views"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure/blame view showing who wrote each line"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses turns for blame attribution and notable events"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core analysis engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Tracks and displays agent context (token counts per call)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration for inline blame"
+      },
+      {
+        "name": "serve.c",
+        "role": "Socket server mode (--serve)"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Test and draft files (dashed boundary, not part of main build)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson (JSON parsing)",
+        "~/.claude/projects/ (Claude session storage)",
+        "raylib (graphics)",
+        "X11",
+        "OpenGL",
+        "tree-sitter (syntax parsing)",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "RING_NOTABLE_AT 0.15f: a turn is flagged as notable if it exceeds 15% of some metric (likely token or change ratio)",
+      "Blame tracks: 1 turn followed by a correction prompt ('That's wrong, the greeting broke'), 1 turn where user interrupted, 1 change where last build/test failed after it, 1 change with no build or test after it in the turn",
+      "Serve mode redirects stderr to /dev/null",
+      "DISPLAY= (headless) causes segfault — not supported",
+      "No Claude sessions found → exits with error message"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY= aigource (no display)",
+        "what_stops_working": "Segmentation fault (core dumped), exit code 139 — entire app crashes"
+      },
+      {
+        "what_fails": "No Claude sessions found (empty environment)",
+        "what_stops_working": "aigource prints 'aigource: no Claude sessions found' and exits with code 1"
+      },
+      {
+        "what_fails": "bashEditDiff tool unavailable or sed command fails",
+        "what_stops_working": "Edit diffing breaks; shown with error indicators in the break panel (exit codes 8/6 shown)"
+      }
+    ],
+    "confusing": [
+      "The exact metric used for RING_NOTABLE_AT 0.15f (tokens? lines changed?) is not shown",
+      "The JSON transcript fields are partially readable/truncated in the image",
+      "The precise key bindings beyond S, X, Q are not fully visible",
+      "The role distinction between analysis.c and engine.c is not fully clear",
+      "What 'stage' panel represents exactly is ambiguous — appears to be a placeholder or intermediate rendering stage"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1467,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03303,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinUaQ8rT2srPP2NByTv",
+      "structured": true
+    },
+    "cost_usd": 0.03303
+  }
+}

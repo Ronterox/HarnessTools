@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI code edits. It reads AI session transcripts (from Claude projects) and renders them as a visual timeline/stage, letting the user step through edits and attribute (blame) changes. It can dump transcripts or serve an interactive view.",
+    "who_uses_it": "Developers who use AI coding assistants (e.g., Claude), including Neovim users, who want to review and attribute AI-made edits.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run 'cd your-repo && /path/to/build/aigource'. Flags shown: '--dump' and '--serve'. It can also be launched from Neovim.",
+    "how_to_interact": "Through a graphical stage/replay UI (play button, timeline) rendered via raylib/X11/OpenGL; the user replays, follows, and views an 'AI blame' panel. Keys shown include Q (quit), X (Context), S (Structure).",
+    "what_goes_in": "AI session transcripts from ~/.claude/projects/, git data, and user commands/flags (--dump, --serve).",
+    "what_comes_out": "A rendered replay/stage view, a transcript dump, context and structure views, and an 'AI blame' attribution output. Edits are classified as minor/notable/major.",
+    "run_order": [
+      "User invokes aigource (via CLI --dump/--serve or Neovim)",
+      "main.c entry point starts the app",
+      "transcript.c loads the session transcript from ~/.claude/projects/",
+      "model.c builds the model, classifying edits as minor/notable/major",
+      "analysis.c analyzes turns and structure (with git)",
+      "render.c replays and renders via raylib/X11/OpenGL",
+      "Output shown as Stage, Context, Structure, and AI blame views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point / startup"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Loads/handles session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds model, classifies edits minor/notable/major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns and content"
+      },
+      {
+        "name": "render.c",
+        "role": "Replay/rendering (play)"
+      },
+      {
+        "name": "context.c",
+        "role": "Produces Context view (X)"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves interactive view (--serve)"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface"
+      },
+      {
+        "name": "Context",
+        "role": "Context display panel"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure display panel (S)"
+      },
+      {
+        "name": "Stage",
+        "role": "Replay stage output"
+      },
+      {
+        "name": "AI blame",
+        "role": "Attribution output panel"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "serve.c",
+        "ui.c",
+        "Stage",
+        "Context",
+        "Structure",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/ (transcript store)",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable, or major",
+      "--dump outputs a transcript dump; --serve serves interactive view",
+      "Must be run from a repo (cd your-repo) with path to build/aigource"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY unavailable (blue/render path fails)",
+        "what_stops_working": "The graphical replay/stage rendering fails (red X)"
+      },
+      {
+        "what_fails": "Transcript store (~/.claude/projects/) error — bashEditDiff",
+        "what_stops_working": "Edit diff / blame path degrades, outputs become partial/pending (half states)"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of color-coded flows (green/blue/purple)",
+      "What 'turn', Q, X, S buttons precisely do",
+      "Difference between the two bottom timeline scenarios beyond failure states"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1368,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06121,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijn25r2h6RndDZXkhMV",
+      "structured": true
+    },
+    "cost_usd": 0.06121
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay/follow/blame from Claude transcripts is right, but outputs are miscast (dump as a text transcript, serve as the visual mode)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the Stage, S, X and Q keys are right; the window is wrongly tied to --serve, and the Neovim plugin user and the socket are missed."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and cd repo && aigource are right; --serve is misdescribed and the X11/OpenGL requirement is not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Only flags to transcript to model is roughly right; it misses the reader thread, event queue, frame loop and exit, and the split is invented."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The core files are named with roughly right but shallow roles; ingest, engine, sview, cview and nvim are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own src files and external transcripts, git, raylib/X11/OpenGL and Neovim are right; yyjson and tree-sitter are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only size classification, without thresholds, is right; the other rules are wrong or trivial, and attribution, turn definition, blame replay and friction flags are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Both scenarios (no display, bashEditDiff rename) are identified, but effects are vague: no segfault, no silent loss of command edits, and serve is wrongly said to fail."
+    }
+  },
+  "false_beliefs": [
+    "Reader: '--serve' is the interactive visual mode. Fact: --serve is a headless blame server on a unix socket; the window is the default mode.",
+    "Reader: '--dump' produces a text transcript dump. Fact: it prints NDJSON events.",
+    "Reader: with no DISPLAY the 'Stage/serve mode fails'. Fact: --serve and --dump are unaffected; only window/--shot mode segfaults."
+  ],
+  "missing": [
+    "The default (no-flag) run opens the window; --serve is a headless socket server used by the Neovim plugin to colour lines by AI turn.",
+    "The run loop: a reader thread polls transcripts into a mutex event queue, which the frame loop drains, applies to the scene and draws.",
+    "AI blame rule: every change is replayed on the file as it was then, so each line of today's file carries the change and turn that wrote it.",
+    "Attribution and turn rules: Edit/Write and bashEditDiff are the agent's, with --watch untracked changes count as 'you'; a turn runs from one prompt to the next, subagents belong to the parent turn, and only turns that changed a file exist.",
+    "Failure details: no display gives a segfault (exit 139); renaming the bashEditDiff field silently drops every command-made create, edit and delete with exit 0.",
+    "aigource writes nothing of its own to disk; everything is recomputed from transcripts, the repo and git on each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11467,
+      "output_tokens": 2136,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08859,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijntJovobMHoQK37WR6"
+    },
+    "reader_cost_usd": 0.06152,
+    "cost_usd": 0.15011
+  }
+}

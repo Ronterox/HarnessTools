@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with read-only share links and a token-based JSON API; inputs and outputs are largely correct."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users, API clients and the share URL are covered, but anonymous share-link holders aren't named as users and the X-API-Token header is missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented cd, pip3 install, flask --app app run and 127.0.0.1:5000 exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible general flow, but it misses table init, the before-request cookie loader, the next= redirect, share token minting and close_db teardown, and wrongly makes SECRET_KEY part of startup."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are right at a coarse level; it omits notes.py's share page, the token page in auth, requirements.txt and the instance DB, and lists a route as a part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external list misses Werkzeug, secrets/hmac, the browser and the OS randomness and clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets hashing, redirects, 401, 403 and the 10-minute 429 window, but misses the 5-per-username threshold, reset on success, input limits, 404 vs 403, separate keys and same-link-on-reshare."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly restates normal error responses; the SECRET_KEY item wrongly says tokens die, and it misses the real failure modes (owner lockout, logout not revoking, schema mismatch, DB deletion)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: losing or changing SECRET_KEY on restart invalidates session cookies 'and tokens'. Fact: only browser cookies are lost; API tokens, share links and lockouts keep working.",
+    "Reader: a server/database error leaves 'sessions/tokens effectively unusable until restart'. Fact: no such behaviour is documented; tokens and sessions are independent of 500 errors.",
+    "Reader: the app starts 'with SECRET_KEY' as a startup step. Fact: SECRET_KEY is optional; if unset, app.py generates a random one at each start.",
+    "Reader: accessing notes 'that aren't shared' returns 403, implying sharing opens /notes/<id>. Fact: /notes/<id> is owner-only whether shared or not; others can only see a shared note via /share/<token>."
+  ],
+  "missing": [
+    "Lockout is 5 failed logins per username in 10 minutes and returns 429 even with the right password, so anyone can lock out the real owner; a success resets the count.",
+    "Logout only clears the browser cookie, so a resent old cookie stays logged in; the server keeps no session list.",
+    "Without a set SECRET_KEY, a random key is made at each start, so a restart logs everyone out while notes, API tokens and share links survive.",
+    "The API token and the login cookie are separate keys: neither opens the other's door, and regenerating the token revokes the old one.",
+    "There are no migrations: an extra DB column breaks every page that loads a note (500), because rows map straight onto dataclasses.",
+    "Input limits are username 1–64 characters and unique, password at least 8, title 1–200; missing is 404 vs someone else's 403; and resharing keeps the same link."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11670,
+      "output_tokens": 2155,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08978,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiDHynM7tB1sTNwqdjk"
+    },
+    "reader_cost_usd": 0.06512,
+    "cost_usd": 0.1549
+  }
+}

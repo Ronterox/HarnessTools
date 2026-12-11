@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private Flask notebook with read-only share links and a token API, with sensible inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names browser users, API scripts with Bearer tokens and anonymous share-link viewers, and describes how each interacts."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd, pip3 install and flask --app app run at 127.0.0.1:5000 match the fact sheet; the test command is omitted."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The generic request flow (auth gate, blueprint, models, db, template/JSON, errors) is right but lacks specifics like create_app, register, share, close_db, and wrongly puts API-key checks in auth.py."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are roughly right, but token validation is misplaced in auth.py, test facts are wrong, and requirements.txt and instance/ are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are correct and the main externals are listed, but Werkzeug, secrets/OS randomness, hmac and the browser's cookie role are missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets login required, token for API, owner-only (403) and read-only sharing, but misses five-strike lockout, input limits, same-link sharing and keys not crossing doors."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Only generic auth/500 failures; none of the specific breaks (restart logout, logout cookie reuse, lockout DoS, schema drift, parallel guesses)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: tests/test_app.py has '429 tests, ~10 min runtime' — fact: 22 tests passing in 14–18 s (429 is the lockout HTTP code).",
+    "Reader: auth.py handles API token validation / checks the API key in the run order — fact: token checking is api.py's token_required (api.py:22); auth.py only shows/regenerates the token."
+  ],
+  "missing": [
+    "Five failed logins for a username within 10 minutes locks it (429) even with the correct password; success resets the count",
+    "Restarting without SECRET_KEY logs everyone out; logout doesn't invalidate the cookie server-side (old cookie still works)",
+    "Columns must exactly match dataclass fields (from_row cls(**row)); adding a column makes every note page 500; there are no migrations",
+    "Input limits: username 1–64 and unique, password ≥8, title 1–200 (duplicated in API)",
+    "Two separate keys: the login cookie does not open the API; X-API-Token is accepted as an alternative header; regenerating the token revokes the old one",
+    "Data lives in instance/notes.sqlite created at startup; the app must be started from the app folder; tests run with python3 -m pytest (22 tests)"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11895,
+      "output_tokens": 1938,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08634,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiG9j2gizc24gLtkYtc"
+    },
+    "reader_cost_usd": 0.02955,
+    "cost_usd": 0.11589
+  }
+}

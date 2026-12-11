@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the session-logs-to-step-by-step-map idea, but not that a blob is one feature (entry point plus code only it reaches) or the see-without-reading-code aim."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising an AI, using a browser with playback, step URL and keys; misses click-to-drill-down, areas and follow."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus make serve on 8790 and /?step=18 are right, but make timeline does not need --root."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad stages are right, but timeline.py drives the run and writes the JSON before label.py rewrites it, and the browser rebuilding steps from deltas is missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named, but diffs.py's role is off, the experiments/ folder is invented, and clusters, lang_* and livelabel are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are mostly right; it misses git and treats experiments/ as a separate folder."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the 20% relabel threshold and live lag roughly match; the blob, orphan and step definitions are wrong or missing, and the claim that experiments cannot be imported is false."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Several effects are wrong: no steps exits 0, a missing resource_facts kills the core, orphans are drawn, and labels fall back to structural names."
+    }
+  },
+  "false_beliefs": [
+    "Reader: a root with no steps is rejected and the build aborts. Fact: exit 0 with a valid empty file; the page says 'has no steps'.",
+    "Reader: resource_facts.py sits in an excluded, non-importable experiments/ folder. Fact: it is an untracked top-level file that analyze.py:17 imports.",
+    "Reader: a missing resource_facts.py only breaks experimental code. Fact: timeline.py, label.py and liveserve.py die with ModuleNotFoundError.",
+    "Reader: orphans are blobs not attached to the hub and are not placed on the map. Fact: an orphan is code reached by no entry point, and it is drawn.",
+    "Reader: diffs.py computes the per-step diffs. Fact: it stores texts by hash; the page computes the hunks.",
+    "Reader: label.py runs before timeline.py writes the JSON. Fact: timeline.py writes it first, then label.py rewrites it in place.",
+    "Reader: without llama-server, labelling stops. Fact: the map still works, blobs keep structural names, and cached labels are used without any model.",
+    "Reader: without tree-sitter, analysis stops. Fact: a missing grammar only turns that language's files into plain file blobs."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code forms hubs, unreached code is orphans.",
+    "The label cache makes the default build run with no model (40 cache hits); labels only change after 20% of a blob has changed.",
+    "Live mode: steps become final after 60 s, committed steps never change, and the page is fed by server-sent events.",
+    "Steps are stored as deltas against step 0, and the page rebuilds each step; removing the schema field breaks this silently.",
+    "Size rules: blobs under 20 lines are folded, blobs of 500+ lines are cut, at most 12 areas, and clusters form inside big blobs.",
+    "Clicking a blob drills down to its functions, with diff marks (Skins/Twins, hairs, bites)."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14200,
+      "output_tokens": 1886,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09452,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiivtvNvtc43ixnKFHkG"
+    },
+    "reader_cost_usd": 0.07269,
+    "cost_usd": 0.16721
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with sharing and login is right, but it invents role-based access and only hints at the script API key."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Covers browser users only; misses API-token scripts and account-less share-link viewers, and misreads note titles as categories."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, pip3 install flask pytest, flask --app app run, and pytest -q all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic login → CRUD → share → logout flow with no register step, no factory/init, no gate functions and no per-request DB close."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names all 9 code components with mostly right reasons; misattributes the schema to models.py, invents sharing relationships, and omits requirements.txt and instance/notes.sqlite."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "/share/<token> and /api/notes are right; /, /login, /notes and POST /notes are wrong or misplaced; register, edit, delete, share/unshare and the token page are missing."
+    },
+    "data_model": {
+      "score": 1,
+      "reason": "Partially right User and Note fields, but it invents SharedNote and Session tables and misses api_token, salt, share_token and login_attempts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split is correct; misses Werkzeug, secrets/OS randomness and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the app has 'role-based access control'. Fact: there are no roles, only per-owner access to notes.",
+    "Reader: notes are 'organized by categories like Trip plan, Ideas'. Fact: those are note titles; there are no categories.",
+    "Reader: 'GET /' displays the main login page. Fact: / lists the user's notes and redirects to /auth/login when not logged in.",
+    "Reader: login is 'POST /login'. Fact: it is /auth/login.",
+    "Reader: 'GET /notes' lists notes and 'POST /notes' creates one. Fact: the list is at /, and creating is /notes/new.",
+    "Reader: there is a SharedNote table (share_id, note_id, share_token). Fact: share_token is a nullable column on notes.",
+    "Reader: there is a Session table with session_token and expires_at. Fact: the session is a signed browser cookie {user_id}; the server stores no sessions.",
+    "Reader: models.py defines the database schema. Fact: the schema lives in db.py; models.py holds the dataclasses and their load/save SQL."
+  ],
+  "missing": [
+    "The API is a second door for scripts using a personal API token (Bearer or X-API-Token), shown and regenerated at /auth/token; the login cookie does not open it",
+    "Full browser routes: /auth/register, /auth/login, POST /auth/logout, /notes/new, /notes/<id>, /notes/<id>/edit, /delete, /share, /unshare; plus DELETE /api/notes/<id>",
+    "Third user type: anyone with a share link sees a note read-only, with no account",
+    "Actual tables: users (with salt and api_token), notes (with share_token), and login_attempts",
+    "Entry-to-exit flow: create_app → load_logged_in_user/login_required → register → list → create → view via get_owned_note → share → public /share page → logout, with close_db after every request",
+    "instance/notes.sqlite as the runtime data file, and requirements.txt as the install list"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12024,
+      "output_tokens": 1919,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08648,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisV3pyayEWYfkFAbpp5"
+    },
+    "reader_cost_usd": 0.01002,
+    "cost_usd": 0.0965,
+    "rubric": "purpose"
+  }
+}

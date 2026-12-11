@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the private notebook, read-only share link and JSON API, but the API's role (a script listing, adding and deleting notes with a personal key) stays vague."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main routes and bearer auth, but omits /notes/new, the token page, the X-API-Token header and that the cookie does not open the API."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The flask --app app run command and the need to start from the app folder are correct, but there is no install step and no python3 app.py alternative."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "A plausible high-level flow, but it lacks the create_app wiring, the cookie load, the login_required redirect, note creation and connection teardown, and it mixes the API into the login flow."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files are listed with roughly correct roles; db.py's schema and query helpers are missed and tests are wrongly cast as a pre-start gate."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external libraries, services and clients are split correctly."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has password length, unique usernames, login required and token-only API, but the lockout is vague and miscast and the owner-only rule is muddled with sharing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Catches the added-column 500 and the wrong-folder start, but the rest are ordinary error responses, and the test-gate claim is wrong."
+    }
+  },
+  "false_beliefs": [
+    "'Test failures before start: the app is not started' — tests are run separately and do not stop the server from starting.",
+    "'Too many requests from one user return 429' — the lockout is 5 failed logins for one username within 10 minutes, whoever sends them, and it blocks even the correct password; it is not general per-user rate limiting.",
+    "'Notes not shared return 403 Forbidden to others' — /notes/<id> always gives 403 to non-owners, shared or not; sharing only works through the separate /share/<token> link.",
+    "'Logged-in user requests ... /api/notes' — the login cookie does not open the API (401); only the API token does."
+  ],
+  "missing": [
+    "Session behaviour: restarting without SECRET_KEY logs every browser out, and logout does not invalidate a resent old cookie.",
+    "Lockout details and weaknesses: 5 failures in 10 minutes per username, anyone can lock out another user, and 20 parallel guesses all slip through.",
+    "There are two separate keys for two doors (cookie for the browser, token for the API); the API cannot edit or share, and regenerating the token revokes the old one.",
+    "Install step (pip install flask pytest) and the alternative python3 app.py on 127.0.0.1:5000.",
+    "Request lifecycle: create_app wiring, load_logged_in_user, the redirect to /auth/login?next=, and close_db after each request.",
+    "No migrations: table columns must match the dataclass fields exactly, so an added column breaks every note load; also missing are the title 1–200 limit and the uncapped login username length."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12436,
+      "output_tokens": 2375,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09724,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikT4mugfr9a1VB2ijso"
+    },
+    "reader_cost_usd": 0.00163,
+    "cost_usd": 0.09887
+  }
+}

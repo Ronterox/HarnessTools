@@ -1,0 +1,74 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code agent edits, AI blame and Neovim serve. Misses live following, reads/creates/deletes and per-prompt authorship, and wrongly treats tests/draft as an input."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user is right, as are space/arrows and S/X. Misses the Neovim plugin as a programmatic user, clicks, dumps and the socket protocol, and invents a 'DISPLAY' output."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`make` then `cd your-repo && build/aigource` is correct, and --serve is noted. Prerequisites (X11/OpenGL, transcripts under ~/.claude/projects) are not stated as requirements."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is muddled: main.c loads after transcripts are read. It has no reader thread, no frame loop draining events and no Q/Esc exit path, and it treats a crash as the normal end."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file roles are roughly right. sview.c is called stage (it is structure), context.c's role is vague, the draft-as-oracle is missed, and ingest/engine/metrics are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is mostly correct (raylib, X11/OpenGL, git, Neovim, tree-sitter, transcripts). It misses yyjson and the filesystem/inotify."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Minor/notable/major sizing, correction/fix flags, untested/failing and blind changes match. Missing: what a turn is, whose change counts, and blame by replaying changes."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mentions a 139 segfault but does not tie it to no display. Silent skipping of bad lines is vague, and the other entries are 'cannot tell'. Misses the silent loss from a transcript field rename."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'The tests/draft/ box also appears as an input'. Fact: tests/ and draft/ are not shipped; draft/ is the Python/HTML prototype kept as a test oracle.",
+    "Reader: 'Failures end with exit 139 (a segfault)', presented as the general failure path. Fact: the segfault happens specifically with no display; most failures exit 0 silently, or exit 1 when no sessions are found.",
+    "Reader: sview.c is the 'Stage/structure view'. Fact: sview.c is the structure screen only; the stage is drawn by render.c.",
+    "Reader: 'DISPLAY shows the rendered output' as a view or output. Fact: DISPLAY is only the X11 environment variable; there are three screens (stage, structure, context).",
+    "Reader: 'In --serve mode, Neovim is used with tree-sitter and git'. Fact: tree-sitter loads Neovim's installed grammars for code parsing, independent of serve; serve is a headless blame server over a unix socket.",
+    "Reader's run order puts reading transcripts before loading main.c. Fact: main parses flags first, then creates the reader and reads the history."
+  ],
+  "missing": [
+    "Runs without a display segfault (exit 139). Renaming a transcript field such as bashEditDiff silently drops events with exit 0.",
+    "Live following: a reader thread polls transcripts every 100 ms, and the frame loop drains the event queue.",
+    "--serve is an abstract unix-socket NDJSON blame server (blame/subscribe/focus/quit) used by the Neovim plugin, and -a hosts it from the window.",
+    "Headless dump modes: --dump, --structure-dump, --context-dump and --shot.",
+    "Business rules: a turn is a prompt until the next one, and only turns that changed files exist. AI blame replays every change so each line of today's file carries its change/turn.",
+    "Nothing is written to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12059,
+      "output_tokens": 2373,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0957,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhU1pZLKjiXeCvDoXMD8"
+    },
+    "reader_cost_usd": 0.02991,
+    "cost_usd": 0.12561
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 46
+  }
+}

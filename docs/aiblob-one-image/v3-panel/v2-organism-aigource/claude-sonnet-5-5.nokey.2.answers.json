@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code transcripts from ~/.claude/projects/, extracts edit events (including bashEditDiff), analyzes the code structure, and renders an animated visualization of the edits with a stage view and timeline. It can also run in a serve mode that connects to Neovim.",
+    "who_uses_it": "A developer working with Claude Code (the person at the laptop in the top left) who wants to watch or review the AI's edits.",
+    "how_to_start_it": "Run make, then cd your-repo && /path/to/build/aigource. For editor integration, run aigource --serve (connects to the Neovim plugin).",
+    "how_to_interact": "On the stage, use the mouse and the space key plus left/right arrows to play, pause and step through the replay. The AI blame, Structure and Context views are shown. In Neovim, the plugin talks to the serve mode. The exact controls beyond space and arrows cannot be told.",
+    "what_goes_in": "Claude Code session transcripts in ~/.claude/projects/ (the scroll files), the git repository (git history), and source files parsed with tree-sitter. Tests/draft files are also shown in tests/ draft/.",
+    "what_comes_out": "A live graphical replay window of the edits, showing a graph of files, AI blame, flags such as 'turn you interrupted', and code with who wrote each line. The process exits with code 0 on success. A crash gives exit 139 with no display.",
+    "run_order": [
+      "Developer runs make and then aigource from inside the repo",
+      "main.c starts up",
+      "transcript.c reads the transcripts from ~/.claude/projects/ and parses bashEditDiff edits",
+      "model.c builds the model of turns and changes",
+      "analysis.c, with git and tree-sitter, computes structure, blame and flags",
+      "context.c and cview.c handle the Context view",
+      "sview.c handles the Structure view",
+      "render.c and ui.c draw the stage using X11/OpenGL and raylib",
+      "The user steps through the replay on the stage (space, arrows)",
+      "serve.c and nvim.c optionally connect with Neovim when run with --serve",
+      "The app exits with code 0"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that launches the app"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads transcripts and edit diffs"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the data model"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes code and structure, blame"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "context.c",
+        "role": "context handling"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for editor integration"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "draft tests, passing"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "sview.c",
+        "context.c",
+        "cview.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ transcripts",
+        "Claude Code"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major by circle size",
+      "Flags are raised for turns followed by a correction prompt, interrupted turns, changes after a failed build/test, changes with no build or test, and changes made without reading the code first",
+      "Blame marks who wrote each line",
+      "Exit 0 means a normal exit"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Crash with exit 139 (segfault)",
+        "what_stops_working": "The display, so no visualization is shown"
+      },
+      {
+        "what_fails": "Transcripts missing or unreadable (the bashEditDiff step)",
+        "what_stops_working": "Replay of edits"
+      },
+      {
+        "what_fails": "Audio or muted output (a muted speaker icon shown)",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Meaning of the muted speaker icon",
+      "Exact data flow arrows between modules",
+      "Small text in the right-hand panels is hard to read",
+      "The role of the red box near the display",
+      "What the Neovim connection does exactly"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1538,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02619,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiQyHxxvBzHWD3ckGMA",
+      "structured": true
+    },
+    "cost_usd": 0.02619
+  }
+}

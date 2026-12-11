@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads AI coding-session transcripts (from ~/.claude/projects/) and builds a map of the app the AI edited. It analyzes them into areas, a timeline and labels, writes web/timeline.json, and serves a web viewer (web/index.html) on http.server 8790 where the session can be replayed step by step.",
+    "who_uses_it": "A developer (person at a laptop) who has an AI coding agent edit an app and wants to see a map and replay of those edits. The exact audience is not stated.",
+    "how_to_start_it": "In a terminal run `make timeline` to build the map, then `make serve` to serve it at http.server port 8790. Options shown: `--root`, `--relabel-at 0.2`, `--lag 60`. Live mode is via live.py/liveserve.py.",
+    "how_to_interact": "Open the web page served on port 8790 (web/index.html). Deep-link to a step with /?step=18, and step through the replay with the Space key and the left/right arrows. A timeline bar has play, previous and next controls, and a mouse can be used on the map.",
+    "what_goes_in": "Claude session transcript files from ~/.claude/projects/ (the .jsonl-like scroll icons), the app's code root (--root), and optional experiments/resource_facts.py. tree-sitter and llama-server are used in the processing.",
+    "what_comes_out": "web/timeline.json, plus a web page showing a blob map of the app (files, templates, models, DB, API, auth, tests) with a replay timeline, step captions such as 'Verifies app security', and a view of failures.",
+    "run_order": [
+      "User runs make timeline in a terminal",
+      "replay.py reads the transcripts from ~/.claude/projects/ (or live.py tails them)",
+      "analyze.py builds the blob/hub map using tree-sitter and llama-server",
+      "areas.py groups the areas",
+      "timeline.py builds the timeline",
+      "diffs.py and label.py compute diffs and labels (relabel-at 0.2)",
+      "web/timeline.json is written",
+      "make serve starts http.server on 8790",
+      "The browser shows web/index.html with a replayable timeline",
+      "liveserve.py streams live updates (lag 60)"
+    ],
+    "parts": [
+      {
+        "name": "make timeline / make serve",
+        "role": "commands that build and serve"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays the transcripts"
+      },
+      {
+        "name": "live.py",
+        "role": "reads sessions live"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live updates to the web"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes the code into a map"
+      },
+      {
+        "name": "areas.py",
+        "role": "groups areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "labels the areas"
+      },
+      {
+        "name": "blob/hub",
+        "role": "graph structure of the map"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file consumed by the viewer"
+      },
+      {
+        "name": "web/index.html",
+        "role": "viewer UI"
+      },
+      {
+        "name": "tests/",
+        "role": "tests, passing"
+      },
+      {
+        "name": "resource_facts.py / experiments",
+        "role": "experimental part that fails"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "analyze.py",
+        "areas.py",
+        "timeline.py",
+        "diffs.py",
+        "label.py",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "make targets"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/ transcripts",
+        "http.server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Relabel at threshold 0.2 (--relabel-at 0.2)",
+      "Live lag of 60 (--lag 60)",
+      "Files with no steps are flagged 'has no steps'",
+      "Orphan nodes are tracked separately",
+      "Serve on port 8790",
+      "Step via ?step=N"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "the experiments path breaks and its output is lost"
+      },
+      {
+        "what_fails": "A file or session has no steps",
+        "what_stops_working": "nothing to replay for it"
+      },
+      {
+        "what_fails": "--root problem (red zigzag)",
+        "what_stops_working": "the timeline step from the root fails"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the red zigzag at --root",
+      "What lag 60 units are",
+      "Role of orphan",
+      "Small text in the web screenshot is unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1570,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02651,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiirkvYn3EikBNkfknAZ",
+      "structured": true
+    },
+    "cost_usd": 0.02651
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the private notebook, read-only share links and JSON API, but treats the API as read-only when it can also create and delete notes."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main pages, but puts the notes list at /notes/1 and omits API create/delete and the token page."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Correct start command and folder, including the wrong-folder failure, but no install step."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered flow with a wrong request-count rate-limit step; it misses the register, create, share and public-view sequence and the per-request cookie and database lifecycle."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Lists the parts correctly, but says notes.py includes the API and gives models.py too thin a role."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external pieces (Flask, Werkzeug, SQLite, Jinja, hashlib, secrets, clock, browser) all match."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the password length, unique username and token requirement, but gets the lockout rule wrong and misses the title limits, same-link sharing and token revocation."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Gets the wrong-folder and added-column 500s right; the rest are ordinary status codes, and the SECRET_KEY effect is wrong."
+    }
+  },
+  "false_beliefs": [
+    "Rate limit is per user request count ('too many requests from one user'); actually it is 5 failed logins for one username within 10 minutes, giving 429 even with the right password.",
+    "notes.py handles 'sharing and the API'; the API is in api.py, while notes.py serves the browser pages and the public share page.",
+    "Missing SECRET_KEY means 'sessions cannot be secured'; actually a random key is generated at each start, so sessions are signed but everyone is logged out on restart.",
+    "Unshared notes give 403 to others, implying shared ones don't; /notes/<id> is 403 to any non-owner regardless of sharing, and others see shared notes only via /share/<token>.",
+    "'Your notes' is at /notes/1; the list is at /, and /notes/1 is a single note."
+  ],
+  "missing": [
+    "Lockout rule: 5 failed logins per username in 10 minutes, wiped by a successful login, and anyone can lock out a victim by typing wrong passwords for their username.",
+    "Logout only clears the browser cookie; resending the old cookie still logs you in.",
+    "Cookie and API token are separate keys that don't open each other; regenerating the token revokes the old one; the API can list, create and delete but not edit or share.",
+    "Without SECRET_KEY every restart logs out all browsers, while data, tokens and share links survive.",
+    "Sharing twice keeps the same link; 'Stop sharing' kills it and sharing again makes a new one.",
+    "No migrations: table columns must match dataclass fields exactly, and concurrent wrong guesses bypass the lockout."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12110,
+      "output_tokens": 1861,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08566,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikT27v5zcgheuom7ECR"
+    },
+    "reader_cost_usd": 0.0015,
+    "cost_usd": 0.08716
+  }
+}

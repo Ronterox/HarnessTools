@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code session transcripts from ~/.claude/projects/, analyses them (including the bashEditDiff edits), and renders the replay as a visual graph with a stage timeline, a structure view and a context view. It also offers an \"AI blame\" view and can run in a serve mode that talks to Neovim.",
+    "who_uses_it": "A developer (the person at the laptop/terminal) who works with Claude Code and wants to watch or review its edits; also Neovim users via the serve mode.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`. For editor integration, run `aigource --serve`.",
+    "how_to_interact": "In the viewer, switch between Stage, Structure and Context views (keys S, X shown as shortcuts), and step the timeline with the space key and left/right arrows. A mouse icon appears next to Stage. The Neovim connection is through `aigource --serve`.",
+    "what_goes_in": "Claude Code session transcripts (scroll files) in ~/.claude/projects/, the git repository (from the repo directory you cd into), and source files in that repo. Tests/draft files are also shown as an input.",
+    "what_comes_out": "A live visual replay window drawn with X11 + OpenGL / raylib, showing Stage, Structure and Context views. Also AI blame annotations, data for Neovim via serve, and exit codes (exit 0 on success, exit 139 on crash).",
+    "run_order": [
+      "Developer runs make to build",
+      "cd into the repo and run the aigource binary",
+      "main.c starts up",
+      "transcript.c reads transcripts from ~/.claude/projects/ (bashEditDiff edits)",
+      "model.c builds the model, context.c builds context, analysis.c analyses it",
+      "sview.c produces the structure view and cview.c the context view",
+      "render.c draws and ui.c handles the UI, shown via raylib / X11 + OpenGL",
+      "Optionally serve.c / nvim.c serve data to Neovim via --serve",
+      "Exit with exit 0 (or a crash with exit 139 on display failure)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads Claude Code transcript files"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses edits, powering AI blame"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI text and controls"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode for editor integration"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Tests, marked passing"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "context.c",
+        "analysis.c",
+        "sview.c",
+        "cview.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "Claude Code (~/.claude/projects/ transcripts)",
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "make"
+      ]
+    },
+    "rules": [
+      "Edits are replayed live from Claude Code transcripts",
+      "Edit significance is graded as minor, notable or major (circle sizes)",
+      "Flags highlight turns followed by a correction, interrupted turns, changes after a failed build/test, changes with no build/test, changes made without reading the code first",
+      "Attribution of who wrote each line is shown (AI blame)",
+      "Stage shows turns, changes, and complexity (cx) and depth"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "The DISPLAY (X11/OpenGL) is missing or fails, which ends in a crash with exit 139",
+        "what_stops_working": "The visual replay window is not shown"
+      },
+      {
+        "what_fails": "Transcripts in ~/.claude/projects/ are missing or unreadable (bashEditDiff failing)",
+        "what_stops_working": "No edits can be replayed"
+      },
+      {
+        "what_fails": "Neovim or the --serve connection is unavailable",
+        "what_stops_working": "Editor integration"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the bashEditDiff step and the muted speaker icon",
+      "The exact role of each source file is inferred from names and icons",
+      "Meaning of the speech-bubble dots on the nodes",
+      "How the S and X keys map to views is only partly clear",
+      "Tiny text in the Structure and Context panels is hard to read"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1651,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02732,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUYoesXLQNYrncEaL16"
+    },
+    "cost_usd": 0.02732
+  }
+}

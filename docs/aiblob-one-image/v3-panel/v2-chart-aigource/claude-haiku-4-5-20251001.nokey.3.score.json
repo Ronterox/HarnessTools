@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets replay/follow/blame of AI edits, but says it processes source code rather than Claude Code transcripts, and misplaces the repo in ~/.claude/projects."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer is right and the three screens are named, but it calls them a web interface and omits keys, clicks, socket and Neovim plugin."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "make and make test are right, but it wrongly requires --dump or --serve to run; plain `aigource` in the repo opens the window."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Flag parsing then rendering is roughly right, but it misses ingest/reader thread, event queue and frame loop, and has transcript.c 'record' the session."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "main and render roles are right; transcript.c and context.c roles are wrong, and ingest, serve, nvim and engine are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and externals git, raylib/X11/OpenGL, Neovim and transcripts are listed; yyjson and tree-sitter are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions minor/major size and turns vaguely, with no thresholds, no ownership rules and no blame replay; the other items are not rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Touches no-display and bashEditDiff, but misses the segfault and the silent dropping of command-made changes."
+    }
+  },
+  "false_beliefs": [
+    "Says transcript.c 'records the session' — it reads Claude Code JSONL transcripts written by Claude Code and turns them into events.",
+    "Says the input is source code stored in ~/.claude/projects/ — that folder holds Claude Code transcripts; the repo lives elsewhere.",
+    "Says the Stage view is a web interface — it is a native raylib/X11 OpenGL window.",
+    "Says you run it with --dump or --serve flags — the normal use is plain `aigource` in the repo, which opens the window.",
+    "Says context.c provides contextual info about code sections — it rebuilds an agent's exact context window per API call.",
+    "Says analysis.c determines major/minor changes — change size is classified in model.c.",
+    "Says a bashEditDiff failure breaks the diff view — renaming that field silently drops all command-made create/edit/delete events, exit 0, no warning.",
+    "Says a display failure makes visual output stop — with no display it segfaults (exit 139), while --dump and --serve are unaffected."
+  ],
+  "missing": [
+    "Input is Claude Code JSONL transcripts (agents, prompts, tool calls), read by the ingest reader thread into an event queue drained each frame.",
+    "The main mode is a native window: Stage default, S for Structure, X for Context, with keyboard and click interaction.",
+    "--serve and -a host a blame server on an abstract unix socket using NDJSON requests, used by the Neovim plugin.",
+    "Business rules: change size is lines ÷ max(file before, average) with 0.15/1 thresholds; command-made files are guessed; --watch attributes unexplained changes to 'you'.",
+    "Failure behaviour: no display causes a segfault; a renamed transcript field silently loses events; no sessions gives exit 1.",
+    "The app writes nothing to disk and recomputes everything from transcripts + repo + git at each start."
+  ],
+  "total": 9,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11475,
+      "output_tokens": 1131,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06852,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijz6AzvqaE94GoBNpgL"
+    },
+    "reader_cost_usd": 0.00899,
+    "cost_usd": 0.07751
+  }
+}

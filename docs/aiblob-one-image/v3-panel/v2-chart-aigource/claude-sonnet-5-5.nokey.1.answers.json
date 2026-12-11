@@ -1,0 +1,132 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits. It reads Claude session transcripts from ~/.claude/projects/, parses them into turns and analysis, and renders a visualization (Stage), plus an AI blame view. It can also dump output or serve a stream to Neovim.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review AI edits; Neovim users via --serve.",
+    "how_to_start_it": "In a terminal: $ make, $ make test, then $ cd your-repo && /path/to/build/aigource. Flags --dump and --serve are shown for the dump and Neovim paths.",
+    "how_to_interact": "Through the graphical Stage window (raylib) with keys such as S, X and Q (Q appears to quit), and via Neovim using --serve. Exact controls beyond these labeled keys cannot be told.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, the git repository, and command-line flags (--dump, --serve) from the user or Neovim.",
+    "what_comes_out": "A text dump (green path), a Stage replay of edits, a context view, an analysis/structure view, and an AI blame list. Serve output goes to Neovim.",
+    "run_order": [
+      "Launch aigource from the repo via main.c",
+      "main.c routes the mode: --dump, --serve or the GUI",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the model, with minor/notable/major changes",
+      "analysis.c processes turns, using git",
+      "render.c draws the Stage",
+      "context.c and Context show the context view",
+      "Structure and ui.c present the UI",
+      "serve.c sends AI blame to Neovim",
+      "Exit with Q"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that routes the modes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the model of edits, classed minor, notable or major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyses turns, uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the Stage"
+      },
+      {
+        "name": "context.c / Context",
+        "role": "context view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI layer"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves AI blame to Neovim"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classed as minor, notable or major",
+      "Data is split into turns",
+      "Dump, serve and GUI are separate modes with their own outputs"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display (raylib/X11/OpenGL) is unavailable",
+        "what_stops_working": "The Stage visualization fails, while dump and blame still succeed"
+      },
+      {
+        "what_fails": "A bash edit diff cannot be derived (bashEditDiff)",
+        "what_stops_working": "Edit tracking is only partial, and the blame/context results are incomplete"
+      },
+      {
+        "what_fails": "Transcript store or git is missing",
+        "what_stops_working": "Cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the key labels S, X and Q",
+      "Purpose of ui.c",
+      "Detailed meaning of the bottom failure diagrams",
+      "Which colored path maps to which mode is inferred"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1274,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02355,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdKkUx65nDXD6GHiYq",
+      "structured": true
+    },
+    "cost_usd": 0.02355
+  }
+}

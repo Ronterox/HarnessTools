@@ -1,0 +1,143 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app for private notes: users register/log in, create, edit and delete notes stored in SQLite, and can share a note read-only via a public /share/<token> link. It also exposes a JSON API (GET/POST /api/notes, DELETE /api/notes/<id>) protected by an API token, with rate limiting that returns 429 Too Many Requests.",
+    "who_uses_it": "Three client types shown: a logged-in human user (browser, session cookie), an API/bot client using an API token, and an anonymous visitor opening a shared read-only link.",
+    "how_to_start_it": "In a terminal: `cd aiblob/demo/app`, `pip3 install --user flask pytest`, optionally run tests `python3 -m pytest -q`, then `flask --app app run`; open 127.0.0.1:5000 (e.g. /auth/register).",
+    "how_to_interact": "Via the browser HTML pages rendered from templates (Notes / Log in / Register nav, New note, Edit, Delete, Share read-only buttons, API token, Log out), via public share links, or via HTTP JSON API calls with a token.",
+    "what_goes_in": "HTTP requests: registration/login credentials, session cookie, note title and body, note ids, share tokens, API tokens; config such as SECRET_KEY.",
+    "what_comes_out": "Rendered HTML pages (notes list, note view/edit, shared read-only view), JSON arrays of notes (fields body, created_at, id, shared, title, updated_at, user_id), error pages such as 429 Too Many Requests, and rows persisted in instance/notes.sqlite.",
+    "run_order": [
+      "Request enters app.py (Flask app factory / routes registered)",
+      "Auth check: token_required for API routes, login_required for web routes, or public share token lookup",
+      "Blueprint handles request: api.py, notes.py or auth.py",
+      "get_owned_note / ownership check for note operations",
+      "models.py builds/validates data objects",
+      "db.py reads/writes instance/notes.sqlite via SQLite",
+      "Response rendered through templates/ (Jinja) for HTML or serialized as JSON",
+      "errors.py handles failures (e.g. rate limit 429) and returns error page/response"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point / factory wiring blueprints and config"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login/logout, session cookie, login_required and failed-login counting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web note routes: list, create, edit, delete, share; uses get_owned_note"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints GET/POST /api/notes and DELETE /api/notes/<id>, guarded by token_required"
+      },
+      {
+        "name": "models.py",
+        "role": "Note/user data model"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite file"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling, e.g. rate-limit 429 page"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      },
+      {
+        "name": "token_required / login_required / get_owned_note",
+        "role": "Decorators/helpers enforcing API token, session login and note ownership"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite (data file created by app)"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja",
+        "pytest",
+        "pip3/python3"
+      ]
+    },
+    "rules": [
+      "API routes require a valid API token (token_required)",
+      "Web note routes require a logged-in session (login_required)",
+      "A note can only be accessed/modified by its owner (get_owned_note)",
+      "Shared notes are visible read-only via /share/<token> without login",
+      "Failed logins are counted and limited by MAX_FAILED_LOGINS",
+      "Request rate is limited; exceeding it returns 429 Too Many Requests"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing/invalid SECRET_KEY (session cookie signing)",
+        "what_stops_working": "Logged-in browser flow fails; API and share link still work"
+      },
+      {
+        "what_fails": "Too many failed logins / lockout triggered at auth.py",
+        "what_stops_working": "Browser login and note pages fail; API and share link still work"
+      },
+      {
+        "what_fails": "templates/ missing",
+        "what_stops_working": "All HTML rendering fails (browser and share views); JSON API still works"
+      },
+      {
+        "what_fails": "Database (instance/notes.sqlite) unavailable or corrupt",
+        "what_stops_working": "Everything fails — API, share links and browser pages"
+      }
+    ],
+    "confusing": [
+      "Exact rate-limit thresholds and MAX_FAILED_LOGINS value are not given",
+      "How API tokens are issued (only an 'API token' link in the UI) is unclear",
+      "Whether app.py is a factory or simple module, and exact blueprint URL prefixes",
+      "Whether pytest run is required or optional"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 1774,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07136,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijJ2cZxyv219vhDQQQZ",
+      "structured": true
+    },
+    "cost_usd": 0.07136
+  }
+}

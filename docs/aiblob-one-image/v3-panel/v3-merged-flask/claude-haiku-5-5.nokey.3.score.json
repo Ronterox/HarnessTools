@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with login, read-only share links and a token API, with correct inputs and outputs; only edit/delete are omitted."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds and how each reaches the app (browser forms, share URL, Bearer-token API)."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, pip install, pytest and flask --app app run commands, plus the resulting address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Reasonable flow, but it misstates the post-login redirect and misses the cookie loader, the login_required redirect and the teardown close."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main parts are listed with right but thin roles: db.py lacks schema/query helpers and notes.py lacks edit/delete and the public share page."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code is right and the main libraries are named, but it misses Werkzeug, secrets, the browser and the OS, and oddly calls the data file external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets password length, unique username, 5/10-min lockout, privacy, 401 and 404/403, but misses the length limits, same-link sharing, token revocation and keys not crossing doors."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets SECRET_KEY, the pinned-column 500 and missing templates; the other entries are normal behavior, and it misses logout replay, lockout DoS and the parallel-guess bypass."
+    }
+  },
+  "false_beliefs": [
+    "Reader says a successful login redirects to /notes; in fact it redirects to the `next` path or to `/` (the notes list is at `/`)."
+  ],
+  "missing": [
+    "Lockout can be used against another user (their correct password gets 429), and 20 parallel guesses all bypass the count.",
+    "Logout only clears the browser's cookie; resending the old cookie stays logged in, and a restart without SECRET_KEY logs everyone out while tokens and share links keep working.",
+    "Edit/delete pages, regenerating the API token (which revokes the old one), and the login cookie not opening the API.",
+    "Input limits: username 1–64 characters, title 1–200 after trimming; login has no length cap, so a huge username bloats the DB.",
+    "Adding a column makes even note creation return 500, yet the note is saved; there are no migrations.",
+    "Must be started from inside the app folder; tests pass even when the lockout window or hash rounds are weakened."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12043,
+      "output_tokens": 1657,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08131,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimb9XFbDPyMTXqEq7MX"
+    },
+    "reader_cost_usd": 0.00148,
+    "cost_usd": 0.08279
+  }
+}

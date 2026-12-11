@@ -1,0 +1,269 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web application that acts as a private notebook: users register and log in, then create, view, edit and delete their own notes, and can generate a read-only share link (/share/<token>) for a note or revoke it. It also offers a JSON API (/api/notes) authenticated with a per-user Bearer API token, and records failed login attempts (max 5, returning 429) in a SQLite database.",
+    "who_uses_it": "Human users via a browser (registered note owners such as 'alice'), anonymous visitors who open a share link, and scripts/bots that call the JSON API with a Bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install -r requirements.txt; flask --app app run, then open http://127.0.0.1:5000. Tests: python3 -m pytest -q (shown result: 22 passed in 13.54s). Data is stored in instance/notes.sqlite.",
+    "how_to_interact": "In the browser: register at /auth/register, log in at /auth/login, see your notes at /, create via /notes/new, open /notes/<id>, edit, delete, click 'Share read-only' to get a share link, unshare, and log out. Others open /share/<token> to read a shared note without logging in. For scripts: get/regenerate an API token at /auth/token and call /api/notes with header 'Authorization: Bearer <token>' to list/create notes, and DELETE /api/notes/<id>.",
+    "run_order": [
+      "Run flask --app app run; app.py creates the Flask app",
+      "A browser request hits a route; auth.py handles register/login/logout and sets a session cookie (failed logins recorded, limited to 5)",
+      "Cookie-authenticated requests go to notes.py, which checks ownership (403/404) and performs note actions",
+      "notes.py uses models.py to read/write User and Note records via db.py in the SQLite file instance/notes.sqlite",
+      "Results are rendered with Jinja templates/ into HTML pages returned to the browser",
+      "Share-link visitors go to /share/<token> handled by notes.py, rendered read-only",
+      "API clients send a Bearer token (no cookie) to api.py, which uses models.py and returns JSON (200/201/204)",
+      "errors.py handles error responses"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Entry point started by flask --app app run; creates the Flask app and wires the parts together."
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Login, registration, logout and API token pages; password hashing with hashlib/hmac/secrets and failed-login limiting (MAX_FAILED_LOGINS = 5)."
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Browser routes for listing, creating, viewing, editing, deleting, sharing/unsharing notes and the public share view."
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API for notes authenticated with a Bearer API token instead of cookies."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines User and Note data access."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Connects to the SQLite database."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling (e.g., 403/404/429 responses)."
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages."
+      },
+      {
+        "name": "tests (pytest)",
+        "why_it_exists": "Automated test suite, 22 tests."
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file holding users, notes and login attempts."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Shows login form and logs in; 401 on bad credentials, 429 when too many failed attempts."
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Shows registration form and creates a user."
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs out and returns to the login page."
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Shows the user's API token and allows regenerating it."
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Lists the logged-in user's notes ('Your notes')."
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Form to create a new note with title and body."
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Shows a note with Edit, Delete, Share read-only; 403 if not owner, 404 if missing."
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Edits a note's title and body."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Creates a share token and shows the share link."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Revokes sharing of the note."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes the note and shows 'Note deleted.' with the notes list."
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Public read-only view of a shared note ('Shared read-only by alice')."
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "GET lists notes as JSON (200); POST creates a note (201, returns id)."
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Deletes a note via API, returns 204."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      },
+      {
+        "name": "API note JSON",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "shared",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite (instance/notes.sqlite)",
+        "pytest",
+        "Python hashlib, hmac, secrets",
+        "Browser"
+      ]
+    },
+    "confusing": [
+      "Exact role of errors.py is only implied by its icon",
+      "Whether notes.py and api.py share models.py the same way is inferred from lines",
+      "Purpose of the small dice icons next to routes is unclear",
+      "Contents of requirements.txt not shown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 8874,
+      "output_tokens": 2251,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08052,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjF3LpmUP61Mgy7oiMkc",
+      "structured": true
+    },
+    "cost_usd": 0.08052,
+    "rubric": "purpose",
+    "view": {
+      "view": "tiles",
+      "tier": "high",
+      "image_px": [
+        1920,
+        1200
+      ],
+      "overview_px": [
+        1920,
+        1200
+      ],
+      "tile_px": [
+        1008,
+        648
+      ],
+      "tile_overlap_px": 96,
+      "tile_scale": 1.0,
+      "grid": [
+        2,
+        2
+      ],
+      "tiles": 4,
+      "images": 5,
+      "tile_boxes": [
+        [
+          0,
+          0,
+          1008,
+          648
+        ],
+        [
+          912,
+          0,
+          1920,
+          648
+        ],
+        [
+          0,
+          552,
+          1008,
+          1200
+        ],
+        [
+          912,
+          552,
+          1920,
+          1200
+        ]
+      ],
+      "visual_tokens": 6423,
+      "request_mb": 2.83
+    }
+  }
+}

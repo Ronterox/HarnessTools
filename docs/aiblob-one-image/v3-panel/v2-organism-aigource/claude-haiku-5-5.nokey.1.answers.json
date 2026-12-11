@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code transcripts from ~/.claude/projects/, parses the edits, and draws them as a replay over a map of the repo's files (main.c, transcript.c, analysis.c, sview.c, model.c, render.c, ui.c, context.c, cview.c, serve.c, nvim.c) with AI blame markers per line.",
+    "who_uses_it": "cannot tell",
+    "how_to_start_it": "Run make, then cd your-repo && /path/to/build/aigource; optionally run aigource --serve to serve the view to Neovim.",
+    "how_to_interact": "Press space to step through the replay (the Stage panel shows 'space ← →'); a mouse is shown in the Stage area, and arrow keys move forward and back.",
+    "what_goes_in": "Claude Code transcript files from ~/.claude/projects/ (shown as scroll icons) and the repo being replayed, including tests/ draft/.",
+    "what_comes_out": "A live visual replay of edits on the repo map, per-file AI blame, a Stage view showing function helper with turn and change details and flags, and an exit status (exit 0 on success, exit 139 on crash, shown in red).",
+    "run_order": [
+      "Run make to build aigource",
+      "Run cd your-repo && /path/to/build/aigource in the target repo",
+      "aigource reads transcripts from ~/.claude/projects/ (bashEditDiff step)",
+      "Edits are parsed and mapped to files on the repo map",
+      "Replay is shown on the Stage; user steps with space and arrow keys",
+      "Optionally aigource --serve feeds the Neovim view",
+      "Session ends with exit 0 or exit 139"
+    ],
+    "parts": [
+      {
+        "name": "make / build",
+        "role": "builds the aigource binary"
+      },
+      {
+        "name": "aigource binary",
+        "role": "core app that parses transcripts and renders the replay"
+      },
+      {
+        "name": "~/.claude/projects/ transcripts",
+        "role": "source of Claude Code edit records"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "step that extracts edit diffs from the transcripts"
+      },
+      {
+        "name": "Stage",
+        "role": "panel showing the current replay step with function, turn and change details"
+      },
+      {
+        "name": "Repo map",
+        "role": "graph of source files (main.c, analysis.c, sview.c, etc.) where edits are drawn"
+      },
+      {
+        "name": "AI blame",
+        "role": "per-line markers showing which edits were made by the AI"
+      },
+      {
+        "name": "Structure and Context layers",
+        "role": "views that label structure and context of the code"
+      },
+      {
+        "name": "aigource --serve / Neovim",
+        "role": "serves the replay to the editor (serve.c, nvim.c)"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "test area that the replay checks against"
+      },
+      {
+        "name": "git",
+        "role": "version control source the repo is read from"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parser used to read the code structure"
+      },
+      {
+        "name": "raylib / X11 + OpenGL",
+        "role": "graphics libraries used to draw the replay"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "aigource binary",
+        "repo map",
+        "Stage",
+        "AI blame",
+        "serve.c",
+        "nvim.c",
+        "analysis.c",
+        "sview.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c",
+        "main.c",
+        "transcript.c"
+      ],
+      "external": [
+        "Claude Code",
+        "~/.claude/projects/ transcripts",
+        "git",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "Neovim",
+        "make"
+      ]
+    },
+    "rules": [
+      "Exit 0 on success",
+      "Exit 139 on crash",
+      "Edits are attributed to the AI via AI blame markers",
+      "Replay is advanced step by step with space and arrow keys",
+      "Change markers are sized as minor, notable or major"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff step fails to read transcripts",
+        "what_stops_working": "edits are not replayed; the flow stops before the map"
+      },
+      {
+        "what_fails": "Process crashes",
+        "what_stops_working": "replay ends with exit 139 and no further output"
+      },
+      {
+        "what_fails": "aigource --serve connection to Neovim",
+        "what_stops_working": "the Neovim view no longer receives replay data"
+      }
+    ],
+    "confusing": [
+      "Who the users are is not shown",
+      "Whether the replay is saved or only live is unclear",
+      "Meaning of the blue-dashed and yellow-dashed flow lines is not labelled",
+      "Exact keys beyond space and arrows are not labelled",
+      "Whether tests/ draft/ is an input or an output is unclear",
+      "Some labels are small or overlap, such as the marker legend and file names"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1588,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00133,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiQySQ3YhUoMDSn6F8G",
+      "structured": true
+    },
+    "cost_usd": 0.00133
+  }
+}

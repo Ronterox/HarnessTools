@@ -1,0 +1,202 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repository edits, animating what Claude Code sessions did to a repo. It visualizes the structure, context, and timeline of code changes made by AI agents, showing who wrote each line, flags for potential issues, and the decision context behind edits.",
+    "who_uses_it": "Developers who use Claude Code (AI coding agent) and want to review/understand what changes the agent made to their repository.",
+    "how_to_start_it": "cd your-repo && /path/to/build/aigource. Build with 'make -j8'. Run with './build/aigource [options] [transcript.jsonl ...]'. It can also be started as a server with 'aigource --serve' and connected to via a Neovim plugin.",
+    "how_to_interact": "Hover to inspect partners, wheel to scroll panel, click to open, center/path with keyboard, Esc to go back, search, use 1/2/3 views, arrow keys and brackets for turns. Space calls play, L follows the stage, filter with f, fit with F, drag background to pan, wheel to zoom, corner to resize, click chips to open.",
+    "what_goes_in": "Claude Code session transcript files (transcript.jsonl), repository source code, and Claude config/projects data (~/.claude/projects/). It reads turns, edits, reads, and context from these sessions.",
+    "what_comes_out": "A visual animated replay showing: code structure view, context view with token usage stats, timeline of changes, blame-style annotation of who wrote each line, flags for suspicious patterns, and a stage view. Can also output dumps via --dump and screenshots via --shot.",
+    "run_order": [
+      "Build aigource with make",
+      "cd to your-repo directory",
+      "Run aigource with transcript.jsonl files or let it find Claude sessions",
+      "aigource ingests transcripts (ingest.c, transcript.c)",
+      "Model and timeline are built (model.c, timeline.c)",
+      "Analysis and engine process the data (analysis.c, engine.c)",
+      "Context is computed (context.c)",
+      "UI renders structure, context, and stage views (ui.c, sview.c, cview.c, render.c)",
+      "User interacts via hover, click, scroll, keyboard to explore the replay",
+      "Optionally serves data to Neovim plugin via --serve mode"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses transcript files"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Ingests session data"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the data model of changes"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Constructs the timeline of edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "stage",
+        "role": "Main visual stage/canvas for replay"
+      },
+      {
+        "name": "structure",
+        "role": "View showing code/file structure"
+      },
+      {
+        "name": "context",
+        "role": "View showing context at a given point (token usage, decision reasoning)"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view component"
+      },
+      {
+        "name": "sinsp.c",
+        "role": "Structure inspector component"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view component"
+      },
+      {
+        "name": "cwin.c",
+        "role": "Context window component"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes patterns and flags in the edits"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core processing engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Context computation"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI framework and layout"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode for external connections"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "Editor plugin that connects to aigource server"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Tests and draft code"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "ui.c",
+        "syntax.c",
+        "nvim.c",
+        "serve.c",
+        "Neovim plugin",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "tree-sitter",
+        "X11 OpenGL",
+        "git",
+        "Neovim",
+        "~/.claude/projects/",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Flags 1 turn followed by a prompt that reads like a correction ('That's wrong, the greeting broke')",
+      "Flags 1 turn you interrupted",
+      "Flags 1 change where the last build/test after it failed",
+      "Flags 1 change with no build or test after it in the turn",
+      "Flags 1 change made without reading that code first (no Read, cat or sed of it in the agent's context)",
+      "Reports exit code 1 when no Claude sessions found for a repo",
+      "Counts edits/creates/deletes from session dumps"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the repo path",
+        "what_stops_working": "aigource exits with code 1 and reports no sessions found"
+      },
+      {
+        "what_fails": "X11 display not available (DISPLAY= or headless)",
+        "what_stops_working": "GLFW fails to open display, fails to initialize, segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "Cannot tell - general build failure",
+        "what_stops_working": "Cannot tell"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is small and partially unreadable",
+      "The relationship arrows between components are overlapping and hard to trace precisely",
+      "The red dashed lines (external dependencies) vs cyan lines (internal flow) are sometimes ambiguous where they connect",
+      "Some icon meanings are unclear (e.g., the orange circle in structure view, dice icon in context view)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1423,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05396,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimC9tvvCxQh29FQjP1m",
+      "structured": true
+    },
+    "cost_usd": 0.05396
+  }
+}

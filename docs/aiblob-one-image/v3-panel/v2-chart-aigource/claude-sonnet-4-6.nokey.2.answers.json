@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that records, replays, follows, and blames AI edits made to source code. It reads AI conversation transcripts (e.g. from Claude projects) and lets users replay AI-driven code changes, view context, structure, and assign blame to specific AI turns. It can operate in a dump mode or a serve/UI mode with a visual stage showing diffs and blame annotations.",
+    "who_uses_it": "Developers who use AI coding assistants (such as Claude) and want to audit, replay, or understand what changes the AI made to their codebase.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run with 'cd your-repo && /path/to/build/aigource'. It supports '--dump' flag for dumping data and '--serve' flag for serving a UI. It also integrates with Neovim via '--serve'.",
+    "how_to_interact": "Users interact via a visual stage UI showing replay controls (play button), context panel, structure view, AI blame list, and a quit button (Q). They can also interact through Neovim integration or via the served interface. The UI shows minor/notable/major change levels and per-turn navigation.",
+    "what_goes_in": "A local git repository and Claude AI project transcripts stored in ~/.claude/projects/. The app reads the transcript of AI conversations and the corresponding source file changes.",
+    "what_comes_out": "A replay of AI edits with per-turn diff visualization, a context view of changes, a structural breakdown of edits, and an AI blame annotation (similar to git blame but attributing lines to AI turns). Output is shown in a graphical stage UI.",
+    "run_order": [
+      "User runs aigource in their repo (via CLI: cd your-repo && /path/to/build/aigource)",
+      "main.c initializes and reads transcript.c (AI conversation transcript)",
+      "transcript.c feeds into analysis.c (turn-by-turn analysis) and model.c",
+      "model.c and analysis.c feed into render.c",
+      "render.c outputs to context.c (Context view) and Structure view",
+      "serve.c handles UI serving (--serve mode) feeding into the visual Stage",
+      "Stage displays replay, context, structure, and AI blame to the user",
+      "User can quit (Q) or export blame",
+      " --dump mode outputs raw data directly",
+      " Neovim integration available via --serve"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, orchestrates the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model layer for AI edits"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes AI turns and classifies edits (minor/notable/major)"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the edit data into displayable form"
+      },
+      {
+        "name": "context.c",
+        "role": "Provides context view of changes"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the UI, handles display and interaction"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI components layer"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual replay stage shown to the user"
+      },
+      {
+        "name": "Context panel",
+        "role": "Shows context of AI changes"
+      },
+      {
+        "name": "Structure view",
+        "role": "Shows structural breakdown of edits"
+      },
+      {
+        "name": "AI blame",
+        "role": "Annotates code lines with responsible AI turns"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "serve.c",
+        "ui.c",
+        "Stage UI",
+        "Context panel",
+        "Structure view",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI transcript storage)",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, or major categories",
+      "Each AI turn is tracked separately for blame purposes",
+      "--dump mode outputs data without serving UI",
+      "--serve mode activates the visual stage and Neovim integration",
+      "If DISPLAY is unavailable, the graphical UI fails (shown in bottom-left failure diagram)",
+      "If bashEditDiff fails, part of the pipeline breaks (shown in bottom-right failure diagram)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY unavailable",
+        "what_stops_working": "The graphical stage UI cannot render; the display pipeline fails as shown in the bottom-left diagram with a red X on DISPLAY"
+      },
+      {
+        "what_fails": "bashEditDiff failure",
+        "what_stops_working": "The edit diff processing pipeline breaks, shown in the bottom-right diagram with a red burst on bashEditDiff, causing downstream rendering to fail"
+      }
+    ],
+    "confusing": [
+      "The exact distinction between 'minor', 'notable', and 'major' edit classifications is not explained",
+      "The role of the smiley-face icon on serve.c is unclear",
+      "What the 'S' button and 'X' button do in the UI is not fully explained",
+      "The two bottom diagrams (failure modes) are somewhat ambiguous in labeling",
+      "The purple vs green vs blue color-coding of data flow lines is not fully legendized",
+      "Whether 'turn' label refers to a UI control or a data concept is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1248,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02975,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijr6DVwvEV4R64cCLPe",
+      "structured": true
+    },
+    "cost_usd": 0.02975
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay/follow/blame AI edits from Claude transcripts is right, but it misses that blame maps each current line to the AI change and prompt that wrote it."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer and Neovim are named, but interaction is only 'Q key' plus 'cannot tell'; no CLI flags, S/X screens, clicks or socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Gives the correct make then 'cd your-repo && build/aigource', but no prerequisites (Linux, X11/OpenGL display, existing transcripts)."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough module list rather than the actual flow: history read before the first frame, reader thread, frame loop, no-sessions exit 1, and Q/Esc shutdown are all absent."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are named with broadly plausible roles, but the roles are shallow and some are off (ui.c, context.c, analysis.c)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct: src code is own; transcripts, git, raylib/X11 and Neovim are external. It misses yyjson, tree-sitter and Neovim's grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major change-size classification is a real rule, and it has no thresholds; the other two items are not rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Both real failure points are found (no display, bashEditDiff rename), but not the consequences: a segfault, and command-made changes silently vanishing with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader says ui.c 'handles user interface controls'; per the fact sheet ui.c does fonts, text and code colouring, while input handling is in render.c (handle_input).",
+    "Reader calls context.c the 'context view'; context.c rebuilds an agent's context per API call, and the context screen is cview.c/cwin.c/clay.c."
+  ],
+  "missing": [
+    "AI blame attributes each line of today's code to the specific AI change and prompt (turn) by replaying every change.",
+    "A reader thread tails transcripts live (every 100 ms) into an event queue that the frame loop drains; all history is read before the first frame.",
+    "Three screens: Stage (default), Structure (S) and Context (X), with click-to-detail and keyboard controls.",
+    "--serve / -a host a unix-socket NDJSON blame server used by the Neovim plugin (blame, subscribe, focus, quit).",
+    "Failure behaviour is silent or crashing: no display causes a segfault (exit 139); a renamed transcript field drops events with exit 0; no sessions found exits 1.",
+    "Turn definition: a prompt until the next one in that session, subagents count toward the parent's turn, and only turns that changed a file exist; with --watch, unattributed changes are 'you'."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11609,
+      "output_tokens": 1947,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08538,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdunrapcWGYDoC55aZ"
+    },
+    "reader_cost_usd": 0.00129,
+    "cost_usd": 0.08667
+  }
+}

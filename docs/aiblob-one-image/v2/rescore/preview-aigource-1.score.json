@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of transcripts as an animated repo view, plus Neovim blame, but omits live following and blurs per-line AI blame and the context screen's meaning."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, as are window keys and the socket; the key list is partly garbled and CLI flags and dump modes are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Build with make, run from the repo, plus --help, --serve and --shot, all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Rough order (ingest, model, render, views, quit) is right, but it misses reading history before the first frame, the no-sessions exit and the background threads."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files mostly right, but analysis.c's role is misstated (it is line-blame replay) and metrics, slayout, ssearch, clay, pyjson, watch and cmdguess are missing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and transcripts is correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Turn splitting, friction flags and the sessions-for-root rule are right; it misses the blame replay, change-size thresholds and whose-change attribution."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions (exit 1), no display (segfault) and the bashEditDiff rename are right; it misses that failures are silent with exit 0 and that corrupt input is tolerated."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the context view shows 'why edits were likely decided, code blame by turn, flags'. Fact: the context screen shows the agent's context window contents at one API call; per-line blame and heat are in the structure screen.",
+    "Reader: 'Only edit/create/delete tool calls are counted'. Fact: file reads are also replayed, and files touched by failed shell commands are guessed from the command text (only turns that changed a file exist as turns)."
+  ],
+  "missing": [
+    "Per-line AI blame by replaying every change on the file as it was then (the core of the structure screen and the server)",
+    "Live following / --watch with inotify, where changes no transcript accounts for are attributed to 'you'",
+    "Headless modes --dump, --structure-dump and --context-dump that print NDJSON/JSON",
+    "Parallelism: a reader thread polling every 100 ms into a mutex queue, plus an analysis worker swapped in at frame start",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start",
+    "Format changes and corrupt input fail silently (exit 0, no warning); the server uses an abstract unix socket keyed by sha1 of the root"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12439,
+      "output_tokens": 2567,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1011,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidPpASG96yFsQExsiQL"
+    },
+    "reader_cost_usd": 0.0335,
+    "cost_usd": 0.1346
+  }
+}

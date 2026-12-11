@@ -1,0 +1,61 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes the private notes app with share links, token API, SQLite storage and the login lockout, plus its inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and how each one gets in. Omits the API header details and that the cookie does not open the API."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's install, test and run commands and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow is right, but it misses table creation at startup, the per-request cookie read with redirect to login, and closing the DB connection."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with roughly correct roles. The models.py and db.py roles are vague, and tests and requirements are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right, but the external list leaves out Werkzeug, hashlib/hmac, secrets, the OS clock and disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership, read-only sharing, the two gates and the lockout. Lacks the 5-in-10-minutes numbers, the two-keys-neither-opens-other rule, input limits and share-link reuse."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Its SECRET_KEY, lockout and templates scenarios match the facts. It misses the subtle failures: logout not ending the session, parallel guesses beating the lockout, and schema-mismatch 500s."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Lockout specifics: 5 failures per username within 10 minutes; it blocks even the correct password, and simultaneous guesses bypass it",
+    "Logout only clears the browser cookie; a resent old cookie stays logged in",
+    "A restart without a fixed SECRET_KEY logs every browser out, because the key is random at each start",
+    "The API token and the browser cookie are separate keys; neither opens the other door, and regenerating the token revokes the old one",
+    "There are no migrations: table columns must exactly match the dataclass fields, or note pages return 500",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200 characters; login has no username length cap"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11929,
+      "output_tokens": 1469,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0771,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijHDinErK6vaVz15MYs"
+    },
+    "reader_cost_usd": 0.05788,
+    "cost_usd": 0.13498
+  }
+}

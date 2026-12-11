@@ -1,0 +1,137 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application with authentication that allows users to create, edit, share and delete personal notes. Users can log in via web interface or API with bearer tokens, and notes can be shared with other users as read-only.",
+    "who_uses_it": "End users who want to store private notes (shown as alice and bob), and potentially API consumers/bots for programmatic access.",
+    "how_to_start_it": "1. cd aiblob/demo/app 2. pip3 install --user flask pytest 3. flask --app app run. The app runs at http://127.0.0.1:5000. Tests can be run with python3 -m pytest -q.",
+    "how_to_interact": "Via web browser at http://127.0.0.1:5000 with login form (username/password), or via REST API (GET POST DELETE /api/notes) with Authorization: Bearer <token>. Users can also access shared notes via /share/<token> links.",
+    "what_goes_in": "User credentials (username/password), note content (title, body), share settings, and API tokens for authentication.",
+    "what_comes_out": "HTML pages showing notes list and individual notes, JSON data from API (with body, created_at, shared, title, updated_at, user_id fields), share links, and error pages (403 Forbidden, 500 Internal Server Error).",
+    "run_order": [
+      "User accesses http://127.0.0.1:5000 or /api/notes endpoint",
+      "Request goes through Flask app.py",
+      "auth.py handles authentication (returns 302 redirect or 401)",
+      "notes.py or api.py handles the business logic",
+      "models.py defines data structures",
+      "db.py communicates with SQLite database (instance/notes.sqlite)",
+      "templates/ renders HTML via Jinja",
+      "Response returned to user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication, login, sessions, cookies"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations for web interface"
+      },
+      {
+        "name": "api.py",
+        "role": "Handles REST API endpoints with bearer token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database interface layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 500 errors)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering views"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Test suite (429 tests, ~10 min runtime)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Users must authenticate to access notes",
+      "API requests require Bearer token authorization",
+      "Shared notes are read-only for non-owners",
+      "Users cannot access other users' notes (403 Forbidden)",
+      "Authentication redirects (302) to login page when not logged in",
+      "API returns 401 for unauthorized requests"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Database connection",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "Authorization/permissions",
+        "what_stops_working": "403 Forbidden - cannot access protected resources"
+      },
+      {
+        "what_fails": "Missing authentication",
+        "what_stops_working": "401 error on API, redirect to login on web"
+      },
+      {
+        "what_fails": "Server restart needed",
+        "what_stops_working": "Logged in sessions may be lost (shown as restart indicator)"
+      }
+    ],
+    "confusing": [
+      "Some of the JSON data in the bottom left is partially cut off and hard to read",
+      "The exact flow between some components is visually complex with overlapping arrows",
+      "The meaning of some icons (flags, X marks) is not explicitly labeled"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 981,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04341,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiKPLAmgn9ZUiMdLzAa",
+      "structured": true
+    },
+    "cost_usd": 0.04341
+  }
+}

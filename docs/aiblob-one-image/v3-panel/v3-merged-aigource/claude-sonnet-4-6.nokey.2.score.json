@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus per-line AI-turn blame, but misses the animated film of agents moving to files and live following, and wrongly says aigource records the transcripts."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers and the CLI/window/Neovim paths are right, but it misses the Neovim plugin as a program client, the stage screen, the dump modes and the socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Gives the correct make -j8, cd repo && aigource and --serve, but omits requirements (Linux, X11/OpenGL, transcripts under ~/.claude/projects)."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of files rather than a flow: no history read before the first frame, no reader thread, no frame loop, no exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file roles are plausible, but the 0.15 threshold is misplaced in timeline.c and context.c is credited with display; ingest.c, metrics.c and pyjson.c are missing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own C files plus the key externals (raylib, yyjson, tree-sitter, git, X11/OpenGL, Neovim, Claude transcripts) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags and per-line blame are right, but the 0.15 threshold is misread as a turn score (it sizes changes) and the attribution and turn-definition rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault and the no-sessions exit 1 are right, but the exit code is wrong (137 vs 139) and the bashEditDiff case is misunderstood."
+    }
+  },
+  "false_beliefs": [
+    "'records AI coding-agent sessions as transcripts': Claude Code writes the transcripts; aigource only reads them and writes nothing to disk.",
+    "A 'git repository containing Claude AI session transcripts': the transcripts live in ~/.claude/projects/<slug>/, not in the repo.",
+    "'Segmentation fault ... exit code 137': the fact sheet records exit 139.",
+    "'Turns are flagged notable when their score exceeds RING_NOTABLE_AT 0.15f' (placed in timeline.c): 0.15 is a change-size threshold (lines ÷ max(file before, average file)) for minor vs notable, set in model.c/model.h.",
+    "bashEditDiff breakage framed as a 'sed command fails': the tested break was the transcript field being renamed, which silently drops command-made creates, edits and deletes.",
+    "serve.c 'serves the replay view/session': it is a blame server answering blame, subscribe, turn_lines and similar requests over an abstract unix socket."
+  ],
+  "missing": [
+    "Real flow: all history is read before the first frame, then a reader thread polls every 100 ms and the frame loop drains events, applies them to the scene and draws.",
+    "The stage screen: an animated folder tree with agents moving to files, plus a timeline; aigource also follows sessions live.",
+    "Attribution rules: Edit/Write and bashEditDiff belong to the agent, files of failed commands are guessed, and with --watch unexplained changes are 'you'; a turn is a prompt up to the next one.",
+    "Silent fragility: a renamed transcript field or corrupt input exits 0 with no warning; no git shrinks the file tree.",
+    "Headless modes --dump, --structure-dump and --context-dump, plus the socket protocol (blame, subscribe, focus, quit, handover).",
+    "ingest.c (finding and tailing sessions) and the analysis replay that produces blame; the transcript reader is separate from context.c."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12450,
+      "output_tokens": 2164,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09308,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinXMmhsAAR3KdDXtxSz"
+    },
+    "reader_cost_usd": 0.03471,
+    "cost_usd": 0.12779
+  }
+}

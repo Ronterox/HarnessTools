@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus per-line AI blame from Claude transcripts, context and serve; misses the animated film of agents on the folder tree and live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers, flags, GUI views and Neovim are right, but the key meanings are wrong and the Neovim plugin is not named as a program client."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and cd repo && aigource are right; 'DISPLAY= aigource' as a headless mode and '-a --dump' as a start step are wrong."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vague, partly invented pipeline; misses parsing flags, reading all history first, the reader thread, the frame loop and quit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles; misses ingest/watch, metrics, pyjson and the draft's role as test oracle."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own C sources plus raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and Claude transcripts as external match the sheet."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has line attribution, friction flags and the 0.15 size threshold; misses how a turn is defined, replay-based blame and the 'you' changes under --watch."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault (139) and no-sessions exit 1 are right; the bashEditDiff case is misdescribed as a failing command, not a renamed field silently dropping events."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'S for stage'. Fact: S opens the Structure screen; the stage is the default screen.",
+    "Reader: 'Q for serve commands'. Fact: Q quits the window.",
+    "Reader: 'DISPLAY= aigource' is a headless mode. Fact: without a display it segfaults (exit 139); headless use is --dump or --serve.",
+    "Reader: 'aigource -a --dump' captures/stages transcript data as a run step. Fact: -a means all sessions (and hosting the server in window mode); --dump just prints NDJSON events and exits.",
+    "Reader: the bashEditDiff break is a failing sed -i command. Fact: renaming the bashEditDiff transcript field silently drops all command-made file changes, with exit 0 and no warning."
+  ],
+  "missing": [
+    "The stage replays agents moving to files on the folder tree with a timeline, and follows sessions live.",
+    "Run order: parse flags, read all history before the first frame, reader thread polls every 100 ms, frame loop drains events, Q/Esc closes the window.",
+    "The serve protocol: an abstract unix socket keyed by sha1 of the root, NDJSON requests (blame, subscribe, focus, quit), and the Neovim plugin starts --serve.",
+    "A turn is a prompt until the next one in that session; only turns that changed a file exist; subagents belong to the parent's turn.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "It depends on Claude Code's undocumented transcript format, and format changes break it silently."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11936,
+      "output_tokens": 1847,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08468,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinLVTkwk1si3xD7odcw"
+    },
+    "reader_cost_usd": 0.02902,
+    "cost_usd": 0.1137
+  }
+}

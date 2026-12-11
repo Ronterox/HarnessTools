@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the map of the AI-edited app from transcripts, step by step, plus live mode; never defines a blob and thinks the source is read from disk via --root."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The user (a developer supervising an agent) is right, and Space, arrows and ?step= are right; misses click drill-down, Areas, Legend, Follow and the diff marks."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve on port 8790 is correct; '--root' is not a make timeline option and live mode is vague."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The order replay, analyze, areas, timeline, label, serve, browser is right; it misstates the diffs step, misses deltas and clusters, and implies the model runs during make timeline."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are listed with roughly right roles; some details are wrong (lag on liveserve, label names 'areas', diffs 'computes') and clusters, livelabel and the lang_* files are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are split sensibly (tree-sitter, llama-server, http.server, transcripts); misses git, the browser and Pillow, and counts the output file as a part."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the blob/hub/orphan kinds, 0.2 and lag 60 without their meaning; no size rules, no step definition, and the stability rule is not explained."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The wrong-root case is correct; the resource_facts failure is misattributed to running that file rather than to deleting it, which breaks the importers."
+    }
+  },
+  "false_beliefs": [
+    "'Running experiments/resource_facts.py crashes with ModuleNotFoundError': deleting resource_facts.py makes timeline.py, label.py and liveserve.py die, because analyze.py imports it. The file is at top level, not in experiments/.",
+    "'liveserve.py … (--lag 60)': --lag is a live.py (writer) flag; liveserve's options are --port, --labels, etc.",
+    "'label.py labels areas using llama-server' as a step of make timeline: label.py names blobs, and make timeline only applies cached labels with no model (server set to a dead port).",
+    "'diffs.py computes per-step diffs': it stores file texts by hash; the page computes the hunks.",
+    "'the project source code selected via --root' is an input that gets parsed: the file trees are rebuilt in memory by replaying the transcript's edits; --root only selects which edits to keep."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; code reached from several entries is a hub, unreached code an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas after a full step 0.",
+    "Size rules: fold blobs under 20 lines, cut at 500 lines or 50 functions, at most 12 areas, clusters inside big blobs.",
+    "Labels come from a local Qwen model via llama-server and are stored in a cache keyed by function hashes; a blob keeps its name until 20% of it changed.",
+    "Live mode: a step becomes committed only after 60 s and committed steps never change; the writer and server are separate processes communicating through the live/NAME store.",
+    "Other failure modes: a corrupt labels cache silently wipes all labels, a missing schema field draws 1 blob, and a missing diffs folder shows 'diffs unavailable'."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13851,
+      "output_tokens": 2298,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10136,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiitdoUxrrbTmQSY3az2"
+    },
+    "reader_cost_usd": 0.05178,
+    "cost_usd": 0.15314
+  }
+}

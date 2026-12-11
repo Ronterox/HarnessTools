@@ -1,0 +1,170 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repo edits: it reads Claude Code session transcripts, turns them into a timeline of turns and file edits, and shows them as an animated visualization of the repo. It has views such as structure and context, and a Neovim plugin can drive it.",
+    "who_uses_it": "A developer who runs Claude Code sessions and wants to replay or inspect what the agent did to a repo. A Neovim plugin is also shown as a client.",
+    "how_to_start_it": "Build with `make -j8 >/dev/null && ls -sh build/aigource`. Then run `cd your-repo && /path/to/build/aigource`, or `./build/aigource --help` for usage. The usage line is `aigource [options] [transcript.jsonl ...]`. Use `aigource --serve 2>/dev/null &` to start the Neovim-plugin server mode, and `aigource --shot x.png` for a screenshot.",
+    "how_to_interact": "In the window, hover to inspect partners and the line-number strip, use the wheel to scroll the panel, and click to open. Keys: center/path, Esc back, / search, 1 2 3 switch views, [ ] step through turns, space calls/play, L follow the stage, f fit, X/Esc back, Q quit. Mouse: drag moves background panes, a title moves a window, wheel zooms, corner resizes, chip opens. The Neovim plugin sends JSON commands such as blame over a socket.",
+    "what_goes_in": "Claude Code session transcript files (.jsonl) from ~/.claude/projects/ for the current repo, with turns, prompts and edit/create/delete tool calls. The current repo's files are also read. In serve mode, JSON commands such as {\"cmd\":\"blame\",\"file\":\"src/new.py\"} come in from Neovim.",
+    "what_comes_out": "An interactive OpenGL window with an animated replay on a stage. It has a structure view (planets/bubbles, stats), a context view (token usage per call, why edits were likely decided, code blame by turn, flags such as corrections or interruptions). It can also write screenshots (--shot x.png). In serve mode it returns JSON with line ranges and the prompts that wrote them, e.g. [[1,2],[1,6]] with 'Add a greeting fallback' and 'Carry on with the helper'.",
+    "run_order": [
+      "Build aigource with make",
+      "Run it from inside your-repo (or with a transcript path)",
+      "Ingest the transcript (transcript.c, ingest.c) from ~/.claude/projects/",
+      "Build the model and timeline (model.c, timeline.c) of turns and edits",
+      "Render the stage (render.c, ui.c, syntax.c) using raylib, OpenGL and tree-sitter",
+      "Show the structure and context views (sview.c, sinsp.c, cview.c, cwin.c, analysis.c, engine.c)",
+      "User plays, scrubs and inspects the replay",
+      "Optional: Neovim plugin (nvim.c, serve.c) queries blame via --serve",
+      "Quit with Q/Esc"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; parses arguments and starts the app"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Read and parse Claude session transcripts into turns and edits"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Hold the model of turns and file edits and the replay timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "Draws the stage animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting of code"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and its inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and its windows"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analyze sessions, such as flags and why-decided, and run the engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Context computation, such as token usage per call"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode for Neovim queries (blame)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration on the app side"
+      },
+      {
+        "name": "stage / structure / context",
+        "role": "The views shown in the window"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Tests and drafts (dashed area)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "~/.claude/projects/ (session transcripts)",
+        "your-repo",
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Neovim",
+        "Neovim plugin",
+        "Claude Code"
+      ]
+    },
+    "rules": [
+      "Only reads Claude sessions for the current repo's path; if none are found it prints an error and exits with code 1",
+      "Only edit/create/delete tool calls are counted",
+      "Turns are split by prompts; task-notification turns are shown separately",
+      "Flags: a turn followed by a correction prompt, interruption, or a change that failed the last build/test",
+      "Needs a display (X11/OpenGL) to run the window",
+      "Serve mode takes JSON commands and returns line ranges with prompts"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the repo path (empty)",
+        "what_stops_working": "Nothing to replay; prints 'no Claude sessions found' and exits with 1"
+      },
+      {
+        "what_fails": "No display (DISPLAY= empty): GLFW can't open display or initialize",
+        "what_stops_working": "The window and screenshots fail; it segfaults (exit 139)"
+      },
+      {
+        "what_fails": "Transcript format changes (e.g., the bashEditDiff field is removed or renamed)",
+        "what_stops_working": "Edit counts drop (8 to 6), so edits are missing from the replay"
+      },
+      {
+        "what_fails": "Missing or bad ~/.claude/projects files",
+        "what_stops_working": "Ingest cannot supply data to the model and views"
+      }
+    ],
+    "confusing": [
+      "Dashed arrows, dice, and flag icons are only partly explained",
+      "The small text in the structure and context screenshots is unreadable",
+      "The exact purpose of the tests/ draft/ area is unclear",
+      "The exact flow between the S and X nodes and the views is only inferred",
+      "The exact file-to-library dependencies are hard to read from the tangled lines"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2269,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0335,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidMme5Ec3D4LxPUJfBw"
+    },
+    "cost_usd": 0.0335
+  }
+}

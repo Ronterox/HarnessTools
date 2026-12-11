@@ -1,0 +1,175 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that allows users to create and manage notes with authentication. The Flask app runs on localhost:5000, requires login with username/password, and stores notes in a SQLite database, enforcing access control through Bearer token authorization.",
+    "who_uses_it": "Users who register and log in with credentials",
+    "how_to_start_it": "cd aiblob/demo/app, then run: pip3 install --user flask pytest, then run: flask --app app run",
+    "how_to_interact": "Users log in via web interface at http://127.0.0.1:5000, then interact with Notes, Trip plan sections through web UI with options to create new notes, view, edit, delete, and share links",
+    "what_goes_in": "Username and password for login; note content including title, body, shared status, and user_id",
+    "what_comes_out": "Web pages displaying notes organized by notebook (Your notes, Trip plan); JSON responses from API endpoints; error pages (403 Forbidden, 500 Internal Server Error)",
+    "run_order": [
+      "User navigates to http://127.0.0.1:5000",
+      "Login page loads with username/password form",
+      "User submits credentials through Log in",
+      "auth.py validates credentials",
+      "On success, user views notes dashboard with their notebooks",
+      "User can create new notes or edit existing ones",
+      "notes.py and models.py handle note operations",
+      "Database stores/retrieves data via db.py",
+      "API endpoints respond to GET POST DELETE requests",
+      "Responses rendered or returned as JSON"
+    ],
+    "parts": [
+      {
+        "name": "Flask",
+        "role": "Web framework and application server"
+      },
+      {
+        "name": "app.py",
+        "role": "Main application entry point and routing"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication and login logic (HTTP 302)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note management and retrieval logic"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database operations (HTTP 401)"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling"
+      },
+      {
+        "name": "templates",
+        "role": "HTML templates for rendering web pages"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints (GET POST DELETE /api/notes)"
+      },
+      {
+        "name": "hashlib",
+        "role": "Password hashing"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Application tests (10 min, 429 errors marked)"
+      },
+      {
+        "name": "SQLite",
+        "role": "Database storage (instance/notes.sqlite)"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Flask session security"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template rendering"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates",
+        "api.py",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Python",
+        "hashlib",
+        "SQLite",
+        "Jinja",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "User must log in with valid credentials",
+      "Authorization uses Bearer token in header",
+      "Only authenticated users can access notes",
+      "Users can only access their own notes unless shared",
+      "Shared notes have shared status marked true",
+      "Password hashing with hashlib",
+      "Session security enforced via SECRET_KEY",
+      "API enforces HTTP method restrictions (GET POST DELETE)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Login endpoint",
+        "what_stops_working": "Users cannot authenticate or access any notes"
+      },
+      {
+        "what_fails": "Database connection (db.py)",
+        "what_stops_working": "Cannot retrieve or store notes (HTTP 401)"
+      },
+      {
+        "what_fails": "SECRET_KEY",
+        "what_stops_working": "Session security compromised"
+      },
+      {
+        "what_fails": "API endpoint rate limiting or overload",
+        "what_stops_working": "Returns HTTP 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Server crashes or restart required",
+        "what_stops_working": "All functionality stops (500 Internal Server Error shown in top right)"
+      },
+      {
+        "what_fails": "Authorization check",
+        "what_stops_working": "Returns 403 Forbidden when user lacks permission"
+      },
+      {
+        "what_fails": "Tests fail",
+        "what_stops_working": "Issues detected in test_app.py (marked with X symbols)"
+      }
+    ],
+    "confusing": [
+      "The exact flow of how notes are shared and accessed by other users is not fully clear",
+      "The specific structure of the JSON data format shown at bottom is partially unreadable",
+      "Cannot tell what all the X marks and error symbols represent with complete certainty (appear to be failed tests or blocked requests)",
+      "The relationship between different error codes (302, 401, 429, 500, 403) and when each occurs is not explicitly mapped"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1229,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00982,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiMb8stHpbkF85wACp9",
+      "structured": true
+    },
+    "cost_usd": 0.00982
+  }
+}

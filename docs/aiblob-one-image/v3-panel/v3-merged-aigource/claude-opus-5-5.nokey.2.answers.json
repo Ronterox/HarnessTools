@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI (Claude) coding sessions recorded as transcripts and attributes (\"blames\") code lines to the AI turns/prompts that wrote them. It reads Claude session transcripts from ~/.claude/projects/, builds a timeline of turns and edits, renders an animated stage plus structure (code blame, icicle, treemap) and context (token usage per call) views, flags suspicious turns (corrections, interruptions, unverified changes), and can serve blame queries to Neovim over a socket.",
+    "who_uses_it": "A developer who codes with an AI agent (Claude) and wants to review what the AI changed, using the GUI and/or Neovim.",
+    "how_to_start_it": "Build with `make -j8` (produces build/aigource, ~2.2M), then `cd your-repo && aigource`. Optionally `aigource -a --dump` to dump the transcript event timeline as text/JSON, or `aigource --serve 2>/dev/null` to run a blame server for Neovim.",
+    "how_to_interact": "In the graphical window, press S for the structure view (code with per-line 'who wrote each line', icicle, treemap), X for the context view (per-call breakdown of system/injected/text/action/tools/prompt/thinking/result), and Q to quit. From Neovim, send JSON commands like {\"cmd\":\"blame\",\"file\":\"src/new.py\"} via socat to the ABSTRACT-CONNECT:aigource socket and get line ranges with the prompts that produced them.",
+    "what_goes_in": "Claude session transcripts (JSON lines with ts, kind, actor, name, text, prompt) from ~/.claude/projects/, the git repository contents, source files, and blame requests from Neovim.",
+    "what_comes_out": "An animated replay window (stage), structure/blame and context views, warnings about flagged turns, a textual dump of turns/reads/edits, and JSON blame responses (line ranges with turn prompts).",
+    "run_order": [
+      "Developer builds and runs aigource in a repo (main.c)",
+      "transcript.c finds and parses Claude session transcripts via yyjson",
+      "model.c/timeline.c build the turn/edit timeline (notable ring at 0.15)",
+      "render.c draws the stage with raylib (ui.c, syntax.c with tree-sitter)",
+      "User switches to sview.c structure/blame view (S) using analysis.c/engine.c and git",
+      "User switches to cview.c context view (X) using context.c",
+      "serve.c answers blame queries from Neovim (nvim.c)",
+      "User quits with Q"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "loads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "turn/edit model and replay timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the animated stage"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view: code blame, icicle, treemap"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "blame attribution and flagging of suspicious turns"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view per AI call"
+      },
+      {
+        "name": "context.c",
+        "role": "computes context composition per call"
+      },
+      {
+        "name": "serve.c",
+        "role": "socket server for blame queries"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests (drawn dashed, likely draft)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "Claude"
+      ]
+    },
+    "rules": [
+      "Flags a turn followed by a prompt that reads like a correction",
+      "Flags turns the user interrupted",
+      "Flags a change made where the last build/test after it failed",
+      "Flags a change with no build or test after it in the turn",
+      "Timeline notable threshold RING_NOTABLE_AT 0.15f",
+      "Each code line is attributed to the turn/prompt that wrote it"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Edits made via bash (e.g. sed -i) – bashEditDiff",
+        "what_stops_working": "Blame attribution for those lines is partial/uncertain in GUI, dump and Neovim"
+      },
+      {
+        "what_fails": "No display (DISPLAY= empty)",
+        "what_stops_working": "GUI segfaults (exit 139); dump and serve modes still work"
+      },
+      {
+        "what_fails": "No Claude sessions found for the repo",
+        "what_stops_working": "GUI and dump exit with 'aigource: no Claude sessions found' (exit 1); serve still runs"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the half-circle icons in the bashEditDiff panel (partial support assumed)",
+      "Whether tests/ is draft or the label means tests and draft",
+      "Truncated text in transcript and terminal snippets",
+      "Role of 'stage' box and RING_NOTABLE_AT not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1865,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05892,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinC3Dxfgcb4kkXw9VKQ",
+      "structured": true
+    },
+    "cost_usd": 0.05892
+  }
+}

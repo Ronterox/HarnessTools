@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay/follow/blame of AI edits from Claude transcripts is right, but it overstates git's role and omits the live follow and per-prompt line attribution detail."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers and Neovim via --serve are correct, but the three screens, keys, clicks, socket protocol and dump modes are only gestured at."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, make test, then cd your-repo && build/aigource is exactly the documented path."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "This is a list of components, not a run order; it misorders model and analysis, misses the reader thread and frame loop, and has no exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "main, transcript, render and serve are roughly right, but context.c is misdescribed and ingest, engine, nvim, event and the s*/c* files are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main externals are right (transcripts, git, raylib/X11/OpenGL, Neovim), but yyjson and tree-sitter with Neovim's grammars are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major tiers (no thresholds) and a vague blame rule; the remaining 'rules' are diagram artifacts."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Naming DISPLAY is right, but it misses the segfault and that dump/serve still work; the bashEditDiff effect is wrong."
+    }
+  },
+  "false_beliefs": [
+    "Reader: context.c 'builds code context information from the codebase'. Fact: it rebuilds an AI agent's exact context window per API call from the transcript (the X screen and --context-dump).",
+    "Reader: bashEditDiff failing means 'turns and AI blame attribution cannot be computed'. Fact: renaming it silently drops only command-made create/edit/delete events (51→45), exit 0; reads and Edit/Write events stay.",
+    "Reader treats bashEditDiff as git diff / edit diff parsing. Fact: it is a field in Claude Code's transcript format.",
+    "Reader: analysis works 'using git diffs'. Fact: blame comes from replaying every transcript change on the file as it was then; git only lists files, applies ignore rules and supplies old file versions."
+  ],
+  "missing": [
+    "AI blame works by replaying every change so each line of today's file carries the change and prompt (turn) that wrote it; a turn is a prompt until the next one, and subagents belong to their parent's turn.",
+    "The three screens (Stage, Structure via S, Context via X), plus keys, clicks and the timeline.",
+    "The real run order: read all history before the first frame (exit 1 if there are no sessions), a reader thread polling every 100 ms, the frame loop (drain, apply, layout, draw), and Q/Esc to exit.",
+    "The socket server: abstract unix socket with NDJSON requests (blame, subscribe, focus, quit); -a also hosts it from the window.",
+    "No display causes a segfault (exit 139) while --dump and --serve are unaffected; transcript-format changes and corrupt input fail silently with exit 0.",
+    "Requirements and dependencies: Linux, X11 and OpenGL; vendored raylib, yyjson and tree-sitter; Neovim's grammars are optional; nothing is written to disk."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11708,
+      "output_tokens": 2441,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09565,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijuVnRS6j9MYhfBxh1F"
+    },
+    "reader_cost_usd": 0.04623,
+    "cost_usd": 0.14188
+  }
+}

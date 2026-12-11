@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool for replaying, following, and blaming AI edits in source code. It parses AI conversation transcripts, analyzes code changes, and provides visualization through a stage/rendering interface to track what AI assistants modified in a codebase.",
+    "who_uses_it": "Developers using AI coding assistants (like Claude) who want to understand and track AI-made edits, potentially through Neovim integration.",
+    "how_to_start_it": "Run 'make' to build, 'make test' to test, then 'cd your-repo && /path/to/build/aigource' with flags like --dump or --serve.",
+    "how_to_interact": "Through command-line flags (--dump, --serve), Neovim integration, and a visual Stage UI that shows rendered views with AI blame annotations.",
+    "what_goes_in": "AI conversation transcripts from ~/.claude/projects/, git history, and source code context.",
+    "what_comes_out": "Stage visualizations, AI blame annotations showing which AI made what edits, context views, and structure analysis.",
+    "run_order": [
+      "main.c entry point",
+      "transcript.c parses AI transcripts",
+      "model.c classifies changes (minor/notable/major)",
+      "analysis.c with turn processing",
+      "context.c and structure analysis",
+      "serve.c for server mode",
+      "render.c produces output",
+      "ui.c displays Stage/AI blame views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and command dispatch"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Classifies changes as minor/notable/major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns and changes"
+      },
+      {
+        "name": "context.c",
+        "role": "Provides code context"
+      },
+      {
+        "name": "Structure",
+        "role": "Analyzes code structure"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data in server mode"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visual output"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface components"
+      },
+      {
+        "name": "Context",
+        "role": "Context management"
+      },
+      {
+        "name": "Stage",
+        "role": "Main visualization view"
+      },
+      {
+        "name": "AI blame",
+        "role": "Shows AI attribution for edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "serve.c",
+        "render.c",
+        "ui.c",
+        "Structure",
+        "Context",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Classifies changes into minor, notable, and major categories",
+      "Tracks turns in AI conversations",
+      "Associates code changes with specific AI interactions"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY",
+        "what_stops_working": "Visual rendering fails, indicated by X mark in flow"
+      },
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "Diff processing breaks, shown with error indicator"
+      }
+    ],
+    "confusing": [
+      "The exact data flow through some components is unclear",
+      "The relationship between Context component and context.c",
+      "Some icons and their specific meanings"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 788,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03859,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijvsxCcUh832q5AEZTS",
+      "structured": true
+    },
+    "cost_usd": 0.03859
+  }
+}

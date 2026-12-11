@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and analyzes the history of an AI coding agent's edits to an app, processing replay logs, analyzing diffs and areas of change, and generating a browsable timeline visualization showing what parts of the app were modified over time.",
+    "who_uses_it": "A developer or engineer (shown at a laptop) who reviews AI-driven code changes, along with an AI agent (robot icon) that produces logs consumed by the system.",
+    "how_to_start_it": "Run 'make timeline' then 'make serve' from a terminal; the server is then reachable via http.server 8790, e.g. at web/index.html with a URL parameter like /?step=18.",
+    "how_to_interact": "Interact through a web browser interface with playback controls (step forward/back buttons, Space and arrow keys), a step/turn counter, and a timeline/map view with zoomable regions (templates, API, models, security).",
+    "what_goes_in": "Claude project logs from ~/.claude/projects/, source files like analyze.py, areas.py, diffs.py, replay.py, label.py, live.py, liveserve.py, and parameters like --root, --relabel-at 0.2, --lag 60.",
+    "what_comes_out": "timeline.py output, web/timeline.json, and the rendered web/index.html timeline viewer showing annotated diffs, labeled areas, orphan nodes, and a test/security summary panel.",
+    "run_order": [
+      "make timeline",
+      "replay.py reads ~/.claude/projects/ logs",
+      "analyze.py processes replay data (using tree-sitter)",
+      "areas.py identifies code areas",
+      "diffs.py computes diffs",
+      "label.py labels diffs (using llama-server)",
+      "timeline.py assembles timeline.py and produces web/timeline.json",
+      "make serve starts http.server 8790",
+      "web/index.html is served and viewed, with live.py/liveserve.py optionally feeding live updates",
+      "tests/ and experiments/ validate or extend the pipeline"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays/reads Claude project logs"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes replayed data using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "determines code areas affected"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between states"
+      },
+      {
+        "name": "label.py",
+        "role": "labels diffs using llama-server"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline and JSON output"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file for the web viewer"
+      },
+      {
+        "name": "web/index.html",
+        "role": "web viewer interface for the timeline"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "handle live serving of updates"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite for validation"
+      },
+      {
+        "name": "experiments/",
+        "role": "experimental or exploratory scripts"
+      },
+      {
+        "name": "blob/hub",
+        "role": "intermediate data structures (icons shown, unclear exact role)"
+      },
+      {
+        "name": "--root, --relabel-at, --lag flags",
+        "role": "configuration parameters controlling pipeline behavior"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/",
+        "blob",
+        "hub"
+      ],
+      "external": [
+        "~/.claude/projects/ logs",
+        "tree-sitter",
+        "llama-server",
+        "http.server (Python stdlib)"
+      ]
+    },
+    "rules": [
+      "A node with no steps (--root with empty box) triggers a 'has no steps' warning",
+      "Orphan nodes (unconnected diffs) are flagged distinctly",
+      "--relabel-at 0.2 controls re-labeling threshold",
+      "--lag 60 controls delay/lag parameter for live serving",
+      "Missing module (ModuleNotFoundError) halts the pipeline at resource_facts.py/experiments stage"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "--root given an empty/invalid path",
+        "what_stops_working": "produces 'has no steps' error, halting timeline generation"
+      },
+      {
+        "what_fails": "resource_facts.py / experiments import",
+        "what_stops_working": "raises ModuleNotFoundError, breaking the experiment pipeline"
+      },
+      {
+        "what_fails": "orphaned diff nodes",
+        "what_stops_working": "diffs not linked into the timeline, leaving gaps in analysis"
+      }
+    ],
+    "confusing": [
+      "Exact function of 'blob' and 'hub' icons is unclear",
+      "Meaning of the dotted turquoise line and --lag 60 placement is ambiguous",
+      "Relationship between liveserve.py's orange dotted/solid lines and other components not fully clear",
+      "Purpose of the small gear/loading icons near 'orphan' and '--lag 60' is unclear",
+      "How tests/ and experiments/ connect procedurally to the rest of the pipeline is not fully shown"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1716,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02797,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiwjWcLJotMaRJa9tzo",
+      "structured": true
+    },
+    "cost_usd": 0.02797
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets mapping AI edits from Claude transcripts into a timeline map with diffs and live mode, but misses the blob-as-feature map idea and why (see what AI did without reading code)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, browser, Space/arrow keys, ?step=18 are right; misses drill-down and supervising-agent framing, and adds an invented 'verifies app security' claim."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline + make serve on 8790 correct; live mode command misattributed (--lag is live.py, via make live)."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough order right at start, but diffs placed before label with --relabel-at, and timeline.py placed after labeling instead of driving the pipeline; browser delta rebuild missing."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several modules roughly right but blob/hub/orphan treated as unclear internal nodes, diffs.py and liveserve.py roles wrong, label.py source (model) absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "tree-sitter, llama-server, transcripts, http.server correctly external; git, browser, Node, Pillow missing; concepts listed as own components."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions 20% relabel threshold and 60 s lag vaguely but misattributes them; misses blob definition, step definition, size rules, stability."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Wrong --root → 'has no steps' roughly right (though file is still written); resource_facts ModuleNotFoundError garbled as the script itself failing rather than core modules dying."
+    }
+  },
+  "false_beliefs": [
+    "Reader says --relabel-at 0.2 is a diffs.py threshold for diffs; actually it is a label.py flag (name kept until 20% of blob changed).",
+    "Reader says liveserve.py has --lag 60; --lag is a live.py (writer) flag.",
+    "Reader says --root points to ~/.claude/projects/; --root is the app's working folder, edits outside it are dropped.",
+    "Reader says resource_facts.py fails with a missing module; actually deleting resource_facts.py makes timeline.py, label.py, liveserve.py die with ModuleNotFoundError since analyze.py imports it.",
+    "Reader says wrong --root means no timeline is generated; actually it exits 0 and writes a valid empty file.",
+    "Reader says orphan = edits with no connected steps; orphan is code reached by no entry point (dead code).",
+    "Reader says the UI verifies app security; nothing in the fact sheet supports that.",
+    "Reader places timeline.py after label.py as the assembler; timeline.py runs the pipeline and writes the file, then label.py rewrites it."
+  ],
+  "missing": [
+    "A blob = an entry point plus code only it reaches; hub = shared code, orphan = unreached code; lines are calls/shared data",
+    "Labels come from a local llama-server model (Qwen 4B), cached in demo/labels.json, kept until 20% of the blob changes",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas the page expands",
+    "Size rules: fold <20 lines, cut 500+ lines/50+ functions, max 12 areas, clusters",
+    "Live mode: live.py writer and liveserve.py server as separate processes, steps final after 60 s, SSE to page",
+    "Drill-down into blobs with diff marks (Skins/Twins, hairs, bites)"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14141,
+      "output_tokens": 1191,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08038,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij5V79rnH6Lad7Jq6au"
+    },
+    "reader_cost_usd": 0.02955,
+    "cost_usd": 0.10993
+  }
+}

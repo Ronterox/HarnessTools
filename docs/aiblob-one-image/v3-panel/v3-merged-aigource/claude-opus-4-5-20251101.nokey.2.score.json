@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus per-line AI blame from Claude transcripts, but omits live following and turn/prompt-level attribution detail."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user is right and CLI, window, Neovim and serve are named, but stage and structure are conflated, Neovim's role is misstated and the plugin as a client program is missed."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The real-use command and serve/dump modes are right, but the `make` build step and the X11/OpenGL requirement are missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "This is a list of files, not a flow; it puts model.c before transcript parsing and misses the reader thread, frame loop and exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with mostly correct but generic roles; it misattributes the 0.15 threshold to timeline.c and lists 'stage' as a part."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own C sources and the external dependencies (raylib, yyjson, tree-sitter, git, X11/GL, Neovim, transcripts) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (corrections, failed or absent build/test) and the 0.15 cutoff are caught, but whose-change, turn definition and the blame replay are missing, and the 0.15 cutoff is misread."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The segfault (exit 139) with no display and the no-sessions exit are right; the bashEditDiff case is vague and misses that events silently vanish."
+    }
+  },
+  "false_beliefs": [
+    "'timeline.c ... RING_NOTABLE_AT 0.15f' for timeline significance — the 0.15 ratio is the minor/notable change-size cutoff in model.c/model.h.",
+    "Run order 'model.c loads data' before transcript parsing — ingest/transcript.c read the history first; model.c applies events to the scene.",
+    "Neovim integration is 'for in-editor context viewing' — it colours lines by AI turn via blame requests, and clicking a code line opens it in Neovim.",
+    "The stage view has 'structure/icicle/treemap visualizations' — those belong to the separate Structure screen (S); the stage is the animated folder tree with agents.",
+    "bashEditDiff issues 'cause failures shown with error indicators' — a renamed field silently drops command-made changes, with exit 0 and no warning."
+  ],
+  "missing": [
+    "The real run flow: read all history, start the reader thread, open the window, then a frame loop that drains events, advances the clock, applies and draws, until Q/Esc.",
+    "Live following and watch mode (inotify), including the 'you' attribution for untracked changes.",
+    "Blame works by replaying every change on the file as it was then; turn = a prompt until the next one, with subagents belonging to the parent turn.",
+    "Build with `make` (vendored deps downloaded on first build); needs Linux with X11 + OpenGL.",
+    "Serve protocol: an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit), used by the Neovim plugin.",
+    "Silent failure modes: corrupt or missing transcripts give exit 0 with no output; without git the tree shrinks."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11691,
+      "output_tokens": 1951,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08578,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChineS1tPopkUcY2h1gh2"
+    },
+    "reader_cost_usd": 0.04559,
+    "cost_usd": 0.13137
+  }
+}

@@ -1,0 +1,474 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private per-user notes with read-only share links and a token JSON API on SQLite, matching the fact sheet."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser user, share-link holder, API script) and their real ways in, including both token headers."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct install, test run (22 passed), both start commands, address, optional SECRET_KEY and database creation."
+    },
+    "entry_to_exit": {
+      "score": 3,
+      "reason": "Accurate chain from factory and table setup through the cookie gate, ownership gate, models/db, templates, API gate, error handler and teardown."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "Names all 11 listed components, each with a correct reason for existing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All 15 endpoints with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "All three tables with exact fields, plus the API note JSON (shared bool replacing the token) and the error JSON."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external pieces (Flask, Werkzeug, Jinja, SQLite, stdlib crypto, browser) correctly split."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "The login cookie does not open the API, and the API cannot edit or share notes.",
+    "The session is a signed (not encrypted) browser cookie holding {user_id}; the server keeps no session list.",
+    "The app must be started from inside the app folder.",
+    "Database rows map to dataclasses via cls(**row), so table columns and dataclass fields must match exactly.",
+    "Per-request fields g.db, g.user (set from the cookie) and g.api_user (set from the token) are separate.",
+    "The API token is minted at sign-up by create_user, and regenerating it revokes the old one."
+  ],
+  "total": 24,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13392,
+      "output_tokens": 1280,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07917,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjG8eTvGW11tQE42dnPG"
+    },
+    "reader_cost_usd": 0.16417,
+    "cost_usd": 0.24334,
+    "rubric": "purpose",
+    "view": {
+      "view": "tiles",
+      "tier": "high",
+      "image_px": [
+        9312,
+        4308
+      ],
+      "overview_px": [
+        2000,
+        924
+      ],
+      "tile_px": [
+        1120,
+        698
+      ],
+      "tile_overlap_px": 96,
+      "tile_scale": 1.0,
+      "grid": [
+        7,
+        9
+      ],
+      "tiles": 63,
+      "images": 64,
+      "tile_boxes": [
+        [
+          0,
+          0,
+          1120,
+          698
+        ],
+        [
+          1024,
+          0,
+          2144,
+          698
+        ],
+        [
+          2048,
+          0,
+          3168,
+          698
+        ],
+        [
+          3072,
+          0,
+          4192,
+          698
+        ],
+        [
+          4096,
+          0,
+          5216,
+          698
+        ],
+        [
+          5120,
+          0,
+          6240,
+          698
+        ],
+        [
+          6144,
+          0,
+          7264,
+          698
+        ],
+        [
+          7168,
+          0,
+          8288,
+          698
+        ],
+        [
+          8192,
+          0,
+          9312,
+          698
+        ],
+        [
+          0,
+          602,
+          1120,
+          1300
+        ],
+        [
+          1024,
+          602,
+          2144,
+          1300
+        ],
+        [
+          2048,
+          602,
+          3168,
+          1300
+        ],
+        [
+          3072,
+          602,
+          4192,
+          1300
+        ],
+        [
+          4096,
+          602,
+          5216,
+          1300
+        ],
+        [
+          5120,
+          602,
+          6240,
+          1300
+        ],
+        [
+          6144,
+          602,
+          7264,
+          1300
+        ],
+        [
+          7168,
+          602,
+          8288,
+          1300
+        ],
+        [
+          8192,
+          602,
+          9312,
+          1300
+        ],
+        [
+          0,
+          1204,
+          1120,
+          1902
+        ],
+        [
+          1024,
+          1204,
+          2144,
+          1902
+        ],
+        [
+          2048,
+          1204,
+          3168,
+          1902
+        ],
+        [
+          3072,
+          1204,
+          4192,
+          1902
+        ],
+        [
+          4096,
+          1204,
+          5216,
+          1902
+        ],
+        [
+          5120,
+          1204,
+          6240,
+          1902
+        ],
+        [
+          6144,
+          1204,
+          7264,
+          1902
+        ],
+        [
+          7168,
+          1204,
+          8288,
+          1902
+        ],
+        [
+          8192,
+          1204,
+          9312,
+          1902
+        ],
+        [
+          0,
+          1806,
+          1120,
+          2504
+        ],
+        [
+          1024,
+          1806,
+          2144,
+          2504
+        ],
+        [
+          2048,
+          1806,
+          3168,
+          2504
+        ],
+        [
+          3072,
+          1806,
+          4192,
+          2504
+        ],
+        [
+          4096,
+          1806,
+          5216,
+          2504
+        ],
+        [
+          5120,
+          1806,
+          6240,
+          2504
+        ],
+        [
+          6144,
+          1806,
+          7264,
+          2504
+        ],
+        [
+          7168,
+          1806,
+          8288,
+          2504
+        ],
+        [
+          8192,
+          1806,
+          9312,
+          2504
+        ],
+        [
+          0,
+          2408,
+          1120,
+          3106
+        ],
+        [
+          1024,
+          2408,
+          2144,
+          3106
+        ],
+        [
+          2048,
+          2408,
+          3168,
+          3106
+        ],
+        [
+          3072,
+          2408,
+          4192,
+          3106
+        ],
+        [
+          4096,
+          2408,
+          5216,
+          3106
+        ],
+        [
+          5120,
+          2408,
+          6240,
+          3106
+        ],
+        [
+          6144,
+          2408,
+          7264,
+          3106
+        ],
+        [
+          7168,
+          2408,
+          8288,
+          3106
+        ],
+        [
+          8192,
+          2408,
+          9312,
+          3106
+        ],
+        [
+          0,
+          3010,
+          1120,
+          3708
+        ],
+        [
+          1024,
+          3010,
+          2144,
+          3708
+        ],
+        [
+          2048,
+          3010,
+          3168,
+          3708
+        ],
+        [
+          3072,
+          3010,
+          4192,
+          3708
+        ],
+        [
+          4096,
+          3010,
+          5216,
+          3708
+        ],
+        [
+          5120,
+          3010,
+          6240,
+          3708
+        ],
+        [
+          6144,
+          3010,
+          7264,
+          3708
+        ],
+        [
+          7168,
+          3010,
+          8288,
+          3708
+        ],
+        [
+          8192,
+          3010,
+          9312,
+          3708
+        ],
+        [
+          0,
+          3610,
+          1120,
+          4308
+        ],
+        [
+          1024,
+          3610,
+          2144,
+          4308
+        ],
+        [
+          2048,
+          3610,
+          3168,
+          4308
+        ],
+        [
+          3072,
+          3610,
+          4192,
+          4308
+        ],
+        [
+          4096,
+          3610,
+          5216,
+          4308
+        ],
+        [
+          5120,
+          3610,
+          6240,
+          4308
+        ],
+        [
+          6144,
+          3610,
+          7264,
+          4308
+        ],
+        [
+          7168,
+          3610,
+          8288,
+          4308
+        ],
+        [
+          8192,
+          3610,
+          9312,
+          4308
+        ]
+      ],
+      "visual_tokens": 65376,
+      "request_mb": 13.32
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 64,
+    "words": 113
+  }
+}

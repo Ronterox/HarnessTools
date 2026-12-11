@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask that lets a user log in, then create and view notes, with notes stored in a SQLite file. Notes can be shared read-only through a /share/<token> link, and an API at /api/notes accepts a bearer token. A lock mechanism (login, failed-login limit, token check) protects access.",
+    "who_uses_it": "Logged-in human users (e.g. alice, bob) in a browser, anonymous visitors who open a shared link, and API clients/scripts that send a bearer token. The developer runs it and its tests.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; python3 -m pytest -q (run tests); flask --app app run. Then open http://127.0.0.1:5000.",
+    "how_to_interact": "In the browser: use the Log in / Register pages, then the nav links Notes, New note, API token and Log out; open a note to view, Edit, Delete or get a Share link. Shared notes are opened by the /share/<token> URL. API users send GET, POST, DELETE to /api/notes with the header Authorization: Bearer <token>.",
+    "what_goes_in": "Username and password from the login form, note content (title, body, shared flag), a session cookie, a share token in the URL, and an API bearer token with GET/POST/DELETE requests. Also the SECRET_KEY and MAX_FAILED_LOGINS settings.",
+    "what_comes_out": "HTML pages rendered by Jinja templates (login, Your notes list, note page, read-only shared note, 403 Forbidden, 500 Internal Server Error), a 302 redirect after login, a 429 response after too many failed logins, and JSON note data from the API. Data is written to instance/notes.sqlite.",
+    "run_order": [
+      "Developer starts the app with flask --app app run (after install and tests)",
+      "User opens http://127.0.0.1:5000 and sees the Log in form",
+      "Credentials are submitted to auth.py, which checks them (hashlib hashing) and counts failed logins",
+      "On success a session cookie is set and a 302 redirect goes to the notes page",
+      "notes.py handles note requests and uses models.py",
+      "models.py reads/writes through db.py to SQLite instance/notes.sqlite",
+      "templates/ are rendered by Jinja into the Your notes / Trip plan pages returned to the browser",
+      "Shared link /share/<token> gives a read-only view without login",
+      "API requests to api.py go through token_required and return JSON",
+      "Errors go to errors.py, which returns 403 or 500 pages"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point/factory; holds SECRET_KEY; restart after changes"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, register, session cookie, failed-login limit, redirect (302)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, view, edit, delete, share"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (403, 500 pages)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest tests"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite file storing data"
+      },
+      {
+        "name": "token_required",
+        "role": "Guard that checks the API bearer token"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS",
+        "role": "Setting limiting failed logins"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "token_required",
+        "instance/notes.sqlite data file"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "pip3",
+        "Web browser"
+      ]
+    },
+    "rules": [
+      "Login is required to see notes; unauthenticated users are sent to the Log in page",
+      "Successful login sets a cookie and redirects (302)",
+      "Too many failed logins (MAX_FAILED_LOGINS) are blocked with 429",
+      "Wrong credentials are rejected",
+      "API requests need a valid bearer token (token_required)",
+      "Shared notes are read-only and reached by /share/<token>",
+      "Users cannot access others' notes: 403 Forbidden shown",
+      "Unexpected failures show 500 Internal Server Error",
+      "Passwords are hashed with hashlib",
+      "Sessions are signed with SECRET_KEY"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked with 429 for a period (about 10 min)"
+      },
+      {
+        "what_fails": "Missing/invalid API token or wrong session",
+        "what_stops_working": "API calls and note access are refused (403 Forbidden)"
+      },
+      {
+        "what_fails": "Invalid or wrong share token",
+        "what_stops_working": "Shared read-only note cannot be viewed"
+      },
+      {
+        "what_fails": "Database/server error (SQLite file)",
+        "what_stops_working": "Notes cannot be read or saved; 500 Internal Server Error shown"
+      },
+      {
+        "what_fails": "SECRET_KEY changed or app restarted",
+        "what_stops_working": "Existing sessions may become invalid (not clearly shown)"
+      },
+      {
+        "what_fails": "Failing tests",
+        "what_stops_working": "Test run fails; shown only as a check step"
+      }
+    ],
+    "confusing": [
+      "Exact effect of the restart arrow and SECRET_KEY is not explained",
+      "Whether the 10 min is the lockout duration is implied only by a timer icon",
+      "Which account owns which note and exact permission rules are not spelled out",
+      "Small text in the JSON box is partly cut off",
+      "Role of the crossed-out icons (pencil, key, cookie, user) is symbolic and not captioned"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2060,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03141,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhT199dMLaXuJRcmgZss"
+    },
+    "cost_usd": 0.03141
+  }
+}

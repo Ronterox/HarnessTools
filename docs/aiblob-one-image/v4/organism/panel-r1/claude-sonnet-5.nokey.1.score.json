@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private per-user notebook with read-only share links is captured; programmatic access is noted in the users answer rather than here."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser user, anonymous link holder, script with token) and how each one interacts, including the Bearer header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install from requirements, flask --app app run on 127.0.0.1:5000, and pytest -q with 22 passing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level route sequence is right but has no internals (create_app/init_db, cookie loader, login_required redirect, model calls, close_db); also adds a separate login step after register, though registering already logs you in."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names 9 of 11 components with roughly right reasons; misses that models.py holds all SQL, the schema in db.py and JSON-vs-HTML errors; omits requirements.txt and instance DB as components."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints are listed with correct methods and effects, including token page, share/unshare and the API routes."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "users, notes and login_attempts are listed with exactly the right fields."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right; external names Flask, pytest and sqlite3 but misses Werkzeug, Jinja, hashlib/hmac, secrets and the browser's cookie handling."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Internal request flow: create_app wiring of blueprints/db/error handlers, a before-request cookie loader setting g.user, login_required redirect to /auth/login?next=, close_db after each request",
+    "The login session is a signed browser cookie holding user_id; the API uses a separate token (also accepted as X-API-Token) and the cookie does not open the API",
+    "models.py holds the User/Note dataclasses and all SQL for them; db.py holds the table schema and query/execute helpers",
+    "errors.py returns one error format, JSON for API/JSON clients and HTML otherwise",
+    "External pieces beyond Flask: Werkzeug dev server, Jinja templating/escaping, hashlib PBKDF2 hashing, secrets for tokens, browser cookie handling",
+    "The data lives in instance/notes.sqlite, created at startup; requirements.txt is the install list"
+  ],
+  "total": 21,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12555,
+      "output_tokens": 1601,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08224,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiurhvkPhXtGb8VJtWfg"
+    },
+    "reader_cost_usd": 0.0315,
+    "cost_usd": 0.11374,
+    "rubric": "purpose"
+  }
+}

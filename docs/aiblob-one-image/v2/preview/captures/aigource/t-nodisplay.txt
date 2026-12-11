@@ -1,0 +1,7 @@
+your-repo $ DISPLAY= aigource --shot x.png; e
+cho $?
+WARNING: GLFW: Error: 65550 Description: X11:
+ Failed to open display
+WARNING: GLFW: Failed to initialize GLFW
+Segmentation fault (core dumped)
+139

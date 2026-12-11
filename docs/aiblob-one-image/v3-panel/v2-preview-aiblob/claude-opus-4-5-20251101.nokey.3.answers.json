@@ -1,0 +1,173 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI coding sessions, showing how code files, functions, and data flow relate to each other during development. It generates interactive visual graphs of code structure, tracks changes across steps, and provides web-based visualization with areas, clusters, and timeline navigation.",
+    "who_uses_it": "Developers working with AI-assisted coding sessions",
+    "how_to_start_it": "Run 'make -s timeline' to generate timeline.json, then 'make serve' or 'make -s live NAME=demo' to start the server. Access via http://127.0.0.1:18790/ with optional step parameter like /?step=18",
+    "how_to_interact": "Web browser interface showing interactive graph visualization. Click blobs for functions, click pages for file cards. Navigate with keyboard (space/play, +/- for step, esc for back). Use legend, areas view, follow mode, and breadcrumb navigation.",
+    "what_goes_in": "Code files (Python), git repository data, AI coding session data from ~/.claude/projects/",
+    "what_comes_out": "Interactive web visualization with timeline.json, visual graphs showing code relationships, areas, clusters, diffs, thumbnails, and labels (demo/labels.json)",
+    "run_order": [
+      "make -s timeline generates timeline.json",
+      "analyze.py processes code",
+      "areas.py and clusters.py organize code structure",
+      "label.py generates labels",
+      "timeline.py creates timeline data",
+      "diffs.py and thumbs.py generate visual assets",
+      "liveserve.py or http.server serves web content",
+      "web/index.html displays visualization in browser"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Live coding session handler"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays coding sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Organizes code into areas"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related code into clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Generates timeline data"
+      },
+      {
+        "name": "label.py",
+        "role": "Creates labels for code elements"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Generates diff visualizations"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Creates thumbnail previews"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live development sessions"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Live labeling functionality"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific parsing"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas visualization component"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Study/analysis server"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "liveserve.py",
+        "livelabel.py",
+        "lang_*.py",
+        "web/index.html",
+        "web/atlas/",
+        "study_server.py",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "browser",
+        "nvidia-smi",
+        "http.server",
+        "Pillow",
+        "git",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Blobs are categorized by type: route, entry, error handler, tests, shared hub, hook, command, orphan",
+      "Lines indicate relationships: main path calls, error branch calls, shared data, callbacks",
+      "Stains track modifications: modified, mostly deleted, new blob, code moved in",
+      "Diffs may be unavailable without timeline.diffs/index.json.gz"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing resource_facts module",
+        "what_stops_working": "make -s timeline fails with ModuleNotFoundError"
+      },
+      {
+        "what_fails": "Missing timeline.diffs/index.json.gz",
+        "what_stops_working": "Diffs unavailable in visualization"
+      },
+      {
+        "what_fails": "Unresolved calls",
+        "what_stops_working": "Incomplete graph with unresolved references (shown as 2/168 or 1.6%)"
+      }
+    ],
+    "confusing": [
+      "Some terminal text is small and hard to read",
+      "The relationship between all Python files is complex",
+      "Some legend items are partially visible"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1059,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04536,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimhb8Y3Vm6JpQ9xX2Co",
+      "structured": true
+    },
+    "cost_usd": 0.04536
+  }
+}

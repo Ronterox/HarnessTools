@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits, reconstructing a timeline of Claude-assisted code changes in a repo and attributing lines of code to who/what wrote them (human vs AI turns). It renders an interactive TUI/GUI showing structure, icicle/treemap views, context usage per call, and per-line authorship.",
+    "who_uses_it": "Developers working in a git repo who use Claude for AI-assisted coding.",
+    "how_to_start_it": "From a repo directory run `cd your-repo && aigource` (also `make -j8` to build, resulting in a 2.2M build/aigource binary). A server mode is available via `aigource --serve 2>/dev/null`, queryable through socat ABSTRACT-CONNECT:aigource with JSON commands like {\"cmd\":\"blame\",\"file\":\"src/new.py\"}. Dump mode via `aigource -a --dump`.",
+    "how_to_interact": "Through a graphical/terminal UI with keyboard shortcuts (S for structure, X for context, Q shown), navigating views (structure, icicle, treemap, context, main agent calls); also via a socket serve interface accepting JSON commands piped through socat and jq.",
+    "what_goes_in": "The current git repo's source files, Claude session transcripts from ~/.claude/projects/, and git history.",
+    "what_comes_out": "Visualizations of code authorship (who wrote each line), transcripts of turns/edits, context-usage breakdowns (system/injected/text/action vs tools/prompt/thinking/result tokens), notable-turn summaries, and JSON blame output (e.g. [[1,2],[1,6]] with turn labels like \"Add a greeting fallback\",\"Carry on with the helper\").",
+    "run_order": [
+      "developer builds with make and runs aigource in a repo",
+      "main.c entry point starts",
+      "transcript.c ingests Claude session JSON from ~/.claude/projects/",
+      "model.c / timeline.c build the data model and timeline",
+      "analysis.c / engine.c analyze turns and attribute lines",
+      "render.c with ui.c/syntax.c draws views",
+      "sview.c (structure), cview.c (context), context.c feed the display",
+      "nvim.c bridges to Neovim and serve.c exposes a socket for blame queries",
+      "exit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "program entry"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads/ingests Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "timeline.c",
+        "role": "timeline of turns/edits (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering pipeline"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI drawing"
+      },
+      {
+        "name": "syntax.c",
+        "role": "syntax highlighting (tree-sitter)"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analysis of turns"
+      },
+      {
+        "name": "engine.c",
+        "role": "analysis engine"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "context tracking per call"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "socket server for blame/query commands"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Attribute each line to the turn/actor that wrote it (human vs claude)",
+      "Mark turns as notable at threshold RING_NOTABLE_AT 0.15f",
+      "Flag turns followed by a correction prompt, interrupted turns, changes where last build/test failed, and changes with no build/test after",
+      "Serve responds to JSON commands over an abstract unix socket"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff issue requiring `sed -i s/bashEditDi/...` patch",
+        "what_stops_working": "edit diffing via bash (patched by sed substitution)"
+      },
+      {
+        "what_fails": "Missing DISPLAY (no X server)",
+        "what_stops_working": "GUI crashes with Segmentation fault (core dumped), exit 139; running with DISPLAY= set works for non-GUI paths"
+      },
+      {
+        "what_fails": "No Claude sessions found in empty repo",
+        "what_stops_working": "aigource exits with message 'no Claude sessions found' and status 1"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of RING_NOTABLE_AT 0.15f",
+      "Whether S/X/Q are keybindings or view labels",
+      "Role split between model.c and timeline.c, and analysis.c vs engine.c",
+      "Whether it's a TUI or GUI (raylib/X11/OpenGL suggests GUI but layout looks terminal-like)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1823,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07262,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinR2q1a4BX6phzphz8F",
+      "structured": true
+    },
+    "cost_usd": 0.07262
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-interactive-map with areas and labels, but misses blob = entry point plus the code only it reaches, and edit-change marks."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users are given generically, not as a developer supervising an agent; interaction is only stepping and Space, with no drill-down, keys or diffs."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline/serve/live/live-serve commands, port 8790 and ?step=18."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order is roughly right (replay→analyze→areas→label→write→serve), but llama-server is misplaced in analyze, liveserve is given as the batch server, and deltas are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules named with roughly correct roles; diffs, clusters and livelabel are missing, and resource_facts is vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list is mostly correct (transcripts, tree-sitter, llama-server, browser) but misses git and others; own list mixes code with data files."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Hub/orphan is mentioned without meaning; the 20% relabel rule is misread; schema validation is invented; size thresholds and the live 60 s finality rule are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The resource_facts break is roughly right; the labels and schema cases are misdescribed as stage failures when they fail silently."
+    }
+  },
+  "false_beliefs": [
+    "Reader says analyze.py uses llama-server for LLM analysis; the model is used only for labelling (label.py / live worker).",
+    "Reader says liveserve.py serves index.html in general; for batch maps `make serve` uses python http.server, and liveserve is only for live mode.",
+    "Reader says 'Schema validation is enforced'; a missing schema is silently treated as all-full (1 blob, 0 edges) and schema:99 still draws.",
+    "Reader says a schema failure makes the analyze/areas stage fail; actually the page silently shows a wrong map with 0 errors.",
+    "Reader says a corrupt labels.json makes the labels stage fail; actually there is no error: 0 cache hits, labels vanish and the cache is rewritten as {}.",
+    "Reader says labels are applied to areas; labels name blobs, and a blob keeps its name until 20% of it changes."
+  ],
+  "missing": [
+    "A blob is an entry point plus the functions only it reaches; hubs are code shared by several entries, orphans are unreached code.",
+    "Marks/diffs show what each edit changed, so the user can see what the AI did without reading the code; drill-down into blobs with diffs.",
+    "The 20% rule: a blob keeps its label until 20% of it has changed.",
+    "Live mode: a step is final only after 60 s; committed steps never change; the writer and server are separate processes sharing the store.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas.",
+    "timeline.json stores deltas after step 0, and the page rebuilds each step from them."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14341,
+      "output_tokens": 1800,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09336,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikHBA756Tux1d8nek3V"
+    },
+    "reader_cost_usd": 0.03164,
+    "cost_usd": 0.125
+  }
+}

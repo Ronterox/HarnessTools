@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app where users register/login and create notes, which can be shared read-only via a token link or accessed via a JSON API. It enforces per-user ownership, rate limiting, and failed-login protection.",
+    "who_uses_it": "Three actor types shown: a human user (browser), an API client/bot (with API token), and an anonymous share-link visitor.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; python3 -m pytest -q; flask --app app run. Served at 127.0.0.1:5000.",
+    "how_to_interact": "Via browser at 127.0.0.1:5000/auth/register (register, log in, view Notes, create New note, Edit, Delete, Share read-only); via /share/<token> links; via API calls GET/POST /api/notes and DELETE /api/notes/<id> using an API token.",
+    "what_goes_in": "User registration/login credentials (with cookie session), note title and body, share tokens, API tokens, HTTP requests.",
+    "what_comes_out": "Rendered HTML pages (Notes list, Trip plan view, edit/delete/share UI), JSON note data, 429 Too Many Requests error page, shared read-only note pages.",
+    "run_order": [
+      "app.py starts Flask",
+      "Request routed: /auth/* to auth.py, /api/* to api.py, /share/<token> to notes.py",
+      "Decorators enforce login_required / token_required / get_owned_note",
+      "notes.py / auth.py call models.py",
+      "models.py uses db.py to access instance/notes.sqlite",
+      "Response rendered via templates/ (Jinja) or returned as JSON",
+      "errors.py handles failures (e.g., 429)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask app entry point / startup"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, session/cookie handling, login_required decorator"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints for notes, token_required decorator"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note views, share links, get_owned_note helper"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (e.g., 429 Too Many Requests)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS / rate limit / timer",
+        "role": "Login attempt limiting and request rate limiting"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "api.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "Login required for note pages",
+      "API token required for /api/notes endpoints",
+      "Users can only access notes they own (get_owned_note)",
+      "Notes can be shared read-only via a token URL",
+      "Max failed logins enforced",
+      "Rate limit enforced, returning 429 Too Many Requests"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing/invalid SECRET_KEY on register flow",
+        "what_stops_working": "User (browser) login/session flow fails; templates path blocked"
+      },
+      {
+        "what_fails": "Too many failed logins trigger lockout",
+        "what_stops_working": "User cannot log in; browser flow blocked"
+      },
+      {
+        "what_fails": "Missing templates/ directory",
+        "what_stops_working": "HTML rendering for user and share flows fails (API still works)"
+      },
+      {
+        "what_fails": "notes.py / core module failure",
+        "what_stops_working": "All three flows (API, share, user) fail"
+      }
+    ],
+    "confusing": [
+      "Exact rate-limit thresholds and MAX_FAILED_LOGINS value",
+      "Whether tests are required before running",
+      "How API tokens are issued"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1411,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06232,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chihqdvirfi1W9jc6nQ2Z",
+      "structured": true
+    },
+    "cost_usd": 0.06232
+  }
+}

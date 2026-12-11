@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing AI-assisted code changes in a codebase. It shows the structure of source files and their relationships, tracking edits made by Claude Code with AI blame attribution.",
+    "who_uses_it": "Developers working with Claude Code who want to visualize and replay AI-generated code edits in their projects.",
+    "how_to_start_it": "Run 'make' then 'cd your-repo && /path/to/build/aigource' or use 'aigource --serve' to start in serve mode.",
+    "how_to_interact": "Through Neovim integration, a visual stage interface with navigation (space, arrows), and viewing function-level details showing changes, turns, and code attribution.",
+    "what_goes_in": "Claude Code project files from ~/.claude/projects/, including bashEditDiff data, git repository information, and source code files.",
+    "what_comes_out": "Visual display of code structure, AI blame information, change tracking with minor/notable/major classifications, and exit status (exit 0 for success, exit 139 for crashes).",
+    "run_order": [
+      "Build with make",
+      "Navigate to repo and run aigource",
+      "Load project structure and source files",
+      "Parse transcript and context data",
+      "Analyze code with tree-sitter",
+      "Render visualization with raylib/X11+OpenGL",
+      "Display stage view with file relationships",
+      "Show function-level details and AI attribution"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server mode handling"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Code analysis"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view rendering"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Transcript processing"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering output"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface with abc text"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view rendering"
+      },
+      {
+        "name": "Structure",
+        "role": "Code structure representation"
+      },
+      {
+        "name": "Context",
+        "role": "Context data handling"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual stage display"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "Testing directory"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "serve.c",
+        "nvim.c",
+        "analysis.c",
+        "sview.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c",
+        "Structure",
+        "Context"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "Claude Code"
+      ]
+    },
+    "rules": [
+      "Changes classified as minor, notable, or major",
+      "AI blame attribution tracks who wrote each line",
+      "Flags for turns followed by correction prompts",
+      "Flags for interrupted turns",
+      "Flags for changes after build/test failures",
+      "Flags for changes without reading code first"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display/rendering",
+        "what_stops_working": "Visual output crashes with exit 139"
+      },
+      {
+        "what_fails": "Normal execution",
+        "what_stops_working": "Exits with exit 0 on success"
+      }
+    ],
+    "confusing": [
+      "Exact data flow between components is hard to trace",
+      "Purpose of some icons (brain, dice, robot) unclear",
+      "Relationship between dashed vs solid connection lines"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 847,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04006,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiijzn3d1F8AxWMabdD7",
+      "structured": true
+    },
+    "cost_usd": 0.04006
+  }
+}

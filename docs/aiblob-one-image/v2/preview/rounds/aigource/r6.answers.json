@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' (Claude Code) repo edits: it reads Claude Code session transcripts, turns them into turns and file edits, and animates them as a visual, explorable scene (stage with structure and context views). The scene shows code lines, who wrote each line, flags, and the context behind each edit.",
+    "who_uses_it": "A developer who wants to review what Claude Code sessions did to a repo; a Neovim plugin can also drive it (serve mode with blame requests).",
+    "how_to_start_it": "Build with `make -j8` in the aigource dir, then in a repo run `cd your-repo && /path/to/build/aigource` (use `./build/aigource --help` for options). Usage: `aigource [options] [transcript.jsonl ...]`. Other modes: `aigource -a --dump` to dump transcripts, `aigource --serve` for the Neovim plugin, `aigource --shot x.png` for screenshots.",
+    "how_to_interact": "Keyboard and mouse: hover to inspect, wheel to scroll panel, click to open, center/path/Esc to go back, / to search, 1 2 3 to switch views, [ ] to step turns; S for stage, X and Q keys; space calls/play, L follow the stage, f fit, drag to pan the background, wheel zoom, corner resize, chip opens. Views include structure and context. The Neovim plugin sends JSON requests to the serve mode.",
+    "what_goes_in": "Claude Code session transcript files (.jsonl) from ~/.claude/projects/, the current repo (your-repo), and command-line options; in serve mode, JSON requests like {\"cmd\":\"blame\",\"file\":\"src/new.py\"}.",
+    "what_comes_out": "An animated GUI (OpenGL window) of the replayed edits with structure and context views, blame-style info (who wrote each line, why decided, flags), screenshots (--shot x.png), dumps of edits/turns, and JSON blame replies such as turn prompts.",
+    "run_order": [
+      "Build aigource with make",
+      "Run aigource in the repo (main.c parses options)",
+      "transcript.c ingest.c read Claude session transcripts from ~/.claude/projects",
+      "Model and timeline (model.c timeline.c) build turns and edits",
+      "analysis.c engine.c analyze the edits (flags, authorship, context)",
+      "render.c ui.c syntax.c draw the stage, using raylib/OpenGL, tree-sitter, git",
+      "sview.c sinsp.c draw structure view and inspector; cview.c cwin.c draw context view",
+      "User interacts with stage, structure and context views",
+      "Optionally serve.c answers Neovim plugin requests; nvim.c / context.c connect to Neovim"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, CLI options"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and ingest Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model of turns and edits and their timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "user interface and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and inspector"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of edits and engine logic"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view and windows"
+      },
+      {
+        "name": "context.c",
+        "role": "context of each call/decision; links to Neovim"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for the Neovim plugin"
+      },
+      {
+        "name": "stage / structure / context views",
+        "role": "visual panels"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "cwin.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Neovim",
+        "~/.claude/projects/",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Only Claude Code sessions for the current path are considered; none found gives an error",
+      "Flags on turns: a prompt that reads like a correction, interruption, last build/test failed, change with no build or test after, change without reading the code first",
+      "Hover a line number strip to see the turn and comment behind each line",
+      "Edits counted are create/edit/delete",
+      "Task-notification turns are shown separately"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the path",
+        "what_stops_working": "aigource exits with 'no Claude sessions found in /tmp/...' and nothing is replayed"
+      },
+      {
+        "what_fails": "Transcript format changes or edit-diff fields are renamed (sed on bashEditDiff)",
+        "what_stops_working": "Edit counts differ and edits may not be parsed"
+      },
+      {
+        "what_fails": "No display available (X11 cannot open display / GLFW failed to initialize)",
+        "what_stops_working": "Window and screenshot fail with segmentation fault (core dumped), exit code 139"
+      },
+      {
+        "what_fails": "Missing ~/.claude/projects data",
+        "what_stops_working": "Nothing to ingest"
+      }
+    ],
+    "confusing": [
+      "Most small text in the structure and context panels is unreadable",
+      "The exact meaning of the key badges S, X, Q and dice icons is unclear",
+      "The exact command-line options besides --dump, --serve, --shot, -a are unclear",
+      "Which dependency is used by which file is only shown by tangled lines",
+      "The purpose of tests/ draft/ is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2037,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03118,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWYV6Pr88f42reaojkW"
+    },
+    "cost_usd": 0.03118
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code work from transcripts, AI blame and the OpenGL window, but narrows changes to bashEditDiff edits and misses reads/creates/deletes and per-prompt attribution."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer watching or reviewing, stage keys and Neovim via serve are right; the S/X screens, dumps and socket requests are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then cd repo and run build/aigource, plus --serve, is correct; requirements (X11 display, transcripts) and make test are absent."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Has a roughly right start and exit, but the middle is a guessed chain of files; it misses the history read, the reader thread and the frame loop, and wrongly puts context.c in the main path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file names and roles are plausible, but ingest/engine/metrics are omitted and ui.c and context.c are described vaguely or wrongly."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs external split is largely correct (git, tree-sitter, Neovim, X11/GL, raylib, Claude transcripts); it misses yyjson."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes, friction flags and AI blame are captured; missing the thresholds, how authorship is decided (including the watch 'you' rule) and what counts as a turn."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault (exit 139) is exact; the transcript-parse failure is vague and misses the silent drop with exit 0; the third answer is unknown."
+    }
+  },
+  "false_beliefs": [
+    "Reader says ui.c draws the Stage via raylib; in fact render.c draws the stage, and ui.c provides fonts, text and code colouring.",
+    "Reader puts 'context.c builds context' in the main run order; in fact context.c only loads an agent's context on X or --context-dump, as a separate transcript reader.",
+    "Reader says the app parses 'the bashEditDiff edits' as its edit source; in fact Edit/Write tool results are the main source, and bashEditDiff covers only command-made changes."
+  ],
+  "missing": [
+    "A format change in a transcript field (e.g. bashEditDiff renamed) silently drops events with exit 0 and no warning.",
+    "Three screens: Stage, Structure (S) with heat modes and per-line blame, and Context (X) showing an agent's context window.",
+    "Run order: all history is read before the first frame, then a reader thread polls every 100 ms and the frame loop drains events, applies them to the scene and draws.",
+    "No sessions for the root gives exit 1 before any window opens (while --serve stays up and answers unknown).",
+    "The serve protocol: an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit) and handover; -a hosts it from the window.",
+    "How authorship is decided: Edit/Write results and bashEditDiff are the agent's, failed commands' files are guessed, and unexplained changes under --watch are 'you'; a turn is a prompt that changed files."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11865,
+      "output_tokens": 2121,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08988,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chid1JiGRNpy74gNjtEFE"
+    },
+    "reader_cost_usd": 0.02818,
+    "cost_usd": 0.11806
+  }
+}

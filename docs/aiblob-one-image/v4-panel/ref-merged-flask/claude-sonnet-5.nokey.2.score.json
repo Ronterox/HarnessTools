@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with read-only share links and a token-authenticated JSON API: matches the fact sheet."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user types are right and browser/API use is described, but the reader omits where the API token comes from (/auth/token), edit/delete/logout, and the X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd, pip install flask pytest, pytest, and flask --app app run are all correct; the python3 app.py alternative on port 5000 is not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level order (register, create, view, share, stranger views) is right, but there is no internal path (create_app, login_required redirect, close_db), no logout, and login is said to redirect to /notes/new."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "10 of 11 components are named with broadly right reasons, but they are shallow: db.py's schema, errors.py's JSON/HTML switch and notes.py's edit/delete/public page are missing; requirements.txt is omitted."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "6 entries cover less than half the routes; edit, delete, share/unshare, logout, / and /auth/token are missing, and DELETE is placed on /api/notes instead of /api/notes/<id>."
+    },
+    "data_model": {
+      "score": 1,
+      "reason": "User and Note are partially right; the reader invents a separate ShareToken record, omits api_token, salt, timestamps and share_token, and misses login_attempts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; the external list (Flask, hashlib, Jinja, SQLite) misses Werkzeug, secrets/OS randomness, the browser and hmac."
+    }
+  },
+  "false_beliefs": [
+    "Reader models ShareToken as a separate record with token and note_id; in fact share_token is a nullable UNIQUE column on the notes table.",
+    "Reader lists DELETE on /api/notes; deletion is DELETE /api/notes/<id>.",
+    "Reader says a successful login redirects to /notes/new; it redirects to the next parameter or /."
+  ],
+  "missing": [
+    "Users carry an api_token, shown and regenerated at /auth/token, which is the key for the API.",
+    "Edit, delete, share/unshare (POST) and logout (POST) endpoints, plus the / note list.",
+    "Table shapes: users(username, password_hash, salt, api_token, created_at), notes(user_id, title, body, share_token, created_at, updated_at), login_attempts.",
+    "Internal request path: create_app wiring, load_logged_in_user/login_required redirect, model calls, close_db teardown.",
+    "External pieces: Werkzeug dev server, secrets randomness, and the browser's cookie handling.",
+    "Alternative start with python3 app.py on 127.0.0.1:5000, and requirements.txt as the install list."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12036,
+      "output_tokens": 2055,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08924,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisYMFoy6f7vrpU7pHEU"
+    },
+    "reader_cost_usd": 0.02733,
+    "cost_usd": 0.11657,
+    "rubric": "purpose"
+  }
+}

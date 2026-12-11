@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes the replay of Claude Code agent work on a repo, live follow, per-line AI blame and the context view, and lists the right inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names developers and the Neovim plugin, gives detailed keys for the stage, structure and context screens, and covers the JSON socket and dump outputs."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "States make -j8, the ~2.2M build/aigource binary, cd into the repo and run, plus --help, --serve and --shot."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad order is right, but it misses loading all history before the first frame, the exit-1 check, the reader thread, the frame loop, and analysis running on a worker."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are mapped correctly; analysis.c is given 'decision reasoning' and nvim.c is conflated with the plugin."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files are separated correctly from raylib, yyjson, tree-sitter, git, X11/GL, Neovim and the transcripts."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the friction flags and blame mapping, but misses change-size classification, whose-change attribution, what a turn is, and blame by replay."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and no-display segfault 139 are exact; the schema rename is described imprecisely and its silent exit 0 is not mentioned."
+    }
+  },
+  "false_beliefs": [
+    "Reader says nvim.c is the 'Neovim plugin integration'; in fact the plugin lives in ../aic/nvim, and nvim.c is aigource's outbound msgpack-RPC to a running Neovim.",
+    "Reader says the bashEditDiff rename makes Edit/create/delete events miscounted; in fact Edit/Write events stayed, and only the command-made creates, edits and deletes vanished (51→45 events, exit 0, no warning).",
+    "Reader assigns 'decision reasoning' to analysis.c/engine.c; in fact they replay changes for line blame, derive metrics, and keep one analysis warm on a worker."
+  ],
+  "missing": [
+    "All history is read before the first frame; a reader thread then polls transcripts every 100 ms into a mutex queue that the frame loop drains.",
+    "aigource writes nothing of its own to disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "Change-size rule: lines ÷ max(file before, average file), classed minor (<0.15), notable (≤1) or major.",
+    "Attribution rules: Edit/Write and bashEditDiff are the agent's; failed commands' files are guessed from the command text; with --watch, unaccounted changes are 'you'.",
+    "Transcript field renames fail silently with exit 0, and corrupt input is skipped without error.",
+    "-a also hosts the blame server; the socket is the abstract \\0aigource/<sha1(root)> and --serve binds it before reading anything."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12617,
+      "output_tokens": 2305,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09657,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikzQaPkR2KYGqgyJqx8"
+    },
+    "reader_cost_usd": 0.08879,
+    "cost_usd": 0.18536
+  }
+}

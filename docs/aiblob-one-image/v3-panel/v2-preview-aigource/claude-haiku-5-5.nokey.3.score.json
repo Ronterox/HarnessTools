@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code sessions, live following, Neovim blame and dumps, but wrongly calls it a terminal UI."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correctly names the developer and the Neovim plugin and gives plausible keys, but misses the S/X screen switches, the socket protocol and the dump modes."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives make -j8, cd repo && build/aigource, --help and --serve, matching the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic load/parse/render/input sequence; misses the reader thread, the frame loop, the exit-1 path with no sessions, and quit/teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most component groups have roughly right roles, but main.c is mislabelled as the parser, render is called terminal drawing, and draft/ is misunderstood."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src parts and the main externals (raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim, transcripts) are right; it also lists user tools like jq, sed and socat."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Friction flags are partly right, but blame is wrongly tied to reads, and turn definition, change size and change ownership are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Two exact tried failures (no sessions exits 1, no display segfaults 139); the socket case is off and the missing-transcript case is unknown."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it renders in a terminal UI; in fact it opens an X11/OpenGL window via raylib.",
+    "Reader says main.c reads and parses transcript JSONL; in fact main.c parses flags, while ingest.c and transcript.c read transcripts.",
+    "Reader says blame relies on which turn read a file before editing; in fact blame replays every change on the file to attribute each line of today's file.",
+    "Reader says the Neovim plugin cannot get blame if the server is not running; in fact editors start a headless --serve themselves.",
+    "Reader calls draft/ a test area shown as a draft; in fact it is the Python/HTML prototype kept as a test oracle."
+  ],
+  "missing": [
+    "Line-level AI blame comes from replaying every change on each file as it was then.",
+    "It is a raylib/X11/OpenGL graphical window, not a terminal app.",
+    "It depends on the undocumented Claude Code transcript format; renaming one field (bashEditDiff) silently drops command-made edits with exit 0.",
+    "Parallel threads: a reader thread polls transcripts every 100 ms and an analysis worker builds snapshots that are swapped in each frame.",
+    "What a turn is: a prompt until the next one, with subagents belonging to the parent's turn; also how change size is classified as minor, notable or major.",
+    "It writes nothing of its own to disk and recomputes everything from transcripts, repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12088,
+      "output_tokens": 2215,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09265,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiksZCNKBrsKJeasUeik"
+    },
+    "reader_cost_usd": 0.00152,
+    "cost_usd": 0.09417
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Right that it replays Claude transcripts into a stepwise blob map; misses what a blob is (entry point plus the code only it reaches) and the per-edit change marks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising an AI is right; interaction is limited to stepping and zooming, with no keys, drill-down to functions or diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus make serve is correct; live mode leaves out PROJECT/ROOT and the separate make live-serve on port 8791."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas/clusters→timeline.json→label→serve is right; misses delta compaction and the browser rebuilding steps from deltas."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly right but vague roles; lists the output file as a part and leaves out livelabel.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is fine; external names transcripts, tree-sitter, browser and http.server but misses git, llama-server/Qwen, Pillow and Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the 20% relabel and 500/50 cut thresholds, but misses the blob/hub/orphan definition, the step rule and folding; the last item is not a rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The three scenarios match the tried ones in rough form, but the labels case is a corruption with labels wiped and the cache emptied, and live does not stay unaffected."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Files are split at SPLIT_LINES=500 and SPLIT_FUNCS=50'. Fact: blobs of 500+ lines or 50+ functions are cut, not files.",
+    "Reader: damaging demo/labels.json leaves 'live is fine'. Fact: the live server blanked its 48 labels until the file came back."
+  ],
+  "missing": [
+    "A blob is an entry point (route, CLI main, test) plus the functions only it reaches; shared code is a hub, unreached code an orphan.",
+    "Each step is one file-changing tool call replayed onto an in-memory tree, and timeline.json stores deltas the page re-expands.",
+    "Labels come from a local llama-server/Qwen model, cached by function hashes; blobs keep structural names without it.",
+    "Drill-down shows per-edit diffs (hairs, bites, Skins/Twins) from the optional .diffs sidecar.",
+    "Live mode is two processes: live.py writes the store and liveserve.py serves it over server-sent events on port 8791; steps become final only after 60 s.",
+    "Readable-size rules: fold blobs under 20 lines, at most 12 areas, clusters inside big blobs."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13977,
+      "output_tokens": 1986,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09563,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinnBbSj1siGeTKLwu27"
+    },
+    "reader_cost_usd": 0.02712,
+    "cost_usd": 0.12275
+  }
+}

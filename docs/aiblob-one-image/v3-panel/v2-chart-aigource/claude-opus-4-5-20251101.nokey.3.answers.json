@@ -1,0 +1,131 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool for replaying, following, and blaming AI edits in code. It analyzes AI-generated code changes from Claude projects, processes transcripts and models to understand context, structure, and analysis, then renders visual output showing the edit history and attribution.",
+    "who_uses_it": "Developers using Neovim or command-line tools who want to track and understand AI-assisted code edits.",
+    "how_to_start_it": "Run 'make' to build, 'make test' to test, then 'cd your-repo && /path/to/build/aigource'. Can be invoked with --dump or --serve flags.",
+    "how_to_interact": "Through command-line flags (--dump, --serve), or via Neovim integration. Output includes a Stage view, visual displays, and AI blame information.",
+    "what_goes_in": "Claude project data from ~/.claude/projects/, git repository information, and source code files.",
+    "what_comes_out": "Stage view, visual UI displays, AI blame reports showing which AI made which edits.",
+    "run_order": [
+      "main.c entry point",
+      "transcript.c processes transcripts",
+      "model.c categorizes changes (minor/notable/major)",
+      "analysis.c with turn processing",
+      "context.c and Structure processing",
+      "serve.c handles serving mode",
+      "render.c generates output",
+      "ui.c displays results"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and command dispatch"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Processes AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Categorizes changes as minor/notable/major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns in conversation"
+      },
+      {
+        "name": "context.c",
+        "role": "Handles context management"
+      },
+      {
+        "name": "Structure",
+        "role": "Manages code structure"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data in --serve mode"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visual output"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "Context",
+        "role": "Context component marked with X"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "serve.c",
+        "render.c",
+        "ui.c",
+        "Structure",
+        "Context"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Categorizes AI edits into minor, notable, or major",
+      "Processes turns from AI conversations",
+      "Requires display connection for visual output",
+      "Requires bashEditDiff for edit processing"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY",
+        "what_stops_working": "Visual rendering fails, shown with red X in flow"
+      },
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "Edit diff processing fails, breaking the analysis pipeline"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between Context component (marked X) and context.c",
+      "The meaning of S label next to Structure",
+      "The exact flow between some intermediate components"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 765,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03801,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijwDD5bdsAmuALGVnbe",
+      "structured": true
+    },
+    "cost_usd": 0.03801
+  }
+}

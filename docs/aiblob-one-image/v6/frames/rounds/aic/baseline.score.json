@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 0,
+      "reason": "Reader answered 'cannot tell'."
+    },
+    "users_and_interaction": {
+      "score": 0,
+      "reason": "Reader answered 'cannot tell' for both users and interaction."
+    },
+    "how_to_run": {
+      "score": 0,
+      "reason": "Reader answered 'cannot tell'."
+    },
+    "entry_to_exit": {
+      "score": 0,
+      "reason": "Reader gave no run order, only 'cannot tell'."
+    },
+    "component_reasons": {
+      "score": 0,
+      "reason": "Reader named no components."
+    },
+    "endpoints": {
+      "score": 0,
+      "reason": "Reader listed no entry points."
+    },
+    "data_model": {
+      "score": 0,
+      "reason": "Reader listed no records or fields."
+    },
+    "own_vs_external": {
+      "score": 0,
+      "reason": "Reader answered 'cannot tell' for both own and external."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "aic lets a human review a working Claude Code worker live from Neovim: a read-only compiler Claude checks the human's docs/pseudocode against the worker's trace and answers questions about it",
+    "The users are a developer in Neovim running a Claude worker in tmux, the same developer at a shell (aic compile/fix FILE), and the worker indirectly through its hooks; they interact through the CLI, Neovim commands under <leader>z, and hook events",
+    "To run it, use `aic init` (creates .aic/ and installs hooks), run `claude` in a tmux pane, add the Neovim plugin and run :Aic; tests run with `python3 -m unittest discover -s aic/tests` and the headless nvim smoke tests",
+    "The run order is: init, then the worker's SessionStart hook, then :Aic starts `aic watch`, which builds trace.jsonl from the transcript, then saving a doc runs `aic compile` to produce diagnostics, then submit types into the worker via tmux, plus ask, hold/continue, and leave",
+    "Key entry points are the CLI commands (init, watch, compile, ask, fix, render, submit, hold, continue), the Neovim keymaps, and the PreToolUse hook gate, which holds the worker and guards the docs",
+    "Key data is the trace events, the workers/<sid>.json record, diagnostics items, docs carrying a marker line, and prompt templates; what is external is Claude Code, claude -p, tmux, git, Neovim and aigource"
+  ],
+  "total": 0,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 19489,
+      "output_tokens": 778,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09352,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjZZw2VrSNEFUjYN84fy"
+    },
+    "reader_cost_usd": 0.00791,
+    "cost_usd": 0.10143,
+    "rubric": "purpose"
+  },
+  "baseline_title": "aic"
+}

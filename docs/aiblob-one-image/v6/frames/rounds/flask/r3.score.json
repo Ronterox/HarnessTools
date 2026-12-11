@@ -1,0 +1,248 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with notes, read-only share links and a token-protected JSON API: matches exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types (browser user, share-link holder, script with token) and the correct auth headers and flows."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the cd, install, pytest (22 passed), flask --app app run / python3 app.py on 127.0.0.1:5000, and instance/notes.sqlite creation."
+    },
+    "entry_to_exit": {
+      "score": 3,
+      "reason": "Covers create_app wiring, cookie loading, the login_required redirect, owner gate, sharing, token_required, models→db, render/jsonify, close_db teardown and errors in sensible order."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "All 11 listed components are named, each with an accurate reason."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints are listed with correct methods, paths and effects, including API status codes."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "users, notes and login_attempts fields are exact, plus the API note JSON (shared bool) and the error JSON shape."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external pieces (Flask, Werkzeug, Jinja, SQLite, stdlib crypto/secrets, browser) correctly separated."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Session cookie content is just {\"user_id\": <int>}, signed but not encrypted, and it does not open the API (the two keys and two doors are separate)",
+    "The API can only list, create and delete; it cannot edit or share",
+    "create_user also mints the API token at sign-up",
+    "Sharing twice keeps the same link; unsharing then resharing makes a new one",
+    "The app must be started from inside the app folder",
+    "OS clock and disk (writable instance/) are also external dependencies"
+  ],
+  "total": 24,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13331,
+      "output_tokens": 1322,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07976,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjShoSVn7bxeyW7AgP3Q"
+    },
+    "reader_cost_usd": 0.0875,
+    "cost_usd": 0.16726,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 11,
+      "images": 11,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2240,
+            1000
+          ],
+          "px": [
+            1920,
+            857
+          ],
+          "scale": 0.8571
+        },
+        {
+          "step": 2,
+          "title": "Start up",
+          "rect": [
+            2440,
+            0,
+            2180,
+            1090
+          ],
+          "px": [
+            1920,
+            960
+          ],
+          "scale": 0.8807
+        },
+        {
+          "step": 3,
+          "title": "Server ready",
+          "rect": [
+            4440,
+            0,
+            2330,
+            1090
+          ],
+          "px": [
+            1920,
+            898
+          ],
+          "scale": 0.824
+        },
+        {
+          "step": 5,
+          "title": "Sign up",
+          "rect": [
+            20,
+            1180,
+            2420,
+            1500
+          ],
+          "px": [
+            1920,
+            1190
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 6,
+          "title": "Write a note",
+          "rect": [
+            2280,
+            1140,
+            2420,
+            1190
+          ],
+          "px": [
+            1920,
+            944
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 7,
+          "title": "Share a note",
+          "rect": [
+            3640,
+            900,
+            2140,
+            1360
+          ],
+          "px": [
+            1920,
+            1220
+          ],
+          "scale": 0.8972
+        },
+        {
+          "step": 8,
+          "title": "Script key",
+          "rect": [
+            0,
+            3250,
+            2250,
+            1058
+          ],
+          "px": [
+            1920,
+            902
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 9,
+          "title": "Script calls",
+          "rect": [
+            1240,
+            3250,
+            2520,
+            1058
+          ],
+          "px": [
+            1920,
+            806
+          ],
+          "scale": 0.7619
+        },
+        {
+          "step": 10,
+          "title": "Notes stored",
+          "rect": [
+            5360,
+            2020,
+            2740,
+            1560
+          ],
+          "px": [
+            1920,
+            1093
+          ],
+          "scale": 0.7007
+        },
+        {
+          "step": 11,
+          "title": "Answer back",
+          "rect": [
+            7860,
+            1760,
+            1452,
+            2130
+          ],
+          "px": [
+            1308,
+            1920
+          ],
+          "scale": 0.9008
+        },
+        {
+          "step": 12,
+          "title": "Errors",
+          "rect": [
+            2040,
+            2380,
+            2500,
+            1060
+          ],
+          "px": [
+            1920,
+            814
+          ],
+          "scale": 0.768
+        }
+      ],
+      "visual_tokens": 27531,
+      "request_mb": 7.89
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 64,
+    "words": 113
+  }
+}

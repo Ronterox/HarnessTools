@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, per-line AI blame, structure/context views and the Neovim server are right, but live following of the agents is missing."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim use, the S/X/Q screens and socket JSON requests are right; clicking agents/steps/files, CLI flags and keys are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The build command `make -j8`, the 2.2M binary, `cd repo && aigource` and --serve/--dump all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The high-level order (read transcripts, model, render, S/X, Q) is plausible; the reader thread, event queue, no-session exit and ingest.c are missing, and the build is muddled with main.c."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles; engine.c and timeline.c roles are off, and ingest/metrics/watch are absent."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own src files and the externals (raylib, yyjson, tree-sitter, git, X11/GL, Neovim, transcripts) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Correction, failing and untested flags, the 0.15 threshold and the sha1 socket name are right; turn definition, change attribution and blame replay are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault and the no-sessions exit 1 are right; the bashEditDiff failure is described vaguely, not as silently dropping events on a field change."
+    }
+  },
+  "false_beliefs": [
+    "Reader puts the 0.15 notable threshold in timeline.c; it is the change-size rule in model.c/model.h.",
+    "Reader calls engine.c the blame engine that uses git; the git calls and blame replay are in analysis.c, and engine.c only keeps one analysis warm on a worker.",
+    "Reader ties main.c to the build step ('builds with make (main.c entry)'); main.c is the runtime entry that parses flags."
+  ],
+  "missing": [
+    "It follows agents live (reader thread polls every 100 ms; --watch uses inotify and labels unaccounted changes as 'you').",
+    "Run structure: a reader thread feeds the mutex event queue, which the frame loop drains; ingest.c finds and tails the sessions.",
+    "Business rules: what a turn is (prompt until the next one, subagents in the parent's turn) and whose change it is.",
+    "A transcript format change silently drops events (exit 0, no warning), because the app relies on Claude Code's undocumented field names.",
+    "-a also hosts the blame server; closing that window removes the socket and editors fall back to a cold headless server.",
+    "Nothing is written to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12234,
+      "output_tokens": 2112,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09118,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinDuBpboWQbzKKdwWSt"
+    },
+    "reader_cost_usd": 0.06302,
+    "cost_usd": 0.1542
+  }
+}

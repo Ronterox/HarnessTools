@@ -1,0 +1,148 @@
+{
+  "answers": {
+    "what_it_does": "aiblob converts an AI coding session (Claude project data) into a visual app map/timeline. It parses session data, analyzes and labels it into areas, then serves an interactive, replayable visualization in a browser showing the structure over time.",
+    "who_uses_it": "Developers or engineers who use Claude AI coding sessions and want to visualize/review the project structure and history.",
+    "how_to_start_it": "Run make commands in a terminal: 'make timeline', 'make serve', 'make live NAME=x PROJECT=\"dir...\" ROOT=...', or 'make live-serve NAME=x LABELS=...'. Then open a browser at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "User interacts via terminal make commands to generate/serve data, and via browser UI (mouse clicks, cursor, and Space key to play/step through the timeline visualization).",
+    "what_goes_in": "Claude session project data from ~/.claude/projects/, code structure parsed via tree-sitter, and label definitions (demo/labels.json).",
+    "what_comes_out": "An interactive HTML visualization (index.html) showing a timeline/graph of the project, viewable in a browser at a local address with step navigation.",
+    "run_order": [
+      "make timeline (timeline.py) generates data via replay.py",
+      "live.py captures live session data",
+      "step (chat icon) data is passed to analyze.py",
+      "analyze.py produces blob/hub/orphan structure",
+      "areas.py folds/cuts into areas using tree-sitter",
+      "results stored in web/timeline.json and live/NAME/ database",
+      "label.py applies labels via llama-server using demo/labels.json",
+      "liveserve.py serves combined data",
+      "index.html renders final visualization in browser at 127.0.0.1:8790/?step=18"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "generates timeline data, entry point for 'make timeline'"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session steps"
+      },
+      {
+        "name": "live.py",
+        "role": "captures live session data, entry for 'make live'"
+      },
+      {
+        "name": "step (chat icon)",
+        "role": "represents a session step/message being processed"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes session data into blob/hub/orphan structures"
+      },
+      {
+        "name": "areas.py",
+        "role": "folds and cuts data into areas using tree-sitter"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stores processed timeline data"
+      },
+      {
+        "name": "live/NAME/ database",
+        "role": "stores live session data per named project"
+      },
+      {
+        "name": "label.py",
+        "role": "applies labels to data using llama-server and demo/labels.json"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "label definitions input"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live data, entry for 'make live-serve'"
+      },
+      {
+        "name": "index.html",
+        "role": "renders the final interactive visualization in browser"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/ database",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session data)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Data must come from ~/.claude/projects/ project sessions",
+      "Areas are determined via fold/cut operations with tree-sitter parsing",
+      "Labels are applied with a relabel threshold (--relabel-at 0.2)",
+      "Live sessions are stored per NAME under live/NAME/",
+      "Visualization step is addressable via URL query parameter (?step=18)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails after replay/live step",
+        "what_stops_working": "Downstream database population and label.py fail, breaking the entire live pipeline"
+      },
+      {
+        "what_fails": "demo/labels.json fails during label.py step",
+        "what_stops_working": "Live pipeline (green line) fails at the live/NAME/ database and label.py stage, breaking downstream connections"
+      },
+      {
+        "what_fails": "schema validation fails between analyze.py and label.py",
+        "what_stops_working": "Partial failure (shown as half red/half orange) in the timeline pipeline; some downstream stages may still succeed with degraded confidence"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of icons like 'blob hub orphan' and 'fold cut areas' labels is unclear without more context",
+      "Relationship between the three pipeline diagrams at bottom (resource_facts.py, demo/labels.json, schema) and the main diagram is not fully explained",
+      "What triggers failure in each pipeline (red X icons) is not explicitly detailed",
+      "Exact data flow of '--relabel-at 0.2' parameter is unclear",
+      "Role of the small icons (scissors, tag, speech bubble, clock) is inferred but not explicitly labeled"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1706,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02787,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik8MLHhMviMQkwm1yVC",
+      "structured": true
+    },
+    "cost_usd": 0.02787
+  }
+}

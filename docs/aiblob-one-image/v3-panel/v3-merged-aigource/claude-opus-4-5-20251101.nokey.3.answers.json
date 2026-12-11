@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays and blames AI edits in code repositories. It tracks changes made by AI agents (like Claude), analyzes transcripts of AI coding sessions, and provides visualization of which AI wrote each line of code, with context about the conversation that led to each change.",
+    "who_uses_it": "Developers working with AI coding assistants who want to understand, audit, or debug AI-generated code changes.",
+    "how_to_start_it": "Run 'cd your-repo && aigource' from the command line. Can also run with flags like 'aigource -a --dump' or 'aigource --serve 2>/dev/null'.",
+    "how_to_interact": "Through multiple interfaces: command line for dumping data, a GUI with structure/icicle/treemap views showing code blame, integration with Neovim for in-editor context, and a stage view for reviewing changes.",
+    "what_goes_in": "Git repository data, AI conversation transcripts (from ~/.claude/projects/), code files, and AI session metadata including turns, prompts, and responses.",
+    "what_comes_out": "Visualizations showing who wrote each line (AI vs human), context about AI decisions (8 calls shown), blame information, transcript analysis with notable events, and can serve data to other tools.",
+    "run_order": [
+      "main.c entry point",
+      "transcript.c loads AI transcripts",
+      "model.c / timeline.c process data",
+      "render.c generates output",
+      "ui.c / syntax.c handle display",
+      "analysis.c / engine.c perform blame analysis",
+      "sview.c / cview.c / nvim.c provide different views",
+      "serve.c serves data externally",
+      "context.c provides conversation context"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Loads and parses AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model handling"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline processing with RING_NOTABLE_AT 0.15f threshold"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visualizations"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting/processing"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code changes"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core processing engine"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "Code view"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data to external consumers"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages conversation context"
+      },
+      {
+        "name": "stage",
+        "role": "UI component for reviewing staged changes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "sview.c",
+        "cview.c",
+        "nvim.c",
+        "serve.c",
+        "context.c",
+        "tests/draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Tracks turns followed by prompts that read like corrections",
+      "Detects interruptions (1 turn you interrupted)",
+      "Identifies where last build/test failed",
+      "Flags changes with no build or test after them",
+      "Uses RING_NOTABLE_AT 0.15f threshold for notable events",
+      "Categorizes content: system, injected, prompt, text, thinking, result"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing DISPLAY environment variable",
+        "what_stops_working": "Causes segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "No Claude sessions found",
+        "what_stops_working": "Reports 'aigource: no Claude sessions found' and exits"
+      },
+      {
+        "what_fails": "bashEditDiff issues",
+        "what_stops_working": "Workflow failures during edit diffing"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is small and partially readable",
+      "The exact relationship between all .c files in the flow",
+      "Details of the treemap/icicle visualization modes",
+      "The specific meaning of some status indicators in the UI"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1048,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04509,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChincsZjK8ppFLN1pRMjH",
+      "structured": true
+    },
+    "cost_usd": 0.04509
+  }
+}

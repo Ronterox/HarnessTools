@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes the private notebook with share links and a token API on SQLite, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main routes and Bearer header, but omits X-API-Token, POST-only logout and the fact that the cookie and token doors are separate."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The start command, tests and wrong-folder failure are correct, but the install step (pip install flask pytest / requirements.txt) is missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Gives a plausible user-level flow through the modules, but misses create_app/init_app, the per-request cookie read, the session write on register, and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files and roles are listed correctly, but db.py's schema and table creation and models.py's dataclass mapping are underdescribed."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own/external split matches the fact sheet: Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, browser and clock are external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets mine-only (403/404), the 5-strike lockout, read-only sharing and stop-sharing, and token-only API, but omits the 10-minute window, reset on success, same-link reuse and title/username limits, and wrongly says SECRET_KEY must be set."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Restart without SECRET_KEY, the lockout and schema mismatch are correct, but the column cause is reversed, several entries are just normal error responses, and it misses logout-not-revoking, lockout griefing, concurrent-guess bypass and DB deletion."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'SECRET_KEY must be set for sessions'. Fact: the app generates a random SECRET_KEY at each start, so sessions work; they are only lost on restart unless SECRET_KEY is set.",
+    "Reader: schema out of sync because a 'share/pinned column is missing after ALTER TABLE'. Fact: adding an extra column (pinned) breaks Note(**row) with an unexpected keyword argument; no column is missing."
+  ],
+  "missing": [
+    "Logout only clears the browser's cookie: a resent old cookie still logs in, because the server keeps no session list.",
+    "Anyone can lock out another user with 5 wrong guesses (even the right password then gets 429 for 10 minutes), yet 20 simultaneous guesses all get through because the count is checked before the hash and recorded after.",
+    "Lockout details: a 10-minute window per username, the count is reset on a successful login, and lockouts survive a restart.",
+    "Two separate keys: the login cookie does not open the API, the API cannot edit or share, and regenerating the token revokes the old one.",
+    "Install step (pip install flask pytest from requirements.txt) and the alternative start command python3 app.py on 127.0.0.1:5000.",
+    "There are no migrations: table columns must exactly match the dataclass fields, and the tests do not pin rules such as the lockout window or the title cap."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12482,
+      "output_tokens": 2105,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09203,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUKnr9Dih3EwNCLewvE"
+    },
+    "reader_cost_usd": 0.03309,
+    "cost_usd": 0.12512
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 36
+  }
+}

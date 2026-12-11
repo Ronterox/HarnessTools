@@ -1,0 +1,169 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads AI coding-session logs from ~/.claude/projects/, replays and analyzes them (analyze.py, areas.py, timeline.py, label.py, diffs.py) into a blob/hub map and a web/timeline.json, and serves that timeline through a local http.server on port 8790 to a browser page (web/index.html). It shows the app the AI edited, with a step scrubber (/?step=18, Space to step) and a live mode that follows sessions.",
+    "who_uses_it": "A developer (person at a laptop) who has an AI coding agent (robot) editing their app and wants a map of what it changed.",
+    "how_to_start_it": "Run `make timeline` and `make serve` in a terminal; `make live` for live mode (optionally `--lag 60`). Then open the browser at http.server 8790. `--relabel-at 0.2` is an option for label.py.",
+    "how_to_interact": "In the browser, view web/index.html with the map of the edited app. Use the URL parameter /?step=18 to jump to a step, and use the Space key and arrow keys (left/right) or the playback controls to step through the timeline. The mouse icon suggests clicking.",
+    "what_goes_in": "Session logs (scroll icons) from ~/.claude/projects/ written by the AI coding agent; in live mode they are tailed. Also the app's code is parsed with tree-sitter, and an llama-server is used by some step.",
+    "what_comes_out": "web/timeline.json, labeled areas and diffs, and a browser view showing the edited app's routes, auth, static files, templates, db, errors, plus a playback timeline of test/edit steps.",
+    "run_order": [
+      "Developer runs make timeline (and make serve) in terminal",
+      "Session logs in ~/.claude/projects/ are read",
+      "replay.py replays the logs (live.py does so for make live)",
+      "analyze.py analyzes them (using tree-sitter), producing blob and hub relations",
+      "areas.py groups the results into areas",
+      "timeline.py builds the timeline",
+      "diffs.py and label.py add diffs and labels (label via llama-server, --relabel-at 0.2)",
+      "web/timeline.json is written",
+      "http.server on port 8790 serves web/index.html",
+      "Browser shows the app map and step playback",
+      "In live mode, live.py feeds liveserve.py, which pushes updates to the browser (--lag 60)"
+    ],
+    "parts": [
+      {
+        "name": "~/.claude/projects/",
+        "role": "input folder of AI session logs"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays the logs for the batch timeline"
+      },
+      {
+        "name": "live.py",
+        "role": "watches the logs in live mode"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live updates to the browser"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes the sessions/code to build the map"
+      },
+      {
+        "name": "areas.py",
+        "role": "groups the results into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "labels the results"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "the timeline data file"
+      },
+      {
+        "name": "blob / hub",
+        "role": "the data model: blobs related to a hub"
+      },
+      {
+        "name": "http.server 8790",
+        "role": "serves the web UI"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser UI with the map and step controls"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "module in experiments, which fails to import"
+      },
+      {
+        "name": "experiments",
+        "role": "an experimental area"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "analyze.py",
+        "areas.py",
+        "timeline.py",
+        "diffs.py",
+        "label.py",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "resource_facts.py",
+        "experiments",
+        "blob/hub"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/ session logs",
+        "http.server",
+        "browser",
+        "AI coding agent"
+      ]
+    },
+    "rules": [
+      "label.py relabels at the threshold --relabel-at 0.2",
+      "Live mode applies a lag of 60 (--lag 60)",
+      "The server uses port 8790",
+      "Orphan items are marked separately from the blob and hub"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError (red path from experiments)",
+        "what_stops_working": "the run path through analyze.py is cut off, so the timeline is not produced from there"
+      },
+      {
+        "what_fails": "Missing or unreadable ~/.claude/projects/ logs",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "llama-server unavailable",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Small text in the browser panels (routes, tests, step log) is tiny and mostly unreadable",
+      "The exact role of the llama-server and the tree-sitter is not stated",
+      "What orphan means is not explained",
+      "What the experiments blob does is unclear",
+      "The full flow of the red error path and exactly what it blocks is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1765,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02846,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVd1WVDnCdCjZJ36WR1"
+    },
+    "cost_usd": 0.02846
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private Flask notebook with read-only share links, a token-based JSON API and SQLite storage, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and gives accurate browser, share-link and API (Bearer, GET/POST/DELETE, 204) interactions."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, tests (22 passed), flask --app app run, the folder requirement and the SECRET_KEY restart effect all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The layered order is plausible but generic; it omits create_app/init_db, the before-request cookie load, the redirect to login and the teardown close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with right roles, but models.py (holds all SQL) and db.py (schema, query/execute helpers) are undersold."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own-vs-external split is correct and covers Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock and browser."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers ownership, the lockout, sharing, password length and unique usernames, but lacks the 10-minute window, the title and username limits, and the two-keys/token-revocation rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Restart without SECRET_KEY and the ALTER TABLE 500 are right; the rest are normal error paths, and it misses logout replay, owner lockout and parallel guesses."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Logout only empties the browser cookie; resending the old cookie stays logged in (no server-side sessions)",
+    "Five wrong passwords from anyone lock out the real owner for 10 minutes even with the correct password; concurrent guesses bypass the lockout entirely",
+    "Two keys, two doors: the login cookie does not open the API, and regenerating the token revokes the old one",
+    "Input limits: username 1–64 characters, title 1–200 characters after trimming (rechecked in the API); login has no username length cap",
+    "No migrations: table columns must exactly equal dataclass fields (cls(**row)), which is why the added column causes 500s while creating a note still saves it",
+    "A restart keeps notes, API tokens, share links and lockouts; only the cookie sessions are lost"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12215,
+      "output_tokens": 1554,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07994,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikWDS9J2usYbby5MaPW"
+    },
+    "reader_cost_usd": 0.06264,
+    "cost_usd": 0.14258
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook where users register, log in, and create/view notes. Notes can be shared read-only via a token link, and there's a REST API accessed with a bearer token.",
+    "who_uses_it": "Registered individuals (e.g. 'alice'), anyone given a share link (read-only), and programs/scripts using an API token.",
+    "how_to_start_it": "In the app directory: `pip install -q flask pytest`, run tests with `python3 -m pytest -q`, then start with `flask --app app run --port 58417`. Server runs at http://127.0.0.1:58417.",
+    "how_to_interact": "Through a browser at /auth/login, /auth/register, /notes/new, /notes/<id>, /share/<token>, or via HTTP API calls to /api/notes with an Authorization: Bearer token header.",
+    "what_goes_in": "Username and password at registration/login, note title and content, share tokens, API bearer tokens, and HTTP requests (GET/POST/DELETE) to /api/notes.",
+    "what_comes_out": "HTML pages (login, register, notes list, note view, share view), HTTP redirects (302), JSON responses from the API, and error codes (401, 403, 404, 429, 500).",
+    "run_order": [
+      "Start Flask app",
+      "User visits /auth/login or /auth/register",
+      "User registers or logs in",
+      "User is redirected to /notes list",
+      "User creates a note at /notes/new",
+      "User views note at /notes/<id>",
+      "Optionally share read-only via /share/<token>",
+      "Optionally use /api/notes with bearer token",
+      "Log out"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, logout"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API for notes with bearer auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique ('already taken' error)",
+      "MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10*60, then 429 Too Many Requests",
+      "Unauthenticated access redirects (302) to /auth/login?next=/",
+      "Accessing others' notes returns 403 Forbidden",
+      "Missing notes return 404 Not Found",
+      "Share links are read-only",
+      "API requires bearer token or returns 401 Unauthorized"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Rotating/changing SECRET_KEY",
+        "what_stops_working": "User sessions break (login no longer works); share links and API still work"
+      },
+      {
+        "what_fails": "Exceeding failed login attempts",
+        "what_stops_working": "User login blocked with 429; share links and API still work"
+      },
+      {
+        "what_fails": "Adding 'pinned' column to schema",
+        "what_stops_working": "All three (user, share, API) break with 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Deleting templates/",
+        "what_stops_working": "User pages and share pages break; API still works"
+      }
+    ],
+    "confusing": [
+      "Exact contents of some terminal text",
+      "Whether 'API token' is same as bearer token",
+      "Precise content of models.py/db.py interactions"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1371,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06132,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimr28fdD6SxcZtjivrW",
+      "structured": true
+    },
+    "cost_usd": 0.06132
+  }
+}

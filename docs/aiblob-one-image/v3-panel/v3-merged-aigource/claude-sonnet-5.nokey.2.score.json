@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus AI blame from Claude transcripts, but calls turns 'edits' and misses the animated agents-on-a-tree film and live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers, flags, S/X/Q keys and socket blame requests are right; misses the Neovim plugin as a programmatic client and the click interactions."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and cd repo && aigource plus --serve are right; omits the X11/OpenGL display and transcript prerequisites; '-a --dump' is an odd example."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A loose module list rather than a flow; misses flag parsing, the reader thread and event queue, the frame loop and exit on Q/Esc."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules have roughly correct roles; omits ingest/event/metrics, and context.c and draft/ are described imprecisely."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the main externals (raylib, yyjson, tree-sitter, git, Neovim, X11, transcripts) are right; misses that grammars come from Neovim's install and that the transcript format is undocumented."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags and the blame mapping are right; misreads the 0.15 threshold and misses the turn-definition and change-ownership rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault 139 and the no-sessions exit 1 are exact; the bashEditDiff effect is vague instead of 'command-made events silently vanish'."
+    }
+  },
+  "false_beliefs": [
+    "Reader equates AI 'turns' with edits; a turn is a prompt and the work until the next prompt (edits are steps/changes).",
+    "Reader says transcript.c passes turn data to render.c; events go through the ingest reader thread and a mutex event queue drained each frame.",
+    "Reader says RING_NOTABLE_AT 0.15 marks notable points in the timeline; it is the change-size ratio threshold (under 0.15 minor, up to 1 notable, above major)."
+  ],
+  "missing": [
+    "The stage is an animated film of agents moving to files in the folder tree, with live following of new activity.",
+    "Architecture: a reader thread polls transcripts every 100 ms into a mutex event queue that the frame loop drains; analysis runs on a separate worker.",
+    "Business rules on what a turn is (prompt until the next one, subagents belong to the parent, only file-changing turns count) and whose change it is (an unexplained change is 'you' under --watch).",
+    "Renaming bashEditDiff silently drops all command-made create/edit/delete events, with exit 0 and no warning.",
+    "The Neovim plugin starts 'aigource --serve' itself to colour lines by AI turn; the socket is abstract and keyed by sha1 of the root.",
+    "aigource writes nothing of its own to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12080,
+      "output_tokens": 1986,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08804,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinLJLXPYpHJs2E8YTQh"
+    },
+    "reader_cost_usd": 0.0303,
+    "cost_usd": 0.11834
+  }
+}

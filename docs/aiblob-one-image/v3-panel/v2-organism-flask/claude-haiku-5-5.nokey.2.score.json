@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private login-protected notebook with read-only share links and a token API over SQLite is captured; sign-up is not mentioned."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names browser users, share-link holders and API clients correctly, but omits sign-up, logout, token regeneration and the X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's install, run, test and URL steps exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The generic request flow is roughly right, but it misses create_app, blueprints, register/login_required redirects and the sharing path, and puts the token check in auth.py."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are listed with plausible roles; models.py's SQL, db.py's schema and helpers, and the token page are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own-code list is correct; the external list misses Jinja/Werkzeug, secrets and the OS clock, and blurs the data file with the SQLite library."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the owner-only, read-only share and token-required rules; misses the 5-failures/10-minute lockout, input limits, one stable share link, and that the cookie cannot open the API."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists generic error responses rather than real failure modes such as restart logout, the parallel-guess bypass, schema drift or lockout of other users."
+    }
+  },
+  "false_beliefs": [
+    "Reader says auth.py 'checks login and token'; API token checking is done by api.py's token_required, not auth.py.",
+    "Reader implies a missing secret key means 'sessions cannot be secured'; a random key is generated each start, so sessions stay signed and are only lost on restart."
+  ],
+  "missing": [
+    "Lockout rule: 5 failed logins for a username within 10 minutes gives 429 even with the correct password, which lets others lock out an owner; parallel guesses bypass it.",
+    "Without SECRET_KEY every restart logs everyone out, and logout does not invalidate an old cookie.",
+    "Users can sign up via /auth/register; the API token is shown and regenerated at /auth/token, regenerating revokes the old one, and the login cookie does not open the API.",
+    "Table columns must exactly match the dataclasses and there are no migrations; adding a column causes 500s everywhere.",
+    "Input limits: username 1-64 characters and unique, password at least 8, title 1-200; login has no username length cap.",
+    "The app must be started from inside the app folder; sharing twice keeps the same link, and unsharing kills it."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12045,
+      "output_tokens": 1883,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08584,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii1q1zvmDeSq7xDrC58"
+    },
+    "reader_cost_usd": 0.00148,
+    "cost_usd": 0.08732
+  }
+}

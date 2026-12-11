@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with read-only share links, SQLite, Flask, JSON API all correct; API-token script use only implied."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser flow right, but misses the API-token program user and anonymous share-link viewer as distinct users."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "'flask --app app run' right, but '-g' flags are wrong, port 58417 is wrong (default 5000), and running from the app folder is not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad sequence register→notes→share→public view is right but vague on functions; no logout or before/after request hooks."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Own modules and roles correct; 'clock' called scheduling utilities is off; tests and requirements are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Split is largely right; the notes.sqlite data file is listed as own code and the clock is mischaracterized."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets password ≥8, unique username and read-only sharing, but misses the five-strike lockout, owner-only 403/404, the token/cookie separation and title limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic failures; the 429 is described as blocking all requests and missing tokens as 403, and the real fragilities are missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the app runs on http://127.0.0.1:58417; that port was only used in a test run with --port, and the default/app.py address is 127.0.0.1:5000.",
+    "Reader gives 'python -m pytest -g' and 'pip install -g flask pytest'; the actual commands are 'python3 -m pytest -q' and 'pip3 install --user flask pytest'.",
+    "Reader says a missing or invalid API token gives '403 Forbidden'; it actually returns 401 JSON, and 403 is for someone else's note.",
+    "Reader says exceeding the rate limit means the user 'cannot make further requests'; the lockout only blocks logins for that username for 10 minutes, while open sessions, the API and share links keep working.",
+    "Reader lists 'clock' as 'time/scheduling utilities'; the app has no scheduling and uses the clock only for timestamps and the lockout window.",
+    "Reader says share tokens may be 'expired'; share links never expire and are revoked only by unsharing."
+  ],
+  "missing": [
+    "Five-strike lockout: 5 failed logins per username in 10 minutes gives 429, even with the correct password.",
+    "Mine only: a note answers only to its owner (404 if missing, 403 if someone else's), and this is enforced again in SQL.",
+    "Two keys, two doors: the cookie does not open the API, the token does not open the browser pages, and regenerating the token revokes the old one.",
+    "Without SECRET_KEY, a restart logs everyone out; logout does not invalidate the old cookie on the server.",
+    "No migrations: dataclass fields must equal table columns exactly, or every note page returns 500.",
+    "The app must be started from inside the app folder; python3 app.py serves on 127.0.0.1:5000."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11893,
+      "output_tokens": 1057,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06871,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikpLYGtKVvSzHYQ77LC"
+    },
+    "reader_cost_usd": 0.00964,
+    "cost_usd": 0.07835
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application where users can register, log in, and create/edit/delete personal notes. Notes can optionally be shared via a read-only link or token with other users. It includes a REST API for programmatic access protected by authentication tokens.",
+    "who_uses_it": "Registered individual users (e.g., alice, bob) who want to keep private notes, and possibly developers/bots using the API with a token.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app, then pip3 install --user flask pytest, then run python3 -m pytest -q to test, then start the server with 'flask --app app run'. Access via http://127.0.0.1:5000.",
+    "how_to_interact": "Users interact through a web browser UI (Log in, Register, Notes, New note, Edit, Delete, Share link) or via the REST API using GET/POST/DELETE requests to /api/notes with an Authorization: Bearer <token> header.",
+    "what_goes_in": "Username/password for login, note title and body text, API tokens for authentication, share tokens for shared links.",
+    "what_comes_out": "Rendered HTML pages showing notes, JSON responses from the API containing note data, share links/tokens, error pages (401, 403, 429, 500).",
+    "run_order": [
+      "User runs flask app via command line",
+      "User accesses http://127.0.0.1:5000 in browser",
+      "User registers or logs in via auth.py",
+      "Session cookie set, user redirected (302) to notes list",
+      "User creates/edits/deletes notes via notes.py, which interacts with models.py and db.py",
+      "Notes stored in SQLite database (instance/notes.sqlite)",
+      "Templates render notes using Jinja",
+      "Optionally share a note link via /share/<token>, viewable read-only by others",
+      "API requests (api.py) can create/read/update/delete notes via Bearer token auth",
+      "Errors handled by errors.py (401, 403, 429, 500)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, uses SECRET_KEY, starts the app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, session cookie, password hashing"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, editing, listing"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages SQLite database connection and storage"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints for notes, protected by Bearer token"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses (401, 403, 429, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered via Jinja"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Automated tests for the application"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes"
+      },
+      {
+        "name": "hashlib",
+        "role": "Used for password hashing"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask framework",
+        "Jinja templating engine",
+        "SQLite database",
+        "hashlib (Python standard library)",
+        "pytest testing framework"
+      ]
+    },
+    "rules": [
+      "Users must log in to view or edit their own notes",
+      "Shared notes are read-only for other users",
+      "API requests require a valid Bearer token (401 if missing/invalid)",
+      "Rate limiting applied (429 Too Many Requests after repeated failed attempts, 10 min lockout)",
+      "Forbidden access returns 403 if resource is protected or unreadable",
+      "Passwords are hashed before storage",
+      "Session uses secret key for cookie signing"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Invalid or missing login credentials (repeated failures)",
+        "what_stops_working": "User is locked out for 10 minutes with 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Missing or invalid Bearer token on API request",
+        "what_stops_working": "API returns 401 Unauthorized, request denied"
+      },
+      {
+        "what_fails": "Accessing another user's protected note",
+        "what_stops_working": "Returns 403 Forbidden, note inaccessible"
+      },
+      {
+        "what_fails": "Database or server internal error",
+        "what_stops_working": "Returns 500 Internal Server Error, note data not saved or retrieved"
+      },
+      {
+        "what_fails": "Session or token link broken (shown by red lightning icons)",
+        "what_stops_working": "Login, API access, or share link functionality stops working for affected user type"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of all the small icons (lock, key, cookie, robot, ninja) is not fully explained",
+      "Relationship between 'restart' icon and the rest of the diagram is unclear",
+      "It's unclear what triggers the red X's and lightning bolts (specific failure conditions)",
+      "Unclear whether 'SECRET_KEY' is user-configurable or fixed",
+      "Unclear what the padlock and stopwatch icons near 429 specifically represent (rate-limit timer?)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1755,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02836,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii7suJJ3Sqj65qPJnoi",
+      "structured": true
+    },
+    "cost_usd": 0.02836
+  }
+}

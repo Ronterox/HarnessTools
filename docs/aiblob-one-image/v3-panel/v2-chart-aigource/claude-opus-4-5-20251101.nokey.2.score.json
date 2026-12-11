@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay/follow/blame of AI edits from Claude transcripts with visual output is right; it does not say per-line attribution to a specific prompt or the live-follow nature."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers using Claude plus Neovim, CLI flags and the Stage UI are right; the Structure and Context screens, keys and the socket protocol are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test and cd repo && build/aigource are correct; the X11/OpenGL requirement and the transcript location are not mentioned as prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "This is a component list, not the real flow (flags, root, ingest, reader thread, window, frame loop, quit), and serve.c and model.c are placed wrongly."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "main.c and transcript.c are right; context.c, analysis.c, ui.c and serve.c have vague or misleading roles, and screens are mixed in with files."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and external transcripts, git, raylib/X11/OpenGL and Neovim are right; yyjson and tree-sitter grammars are omitted."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Names the minor/notable/major size rule and turn tracking without thresholds; misses the ownership rule, the turn definition, the blame replay and friction flags."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Picked the right failure points (DISPLAY, bashEditDiff) but the effects are wrong or vague: really a segfault, and a silent loss of command-made changes."
+    }
+  },
+  "false_beliefs": [
+    "Reader says a bashEditDiff failure is 'shown with error indicator'; in fact, renaming the field silently drops all command-made changes with exit 0 and no warning.",
+    "Reader says context.c 'provides code context'; in fact, it rebuilds an AI agent's exact context window per API call, as a second transcript reader.",
+    "Reader says ui.c 'displays Stage/AI blame views'; in fact, ui.c handles fonts, text and syntax colouring, while render.c draws the stage and owns the main loop."
+  ],
+  "missing": [
+    "The actual run flow: all history is read before the first frame, a reader thread polls every 100 ms, and a frame loop drains events, applies them to the scene and draws.",
+    "A missing display causes a segfault (exit 139), and a transcript format change silently loses data.",
+    "--serve exposes a blame server on an abstract unix socket using NDJSON, which the Neovim plugin uses to colour lines by AI turn.",
+    "Three screens: Stage, Structure (S: icicle/treemap with heat modes and per-line blame) and Context (X: an agent's context window).",
+    "Business rules: change-size thresholds (0.15/1), a turn means a prompt until the next one that changed files, and blame works by replaying every change.",
+    "It writes nothing to disk and needs X11/OpenGL plus Claude transcripts under ~/.claude/projects/<slug>."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11214,
+      "output_tokens": 2128,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08742,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijxAgJsRTQxteL9KMkh"
+    },
+    "reader_cost_usd": 0.03859,
+    "cost_usd": 0.12601
+  }
+}

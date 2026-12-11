@@ -1,0 +1,160 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook (Flask app) where users register, log in, create and view personal notes, and share individual notes read-only via a token link. It also exposes a JSON API for notes authenticated with a bearer token.",
+    "who_uses_it": "Registered people (e.g. alice, bob) who own notes, anyone with a share link (read-only access via /share/<token>), and programs/scripts that use the API with a bearer token.",
+    "how_to_start_it": "Install deps with 'pip install -q flask pytest', optionally run tests 'python3 -m pytest -q', then start with 'flask --app app run --port 58417' (or 'python3 -m flask ... ' / app.py). Server runs on http://127.0.0.1:58417 in debug/development mode.",
+    "how_to_interact": "Via a web browser using the UI (Notes, New note, API token, Log in, Register, Log out links; forms for register/login; Edit, Delete, Share link, Stop sharing on a note) or via curl/HTTP API using Authorization: Bearer <token> against /api/notes endpoints.",
+    "what_goes_in": "Username and password for registration/login, note content (title + body like 'milk, eggs, coffee'), share tokens, and bearer API tokens; HTTP requests (GET/POST/DELETE).",
+    "what_comes_out": "Rendered HTML note pages, share pages, JSON responses (e.g. [{\"id\":1,\"title\":\"Groceries\",\"shared\":true}]), share links (http://127.0.0.1:58417/share/0lX7fWpzh...), and HTTP status codes (200, 204, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "Install Flask/pytest and run the app with flask --app app run --port 58417",
+      "User registers (/auth/register) or logs in (/auth/login)",
+      "Authenticated session or API token established",
+      "User views/creates notes (/notes, /notes/1), edits, deletes, or shares them",
+      "Shared note accessed by anyone via /share/<token> read-only",
+      "API clients query /api/notes with bearer token",
+      "Errors returned via errors.py as status codes/pages"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point that serves the Flask app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout, login_required/token_required protection"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note CRUD: view, edit, delete, share, stop sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints (/api/notes) with token_required auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (401,403,404,429,500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users/notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock",
+        "browser",
+        "curl",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Login required to access your own notes (login_required)",
+      "API requests require a valid bearer token (token_required)",
+      "Passwords must be at least 8 characters",
+      "Usernames must be unique ('Username is already taken')",
+      "Shared notes are read-only for anyone with the token",
+      "Rate limiting: too many requests returns 429",
+      "Unauthorized/invalid credentials return 401; forbidden returns 403; missing returns 404"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong Flask app module / not specifying app (flask --app)",
+        "what_stops_working": "Server fails to start: 'Failed to find Flask application or factory'"
+      },
+      {
+        "what_fails": "Invalid username or password",
+        "what_stops_working": "Login fails with 401 Unauthorized"
+      },
+      {
+        "what_fails": "Too many requests",
+        "what_stops_working": "Requests blocked with 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Accessing another user's non-shared note",
+        "what_stops_working": "403 Forbidden"
+      },
+      {
+        "what_fails": "Missing/invalid share token",
+        "what_stops_working": "404 Not Found"
+      },
+      {
+        "what_fails": "Missing API token",
+        "what_stops_working": "401 Unauthorized error JSON"
+      },
+      {
+        "what_fails": "Adding DB column (ALTER TABLE notes ADD COLUMN pinned) causing schema mismatch",
+        "what_stops_working": "500 Internal Server Error on share and API requests"
+      }
+    ],
+    "confusing": [
+      "Exact share token value is truncated/unreadable",
+      "Whether app.py uses a factory vs direct app object",
+      "Precise rate-limit threshold for 429",
+      "Exact contents of each module beyond labels"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1763,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07109,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikakEfUHKkAFvXAvZna",
+      "structured": true
+    },
+    "cost_usd": 0.07109
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits: it reads Claude transcript files, analyses them into turns and edits, and visualizes them (a rendered stage and context views) with an AI blame list. Output goes to a text dump, a graphical window (raylib/X11/OpenGL), and a blame view for Neovim.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review AI edits; a Neovim user is shown as one entry point. Exact audience is not stated.",
+    "how_to_start_it": "Build and run from a terminal: `make`, `make test`, then `cd your-repo && /path/to/build/aigource`. Optional flags are `--dump` (text output) and `--serve` (used with Neovim).",
+    "how_to_interact": "Through the graphical window: a Stage view plus context and analysis views; keys such as X, S and Q are shown (Q appears to quit via an exit icon, S and X unclear). From Neovim via `--serve`, which returns an AI blame view. Via `--dump` on the command line for text output.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, the git repository (via git), the command line flags (--dump, --serve), and keyboard input. Neovim connects as a client.",
+    "what_comes_out": "A text dump (green path to the top-right panel), a rendered Stage visualization, a context view, an analysis/structure view with a Q-exit, and an AI blame listing returned to Neovim or shown in a panel.",
+    "run_order": [
+      "User starts the aigource binary from the terminal in a repo (or with --dump / --serve, or from Neovim)",
+      "main.c handles startup and the three modes (dump, interactive, serve)",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the model of edits, labelled minor / notable / major",
+      "render.c draws the Stage visualization using raylib, X11 and OpenGL",
+      "context.c and Context produce the context view, toggled with X",
+      "analysis.c analyses turns using git; Structure and ui.c present the structure view, toggled with S",
+      "serve.c returns the AI blame list to Neovim",
+      "Output reaches the dump text, Stage window, context/analysis views and AI blame; Q quits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that dispatches the dump, interactive and serve modes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the model of edits, classified minor, notable or major"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the Stage visualization"
+      },
+      {
+        "name": "context.c / Context",
+        "role": "builds and shows the context view"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyses turns and edits, using git"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view of the analysis"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface code"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves AI blame to Neovim"
+      },
+      {
+        "name": "Neovim",
+        "role": "external editor client for --serve"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "transcript storage that is read"
+      },
+      {
+        "name": "git",
+        "role": "version control used for analysis"
+      },
+      {
+        "name": "raylib X11 OpenGL",
+        "role": "graphics and windowing libraries for display"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "Context",
+        "analysis.c",
+        "Structure",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major",
+      "Transcripts are split into turns",
+      "Three input modes: dump, interactive and serve",
+      "Keys X, S and Q toggle views or quit",
+      "Bottom diagrams suggest each stream (dump, serve, interactive) must reach its output; a failing display blocks the interactive stream, and bashEditDiff is a flagged case"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is unavailable (no X11 display)",
+        "what_stops_working": "The interactive graphical stream fails (red X) while dump and serve still succeed (green checks)"
+      },
+      {
+        "what_fails": "Transcript read fails or bashEditDiff cannot be derived for bash edits",
+        "what_stops_working": "Edits made by bash commands can't be diffed, so all three streams only partially complete (half circles)"
+      },
+      {
+        "what_fails": "git or ~/.claude/projects/ is missing",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "The meanings of the bottom-left and bottom-right diagrams are inferred, not stated",
+      "The roles of the S, X and Q keys and of ui.c are unclear",
+      "The rendered screenshots are too small to read",
+      "The dotted lines from analysis.c to git and from render.c to raylib/X11/OpenGL are only implied dependencies",
+      "The colored lines (green, blue, purple) are not labelled with a legend"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1756,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02837,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVJJCJJwxWpvWMPK3iX"
+    },
+    "cost_usd": 0.02837
+  }
+}

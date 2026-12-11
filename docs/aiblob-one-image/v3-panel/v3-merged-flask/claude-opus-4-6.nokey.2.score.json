@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with accounts, notes, public share links, token API and SQLite storage; inputs and outputs are correct."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names the three actors correctly and gives the browser routes, the nav bar and the Bearer-token API calls."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd, install, pytest and flask --app app run with a port all match the steps that were tried."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Only the login redirect and sign-up are right; the rest is a layer list, not a request flow (no create, view, share, stranger or logout steps)."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed but roles are generic, e.g. models also holds all the SQL, and notes.py serves the public share page."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is right; external list misses Werkzeug, secrets/OS randomness, the browser and disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets password length, unique usernames, 5 fails in 10 minutes, owner checks, read-only share and Bearer auth; misses lockout nuances, the same-link rule, title limits and keys not crossing doors."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Schema change gives 500, lockout gives 429 and missing templates break pages are right; the SECRET_KEY case is garbled and the consequences are shallow."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Notes have a shared boolean flag controlling public access'. Fact: access is controlled by a nullable share_token column; 'shared' is only a derived boolean in API output.",
+    "Reader: SECRET_KEY compromise makes authenticated routes return 200 instead of 302. Fact: the documented break is restarting without SECRET_KEY, which logs every browser out (old cookie gets 302); a 200 comes from replaying a cookie after logout."
+  ],
+  "missing": [
+    "Lockout applies even with the correct password and can be triggered against someone else's username; parallel guesses bypass the count.",
+    "Restart without SECRET_KEY logs everyone out; logout does not invalidate the cookie on the server.",
+    "Real request flow: create note, owner gate (404/403), share calls new_token, stranger opens /share/<token> without login, logout.",
+    "The login cookie does not open the API and the API token does not open browser pages; regenerating the token revokes the old one.",
+    "Sharing twice keeps the same link; unsharing then sharing makes a new one; titles are 1–200 characters.",
+    "Must start from inside the app folder; data lives in instance/notes.sqlite and there are no migrations (columns must match dataclass fields)."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11736,
+      "output_tokens": 1882,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08458,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimz3RHPMphWP4btj6hr"
+    },
+    "reader_cost_usd": 0.0463,
+    "cost_usd": 0.13088
+  }
+}

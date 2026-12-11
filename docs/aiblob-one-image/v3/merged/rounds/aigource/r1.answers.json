@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI coding agents' repo edits (the title says it replays AI agents' repo edits). It reads Claude session transcripts from ~/.claude/projects/, builds a timeline of turns and edits, and shows them in a stage view with structure/Treemap and context views. A Neovim plugin can also drive it through a --serve mode.",
+    "who_uses_it": "A developer who works with AI coding agents (Claude) in a repo and wants to review what the agent changed. Neovim users can use the plugin.",
+    "how_to_start_it": "Build it with `make -j8` (output build/aigource), then run `cd your-repo && aigource`. Other shown invocations: `aigource -a --dump` to dump the transcript, and `aigource --serve 2>/dev/null` for the Neovim plugin.",
+    "how_to_interact": "Press keys in the window: S opens the structure view, X opens the context view, Q quits. The structure view shows a Treemap and an Icicle view. The Neovim plugin sends JSON commands such as {\"cmd\":\"blame\",\"file\":\"src/new.py\"} over a socat socket to aigource --serve and gets answers back.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/ (JSONL events with turns, tool edits and task notifications), the repo it is run in, and JSON commands from the Neovim plugin.",
+    "what_comes_out": "A replay on screen: a stage view with an animated timeline of edits, a structure view that flags turns like corrections or interruptions and changes that failed or have no build/test, and a context view showing token usage by category (system, injected, text, action, tools, prompt, thinking, result). With --dump it prints transcript events as JSON lines. With --serve it returns blame results such as line ranges and prompts.",
+    "run_order": [
+      "Build aigource with make -j8 to produce build/aigource",
+      "Run aigource in your-repo",
+      "transcript.c reads the ~/.claude/projects/ transcripts, with -a --dump as a separate mode",
+      "model.c and timeline.c build the model and timeline of turns and edits",
+      "The stage and render.c draw the replay (raylib, X11 OpenGL)",
+      "Press S for sview.c (structure) and X for cview.c (context)",
+      "analysis.c and engine.c and context.c compute the findings and context numbers",
+      "Press Q to quit",
+      "Alternatively, serve.c answers commands from nvim.c, the Neovim plugin"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts into events"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and timeline of turns and edits"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the stage"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (Treemap, Icicle) with flagged turns"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of turns and engine logic"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view of the main agent and call usage"
+      },
+      {
+        "name": "context.c",
+        "role": "context and token accounting"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode answering JSON commands from the plugin"
+      },
+      {
+        "name": "nvim.c / Neovim plugin",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "RING_NOTABLE_AT 0.15f threshold decides which items are notable",
+      "Flags turns followed by a prompt that reads like a correction",
+      "Flags turns that were interrupted",
+      "Flags changes where the last build/test after it failed",
+      "Flags changes with no build or test after it in the turn",
+      "Reads transcripts of turns, edits and task notifications",
+      "Serve mode takes JSON commands on stdin and ignores stderr"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: a sed -i s/bashEditDiff/ command edit fails in the desktop view and the transcript and plugin paths",
+        "what_stops_working": "The desktop, transcript and plugin parts all fail on it, so those edits cannot be shown"
+      },
+      {
+        "what_fails": "DISPLAY= set to empty: aigource crashes with a segmentation fault (exit 137 shown)",
+        "what_stops_working": "The desktop window does not start; the transcript and plugin paths still work"
+      },
+      {
+        "what_fails": "No Claude sessions found: prints 'aigource: no Claude sessions found' and exits with 1",
+        "what_stops_working": "The desktop and transcript steps fail; the plugin path still works"
+      }
+    ],
+    "confusing": [
+      "Tiny text is hard to read",
+      "The dice icons and the arrows between boxes have unclear meaning",
+      "The exact wiring between the files is hard to read",
+      "The meaning of the exit codes 8, 6, 137 and 1 is unclear",
+      "Which failure marks apply to which part is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1893,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02974,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijeCTDYcFX3eV49h8MW"
+    },
+    "cost_usd": 0.02974
+  }
+}

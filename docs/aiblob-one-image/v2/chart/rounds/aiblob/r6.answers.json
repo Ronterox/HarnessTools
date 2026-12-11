@@ -1,0 +1,138 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is a pipeline that reads AI coding-agent session logs from ~/.claude/projects/, replays them into a timeline, analyzes them into blobs, hubs and orphans, folds/cuts them into areas, labels them, and builds a web index.html viewer. The viewer shows a step-by-step timeline and a drill-down view of the areas. The diagram is titled 'map of what AI changed'.",
+    "who_uses_it": "A user (person icon) who runs make commands in a terminal and views results in a browser. The exact role is cannot tell.",
+    "how_to_start_it": "In a terminal run `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, or `make live-serve NAME=x LABELS=…`. Then open 127.0.0.1:8790/?step=18 (timeline/serve) or 127.0.0.1:8791 (live-serve).",
+    "how_to_interact": "In the browser viewer, use drill-down to go from the timeline view to the areas view. Press Esc to go back out, Space to play/advance, and the left/right arrow keys to step through. A step is selectable via the ?step= URL parameter.",
+    "what_goes_in": "Agent session data from ~/.claude/projects/ (produced by an AI agent), the make command arguments (NAME, PROJECT, ROOT, LABELS), and optionally --relabel-at 0.2 and demo/labels.json for labels.",
+    "what_comes_out": "web/timeline.json, demo/labels.json, and an index.html viewer served locally with a timeline view and a drill-down areas view. Live mode serves at 127.0.0.1:8791.",
+    "run_order": [
+      "User runs make commands in a terminal",
+      "timeline.py (blue lane) or live.py (green lane, clock icon) starts",
+      "replay.py reads the logs from ~/.claude/projects/ and replays them",
+      "analyze.py builds blobs, hubs and orphans (using tree-sitter)",
+      "areas.py folds and cuts them into areas",
+      "Results are stored in web/timeline.json",
+      "label.py labels blobs using llama-server, optionally with --relabel-at 0.2, writing demo/labels.json",
+      "index.html renders the timeline and drill-down views",
+      "The user opens 127.0.0.1:8790/?step=18; in live mode liveserve.py serves at 127.0.0.1:8791"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "entry point for the timeline (blue) lane"
+      },
+      {
+        "name": "live.py",
+        "role": "entry point for the live (green) lane"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session logs into steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "builds blobs, hubs and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "folds and cuts into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "labels blobs, writes demo/labels.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data store of the timeline"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "data store of the labels"
+      },
+      {
+        "name": "index.html",
+        "role": "browser viewer with timeline and drill-down views"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves the live view at 127.0.0.1:8791"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "named in the failure panel; the exact role is unclear"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (agent session logs)",
+        "AI agent (robot icon)",
+        "tree-sitter",
+        "llama-server"
+      ]
+    },
+    "rules": [
+      "Blobs are classified as blob, hub or orphan",
+      "Fold and cut operations group blobs into areas",
+      "Relabeling happens at the threshold --relabel-at 0.2",
+      "Every lane (blue, green, purple) must pass through each stage, and a failure shows a red X at the end",
+      "Labels come from demo/labels.json"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails (left panel)",
+        "what_stops_working": "The downstream stages stop: all three lanes (blue, green, purple) end in red X and no output is produced"
+      },
+      {
+        "what_fails": "demo/labels.json fails (right panel)",
+        "what_stops_working": "Only the purple label lane fails; the blue and green lanes still succeed with green checks"
+      }
+    ],
+    "confusing": [
+      "resource_facts.py does not appear in the main map",
+      "The exact meaning of the three coloured lanes and the icons is inferred",
+      "Small screenshot text is unreadable",
+      "Which lane (blue/green/purple) corresponds to which command is not stated explicitly",
+      "Role of the 'Space' and bar-chart icon is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1700,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02781,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVpHxFUD5Dd9HLGSZs6"
+    },
+    "cost_usd": 0.02781
+  }
+}

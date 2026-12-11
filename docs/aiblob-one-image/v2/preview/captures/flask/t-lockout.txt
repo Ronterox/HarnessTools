@@ -1,0 +1,5 @@
+app $ for p in a b c d e $PW; do curl -so /de
+v/null -w '%{http_code} ' -d username=carol -
+d password=$p 127.0.0.1:58417/auth/login; don
+e; echo
+401 401 401 401 401 429

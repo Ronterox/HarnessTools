@@ -1,0 +1,160 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI coding agents' (Claude Code) repository edits: it reads Claude Code session transcripts (.jsonl) and animates what the sessions did to a repo, then lets you follow live. It offers views (stage, structure, context) showing who wrote each line, flags such as corrections or interruptions, and what the agent's context contained at each turn.",
+    "who_uses_it": "A developer who wants to review what Claude Code sessions did to a repo; a Neovim plugin can also drive it.",
+    "how_to_start_it": "Build with `make -j8 >/dev/null && ls -sh build/aigource`, then `cd your-repo && /path/to/build/aigource`. `./build/aigource --help` shows usage: `aigource [options] [transcript.jsonl ...]`. Neovim integration: `aigource --serve 2>/dev/null &`, then send JSON such as {\"cmd\":\"blame\",\"file\":\"src/new.py\"} via socat to the ABSTRACT-CONNECT:aigource socket.",
+    "how_to_interact": "In the app window, switch between views with keys shown as badges (S = structure, X = context, Q = quit; stage is the base view). Hover the strip beside line numbers to see the turn and the comment behind each line. From Neovim, send commands to the --serve socket, e.g. blame, and get back a line range and the prompt text.",
+    "what_goes_in": "Claude Code session transcripts (.jsonl) under ~/.claude/projects/, from which the turns and read/edit/create/delete actions are extracted; also the current repo's files and optional commands from the Neovim plugin over the serve socket.",
+    "what_comes_out": "A rendered animated visualization (stage, structure map, context view) with blame-like data per line (turn, prompt), flags and context breakdowns (system, injected, text, action, tools, prompt, thinking, result). In serve mode it returns JSON like [[1,2],[1,6]] plus the prompt text, e.g. 'Add a greeting fallback' / 'Carry on with the helper'. It can also take a screenshot with --shot x.png.",
+    "run_order": [
+      "Run aigource from inside your repo (or serve mode)",
+      "main.c starts up and parses options",
+      "ingest.c reads the transcripts from ~/.claude/projects and extracts turns and read/edit/create actions",
+      "model.c builds the data model of turns and edits",
+      "render.c draws the stage using ui.c, raylib and OpenGL",
+      "sview.c draws the structure view (S)",
+      "cview.c draws the context view (X)",
+      "analysis.c and context.c compute line authorship, flags and context breakdown",
+      "serve.c answers requests from the Neovim plugin (nvim.c) over the socket",
+      "Output is displayed or returned as JSON"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, option parsing"
+      },
+      {
+        "name": "ingest.c",
+        "role": "reads and parses Claude Code transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model of turns and edits"
+      },
+      {
+        "name": "render.c",
+        "role": "stage rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI widgets and text"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analysis of who wrote lines, flags"
+      },
+      {
+        "name": "context.c",
+        "role": "context-at-call breakdown and reasoning"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode socket server"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin communication"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "tests/draft area (dashed, unclear)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "ingest.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11 OpenGL",
+        "git",
+        "~/.claude/projects/",
+        "your-repo",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Only read/edit/create/delete actions are counted from transcripts",
+      "Flag a turn followed by a prompt that reads like a correction",
+      "Flag a turn the user interrupted",
+      "Flag a change where the last build/test failed before it",
+      "Flag a change with no build or test after it in the turn",
+      "Flag a change made without reading that code first",
+      "Task-notification turns are listed as separate turns",
+      "Serve mode outputs go to stderr/stdout silenced; line ranges map to turn prompts"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the path (empty dir)",
+        "what_stops_working": "Nothing is ingested; prints 'no Claude sessions found' and exits with 1"
+      },
+      {
+        "what_fails": "Transcript format changes (bashEditDiff field) or parsing is wrong",
+        "what_stops_working": "Edit counts from ingest differ or become wrong"
+      },
+      {
+        "what_fails": "No X display available (DISPLAY= empty)",
+        "what_stops_working": "GLFW fails to initialize, window not opened, segmentation fault (exit 139) so no screenshot is rendered"
+      },
+      {
+        "what_fails": "Transcript tool dump fails/ yyjson parsing",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of dashed tests/draft/ shape",
+      "Tiny text in the structure and context screenshots is unreadable",
+      "Which red dotted lines correspond to which dependencies is hard to follow",
+      "Meaning of the lightning-bolt markers beyond failure",
+      "Exact roles of the ‘stage’ and key badges beyond S, X, Q"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1984,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03065,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUx5YEtdvSNQz8oDAiR"
+    },
+    "cost_usd": 0.03065
+  }
+}

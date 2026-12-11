@@ -1,0 +1,341 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures the live review of a Claude worker, the trace, compiling docs against its activity, questions, and steering by submit, hold and guard. Omits the standalone file-compile mode."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names the Neovim/tmux developer and the Neovim, doc and CLI doors. Misses the worker as an indirect user through its hooks and /aic-prompts."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the stdlib-only requirement, aic init, claude in tmux, the setup call, :Aic, and the test commands with their expected results."
+    },
+    "entry_to_exit": {
+      "score": 3,
+      "reason": "Covers init, the worker hook, :Aic, watch, the trace, compile on :w, ask, submit via tmux, hold/continue and VimLeavePre in the right order."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Groups the modules with broadly correct reasons, but the reasons are terse and it omits the template dirs, the skill and the tests."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Lists almost every CLI command, most keymaps and all 8 hook events with mostly correct effects. Omits status, u/U and the blame subkeys, and has a small error on fix --doc."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Gets the diagnostics fields and part of the worker record, state.json and trace event. Omits the receipt, template front matter, the human.jsonl/control.jsonl shapes and the doc marker."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Correct split for Claude Code, claude -p, tmux, Neovim and git. Omits /proc, aigource, gitsigns and the OMC usage cache."
+    }
+  },
+  "false_beliefs": [
+    "Reader says `aic fix --doc` proposes doc edits that are 'never applied'. The fact sheet says the edits come back as data and Neovim applies them from the fix float (<CR>, one undo step).",
+    "Reader says 'aic status attaches a worker'. The fact sheet says status only reports; the attached worker is chosen by pin, then last prompted live worker, then newest transcript."
+  ],
+  "missing": [
+    "A doc is compiled on save only when its first line is the `<!-- aic: compile -->` marker.",
+    "The human's words arrive as real user input: the [aic] header is typed and the body is pasted, so the worker sees it as pasted data, not hook text.",
+    "The worker is an indirect user: its hooks call aic-hook, and the /aic-prompts skill runs `aic history`.",
+    "The standalone mode `aic compile FILE` / `aic fix FILE` needs no worker, no Neovim and no docs.",
+    "External pieces: aigource for AI blame, Linux /proc for pane and foreground checks, and the OMC HUD cache for account quota.",
+    "Data shapes: the render receipt, prompt template front matter, and the human.jsonl and control.jsonl records."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23759,
+      "output_tokens": 2205,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13914,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUH8rbjPj6BW7kRM2zh"
+    },
+    "reader_cost_usd": 0.13272,
+    "cost_usd": 0.27186,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 17,
+      "images": 17,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2460,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 3,
+          "title": "Backend parts",
+          "rect": [
+            4920,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 4,
+          "title": "Editor parts",
+          "rect": [
+            0,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 5,
+          "title": "Worker works",
+          "rect": [
+            2460,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 6,
+          "title": "Start watching",
+          "rect": [
+            2460,
+            6800,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 7,
+          "title": "Trace builds",
+          "rect": [
+            4920,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 8,
+          "title": "Write a doc",
+          "rect": [
+            0,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 9,
+          "title": "Ask it",
+          "rect": [
+            2460,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 10,
+          "title": "Steer it",
+          "rect": [
+            4920,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 11,
+          "title": "Hold it",
+          "rect": [
+            0,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 12,
+          "title": "Docs guard",
+          "rect": [
+            2460,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 13,
+          "title": "Files kept",
+          "rect": [
+            4920,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 14,
+          "title": "Records",
+          "rect": [
+            0,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 15,
+          "title": "At once",
+          "rect": [
+            2460,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 16,
+          "title": "One file",
+          "rect": [
+            4920,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 17,
+          "title": "Ways in",
+          "rect": [
+            0,
+            6800,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        }
+      ],
+      "visual_tokens": 44574,
+      "request_mb": 7.79
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 169,
+    "words": 342
+  }
+}

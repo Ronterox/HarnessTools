@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits: it reads Claude session transcripts (~/.claude/projects/), builds a timeline of the AI's edits, and shows it in a rendered view with structure (treemap), per-line blame (which prompt/turn wrote each line) and context views. It can also serve a blame lookup (--serve) that answers JSON queries giving the prompt behind a file line.",
+    "who_uses_it": "A developer working in a repo with AI-assisted (Claude) edits.",
+    "how_to_start_it": "cd your-repo && aigource (build first with make -j8, about 2.2M build output). Use aigource -a --dump to dump a transcript, or aigource --serve 2>/dev/null for blame.lua/nvim integration.",
+    "how_to_interact": "In the graphical window the user presses keys to switch views: S for structure/sview (treemap and code with blame lines), X for context view (cview), Q for quit or serve-related view. The nvim plugin blame.lua queries the serve mode over a socket (socat to ABSTRACT-CONNECT:aigource) with a JSON {cmd:blame,file,line}.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/ (JSON lines with ts, kind turn, actor, text, prompt: human), the repo source files, and a blame query (file and line) in serve mode.",
+    "what_comes_out": "A rendered window with a timeline, structure treemap, code lines with who wrote each line, a context-at-call breakdown (system, injected, text, action, tools, prompt, thinking, result token counts), and in serve mode the runs/turns/prompt for a line such as [[1,2],[1,6]] with 'Add a greeting fallback' and 'Carry on with the helper'. Dump output lists turns, reads and edits.",
+    "run_order": [
+      "developer builds with make -j8",
+      "main.c starts",
+      "transcript.c reads and parses Claude session transcripts (dump shows turns, reads, edits)",
+      "model.c / timeline.c build the timeline and mark notable turns (RING_NOTABLE_AT 0.15f)",
+      "render.c draws the stage window using raylib/X11 OpenGL",
+      "ui.c / syntax.c handle UI and syntax highlighting",
+      "sview.c shows structure and blame; cview.c shows context; analysis.c / engine.c compute analysis",
+      "serve.c answers blame queries for nvim.c / blame.lua"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model and timeline of edits, notable-turn threshold"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the stage window"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view with code and per-line blame"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view of what the agent had at each call"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of turns"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "context.c",
+        "role": "context breakdown data"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for blame queries"
+      },
+      {
+        "name": "blame.lua",
+        "role": "Neovim plugin that queries serve"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "context.c",
+        "serve.c",
+        "blame.lua",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Notable turns are those over the RING_NOTABLE_AT 0.15f threshold",
+      "Turns flagged: one followed by a prompt that reads like a correction, one the user interrupted, one with a change where the last build/test failed, one with no build or test after it",
+      "Blame shows which turn and prompt wrote each line",
+      "Needs Claude sessions to exist"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: a bash sed -i edit is not parsed (s/bashEditDiff)",
+        "what_stops_working": "The transcript parse, timeline and plugin steps fail, shown as three red X marks on the stage, transcript and serve rows"
+      },
+      {
+        "what_fails": "DISPLAY= unset: running aigource gives Segmentation fault (core dumped), exit 139",
+        "what_stops_working": "The stage window (render) crashes while transcript and serve still work"
+      },
+      {
+        "what_fails": "No Claude sessions found: 'aigource: no Claude sessions found', exit 1",
+        "what_stops_working": "The stage and transcript steps fail; serve still passes"
+      }
+    ],
+    "confusing": [
+      "Dice icons and emoji are not explained",
+      "Exact meaning of S, X, Q keys is inferred",
+      "Which parts are the dashed-arrow dependencies is hard to read",
+      "Some small text is unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1835,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02916,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik8Nr57K9JxsHaexwvf"
+    },
+    "cost_usd": 0.02916
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Covers replay, live follow, per-line AI blame, three screens and context, with correct inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, as are the S/X/Q keys and the serve socket; clicks, the dump modes and most CLI flags are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Build with make, run in the repo, --help and --serve are all correct; it omits the X11/OpenGL requirement and gives the socket name only roughly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Reads as a component list, not a run order; it lacks the reader thread, frame loop, the no-sessions exit and shutdown, and puts analysis after the views."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are mostly right; it misses transcript.c, engine, metrics and pyjson, model.c's role is slightly off, and the role of tests/draft is unknown."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and the external pieces (raylib, yyjson, tree-sitter, X11/GL, git, transcripts, Neovim) are correctly split."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Some friction flags appear (correction, untested, blind), but core rules are missing: blame by replay, turn definition, change ownership and size classes; the failing-test timing is also wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-sessions exit 1 and the no-display segfault are exact; the format-change case is vague (command-made changes silently vanish), and one item is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "Reader: a change is flagged when 'the last build/test failed before it'. Fact: failing/untested is judged by the last test or build command AFTER the change.",
+    "Reader: model.c is the 'data model of turns and edits'. Fact: model.c holds the stage Scene (tree, actors, effects); turn stats live in turns.c and history in timeline.c."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on the file as it was then, so each line of today's file carries the change and turn that wrote it.",
+    "Runtime structure: a reader thread polls transcripts every 100 ms into a mutex queue that the frame loop drains each frame, plus an analysis build worker swapped in whole.",
+    "Definition of a turn: a typed or pasted prompt until the next one; subagents belong to the parent's turn; only turns that changed a file exist.",
+    "Renaming a transcript field such as bashEditDiff silently drops command-made edits, with exit 0 and no warning; corrupt input is also silently ignored.",
+    "Change ownership: Edit/Write and bashEditDiff are the agent's, failed commands' files are guessed by cmdguess, and with --watch unexplained changes are 'you'.",
+    "aigource writes nothing to disk and recomputes everything at each start; the socket is per-root (sha1 of the root) and vanishes when the process exits."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12127,
+      "output_tokens": 2104,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09059,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUyBaAG4GNGvMHCyDwE"
+    },
+    "reader_cost_usd": 0.03065,
+    "cost_usd": 0.12124
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 40
+  }
+}

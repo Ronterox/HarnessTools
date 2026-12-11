@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'maps an AI coding session' and the transcript input, but misses that each blob is one thing the app does and that marks show what each edit changed; calls it execution flow / data transformations of session artifacts."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer and web browser with ?step are right, but the supervisor-of-an-agent framing, keys, drill-down and live mode are missing, and it invents 'user authentication'."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "'make serve' alone only serves the page; it misses 'make timeline' to build the map first and the port/URL."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay → analyze/areas/clusters → label → page is roughly right, but it omits timeline.py's delta step and misplaces diffs and live as the batch sequence."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Lists the main modules with plausible but generic roles; it omits timeline.py's role and treats timeline.json as a part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct as far as it goes, but it misses git, the local llama model, Node, Pillow and the filesystem."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The 500/50 split and relabel 0.2 are real rules but left unexplained; it misses the blob definition, steps, and the fold/areas limits; it adds false rules about authentication and 'tag 60'."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Picks the right breakages (resource_facts, schema, labels) but describes wrong effects: icon error states instead of ModuleNotFoundError, 1 blob drawn silently, and labels silently dropped."
+    }
+  },
+  "false_beliefs": [
+    "'User authentication required to view the visualization': there is no auth; the live server is bound to 127.0.0.1 and refuses other Host names with 403.",
+    "'Tag 60 is applied to live visualizations': 60 is the lag in seconds before a live step becomes final.",
+    "Deleting the schema field makes 'schema validation fail' with an error state: the page shows 0 errors but draws only 1 blob and 0 edges at the last step.",
+    "demo/labels.json unavailable makes 'label generation fail' with error states: there is no error; the build gets 0 cache hits, labels vanish and the cache is rewritten as {}.",
+    "rm resource_facts.py is shown via 'developer icon error state': timeline.py, label.py and liveserve.py crash with ModuleNotFoundError.",
+    "'make serve' starts the application: it only serves the web folder; the map must first be built with make timeline.",
+    "Blobs show 'execution flow and data transformations' of 'code artifacts': each blob is one feature of the edited app (an entry point plus the code only it reaches), and the map tracks the app's code state per edit."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; shared code is a hub and unreached code is an orphan; lines are calls, error paths, shared data and file references",
+    "Each step is one file-changing edit replayed onto an in-memory tree; marks show what each edit changed",
+    "Build with 'make timeline' (timeline.py writes delta-compressed timeline.json), then 'make serve' on port 8790",
+    "Label names come from a local llama-server model, are cached in demo/labels.json, and a name is kept until 20% of the blob changes",
+    "Live mode: live.py writes a store and liveserve.py serves it over server-sent events; a step becomes final after 60 s",
+    "The user is a developer supervising a coding agent, and labels are written for non-programmers"
+  ],
+  "total": 11,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13714,
+      "output_tokens": 1199,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07884,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioFGFEuhU3Z85Vgv3QN"
+    },
+    "reader_cost_usd": 0.00907,
+    "cost_usd": 0.08791
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits by reading a transcript of an AI coding session (e.g. Claude) and showing which AI turn wrote each line of code. It can display a structured view of the session timeline, annotate source code with blame information, and serve its UI over a socket or to Neovim.",
+    "who_uses_it": "Developers who use AI coding agents (such as Claude) and want to audit, replay, or blame which AI turn produced each edit in their repository.",
+    "how_to_start_it": "Build with 'make -j8' producing '2.2M build/aigource'. Run with 'aigource -a --dump' in your repo, or 'cd your-repo && aigource' for the TUI, or 'aigource --serve 2>/dev/null' for the serve mode. Can also be run headlessly with 'DISPLAY= aigource'.",
+    "how_to_interact": "Via a terminal TUI showing structure/Icicle/Treemap views, navigable with keys (S, X, Q visible). Also integrates with Neovim via a socket (socat/ABSTRACT-CONNECT). The dump mode outputs JSON transcripts to the terminal.",
+    "what_goes_in": "A local git repository containing source code and a Claude projects session store at ~/.claude/projects/. The app reads AI session transcripts (JSON with fields like ts, kind, actor, name, text, prompt) and git history.",
+    "what_comes_out": "A blame/replay view annotating each source line with the AI turn that wrote it, a structured timeline of AI turns with context (calls, token counts for system/injected/text/action/prompt/thinking/result/tools), and optionally a JSON dump of the transcript. Neovim gets inline blame highlights.",
+    "run_order": [
+      "Developer builds aigource with make -j8",
+      "Run 'aigource' in target repo (or --serve / --dump flags)",
+      "main.c initializes and reads transcript via transcript.c",
+      "model.c and timeline.c parse and model the AI session turns",
+      "render.c drives the display loop using ui.c and syntax.c",
+      "sview.c shows structure view; cview.c shows context view; analysis.c+engine.c compute blame/analysis",
+      "nvim.c communicates blame results to Neovim if in serve mode; serve.c handles socket serving",
+      "User navigates views; on exit results are shown or piped out"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, initializes the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses AI session transcript JSON"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for session turns; applies RING_NOTABLE_AT 0.15f threshold"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Builds timeline of AI turns; also uses RING_NOTABLE_AT 0.15f"
+      },
+      {
+        "name": "render.c",
+        "role": "Main rendering/display loop"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI primitives"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view (code + who wrote each line)"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view (shows context at each AI call)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Blame analysis logic"
+      },
+      {
+        "name": "engine.c",
+        "role": "Analysis engine"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration via socket"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the UI over a socket/abstract connection"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Test and draft files"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "RING_NOTABLE_AT 0.15f threshold used in model/timeline to flag notable turns",
+      "Blame assigns each source line to exactly one AI turn",
+      "Flags turns that are: 1 turn followed by a correction ('That's wrong, the greeting broke'), 1 turn where user interrupted, 1 change where last build/test failed after it, 1 change with no build or test after it in the turn",
+      "Requires Claude session data in ~/.claude/projects/",
+      "--serve mode redirects stderr to /dev/null and communicates via abstract socket"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff tool unavailable or sed command fails",
+        "what_stops_working": "Edit diffing fails; counts shown as 8 and 6 but processing errors occur"
+      },
+      {
+        "what_fails": "DISPLAY= (no display environment)",
+        "what_stops_working": "Segmentation fault (core dumped), exit code 139 — the graphical TUI crashes"
+      },
+      {
+        "what_fails": "No Claude sessions found (empty project dir)",
+        "what_stops_working": "aigource reports 'no Claude sessions found' and exits with code 1"
+      }
+    ],
+    "confusing": [
+      "The JSON transcript fields in the dump panel are partially obscured/truncated",
+      "The exact key bindings beyond S, X, Q are not fully visible",
+      "The 'stage' label in the middle panel refers to something not fully explained",
+      "RING_NOTABLE_AT 0.15f — the exact meaning of this threshold is unclear",
+      "Token count columns (system 77, injected 25, text 47, action 19, prompt, thinking 107, result, tools 48) — units unclear",
+      "The relationship between analysis.c and engine.c is not distinguished"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1403,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03207,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinUAaBA6dVgr6BLRuyU",
+      "structured": true
+    },
+    "cost_usd": 0.03207
+  }
+}

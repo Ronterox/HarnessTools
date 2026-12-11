@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying recorded Claude project data, analyzing code, and producing a visual timeline/atlas of the session with steps, areas, and clusters shown in a browser.",
+    "who_uses_it": "developers",
+    "how_to_start_it": "Run `make serve` (which runs commands like `aiblob $ make -s timeline`) to generate web/timeline.json and serve HTTP on 127.0.0.1; for live mode run `make -s live NAME=demo &` with options like `--lag 60`.",
+    "how_to_interact": "Via a browser at URLs like /?step=9, /?step=18, or /index.html?live=1, navigating steps in the visual timeline/atlas, clicking nodes (e.g., 'User authentication'), and viewing writes/diffs.",
+    "what_goes_in": "Recorded Claude session data from ~/.claude/projects/ (parsed with tree-sitter).",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas, 40 edges), labels, and an interactive web/index.html atlas visualization served over HTTP.",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/",
+      "analyze.py and lang_*.py parse code (via tree-sitter, SPLIT_LINES=500, SPLIT_FUNCS=50)",
+      "areas.py and clusters.py group results",
+      "label.py labels (with --relabel-at 0.2), diffs.py computes diffs",
+      "timeline.py writes web/timeline.json",
+      "web/index.html served by http.server (or live.py/liveserve.py for live mode) and viewed in browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays recorded Claude project sessions"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyzes/parses code per language"
+      },
+      {
+        "name": "areas.py",
+        "role": "computes areas"
+      },
+      {
+        "name": "clusters.py",
+        "role": "computes clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "labels nodes with caching"
+      },
+      {
+        "name": "diffs.py",
+        "role": "produces diffs"
+      },
+      {
+        "name": "timeline.py",
+        "role": "produces web/timeline.json"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser-based atlas/timeline UI"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "live streaming mode server"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "atlas web assets"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "web/index.html",
+        "live.py",
+        "liveserve.py",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES=500, SPLIT_FUNCS=50 for splitting code",
+      "Relabel threshold --relabel-at 0.2",
+      "Label cache reuse (40 cache hits, 0 new calls shown)",
+      "Live mode supports --lag 60 delay",
+      "resource_facts.py is required (removing it breaks developer and live paths)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "developer CLI and live server fail with ModuleNotFoundError; web still works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "web view partially degrades (browser shows reduced atlas); developer and live still work"
+      },
+      {
+        "what_fails": "Deleting demo/labels.json",
+        "what_stops_working": "developer and web paths degrade (partial); live still works"
+      }
+    ],
+    "confusing": [
+      "Exact contents of small terminal text",
+      "Distinction between live.py and liveserve.py roles",
+      "Meaning of the orange minus-circle icons on edges",
+      "The 'User authentication' popup context"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1399,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06202,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio1YtxoRgX5VDakkimn",
+      "structured": true
+    },
+    "cost_usd": 0.06202
+  }
+}

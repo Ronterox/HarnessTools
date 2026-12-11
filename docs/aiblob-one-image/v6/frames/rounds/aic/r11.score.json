@@ -1,0 +1,326 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures reviewing and steering a Claude worker live from Neovim, with a read-only compiler checking docs against activity, plus submit, hold and continue."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim developer with tmux plus the CLI are right; it misses the standalone shell use of compile/fix FILE and the worker's indirect use via hooks and /aic-prompts."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, claude in tmux, setup, :Aic and the Python tests are right; the Lua smoke command is imprecise (no cd aic/nvim or -u NONE), the blame tests are omitted, and the lazy.nvim spec is absent."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Init, hook, watch, trace, compile, ask, submit, hold and continue are in good order; it lacks Neovim's fs_event refresh, mid-turn absorption, and exit (VimLeavePre stopping watch, SessionEnd)."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Most modules are covered in groups with correct reasons; it lacks the templates, the skill and the tests, and why aic-hook is a separate light entry."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly every CLI command and main keymap, plus all 8 hook events, with largely correct effects; status, toggle, unseen and usage keys and buffer-local keys are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics fields are good and the worker record, state.json and trace are partial; it misses human.jsonl, prompt template front matter, receipt, context file and the doc marker."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Core externals (Claude Code, claude -p, tmux, Neovim, git) are right; it misses aigource, /proc, gitsigns and the OMC usage cache."
+    }
+  },
+  "false_beliefs": [
+    "Reader says aic 'installs hooks that record the worker's activity into a trace'. In fact the trace is built by `aic watch` parsing the transcript; hooks only write worker records and control events and gate PreToolUse.",
+    "Reader says `aic fix --doc` proposes doc edits that are 'never applied'. In fact the edits come back as data that Neovim applies when the human picks them in the fix float (<CR>)."
+  ],
+  "missing": [
+    "Compile on :w only runs for docs whose first line is the `<!-- aic: compile -->` marker",
+    "Business rules: the header is typed and the body pasted as data, the compiler has only Read/Grep/Glob, and it never talks to the worker",
+    "Neovim follows the session dir via fs_event (with polling) and stops the watchers on VimLeavePre",
+    "aigource (AI blame), Linux /proc and the OMC usage cache are external dependencies",
+    "Prompt templates: front matter and lookup order (project, user, built-in), and the receipt returned by render",
+    "The worker uses aic indirectly through the /aic-prompts skill running `aic history`"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23729,
+      "output_tokens": 2414,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1432,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUkwKbPpn642zzDYds5"
+    },
+    "reader_cost_usd": 0.12732,
+    "cost_usd": 0.27052,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 16,
+      "images": 16,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2460,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 3,
+          "title": "Backend parts",
+          "rect": [
+            4920,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 4,
+          "title": "Editor parts",
+          "rect": [
+            0,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 5,
+          "title": "Worker works",
+          "rect": [
+            2460,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 6,
+          "title": "Watch it",
+          "rect": [
+            4920,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 7,
+          "title": "Write a doc",
+          "rect": [
+            0,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 8,
+          "title": "Ask it",
+          "rect": [
+            2460,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 9,
+          "title": "Steer it",
+          "rect": [
+            4920,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 10,
+          "title": "Hold it",
+          "rect": [
+            0,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 11,
+          "title": "Docs guard",
+          "rect": [
+            2460,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 12,
+          "title": "Files kept",
+          "rect": [
+            4920,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 13,
+          "title": "Records",
+          "rect": [
+            0,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 14,
+          "title": "At once",
+          "rect": [
+            2460,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 15,
+          "title": "One file",
+          "rect": [
+            4920,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 16,
+          "title": "Ways in",
+          "rect": [
+            0,
+            6800,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        }
+      ],
+      "visual_tokens": 41952,
+      "request_mb": 7.62
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 165,
+    "words": 335
+  }
+}

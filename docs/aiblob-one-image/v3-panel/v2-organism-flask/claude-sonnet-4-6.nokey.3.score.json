@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook, share links, API token access all correctly stated; inputs and outputs largely right (title omitted from inputs)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser, API and share-link users identified with correct routes and Bearer header; misses registration flow detail, X-API-Token, and that API cannot edit."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet commands and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible request flow through auth, blueprints, models, db, templates; lacks create_app startup, close_db teardown and the specific function sequence."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main parts listed with roughly correct roles, but app.py as 'holds SECRET_KEY' is thin, API key validation is placed in auth.py, and the test count is wrong (429)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files correct; external list partial (missing Werkzeug, secrets, browser, OS, Flask session)."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets ownership 403 and share read-only, but misses five-strike lockout, invents a 10-minute token expiry, and omits input limits and token regeneration."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Only the SECRET_KEY logout matches a real break; the rest are generic error cases, with no mention of logout replay, lockout abuse, schema mismatch or parallel guesses."
+    }
+  },
+  "false_beliefs": [
+    "'API token has a 10-minute expiry' — API tokens never expire. The 10 minutes is the failed-login lockout window; tokens are revoked only by regenerating them.",
+    "'Automated test suite (429 tests)' — there are 22 tests. 429 is the HTTP status returned on lockout.",
+    "'auth.py ... API key validation' — token checking is done in api.py (token_required, _token_from_request).",
+    "'error pages (401, 403, 500)' via errors.py handling 403, 500 — partly right, but errors.py also returns JSON for API and handles seven codes; minor."
+  ],
+  "missing": [
+    "Five failed logins for one username within 10 minutes lock that account (429) even with the right password; a successful login resets the count.",
+    "Logout only clears the browser's cookie, so a replayed old cookie still works; the server keeps no session list.",
+    "The login cookie does not open the API and the API token does not open the browser pages; regenerating the token revokes the old one.",
+    "Dataclasses must match table columns exactly; there are no migrations, so adding a column breaks every note page.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200 characters.",
+    "Sharing twice keeps the same link; unsharing kills it, and sharing again creates a new one."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11980,
+      "output_tokens": 942,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06676,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiGn2LTFsRFf1RRJdaV"
+    },
+    "reader_cost_usd": 0.03053,
+    "cost_usd": 0.09729
+  }
+}

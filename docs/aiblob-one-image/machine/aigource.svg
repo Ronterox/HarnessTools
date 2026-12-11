@@ -1,0 +1,385 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200" font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" role="img" aria-label="aigource: a film of what AI agents did to your repo (cutaway)">
+<defs>
+<filter id="ink" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.20 0.62 0.10 0 0.06  0.22 0.68 0.11 0 0.08  0.24 0.74 0.12 0 0.11  0 0 0 1 0"/></filter>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40,0 H0 V40" fill="none" stroke="#11293F" stroke-width="1"/></pattern>
+<pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#19384F"/><line x1="0" y1="0" x2="0" y2="9" stroke="#3C6A90" stroke-width="2.6"/></pattern>
+</defs>
+<rect width="1920" height="1200" fill="#0B1F31"/>
+<rect width="1920" height="1200" fill="url(#grid)"/>
+<rect x="1466" y="18" width="436" height="86" rx="6" fill="#19384F" stroke="#A9D4F5" stroke-width="1.5"/>
+<circle cx="1476" cy="28" r="2.5" fill="#A9D4F5"/>
+<circle cx="1892" cy="28" r="2.5" fill="#A9D4F5"/>
+<circle cx="1476" cy="94" r="2.5" fill="#A9D4F5"/>
+<circle cx="1892" cy="94" r="2.5" fill="#A9D4F5"/>
+<text x="1486.0" y="54.0" font-size="34" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🎞️🤖</tspan></text>
+<text x="30.0" y="1090.0" font-size="15" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">Inside the casing = aigource’s own C.  It writes nothing of its own to disk: every start recomputes from recordings + repo + git.  S and X swap the screen; the stage keeps playing undrawn.</tspan></text>
+<rect x="282" y="192" width="1356" height="848" rx="30" fill="url(#hatch)" stroke="#A9D4F5" stroke-width="2.5"/>
+<rect x="306" y="216" width="1308" height="800" rx="12" fill="#071521" stroke="#A9D4F5" stroke-width="2"/>
+<rect x="311" y="221" width="1298" height="790" rx="8" fill="none" stroke="#0F2B42" stroke-width="4"/>
+<circle cx="322" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="322" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="428" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="428" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="535" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="535" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="641" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="641" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="747" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="747" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="854" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="854" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="960" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="960" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1066" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1066" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1173" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1173" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1279" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1279" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1385" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1385" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1492" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1492" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1598" cy="204.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1598" cy="1028.0" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="238" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="238" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="346" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="346" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="454" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="454" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="562" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="562" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="670" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="670" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="778" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="778" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="886" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="886" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="294.0" cy="994" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<circle cx="1626.0" cy="994" r="3.4" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<rect x="280" y="376" width="28" height="36" fill="#071521"/>
+<line x1="276" y1="376" x2="312" y2="376" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="376" x2="267" y2="368" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="412" x2="312" y2="412" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="412" x2="267" y2="420" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="280" y="556" width="28" height="36" fill="#071521"/>
+<line x1="276" y1="556" x2="312" y2="556" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="556" x2="267" y2="548" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="592" x2="312" y2="592" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="276" y1="592" x2="267" y2="600" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="1612" y="253" width="28" height="36" fill="#071521"/>
+<line x1="1608" y1="253" x2="1644" y2="253" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="253" x2="1653" y2="245" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1608" y1="289" x2="1644" y2="289" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="289" x2="1653" y2="297" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="1612" y="466" width="28" height="36" fill="#071521"/>
+<line x1="1608" y1="466" x2="1644" y2="466" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="466" x2="1653" y2="458" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1608" y1="502" x2="1644" y2="502" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="502" x2="1653" y2="510" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="1612" y="910" width="28" height="36" fill="#071521"/>
+<line x1="1608" y1="910" x2="1644" y2="910" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="910" x2="1653" y2="902" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1608" y1="946" x2="1644" y2="946" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="1644" y1="946" x2="1653" y2="954" stroke="#A9D4F5" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="279" y="765" width="30" height="26" rx="5" fill="#0F1C28" stroke="#909CA7" stroke-width="2"/>
+<path d="M264.0,778.0 L880.0,778.0" fill="none" stroke="#909CA7" stroke-width="3" stroke-dasharray="8 5" stroke-linecap="round"/>
+<path d="M646.0,271.0 L1656.0,271.0" fill="none" stroke="#79AEDA" stroke-width="7" stroke-linejoin="round"/>
+<path d="M646.0,271.0 L1656.0,271.0" fill="none" stroke="#0E2B43" stroke-width="3" stroke-linejoin="round"/>
+<rect x="643.5" y="261" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1653.5" y="261" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(747.0,271.0) rotate(0.0)"/>
+<path d="M264.0,394.0 L620.0,394.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M264.0,394.0 L620.0,394.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="261.5" y="384" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="617.5" y="384" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(306.7,394.0) rotate(0.0)"/>
+<path d="M950.0,394.0 L1320.0,394.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M950.0,394.0 L1320.0,394.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="947.5" y="384" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1317.5" y="384" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(1246.0,394.0) rotate(0.0)"/>
+<path d="M264.0,574.0 L380.0,574.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M264.0,574.0 L380.0,574.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="261.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="377.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M710.0,574.0 L880.0,574.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M710.0,574.0 L880.0,574.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="707.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="877.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M1200.0,574.0 L1320.0,574.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1200.0,574.0 L1320.0,574.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1197.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1317.5" y="564" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(1260.0,574.0) rotate(0.0)"/>
+<path d="M1600.0,484.0 L1658.0,484.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1600.0,484.0 L1658.0,484.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1597.5" y="474" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1655.5" y="474" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M795.0,588.0 L795.0,720.0 Q795.0,734.0 809.0,734.0 L880.0,734.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M795.0,588.0 L795.0,720.0 Q795.0,734.0 809.0,734.0 L880.0,734.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(795.0,668.3) rotate(90.0)"/>
+<path d="M1200.0,754.0 L1320.0,754.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1200.0,754.0 L1320.0,754.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1197.5" y="744" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1317.5" y="744" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M1460.0,706.0 L1460.0,622.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1460.0,706.0 L1460.0,622.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1450" y="703.5" width="20" height="5" rx="1.5" fill="#A9D4F5"/>
+<rect x="1450" y="619.5" width="20" height="5" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(1460.0,664.0) rotate(-90.0)"/>
+<path d="M1140.0,802.0 L1140.0,880.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1140.0,802.0 L1140.0,880.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1130" y="799.5" width="20" height="5" rx="1.5" fill="#A9D4F5"/>
+<rect x="1130" y="877.5" width="20" height="5" rx="1.5" fill="#A9D4F5"/>
+<path d="M1300.0,928.0 L1658.0,928.0" fill="none" stroke="#79AEDA" stroke-width="12" stroke-linejoin="round"/>
+<path d="M1300.0,928.0 L1658.0,928.0" fill="none" stroke="#0E2B43" stroke-width="7" stroke-linejoin="round"/>
+<rect x="1297.5" y="918" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<rect x="1655.5" y="918" width="5" height="20" rx="1.5" fill="#A9D4F5"/>
+<path d="M-8.0,-8.0 L8.0,0 L-8.0,8.0 L-4.0,0 Z" fill="#F4F9FF" stroke="#0B1F31" stroke-width="1" transform="translate(1389.5,928.0) rotate(0.0)"/>
+<rect x="300" y="110" width="400" height="78" rx="7" fill="#19384F" stroke="#A9D4F5" stroke-width="2"/>
+<circle cx="308" cy="118" r="2.3" fill="#A9D4F5"/>
+<circle cx="692" cy="118" r="2.3" fill="#A9D4F5"/>
+<circle cx="308" cy="180" r="2.3" fill="#A9D4F5"/>
+<circle cx="692" cy="180" r="2.3" fill="#A9D4F5"/>
+<path d="M664,218 V182" stroke="#A9D4F5" stroke-width="4"/>
+<path d="M664,178 l26,-34" stroke="#F4F9FF" stroke-width="6" stroke-linecap="round"/>
+<circle cx="690" cy="144" r="8" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2"/>
+<circle cx="664" cy="178" r="5" fill="#0B1F31" stroke="#A9D4F5" stroke-width="2"/>
+<rect x="14" y="352" width="250" height="264" rx="9" fill="#0F1C28" stroke="#909CA7" stroke-width="2" stroke-dasharray="8 5"/>
+<rect x="14" y="736" width="250" height="84" rx="9" fill="#0F1C28" stroke="#909CA7" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="26.0" y="769.0" font-size="24" fill="#C3CCD4" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🌿</tspan></text>
+<text x="62.0" y="763.0" font-size="17" fill="#C3CCD4" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">git + the repo’s files</tspan></text>
+<text x="62.0" y="783.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">file list, ignore rules,</tspan></text>
+<text x="62.0" y="802.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">old versions of files</tspan></text>
+<rect x="330" y="242" width="320" height="70" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="326" y="236" width="320" height="70" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M335,238.2 H637" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="333" cy="243" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="639" cy="243" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="333" cy="299" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="639" cy="299" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="340.0" y="270.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🎚️</tspan></text>
+<text x="378.0" y="266.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">mode switch: window, dump, serve</tspan></text>
+<text x="378.0" y="286.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">main.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">  plain C name · exit 0 / 1 / 2</tspan></text>
+<rect x="624" y="352" width="330" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="620" y="346" width="330" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M629,348.2 H941" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="627" cy="353" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="943" cy="353" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="627" cy="435" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="943" cy="435" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="634.0" y="380.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🧠</tspan></text>
+<text x="672.0" y="376.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">context screen: what one agent saw</tspan></text>
+<text x="672.0" y="396.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">context.c pyjson.c c*.c</tspan></text>
+<text x="672.0" y="415.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">c = context (unwritten rule) · own 2nd reader</tspan></text>
+<line x1="674" y1="432" x2="824.0" y2="432" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="833.0" y="437.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">8,273 lines</tspan></text>
+<rect x="384" y="532" width="330" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="380" y="526" width="330" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M389,528.2 H701" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="387" cy="533" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="703" cy="533" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="387" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="703" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="394.0" y="560.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">📼</tspan></text>
+<text x="432.0" y="556.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">reel reader: recordings → events</tspan></text>
+<text x="432.0" y="576.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">transcript.c ingest.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">  +2</tspan></text>
+<text x="432.0" y="595.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">ingest = take in</tspan></text>
+<line x1="434" y1="612" x2="490.6" y2="612" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="499.6" y="617.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">3,123 lines</tspan></text>
+<rect x="884" y="532" width="320" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="880" y="526" width="320" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M889,528.2 H1191" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="887" cy="533" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1193" cy="533" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="887" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1193" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="894.0" y="560.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🎭</tspan></text>
+<text x="932.0" y="556.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">the stage’s scene + its history</tspan></text>
+<text x="932.0" y="576.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">model.c timeline.c turns.c</tspan></text>
+<text x="932.0" y="595.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">model.c holds Scene · no drawing</tspan></text>
+<line x1="934" y1="612" x2="951.9" y2="612" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="960.9" y="617.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">988 lines</tspan></text>
+<rect x="1324" y="352" width="280" height="276" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="1320" y="346" width="280" height="276" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M1329,348.2 H1591" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="1327" cy="353" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1593" cy="353" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1327" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1593" cy="615" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="1334.0" y="464.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">📽️</tspan></text>
+<text x="1372.0" y="460.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">projector: frame loop + keys</tspan></text>
+<text x="1372.0" y="480.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">render.c</tspan></text>
+<text x="1372.0" y="499.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">exports viz_run · owns the window</tspan></text>
+<line x1="1374" y1="516" x2="1408.3" y2="516" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="1417.3" y="521.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">1,893 lines</tspan></text>
+<circle cx="1337" cy="394" r="8" fill="#071521" stroke="#F4F9FF" stroke-width="2"/>
+<text x="1353.0" y="399.0" font-size="15" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="600">X · context</tspan></text>
+<circle cx="1337" cy="574" r="8" fill="#071521" stroke="#F4F9FF" stroke-width="2"/>
+<text x="1353.0" y="579.0" font-size="15" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="600">default · stage</tspan></text>
+<circle cx="1460" cy="606" r="8" fill="#071521" stroke="#F4F9FF" stroke-width="2"/>
+<text x="1476.0" y="611.0" font-size="15" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="600">S · structure</tspan></text>
+<rect x="884" y="712" width="320" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="880" y="706" width="320" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M889,708.2 H1191" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="887" cy="713" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1193" cy="713" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="887" cy="795" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1193" cy="795" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="894.0" y="740.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🔬</tspan></text>
+<text x="932.0" y="736.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">blame engine: replays every change</tspan></text>
+<text x="932.0" y="756.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">analysis.c metrics.c engine.c</tspan></text>
+<text x="932.0" y="775.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">engine = analysis without a window</tspan></text>
+<line x1="934" y1="792" x2="1006.5" y2="792" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="1015.5" y="797.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">3,996 lines</tspan></text>
+<rect x="1324" y="712" width="280" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="1320" y="706" width="280" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M1329,708.2 H1591" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="1327" cy="713" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1593" cy="713" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1327" cy="795" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1593" cy="795" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="1334.0" y="740.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🗂️</tspan></text>
+<text x="1372.0" y="736.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">structure screen: repo today</tspan></text>
+<text x="1372.0" y="756.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">s*.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">  4 files · 10 heat modes</tspan></text>
+<text x="1372.0" y="775.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">s = structure (unwritten rule)</tspan></text>
+<line x1="1374" y1="792" x2="1466.3" y2="792" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="1475.3" y="797.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">5,093 lines</tspan></text>
+<rect x="984" y="886" width="320" height="96" rx="9" fill="#02090F" opacity="0.75"/>
+<rect x="980" y="880" width="320" height="96" rx="9" fill="#15405F" stroke="#A9D4F5" stroke-width="2.2"/>
+<path d="M989,882.2 H1291" stroke="#1D5078" stroke-width="3" stroke-linecap="round"/>
+<circle cx="987" cy="887" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1293" cy="887" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="987" cy="969" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<circle cx="1293" cy="969" r="2.2" fill="#A9D4F5" opacity="0.75"/>
+<text x="994.0" y="914.0" font-size="25" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🔌</tspan></text>
+<text x="1032.0" y="910.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">blame hatch for editors</tspan></text>
+<text x="1032.0" y="930.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">serve.c</tspan></text>
+<text x="1032.0" y="949.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">one file = the wire protocol</tspan></text>
+<line x1="1034" y1="966" x2="1051.7" y2="966" stroke="#79AEDA" stroke-width="5" stroke-linecap="round"/>
+<text x="1060.7" y="971.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">976 lines</tspan></text>
+<path d="M1660,252 h21 l9,9 v29 h-30 Z" fill="#E9F3FC" stroke="#0B1F31" stroke-width="1.5"/>
+<path d="M1681,252 v9 h9" fill="#B9D3EA" stroke="#0B1F31" stroke-width="1"/>
+<text x="1675.0" y="279.0" font-size="15" fill="#23415C" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="700">{ }</tspan></text>
+<rect x="1660" y="414" width="246" height="140" rx="9" fill="#0F1C28" stroke="#909CA7" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="1672.0" y="447.0" font-size="24" fill="#C3CCD4" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🖥️</tspan></text>
+<text x="1708.0" y="441.0" font-size="17" fill="#C3CCD4" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">window on your desktop</tspan></text>
+<text x="1708.0" y="461.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">raylib 5.5 · X11 + OpenGL</tspan></text>
+<rect x="1660" y="886" width="246" height="84" rx="9" fill="#0F1C28" stroke="#909CA7" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="1672.0" y="919.0" font-size="24" fill="#C3CCD4" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">📝</tspan></text>
+<text x="1708.0" y="913.0" font-size="17" fill="#C3CCD4" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">Neovim (aic plugin)</tspan></text>
+<text x="1708.0" y="933.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">asks “blame” → colours lines</tspan></text>
+<text x="1708.0" y="952.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">a click on code opens here</tspan></text>
+<rect x="866" y="769" width="14" height="18" rx="3" fill="#909CA7"/>
+<rect x="820.7" y="259" width="278.6" height="24" rx="12" fill="#071521" stroke="#79AEDA" stroke-width="1.5"/>
+<text x="960.0" y="276.0" font-size="14" fill="#DCEBFA" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">--dump: print, exit — no window</tspan></text>
+<rect x="1077.4" y="382" width="85.2" height="24" rx="12" fill="#071521" stroke="#79AEDA" stroke-width="1.5"/>
+<text x="1120.0" y="399.0" font-size="14" fill="#DCEBFA" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">CtxAgent</tspan></text>
+<rect x="521.9" y="513" width="178.1" height="24" rx="5" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<text x="610.9" y="530.0" font-size="14" fill="#A4C8E6" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">∥ own thread · every 100 ms</tspan></text>
+<rect x="723.0" y="562" width="144.1" height="24" rx="12" fill="#071521" stroke="#79AEDA" stroke-width="1.5"/>
+<text x="795.0" y="579.0" font-size="14" fill="#DCEBFA" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">Event · EvQueue</tspan></text>
+<rect x="1063.8" y="693" width="126.2" height="24" rx="5" fill="#0B1F31" stroke="#A9D4F5" stroke-width="1.3"/>
+<text x="1126.9" y="710.0" font-size="14" fill="#A4C8E6" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">∥ one build worker</tspan></text>
+<rect x="1209.0" y="742" width="102.1" height="24" rx="12" fill="#071521" stroke="#79AEDA" stroke-width="1.5"/>
+<text x="1260.0" y="759.0" font-size="14" fill="#DCEBFA" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">AnSnapshot</tspan></text>
+<rect x="1406.9" y="916" width="186.1" height="24" rx="12" fill="#071521" stroke="#79AEDA" stroke-width="1.5"/>
+<text x="1500.0" y="933.0" font-size="14" fill="#DCEBFA" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">NDJSON · unix socket</tspan></text>
+<path d="M402.0,622.0 L402.0,640.0" fill="none" stroke="#FFB81C" stroke-width="4"/>
+<rect x="380" y="640" width="380" height="52" rx="7" fill="#FFB81C" stroke="#0B1F31" stroke-width="2"/>
+<circle cx="402" cy="622" r="15" fill="#FFB81C" stroke="#0B1F31" stroke-width="2.5"/>
+<path d="M394,616 L410,628 L410,616 L394,628 Z" fill="#1E1400"/>
+<text x="392.0" y="663.0" font-size="17" fill="#1E1400" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">whose change is it: the agent’s, a guess, or yours</tspan></text>
+<text x="392.0" y="683.0" font-size="14" fill="#4A3500" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">bashEditDiff</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"> · </tspan><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">cmdguess.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"> · --watch: “you”</tspan></text>
+<path d="M1120.0,526.0 L1120.0,510.0" fill="none" stroke="#FFB81C" stroke-width="4"/>
+<rect x="880" y="458" width="420" height="52" rx="7" fill="#FFB81C" stroke="#0B1F31" stroke-width="2"/>
+<circle cx="1120" cy="526" r="15" fill="#FFB81C" stroke="#0B1F31" stroke-width="2.5"/>
+<path d="M1112,520 L1128,532 L1128,520 L1112,532 Z" fill="#1E1400"/>
+<text x="892.0" y="481.0" font-size="17" fill="#1E1400" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">how big is a change: minor · notable · major</tspan></text>
+<text x="892.0" y="501.0" font-size="14" fill="#4A3500" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">model.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"> · lines ÷ max(file before, average file): 0.15, 1</tspan></text>
+<path d="M940.0,706.0 L940.0,690.0" fill="none" stroke="#FFB81C" stroke-width="4"/>
+<rect x="836" y="638" width="400" height="52" rx="7" fill="#FFB81C" stroke="#0B1F31" stroke-width="2"/>
+<circle cx="940" cy="706" r="15" fill="#FFB81C" stroke="#0B1F31" stroke-width="2.5"/>
+<path d="M932,700 L948,712 L948,700 L932,712 Z" fill="#1E1400"/>
+<text x="848.0" y="661.0" font-size="17" fill="#1E1400" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">a turn = one typed prompt, until the next one</tspan></text>
+<text x="848.0" y="681.0" font-size="14" fill="#4A3500" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">analysis.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"> · subagents count for the parent’s turn</tspan></text>
+<path d="M1140.0,841.0 L1176.0,841.0" fill="none" stroke="#FFB81C" stroke-width="4"/>
+<rect x="1176" y="815" width="424" height="52" rx="7" fill="#FFB81C" stroke="#0B1F31" stroke-width="2"/>
+<circle cx="1140" cy="841" r="15" fill="#FFB81C" stroke="#0B1F31" stroke-width="2.5"/>
+<path d="M1132,835 L1148,847 L1148,835 L1132,847 Z" fill="#1E1400"/>
+<text x="1188.0" y="838.0" font-size="17" fill="#1E1400" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">AI blame: each line carries the change that wrote it</tspan></text>
+<text x="1188.0" y="858.0" font-size="14" fill="#4A3500" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">analysis.c</tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"> · every change replayed on the file as it was</tspan></text>
+<rect x="338" y="565" width="12" height="18" fill="#071521"/>
+<path d="M335,559 l5,7 l-6,7 l6,7 l-5,7 M351,559 l5,7 l-6,7 l6,7 l-5,7" fill="none" stroke="#FF5446" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1626" y="475" width="12" height="18" fill="#071521"/>
+<path d="M1623,469 l5,7 l-6,7 l6,7 l-5,7 M1639,469 l5,7 l-6,7 l6,7 l-5,7" fill="none" stroke="#FF5446" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="7" y="729" width="264" height="98" rx="13" fill="none" stroke="#FF5446" stroke-width="2.6" stroke-dasharray="10 6"/>
+<path d="M232,729 v-14" stroke="#FF5446" stroke-width="3"/>
+<circle cx="232" cy="707" r="8" fill="none" stroke="#FF5446" stroke-width="3"/>
+<text x="30.0" y="62.0" font-size="46" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">A film of what AI agents did to your repo</tspan></text>
+<text x="32.0" y="96.0" font-size="20" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">Replays, prompt by prompt, the files Claude Code sessions read, edited, created, deleted  ·  then follows them live  ·  and says which prompt wrote each line of today’s code</tspan></text>
+<text x="1585.0" y="46.0" font-size="20" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">aigource</tspan></text>
+<text x="1585.0" y="68.0" font-size="15" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">AI + gource · 28,191 lines of C in src/</tspan></text>
+<text x="1585.0" y="90.0" font-size="14" fill="#7FA6C6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">cutaway 2 of 3 · facts checked 2026-12-04</tspan></text>
+<text x="316.0" y="136.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">✋ </tspan><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">START</tspan></text>
+<text x="318.0" y="155.0" font-size="14" fill="#DCEBFA" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">make</tspan></text>
+<text x="318.0" y="174.0" font-size="14" fill="#DCEBFA" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">cd your-repo &amp;&amp; /path/to/build/aigource</tspan></text>
+<text x="396.3" y="136.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">build: 53 s</tspan></text>
+<circle cx="300" cy="110" r="14" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2.5"/>
+<text x="300.0" y="116.0" font-size="17" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">1</tspan></text>
+<circle cx="730" cy="150" r="12" fill="#0B1F31" stroke="#C3CCD4" stroke-width="1.8" stroke-dasharray="3 3"/>
+<text x="730.0" y="156.0" font-size="17" fill="#C3CCD4" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">?</tspan></text>
+<text x="748.0" y="155.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">opening the window: from the README, not launched in the check</tspan></text>
+<text x="18.0" y="336.0" font-size="22" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">IN  ▸</tspan></text>
+<text x="26.0" y="478.0" font-size="24" fill="#C3CCD4" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">🎞️</tspan></text>
+<text x="62.0" y="472.0" font-size="17" fill="#C3CCD4" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">Claude Code’s recordings</tspan></text>
+<text x="28.0" y="498.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="400">~/.claude/projects/&lt;repo&gt;/</tspan></text>
+<text x="28.0" y="517.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">*.jsonl · their format, undocumented</tspan></text>
+<circle cx="380" cy="526" r="14" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2.5"/>
+<text x="380.0" y="532.0" font-size="17" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">2</tspan></text>
+<circle cx="880" cy="526" r="14" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2.5"/>
+<text x="880.0" y="532.0" font-size="17" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">3</tspan></text>
+<circle cx="1320" cy="346" r="14" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2.5"/>
+<text x="1320.0" y="352.0" font-size="17" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">4</tspan></text>
+<text x="1902.0" y="226.0" font-size="22" fill="#F4F9FF" text-anchor="end" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">▸  OUT</tspan></text>
+<text x="1652.0" y="277.0" font-size="34" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400"></tspan></text>
+<text x="1702.0" y="265.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">JSON on stdout</tspan></text>
+<text x="1702.0" y="285.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">--dump · --structure-dump</tspan></text>
+<text x="1702.0" y="304.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">--context-dump</tspan></text>
+<circle cx="1660" cy="414" r="14" fill="#F4F9FF" stroke="#0B1F31" stroke-width="2.5"/>
+<text x="1660.0" y="420.0" font-size="17" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">5</tspan></text>
+<text x="1674.0" y="492.0" font-size="15" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">✋ </tspan><tspan font-family="'Fira Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-weight="700">space ←/→ S X Q</tspan></text>
+<text x="1674.0" y="513.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">click an agent, a step, a file</tspan></text>
+<circle cx="1686" cy="536" r="12" fill="#0B1F31" stroke="#C3CCD4" stroke-width="1.8" stroke-dasharray="3 3"/>
+<text x="1686.0" y="542.0" font-size="17" fill="#C3CCD4" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">?</tspan></text>
+<text x="1704.0" y="541.0" font-size="14" fill="#9AA6B1" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400" font-style="italic">not launched in the check</tspan></text>
+<text x="322.0" y="466.0" font-size="16" fill="#FF7466" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">Claude Code renames one field (bashEditDiff)</tspan></text>
+<text x="322.0" y="485.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">→ command-made changes vanish: 51 → 45 events,</tspan></text>
+<text x="322.0" y="504.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">exit 0, no warning</tspan></text>
+<text x="1662.0" y="580.0" font-size="16" fill="#FF7466" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">no display</tspan></text>
+<text x="1662.0" y="599.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">→ segfault, exit 139</tspan></text>
+<text x="1662.0" y="618.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">--dump and --serve unaffected</tspan></text>
+<text x="330.0" y="822.0" font-size="16" fill="#FF7466" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">git not on PATH</tspan></text>
+<text x="330.0" y="841.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">→ tree shrinks to the files history touched (5 → 3),</tspan></text>
+<text x="330.0" y="860.0" font-size="15" fill="#FFA79D" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">blame unchanged, exit 0</tspan></text>
+<rect x="30" y="1164" width="26" height="16" rx="3" fill="#15405F" stroke="#A9D4F5" stroke-width="2"/>
+<text x="64.0" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">our part: what it is for · file · why that name</tspan></text>
+<rect x="333.21875" y="1164" width="26" height="16" rx="3" fill="#0F1C28" stroke="#909CA7" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="367.2" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">bought-in, plugged in</tspan></text>
+<path d="M512.453125,1172 h28" stroke="#79AEDA" stroke-width="10"/><path d="M512.453125,1172 h28" stroke="#0E2B43" stroke-width="5"/>
+<text x="546.5" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">what passes through</tspan></text>
+<circle cx="700.703125" cy="1172" r="10" fill="#FFB81C"/><path d="M694.703125,1168 l12,8 v-8 l-12,8 Z" fill="#1E1400"/>
+<text x="721.7" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">business rule</tspan></text>
+<path d="M828.40625,1162 l5,6 l-6,6 l6,6 M838.40625,1162 l5,6 l-6,6 l6,6" fill="none" stroke="#FF5446" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="854.4" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">break → what stops</tspan></text>
+<circle cx="1003.890625" cy="1172" r="10" fill="#F4F9FF"/>
+<text x="1003.9" y="1177.0" font-size="14" fill="#0B1F31" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">1</tspan></text>
+<text x="1024.9" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">order of one run</tspan></text>
+<text x="1145.2" y="1178.0" font-size="17" fill="#F4F9FF" text-anchor="start" xml:space="preserve" filter="url(#ink)"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">✋</tspan></text>
+<text x="1175.2" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">you operate here</tspan></text>
+<circle cx="1308.859375" cy="1172" r="10" fill="#0B1F31" stroke="#C3CCD4" stroke-width="1.6" stroke-dasharray="3 3"/>
+<text x="1308.9" y="1177.0" font-size="15" fill="#C3CCD4" text-anchor="middle" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="700">?</tspan></text>
+<text x="1329.9" y="1177.0" font-size="14" fill="#A4C8E6" text-anchor="start" xml:space="preserve"><tspan font-family="'Fira Sans Condensed','Avenir Next Condensed','Arial Narrow','Roboto Condensed','DejaVu Sans Condensed',sans-serif" font-weight="400">not confirmed by running</tspan></text>
+</svg>

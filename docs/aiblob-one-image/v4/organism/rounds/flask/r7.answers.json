@@ -1,0 +1,220 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that works as a private notebook: users register and log in, then create, view, edit, delete notes, and share a note through a read-only share link with a token. It also has a JSON API at /api/notes that uses a bearer API token. Failed logins are recorded and limited (MAX_FAILED_LOGINS = 5).",
+    "who_uses_it": "Human users in a browser (login, register, notes pages, share links) and scripts or bots calling the API with a bearer token. People opening a share link see the note read-only without an account (the image shows a person with a link icon).",
+    "how_to_start_it": "Run: cd aiblob/demo/app, then pip3 install -r requirements.txt, then flask --app app run, which serves at http://127.0.0.1:5000. Run tests with python3 -m pytest -q; the image shows the result '22 passed in 13.54s'.",
+    "how_to_interact": "In a browser at http://127.0.0.1:5000: register, log in, list notes, create or edit notes, delete notes, share or unshare a note, and log out. A shared note is opened at /share/<token>. For the API, send a request to /api/notes with the header 'Authorization: Bearer <token>', where the token is obtained from the API token page (/auth/token, with a Regenerate button).",
+    "run_order": [
+      "Open terminal, cd aiblob/demo/app, pip3 install -r requirements.txt, flask --app app run",
+      "app.py starts the Flask app (with Jinja templates) at http://127.0.0.1:5000",
+      "Browser request goes to auth.py for register/login (session cookie set; failed attempts limited and logged)",
+      "notes.py handles notes routes and renders templates/ pages (list, new, view, edit, share, unshare, delete)",
+      "Shared notes are served read-only via /share/<token>",
+      "Bot/script requests with a bearer API token go to api.py for /api/notes",
+      "models.py and db.py read and write the sqlite database (instance/notes.sqlite)",
+      "errors.py handles errors (401/429/403/404 and similar)",
+      "Logout via POST /auth/logout; tests run with python3 -m pytest -q"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Entry point that creates and runs the Flask app"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Registration, login, logout, session cookie, API token page; uses hashlib, hmac, secrets and the failed-login limit"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Web routes for notes: list, create, view, edit, share, unshare, delete, and shared view"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API for notes using a bearer token"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines the Note and User records"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Database access to sqlite (instance/notes.sqlite)"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling and responses"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML pages rendered for the user"
+      },
+      {
+        "name": "login_attempts table",
+        "why_it_exists": "Records failed login attempts (id, username, attempted_at) for rate limiting"
+      },
+      {
+        "name": "pytest test suite",
+        "why_it_exists": "22 tests that verify the app"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Shows 'Your notes' list with links to notes"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Form to create a new note (title, body)"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Shows a note with Edit, Delete, Share read-only buttons; 403/404 on errors"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Edit a note's title and body"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Creates a share link for the note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Removes sharing from the note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes the note and shows 'Note deleted.' on the list"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Read-only view of a shared note"
+      },
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Log in; returns 401 or 429 on failure"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Register a new user with username and password"
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Shows or regenerates the API token"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs the user out"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "GET lists notes (200); POST creates a note (201 with id and title)"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Deletes a note, returns 204"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      },
+      {
+        "name": "API note JSON",
+        "fields": [
+          "body",
+          "created_at",
+          "id",
+          "shared",
+          "title",
+          "updated_at",
+          "user_id"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests",
+        "sqlite file instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "sqlite",
+        "Python standard libs hashlib, hmac, secrets",
+        "pytest",
+        "pip3"
+      ]
+    },
+    "confusing": [
+      "Exact request/response flow among modules is only drawn as arrows and is partly ambiguous",
+      "The route for the share/unshare page content is unclear",
+      "Whether sqlite is used by db.py only is not stated explicitly",
+      "Which test names exist is not shown",
+      "Some small text in the screens is hard to read",
+      "Whether the API token is passed only in header is inferred from the page text"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "high",
+      "data_model": "medium",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5376,
+      "output_tokens": 2161,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03236,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivKFkA1eHQzYqV6aXL5"
+    },
+    "cost_usd": 0.03236,
+    "rubric": "purpose"
+  }
+}

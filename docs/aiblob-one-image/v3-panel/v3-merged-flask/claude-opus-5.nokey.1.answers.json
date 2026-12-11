@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "A small Flask web app that is a private notebook: users register and log in, create and view their own notes, and can share a note read-only via a secret link token. It also exposes a token-authenticated REST API (GET/POST/DELETE /api/notes) for programmatic access, storing data in a SQLite file (instance/notes.sqlite).",
+    "who_uses_it": "Three actor types shown: a logged-in person (e.g. 'alice') using the browser UI, 'anyone' with a share link (/share/<token>, read-only), and a program/script using an API token (Bearer $TOKEN) against /api/notes. Also a developer running the app and its tests.",
+    "how_to_start_it": "cd aiblob/demo/app; pip install -q flask pytest; optionally python3 -m pytest -q (22 passed in 13.66s); then flask --app app run --port 58417 → 'Running on http://127.0.0.1:58417'.",
+    "how_to_interact": "Via browser pages: /auth/register, /auth/login?next=/, the notes list page ('Your notes' with Notes / New note / API token / username / Log out nav), /notes/new form with a Title field, /notes/1 detail page containing a share link; via a share URL for read-only viewing; and via HTTP calls with an Authorization: Bearer token to /api/notes (curl + jq shown).",
+    "what_goes_in": "Username and password at register/login, note title (and body/content) on the new-note form, share tokens in /share/<token> URLs, and API bearer tokens plus JSON note data for API requests.",
+    "what_comes_out": "Rendered HTML pages (login, register, notes list, note detail, read-only shared note), redirects (302 to /auth/login?next=/), JSON from the API (e.g. {\"id\":1,\"title\":\"Groceries\",\"shared\":true}, 204 on delete, error JSON {\"error\":\"Unauthorized\",\"message\":\"The credentials required.\",\"status\":401}), error pages 403/404/429/500, and data persisted in instance/notes.sqlite.",
+    "run_order": [
+      "Install dependencies and (optionally) run pytest",
+      "Start the Flask app on 127.0.0.1:58417 (app.py)",
+      "Request arrives; unauthenticated browser requests are redirected 302 to /auth/login?next=/",
+      "User registers (/auth/register) or logs in (/auth/login) via auth.py; failed logins are counted",
+      "Authenticated user reaches the notes list page",
+      "User creates a note at /notes/new (notes.py) → stored via models.py / db.py into SQLite",
+      "User views /notes/1, gets a share link http://127.0.0.1:58417/share/<token>",
+      "Anyone with the link opens /share/<token> and sees the note read-only",
+      "A program calls /api/notes with a Bearer token through api.py and receives JSON",
+      "Responses rendered via templates/ (Jinja) or returned as JSON; errors handled by errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point / app factory, run on port 58417"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, logout, failed-login limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, new note, note detail, share links"
+      },
+      {
+        "name": "api.py",
+        "role": "Token-authenticated JSON API: GET/POST/DELETE /api/notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model for users/notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing data"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 404, 429, 500, JSON errors)"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest suite (22 tests passing)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "curl/jq (shown in example)"
+      ]
+    },
+    "rules": [
+      "Unauthenticated access redirects to /auth/login?next=/ (302)",
+      "Password must be at least 8 characters",
+      "Username must be unique ('Username is already taken.')",
+      "MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60; further attempts give 429 Too Many Requests (401 401 401 401 401 then 429)",
+      "Shared notes are read-only for link holders ('Shared read-only by alice')",
+      "Accessing notes not owned by the user yields 403 Forbidden; missing notes yield 404 Not Found",
+      "API requires Bearer token credentials, else 401 Unauthorized JSON",
+      "API delete returns 204"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY rotated/changed",
+        "what_stops_working": "Logged-in person's session breaks (GET / returns 302 instead of 200); share links and API program keep working"
+      },
+      {
+        "what_fails": "Five failed login attempts (rate limit triggered)",
+        "what_stops_working": "That person can no longer log in (429 Too Many Requests); share links and API still work"
+      },
+      {
+        "what_fails": "Schema change: ADD COLUMN pinned",
+        "what_stops_working": "Everything breaks — browser, share links and API all fail with 500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ deleted",
+        "what_stops_working": "Browser pages and share pages fail; the JSON API still works"
+      }
+    ],
+    "confusing": [
+      "Exact small text in terminal/JSON panels is partly unreadable (e.g. full error message text, curl command details)",
+      "How API tokens are issued (an 'API token' nav link exists, but the flow isn't shown)",
+      "Whether notes have a body field beyond Title is only implied",
+      "The dice/pip icons labeling each panel are unexplained",
+      "The dashed lines from parts to Flask/hashlib/Jinja/SQLite imply dependency but exact usage (e.g. hashlib for password hashing) is inferred"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2154,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08087,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimhFUMExFWDXvFP52yP",
+      "structured": true
+    },
+    "cost_usd": 0.08087
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying a Claude project log and producing a visual timeline/atlas of code steps, blobs, areas and edges that can be browsed in a web view.",
+    "who_uses_it": "A developer (shown at a terminal).",
+    "how_to_start_it": "Run `make serve` (which runs `make -s timeline` producing web/timeline.json with 18 steps, 32 blobs and 5 areas, then serves HTTP on 127.0.0.1); for live mode run `make -s live NAME=demo &` which cold-starts and commits steps, viewable at /index.html?live=1.",
+    "how_to_interact": "Via a browser at URLs like /?step=9, /?step=18, /index.html?live=1 — navigating steps, viewing nodes/areas (e.g. User authentication), and using controls like Re-layout, Areas, Follow, Review, Legend; an option --lag 60 is shown.",
+    "what_goes_in": "A Claude project log from ~/.claude/projects/ (replayed by replay.py), plus source code parsed via tree-sitter with SPLIT_LINES, SPLIT_FUNCS = 500, 50.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas, edges main=40 error=5 data=40), a web/index.html visualization, web/atlas/ assets, and labels (e.g. demo/labels.json).",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/",
+      "analyze.py / lang_*.py parse via tree-sitter",
+      "areas.py and clusters.py compute areas/clusters",
+      "diffs.py and label.py produce labels (--relabel-at 0.2)",
+      "timeline.py writes web/timeline.json",
+      "web/index.html served by http.server (or live.py/liveserve.py for live mode)",
+      "browser views /?step=N or /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the Claude project log"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code, language-specific parsing"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Computes areas and clusters"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels nodes/areas with caching (--relabel-at 0.2)"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser visualization UI"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas assets"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Live-mode server committing steps as they happen"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "web/index.html",
+        "web/atlas/",
+        "live.py",
+        "liveserve.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES=500, SPLIT_FUNCS=50 for splitting code",
+      "Relabel threshold --relabel-at 0.2",
+      "Label cache reuse (40 cache hits, 0 new calls shown)",
+      "Live mode supports --lag 60",
+      "Edges categorized as main, error, data"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (missing module)",
+        "what_stops_working": "developer CLI and live server fail with ModuleNotFoundError; browser still works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "browser view partially breaks (shows only test suite runner); developer and live still succeed"
+      },
+      {
+        "what_fails": "Deleting demo/labels.json",
+        "what_stops_working": "developer and browser views are degraded; live still works"
+      }
+    ],
+    "confusing": [
+      "Exact contents of the screenshots at /?step=9 and /?step=18",
+      "Precise relationship between live.py and liveserve.py",
+      "Small terminal text is partly unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1484,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06414,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio1peWQfxEqaWS9C1EJ",
+      "structured": true
+    },
+    "cost_usd": 0.06414
+  }
+}

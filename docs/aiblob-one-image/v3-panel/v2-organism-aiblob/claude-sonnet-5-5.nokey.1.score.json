@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcripts → map of the edited app with timeline and web viewer, but misses blob = entry point + reachable code and the 'see edits without reading code' point; some input confusion."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising an AI agent, with Space/arrows/?step and a mouse-driven map; misses drill-down by clicking a blob, the legend and areas keys."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve on port 8790 and ?step=18 are correct; nothing on live mode commands or prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas→timeline→label→serve is roughly right; puts label before timeline writing, conflates diffs with labels, and wrongly has llama-server in the analysis."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with roughly right but shallow roles; blob/hub/orphan is misread as an object store, and the resource_facts role is wrong."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs external split is mostly right (tree-sitter, llama-server, transcripts, browser); misses git and Pillow, and 'blob/hub' is not a code part."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the 0.2 relabel threshold and the 60 s lag without their meaning; omits the blob definition, step definition and size rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Gets the wrong-root/empty case and touches on resource_facts ModuleNotFoundError but misdescribes it; misses label cache corruption, missing schema and missing diffs."
+    }
+  },
+  "false_beliefs": [
+    "Reader: blob/hub/orphan is an 'object store graph' / 'git-like objects'. Fact: a blob is an entry point plus the code only it reaches, a hub is code shared by several entries, and an orphan is unreached code.",
+    "Reader: parsing relies on tree-sitter and llama-server / analyze.py uses llama-server. Fact: llama-server is used only for labelling, never for analysis.",
+    "Reader: resource_facts.py 'fails with an error' as experiments. Fact: it works and is imported by analyze.py; it only fails if deleted. The real bug is that it is missing from live.py's CODE list.",
+    "Reader: diffs.py computes diffs. Fact: diffs.py stores texts by hash, and the page computes the hunks."
+  ],
+  "missing": [
+    "Blob definition: entry point + code only it reaches; hubs and orphans",
+    "A step = one file-changing tool call replayed onto an in-memory tree; per-step deltas",
+    "Readable-size rules (fold <20 lines, cut 500+ lines, ≤12 areas, clusters) and stability rules (20% relabel, 60 s finality)",
+    "Labels come from a local Qwen model via a cache; without it blobs keep structural names",
+    "Drill-down into blobs with diff marks (Skins/Twins, hairs/bites)",
+    "Break cases: corrupt labels cache silently wipes labels; a missing schema draws a wrong map; resource_facts missing from CODE causes a stale warm start"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13947,
+      "output_tokens": 1079,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07737,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiirL5ZssbL9Fz5r2L6W"
+    },
+    "reader_cost_usd": 0.02667,
+    "cost_usd": 0.10404
+  }
+}

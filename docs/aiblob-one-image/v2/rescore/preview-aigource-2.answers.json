@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' (Claude Code) repo edits: it reads Claude Code session transcripts, parses them into turns and edits, and animates them as a visual, explorable replay with structure and context views. It can also be run in --serve mode as a backend for a Neovim plugin, and can render a screenshot with --shot.",
+    "who_uses_it": "A developer who wants to review what an AI agent did to a repo; a Neovim plugin (Neovim users) also drives it via --serve.",
+    "how_to_start_it": "Build with 'make -j8' in the aigource directory, then from your repo run '/path/to/build/aigource' (e.g. './build/aigource --help'; usage: aigource [options] [transcript.jsonl ...]). Use '-a --dump' to dump edits, '--serve' for the Neovim plugin, '--shot x.png' for a screenshot. Needs a display for the GUI.",
+    "how_to_interact": "In the window: hover to inspect partners, wheel to scroll the panel, click to open, center/path / Esc to go back, / to search, 1 2 3 to switch views, [ ] to move through turns, space to call/play, L to follow the stage, f to fit, X / Esc to go back, Q to quit; drag background to pan, drag a title to move a window, wheel zoom, corner resize, chip opens. In Neovim, the plugin sends JSON requests (e.g. blame for a file/line) to the served process.",
+    "what_goes_in": "Claude Code session transcripts (.jsonl files in ~/.claude/projects/), optionally a repo path/file and blame requests via the serve socket; command-line options.",
+    "what_comes_out": "An animated window with a stage plus structure and context views (who wrote each line, flags, context at call, why it was likely decided), text dumps of edits/turns, JSON blame answers (turn prompts, e.g. 'Add a greeting fallback' and 'Carry on with the helper') for Neovim, and screenshot images.",
+    "run_order": [
+      "Build with make and run the aigource binary from the repo",
+      "main.c parses options and starts",
+      "transcript.c / ingest.c reads and parses Claude session transcripts from ~/.claude/projects/",
+      "model.c / timeline.c builds the model of turns and edits and the timeline",
+      "render.c draws the stage (replay animation)",
+      "analysis.c / engine.c analyze edits, giving blame and flags",
+      "sview.c / sinsp.c build the structure view; cview.c / cwin.c build the context view; ui.c / syntax.c do UI and highlighting",
+      "context.c, nvim.c and serve.c handle context, Neovim integration and serve mode",
+      "Output appears as windows, dumps, JSON replies or a screenshot"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, option parsing"
+      },
+      {
+        "name": "transcript.c ingest.c",
+        "role": "read and ingest Claude Code session transcripts"
+      },
+      {
+        "name": "model.c timeline.c",
+        "role": "data model and timeline of turns/edits"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage replay"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "analysis of edits and the engine"
+      },
+      {
+        "name": "sview.c sinsp.c",
+        "role": "structure view and inspector"
+      },
+      {
+        "name": "cview.c cwin.c",
+        "role": "context view and windows"
+      },
+      {
+        "name": "context.c",
+        "role": "context of calls and why edits were made"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode to answer plugin requests"
+      },
+      {
+        "name": "stage / structure / context",
+        "role": "the visual panels"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/ draft/",
+        "Neovim plugin"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session files)",
+        "your-repo",
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "If no Claude sessions are found for the path, it prints 'no Claude sessions found' and exits with 1",
+      "Only edit/create/delete tool calls are counted from transcripts",
+      "Flags mark turns: a prompt that reads like a correction, interruption, a failed build/test, changes with no build or test, changes without reading code first",
+      "The Neovim serve mode answers over a socket with JSON, stderr discarded",
+      "GUI needs a display"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions for the given path (empty dir)",
+        "what_stops_working": "Nothing is replayed; exits with code 1"
+      },
+      {
+        "what_fails": "No display (DISPLAY empty) so GLFW/X11 can't open",
+        "what_stops_working": "GUI/screenshot fails with segmentation fault (core dumped), exit 139"
+      },
+      {
+        "what_fails": "Transcript format changes or ~/.claude/projects is altered",
+        "what_stops_working": "Edit counts change/ingest breaks (the demo modifies the transcript edit tool names, counts drop 8 to 6)"
+      },
+      {
+        "what_fails": "Missing libs (raylib, OpenGL, X11, yyjson, tree-sitter)",
+        "what_stops_working": "Rendering, JSON parsing or syntax highlighting would not work"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the icons and dice markers",
+      "Small text in the structure and context screenshots is mostly unreadable",
+      "Which source files map to which links is inferred from arrows",
+      "What the dashed yellow vs red lines exactly denote",
+      "The tests/ draft/ box purpose is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2076,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03157,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidSFawiLDjanBxwMJVZ"
+    },
+    "cost_usd": 0.03157
+  }
+}

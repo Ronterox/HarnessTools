@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Correctly says it maps an app being edited by an AI from Claude transcripts into a blob map with a step timeline, but never defines a blob or the edit marks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Right user (a developer watching an AI agent) and correct Space, arrow and ?step keys; it misses click-to-drill-down, diff views, and the Areas, Follow and Legend controls."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve, port 8790 and /?step=18 are all correct, but it misreads --root as causing a failure."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay, analyze, areas, timeline, label, json, serve, browser sequence is broadly right, but live mode is wedged into the batch flow and llama-server is placed in the analysis."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most module roles are plausible; diffs.py, tests/, experiments and resource_facts.py are misdescribed, and the role of blobs is not explained."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and the external tools (tree-sitter, llama-server, transcripts, http.server) are right, but aiblob's own tests and experiments are listed as external app code, and git and the browser are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "It lists flag values (0.2, 60) and the blob, hub and orphan terms without their meaning: the 20% rename rule, the 60 s finality rule, the blob definition and the size rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets the wrong-root case (0 steps, 'has no steps') and the ModuleNotFoundError from resource_facts roughly right; the model outage case is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "Reader says that without a root it fails with 'has no steps' and no timeline is built. Fact: the root defaults to the session's working folder; only a wrong --root drops the edits, and it then exits 0 with a valid empty file whose page says 'has no steps'.",
+    "Reader lists tests/ and experiments as the analyzed app's external code. Fact: tests/ is aiblob's own test suite and the experiments are aiblob's own uncommitted code.",
+    "Reader says diffs.py computes diffs between steps. Fact: diffs.py stores file texts by hash; the page computes the hunks itself (index.html:2049)."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; code shared by several entries is a hub and unreached code is an orphan.",
+    "The 20% rule: a blob keeps its label until 20% of it has changed; and live steps become final only after 60 s and never change once committed.",
+    "Labels come from a local model and are cached in demo/labels.json; that step is optional, and the map never waits for it.",
+    "Clicking a blob drills down to its functions, with diff marks (Skins/Twins, this step / since session start / since you looked).",
+    "resource_facts.py is imported by analyze.py but missing from live.py's CODE list, so changing it gives a stale warm start, and a committed test fails today.",
+    "Size rules: blobs under 20 lines are folded, blobs of 500+ lines are cut, and there are at most 12 areas."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14685,
+      "output_tokens": 2192,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10258,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVLEgmSdnU3JWzFXBVd"
+    },
+    "reader_cost_usd": 0.03345,
+    "cost_usd": 0.13603
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 42
+  }
+}

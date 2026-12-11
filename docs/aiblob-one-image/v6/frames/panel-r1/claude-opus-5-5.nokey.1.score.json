@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with own notes, read-only share links and an API token for scripts; matches the fact sheet exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three users (browser user, share-link holder, token script) and describes the browser flow, the share link and both API headers."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives cd, install, pytest with 22 passed, both start commands, 127.0.0.1:5000 and the instance/notes.sqlite file."
+    },
+    "entry_to_exit": {
+      "score": 3,
+      "reason": "Covers factory setup, blueprints, the cookie loader, login_required redirect, auth, ownership gate, models to db, render, close_db and the alternative paths."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "Covers 10 of 11 listed components with accurate reasons; only requirements.txt is omitted."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All 15 endpoints are listed with correct methods, paths and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "All three tables have correct fields, plus the API note JSON, the error JSON and the session cookie."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the external libraries, SQLite, hashlib/hmac/secrets and the browser are correctly split; OS clock and disk are omitted."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "The login cookie does not open the API, and the API cannot edit or share notes (two separate doors).",
+    "The session cookie holds only {\"user_id\": <int>}; it is signed but readable, not encrypted.",
+    "requirements.txt is the install list (unpinned flask, pytest).",
+    "The app must be started from inside the app folder.",
+    "The app starts no background threads or jobs; parallelism comes only from the server handling requests on several threads, each request opening its own SQLite connection.",
+    "Times are stored as Unix seconds (floats); the app makes no outbound network calls and relies on the OS clock and disk."
+  ],
+  "total": 24,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13264,
+      "output_tokens": 1420,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08146,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjTv8er8MabTyY4CJgVS"
+    },
+    "reader_cost_usd": 0.17162,
+    "cost_usd": 0.25308,
+    "rubric": "purpose"
+  }
+}

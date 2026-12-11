@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps the AI edits made to an app by analyzing Claude project history and producing a navigable timeline of changes. It uses tree-sitter for code parsing and a local llama-server for labeling, then serves a visual web timeline at a local HTTP server. Users can step through each AI edit to see what changed and where in the codebase.",
+    "who_uses_it": "Developers (shown as a person at a terminal) who want to review or audit AI-assisted edits to their codebase.",
+    "how_to_start_it": "Run 'make timeline' to build the timeline, then 'make serve' to serve it. The server runs at http.server port 8790. The web UI is accessible at web/index.html with navigation via /?step=18 style URLs.",
+    "how_to_interact": "Users navigate the web UI (web/index.html) using Space, left/right arrow keys, or by setting the ?step= URL parameter to step through timeline entries. Mouse is also supported.",
+    "what_goes_in": "Claude project conversation history from ~/.claude/projects/ is read as input. The --root flag specifies the project root directory.",
+    "what_comes_out": "A web/timeline.json file containing the mapped timeline of AI edits, served as a visual interactive web page (web/index.html) showing diffs, labeled areas, and step-by-step navigation through changes.",
+    "run_order": [
+      "User runs 'make timeline' with --root pointing to project",
+      "replay.py reads ~/.claude/projects/ conversation history",
+      "analyze.py parses code using tree-sitter and identifies areas/blobs/hubs",
+      "areas.py and diffs.py extract changed areas and diffs",
+      "label.py labels changes using llama-server (with --relabel-at 0.2 threshold)",
+      "timeline.py assembles results into web/timeline.json",
+      "User runs 'make serve' to start http.server on port 8790",
+      "liveserve.py (with --lag 60) serves live updates via live.py",
+      "User browses web/index.html and steps through timeline"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Reads and replays Claude project conversation history"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code structure using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies areas/regions of code that were edited"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Extracts diffs between edit steps"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels changes using llama-server AI model"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Assembles all data into the web/timeline.json output"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates with a lag parameter (--lag 60)"
+      },
+      {
+        "name": "live.py",
+        "role": "Supports live serving component"
+      },
+      {
+        "name": "blob",
+        "role": "Internal data structure node representing a code blob"
+      },
+      {
+        "name": "hub",
+        "role": "Internal data structure node acting as a connection hub"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend web UI for navigating the timeline"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Output data file consumed by the web UI"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      },
+      {
+        "name": "experiments/",
+        "role": "Experimental scripts area"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Part of experiments area, appears to have issues"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "liveserve.py",
+        "live.py",
+        "blob",
+        "hub",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/",
+        "resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/ (Claude AI history)",
+        "http.server (Python stdlib)"
+      ]
+    },
+    "rules": [
+      "--root must be provided and must have steps; if it has no steps the process fails with an error",
+      "--relabel-at 0.2 threshold controls when labels are recalculated",
+      "--lag 60 sets a 60-unit delay in live serving",
+      "orphan nodes (blobs not connected to hub) are identified and shown separately"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or empty --root project",
+        "what_stops_working": "Timeline generation fails immediately with 'has no steps' error, nothing is produced"
+      },
+      {
+        "what_fails": "resource_facts.py in experiments",
+        "what_stops_working": "ModuleNotFoundError is thrown, the experiments component stops working"
+      },
+      {
+        "what_fails": "llama-server unavailable",
+        "what_stops_working": "label.py cannot label changes, labeling step fails"
+      },
+      {
+        "what_fails": "tree-sitter unavailable",
+        "what_stops_working": "analyze.py cannot parse code, analysis step fails"
+      }
+    ],
+    "confusing": [
+      "The exact role distinction between 'blob' and 'hub' internal nodes is not fully explained",
+      "What '--relabel-at 0.2' threshold specifically means is unclear",
+      "The relationship between live.py and liveserve.py is ambiguous",
+      "What 'orphan' nodes represent exactly and how they affect output is unclear",
+      "The right panel showing 'Verifies app security' appears to show a different app being analyzed, not aiblob itself — it may be an example target app"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1418,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0323,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij3KCYJDvaR9cExx2eC",
+      "structured": true
+    },
+    "cost_usd": 0.0323
+  }
+}

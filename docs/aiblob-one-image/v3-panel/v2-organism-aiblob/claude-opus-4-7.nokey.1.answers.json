@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "aiblob analyzes AI edit sessions (from Claude projects) and produces a timeline visualization of code edits, served as a web app that lets a user step through the edits over time.",
+    "who_uses_it": "A developer (shown at a terminal) reviewing AI-made code edits; a robot/AI agent provides the edit sessions.",
+    "how_to_start_it": "Run `make timeline` to build the timeline, then `make serve` to serve it; served via `http.server 8790`. Options include `--root`, `--relabel-at 0.2`, `--lag 60`.",
+    "how_to_interact": "Through a web page (web/index.html) in the browser: use Space and arrow keys to step, mouse clicks, and a URL parameter like `/?step=18` to jump to a step.",
+    "what_goes_in": "AI edit session data from `~/.claude/projects/` (the robot's conversations/edits).",
+    "what_comes_out": "A `web/timeline.json` file and an interactive web timeline (index.html) visualizing edits step-by-step, including tests, templates, models, and security views.",
+    "run_order": [
+      "Read sessions from ~/.claude/projects/",
+      "replay.py replays the sessions",
+      "analyze.py analyzes them (using tree-sitter)",
+      "areas.py groups into areas",
+      "diffs.py computes diffs",
+      "timeline.py builds timeline",
+      "label.py labels (with --relabel-at, possibly using llama-server)",
+      "Write web/timeline.json",
+      "http.server 8790 serves web/index.html",
+      "User navigates timeline in browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays Claude project sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes edits (central hub, uses tree-sitter)"
+      },
+      {
+        "name": "areas.py",
+        "role": "Splits/groups code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline data"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels steps, can relabel at threshold"
+      },
+      {
+        "name": "live.py",
+        "role": "Live mode feeding liveserve"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Live server (with --lag option)"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Generated timeline data file"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Web UI to view the timeline"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite verifying app security/behavior"
+      },
+      {
+        "name": "experiments/resource_facts.py",
+        "role": "Experimental script (orphan, broken import)"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Internal data model concept (blob fed into hub)"
+      },
+      {
+        "name": "Makefile",
+        "role": "Provides `make timeline` and `make serve` entry points"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "timeline.py",
+        "label.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/resource_facts.py",
+        "Makefile"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "`--root` without steps results in 'has no steps' (empty)",
+      "`--relabel-at 0.2` threshold controls relabeling",
+      "`--lag 60` controls live server lag",
+      "analyze.py is the central hub; blob flows into hub",
+      "Tests verify app security"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running with --root on a project with no recorded steps",
+        "what_stops_working": "Timeline has no steps (empty output)"
+      },
+      {
+        "what_fails": "experiments/resource_facts.py import",
+        "what_stops_working": "ModuleNotFoundError; experiments module unusable (orphan)"
+      }
+    ],
+    "confusing": [
+      "Meaning of 'blob' and 'hub' icons in the center",
+      "Exact role of live.py vs liveserve.py pipeline",
+      "Whether llama-server is used by label.py or analyze.py",
+      "The small orphan marker near analyze.py"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1429,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06277,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij1F5SWoYbU2Bv9imQK",
+      "structured": true
+    },
+    "cost_usd": 0.06277
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code work, transcripts input and line blame, but misses reads/creates/deletes and per-prompt attribution of each line."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing AI work and stage keys and mouse are right; misses the S/X screens, the socket, the dump modes and the Neovim plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then aigource in the repo, or --serve, is correct; omits the X11/OpenGL need and the vendor download."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic pipeline; misses reading history before the first frame, the reader thread, the frame loop, background analysis and exit 1 when there are no sessions."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files named with roughly right roles, but vague (context.c, model.c) and misses ingest, engine and metrics."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and externals mostly right; misses yyjson and the reliance on Neovim's grammars."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, blind edits and the minor/notable/major sizes are right; misses the thresholds, how a turn is defined and how a change is attributed."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Only the display crash (139) is right; the transcript case is cannot tell; misses silent loss when a field is renamed and the other failure modes."
+    }
+  },
+  "false_beliefs": [
+    "Reader: each line is attributed 'human vs AI'. Fact: blame assigns each line to the AI change and turn (prompt) that wrote it; 'you' changes exist only with --watch and are never recorded."
+  ],
+  "missing": [
+    "Blame ties each line to a specific AI turn/prompt, not just AI vs human",
+    "Three screens: Stage, Structure (S) and Context (X), which shows the agent's exact context per API call",
+    "Socket blame server protocol (abstract unix socket, NDJSON) used by the Neovim plugin; -a also hosts it",
+    "A transcript field rename (e.g. bashEditDiff) silently drops events with exit 0",
+    "Run flow: history read before the window opens, reader thread polling every 100 ms, analysis on a background worker, exit 1 when there are no sessions",
+    "yyjson and Neovim's installed tree-sitter grammars as external dependencies"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11481,
+      "output_tokens": 1901,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08394,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiidWK7PxttBHLmrvCgu"
+    },
+    "reader_cost_usd": 0.06175,
+    "cost_usd": 0.14569
+  }
+}

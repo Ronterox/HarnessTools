@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-user notes, read-only share links, token API and SQLite storage; inputs and outputs are accurate."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user kinds and the main URLs are right, but edit, delete, unshare, token regeneration, the X-API-Token header and POST-only logout are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, run tests (22 passed) and start with flask --app app run from the app folder all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible user-level flow, but it omits create_app wiring, the per-request cookie load and login redirect, logout and DB close."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with broadly right roles, but they are thin: models.py also holds all the SQL, db.py the schema, and notes.py also does edit, delete and the public share page."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right; the external list misses Werkzeug, secrets/OS randomness, signed-cookie sessions and the browser's role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Core rules are present: lockout numbers, password length, unique username, 403/404, 401. Missing: lockout applies even with the right password, success resets the count, title and username limits, sharing twice keeps the same link, and the two keys do not cross."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Four correct scenarios (secret key, lockout, added column, templates deleted), but it misses the subtler failures: the logout cookie replay, parallel guesses bypassing lockout, and a note being saved despite a 500."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Logout only clears the browser cookie; replaying the old cookie stays logged in (no server-side sessions)",
+    "Lockout is checked before the hash and recorded after, so parallel wrong guesses bypass it; an attacker can also lock out a victim, who then gets 429 even with the correct password",
+    "SECRET_KEY is random on each start unless set, so every restart logs everyone out",
+    "Browser edit/delete/unshare and API token regeneration (which revokes the old token); the API cannot edit or share, and the login cookie does not open the API",
+    "Input limits: title 1–200 after trimming, username 1–64; sharing twice keeps the same link, and stop-then-share makes a new one",
+    "No migrations: table columns must exactly match the dataclass fields (from_row uses cls(**row))"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12092,
+      "output_tokens": 1768,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08373,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij3jEubnBiEoXjMVSWy"
+    },
+    "reader_cost_usd": 0.03036,
+    "cost_usd": 0.11409
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 43
+  }
+}

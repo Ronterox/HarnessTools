@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'maps an AI coding session' with timeline/steps, but misses blobs as features (entry point + reachable code), edit marks, and wrongly says input is aiblob's own Python modules."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers and ?step navigation are right; user authentication is invented, and keys, drill-down and the supervising-an-agent purpose are missing."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "make serve and the ?live=1 URL are real, but the reader omits make timeline to build the map and conflates static serve with live mode."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough module order, but it starts with make serve, puts replay after analysis implicitly, adds authentication, and misplaces live."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with roughly right roles, but they are shallow (replay producing per-edit trees, label using a local model, live writer vs server)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split is mostly correct (tree-sitter, browser, http.server, transcripts); git, llama-server, Pillow and Node are missed."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the 500/50 cut and 0.2 relabel thresholds, but adds a false auth rule and a trivial query rule; blob definition, steps and the 60 s finality are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "rm resource_facts gives ModuleNotFoundError (right); the schema removal and corrupt labels outcomes are wrong (silent wrong drawing, silently empty labels)."
+    }
+  },
+  "false_beliefs": [
+    "Reader says user authentication is required / the browser shows the visualization with user authentication; the fact sheet has none, and the live server is just restricted to 127.0.0.1.",
+    "Reader says the input is aiblob's own Python modules (replay.py, analyze.py…) from ~/.claude/projects; in fact the input is Claude Code transcripts of a session editing another app, in any of several languages.",
+    "Reader says removing schema makes validation fail and processing break; in fact there are 0 errors, the file is treated as all-full, and the last step silently shows 1 blob and 0 edges.",
+    "Reader says 'make serve' starts the pipeline that runs timeline.py; in fact make serve only runs a static http.server, and make timeline builds the map.",
+    "Reader suggests label problems mean labels cannot display properly; in fact a corrupt cache silently yields 0 hits, blobs keep structural names, and the cache is rewritten as {}."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches, with hubs and orphans; lines are calls, error paths, shared data and references.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; the input is Claude Code transcripts.",
+    "make timeline builds web/timeline.json (deltas, schema 6) before make serve.",
+    "Labels come from a local llama-server Qwen model, cached by content hash, and a blob keeps its name until 20% of it changes.",
+    "Live mode: live.py writer and liveserve.py server are separate processes; steps become final after 60 s and stream over server-sent events.",
+    "Size rules: fold blobs under 20 lines, at most 12 areas, clusters inside big blobs."
+  ],
+  "total": 10,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13662,
+      "output_tokens": 1148,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07761,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioFZngdNyVkabQdHDfd"
+    },
+    "reader_cost_usd": 0.00886,
+    "cost_usd": 0.08647
+  }
+}

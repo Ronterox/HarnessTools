@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Gets the private notebook, read-only share links and token-based JSON API exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and how each interacts: browser pages, share link and API headers."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the correct cd, install, pytest (22 passed) and flask run / python3 app.py commands, plus the address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Startup and the generic request flow are accurate, but the sign-up, create and share steps of a typical journey are only sketched."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "Covers nearly every listed component with correct reasons; only requirements.txt is missing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints are listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "All three tables with exact fields, plus the API note JSON, error JSON and session cookie."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the external Flask, Werkzeug, Jinja, SQLite, stdlib and browser dependencies are correctly split."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Sign-up flow details: hash_password, create_user also mints the API token, and session['user_id'] is written",
+    "Share step internals: new_token plus save_note; sharing twice keeps the same link, and unshare then re-share makes a new one",
+    "The login cookie does not open the API and the token does not open browser pages; the API cannot edit or share notes",
+    "Rows map to dataclasses via from_row (cls(**row)), so columns must match fields exactly",
+    "requirements.txt component (the install list)",
+    "The app must be started from inside the app folder"
+  ],
+  "total": 23,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13329,
+      "output_tokens": 1351,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08034,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjGgK8Dao29hyEZsKU8s"
+    },
+    "reader_cost_usd": 0.32696,
+    "cost_usd": 0.4073,
+    "rubric": "purpose"
+  }
+}

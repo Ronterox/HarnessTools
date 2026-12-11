@@ -1,0 +1,61 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with read-only share links and token API, inputs and outputs correctly described."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and the browser, share-link and Bearer-token API interactions accurately."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, tests (22 passed), the flask run command and the wrong-directory failure all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible layered flow, but misses the before-request cookie load, create_app wiring and close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts listed with correct but thin roles; db/models detail (schema, dataclasses, SQL) and the full errors scope are absent."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the main external dependencies (Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock, browser) are correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Core rules present, but the lockout is vague ('several'), and title limits, same-link-on-reshare, reset on success and keys not crossing doors are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Correct on SECRET_KEY restart, schema change and wrong directory, but misses logout replay, locking out others, the parallel-guess bypass and database deletion."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Lockout is 5 failed logins per username within 10 minutes, even with the correct password, so anyone can lock out another user",
+    "Logout only clears the browser's cookie; resending the old cookie stays logged in",
+    "Concurrent wrong guesses bypass the lockout because the count is checked before the slow hash and recorded after",
+    "After a schema change every note-loading page returns 500, yet a created note is still saved; there are no migrations",
+    "The login cookie does not open the API (and vice versa), and regenerating the token revokes the old one",
+    "Title must be 1–200 characters; sharing twice keeps the same link"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12080,
+      "output_tokens": 1474,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0778,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikW4Gz16JrKGSFiZR73"
+    },
+    "reader_cost_usd": 0.06,
+    "cost_usd": 0.1378
+  }
+}

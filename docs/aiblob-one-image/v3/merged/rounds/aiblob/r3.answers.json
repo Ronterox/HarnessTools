@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude project logs) into a replayable, clustered map shown in a browser. It replays the session into a timeline of steps and blobs, analyzes and clusters code areas, labels them, and writes web/timeline.json, which web/index.html renders step by step, with an optional live mode that serves updates over HTTP.",
+    "who_uses_it": "A developer reviewing an AI coding session (the image labels the person as \"developer\"). Other users are not shown.",
+    "how_to_start_it": "Run `make timeline` to build web/timeline.json, then `make serve` (serves HTTP on 127.0.0.1). For live mode: `make -s live NAME=demo &`, then open /index.html?live=1. Step views are opened at /?step=N in a browser.",
+    "how_to_interact": "In the browser, the developer opens the page and moves through steps (e.g. /?step=9, /?step=18) using the timeline bar and arrow controls. They can click or zoom into clusters/areas, such as a User authentication area showing a route and auth.login. In live mode the page follows a running session with --lag 60.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/ (read by replay.py), the source code and files of the session (tests/, web/atlas/), the code parsed by tree-sitter, and settings like --relabel-at 0.2, SPLIT_LINES, SPLIT_FUNCS = 500, 50, and NAME=demo.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas), a browser page web/index.html showing the clustered map per step, label output (cache hits, kept labels, new calls, stale titles), and a live view with JSON status {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "make -s timeline runs timeline.py",
+      "replay.py reads session logs from ~/.claude/projects/",
+      "analyze.py and lang_*.py analyze the code (using tree-sitter)",
+      "areas.py and clusters.py group code into areas",
+      "web/timeline.json is written",
+      "label.py names clusters (relabel at 0.2, cached labels)",
+      "make serve serves HTTP on 127.0.0.1",
+      "web/index.html shows the map at /?step=N",
+      "optionally live.py/liveserve.py serve live updates to /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline from the session; produces web/timeline.json"
+      },
+      {
+        "name": "replay.py",
+        "role": "Reads and replays session logs from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code per language using tree-sitter"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Groups code into areas and clusters"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data store for steps and blobs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters, with caching and relabel threshold"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Handles diffs; exact role not shown"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser viewer of the map and steps"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Live mode serving updates during a running session"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (checked)"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Experimental or prototype area; role unclear"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "live.py",
+        "liveserve.py",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Relabel clusters at threshold 0.2 (--relabel-at 0.2)",
+      "Split limits: SPLIT_LINES = 500, SPLIT_FUNCS = 50",
+      "Reuse cached labels where possible, with a count of cache hits, kept labels, new calls and stale titles",
+      "Live mode uses --lag 60",
+      "Serve on 127.0.0.1",
+      "Failures are shown per view (developer, browser, live) as pass, fail or partial"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Deleting resource_facts.py (rm) gives ModuleNotFoundError: No module",
+        "what_stops_working": "The developer and live views fail (red X); the browser view still works"
+      },
+      {
+        "what_fails": "Deleting the (.schema) value",
+        "what_stops_working": "The browser view is partially degraded (half-filled); developer and live remain OK, and the map shows a blob with a test node"
+      },
+      {
+        "what_fails": "Deleting demo/labels.json",
+        "what_stops_working": "Developer and browser views degrade partially (half circle); live remains OK"
+      }
+    ],
+    "confusing": [
+      "Small text in screenshots is mostly unreadable",
+      "The exact role of diffs.py and web/atlas/ is not explained",
+      "The precise meaning of the dice icons, half-filled circles and the red burst icon is not stated",
+      "Command names such as make timeline are inferred from partial text (\"make -s timeline\")"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1830,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02911,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim6UF5XQgW8K3sB48dK"
+    },
+    "cost_usd": 0.02911
+  }
+}

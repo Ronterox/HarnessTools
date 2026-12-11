@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "A web-based private notebook application that allows users to create, store, and share notes. Users can log in or register, create new notes with titles, and share notes with others via tokens. The application manages user authentication, note storage, and access control through a backend API.",
+    "who_uses_it": "Individual users who want to store private notes on the web and optionally share them with others.",
+    "how_to_start_it": "Run 'pip install -r flask pytest' and execute 'python -m app' or 'python app.py'. The app runs on http://127.0.0.1:5000.",
+    "how_to_interact": "Users interact through a web browser by logging in or registering with a username and password, viewing their notes list, creating new notes with titles, viewing individual note contents, and sharing notes via /share/<token> links.",
+    "what_goes_in": "Username and password credentials for authentication, note titles, note content text, and share tokens for access control.",
+    "what_comes_out": "Rendered HTML pages showing login/register forms, the user's notes list, individual note content, shared note views, and HTTP status codes (403 Forbidden, 404 Not Found).",
+    "run_order": [
+      "Start app.py",
+      "User navigates to /auth/login or /auth/register",
+      "User submits credentials",
+      "User is redirected to /notes showing their notes list",
+      "User clicks on a note to view /notes/1 (or similar)",
+      "User can create new notes at /notes/new",
+      "User can share notes via /share/<token>",
+      "User can delete notes via DELETE /api/notes"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point and routing"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication logic including login and registration"
+      },
+      {
+        "name": "notes.py",
+        "role": "Manages note creation, retrieval, and display"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models and database structure"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages database connection and operations"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses and exceptions"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for rendering web pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database storing notes and user data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "Person icon/authentication bearer tokens"
+      ]
+    },
+    "rules": [
+      "Maximum 5 failed login attempts before temporary lockout (MAX_FAILED_LOGINS = 5)",
+      "Login window timeout is 10 * 60 seconds (600 seconds)",
+      "Password must be at least 8 characters",
+      "Username required for login",
+      "Users can only view/edit their own notes unless shared via token",
+      "Notes can be deleted via DELETE /api/notes endpoint",
+      "Shared notes are accessed via /share/<token> route"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY configuration",
+        "what_stops_working": "User authentication and session security"
+      },
+      {
+        "what_fails": "Database connection (SQLite instance/notes.sqlite)",
+        "what_stops_working": "Note storage and retrieval, user data persistence"
+      },
+      {
+        "what_fails": "ADD COLUMN pinned migration",
+        "what_stops_working": "Database schema update and note pinning feature"
+      },
+      {
+        "what_fails": "Templates/ directory missing",
+        "what_stops_working": "Web page rendering and UI display"
+      },
+      {
+        "what_fails": "Flask framework unavailable",
+        "what_stops_working": "Web server and routing"
+      },
+      {
+        "what_fails": "Too many login requests (429)",
+        "what_stops_working": "User authentication temporarily"
+      },
+      {
+        "what_fails": "Internal server error (500)",
+        "what_stops_working": "Application request handling"
+      }
+    ],
+    "confusing": [
+      "The exact flow of the share/<token> mechanism is not fully detailed",
+      "What constitutes a 'person' icon in the diagram context",
+      "The specific implementation details of how notes are pinned",
+      "Whether there are other API endpoints beyond /api/notes"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1130,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00932,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin44yA6eH6Up9y9bkBE",
+      "structured": true
+    },
+    "cost_usd": 0.00932
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live by monitoring bashEditDiff changes and processing them through a build pipeline that compiles and analyzes code modifications. It serves compiled code through a web interface (Neovm) and displays the results in real-time using a Stage visualization with debugging tools like raylib, X11, OpenGL, and tree-sitter for syntax analysis.",
+    "who_uses_it": "Developers who want to see Claude Code edits replayed and visualized in real-time.",
+    "how_to_start_it": "Run 'make' followed by 'cd your-repo && /path/to/build/aigource', then start the server with 'aigource --serve'.",
+    "how_to_interact": "Users interact through the Stage interface which displays a visual representation of the code execution, with space navigation controls and a helper panel showing logs, errors, and program output.",
+    "what_goes_in": "Claude Code edits from bashEditDiff, which monitors changes in ~/.claude/projects/.",
+    "what_comes_out": "Compiled executable output displayed in the Stage visualization with debugging information, syntax highlighting via tree-sitter, and execution results shown through raylib rendering.",
+    "run_order": [
+      "bashEditDiff monitors code changes",
+      "main.c processes changes through Structure",
+      "analysis.c analyzes code structure",
+      "transcript.c manages edit history",
+      "context.c maintains program context",
+      "model.c processes semantic information",
+      "renderer.c generates visual output",
+      "sview.c creates display view",
+      "cvview.c manages viewport",
+      "serve.c serves via Neovm",
+      "Stage displays results in UI"
+    ],
+    "parts": [
+      {
+        "name": "bashEditDiff",
+        "role": "Monitors and detects code changes from Claude"
+      },
+      {
+        "name": "main.c",
+        "role": "Entry point with AI blame tracking"
+      },
+      {
+        "name": "Structure",
+        "role": "Parses and organizes code structure"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code semantics and relationships"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Manages edit transcript history"
+      },
+      {
+        "name": "context.c",
+        "role": "Maintains execution context with minor/notable/major changes"
+      },
+      {
+        "name": "model.c",
+        "role": "Processes semantic model of code"
+      },
+      {
+        "name": "renderer.c",
+        "role": "Renders visual output"
+      },
+      {
+        "name": "sview.c",
+        "role": "Creates structured view"
+      },
+      {
+        "name": "cvview.c",
+        "role": "Manages viewport rendering"
+      },
+      {
+        "name": "serve.c with nvim.c",
+        "role": "Serves compiled code via Neovm"
+      },
+      {
+        "name": "Stage",
+        "role": "Interactive visualization display with space navigation"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Syntax analysis and highlighting"
+      },
+      {
+        "name": "raylib",
+        "role": "Graphics rendering"
+      },
+      {
+        "name": "X11 + OpenGL",
+        "role": "Display and GPU rendering"
+      },
+      {
+        "name": "DISPLAY",
+        "role": "Output window display"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "bashEditDiff",
+        "main.c",
+        "Structure",
+        "analysis.c",
+        "transcript.c",
+        "context.c",
+        "model.c",
+        "renderer.c",
+        "sview.c",
+        "cvview.c",
+        "serve.c with nvim.c",
+        "Stage"
+      ],
+      "external": [
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Claude Code editor"
+      ]
+    },
+    "rules": [
+      "Changes detected by bashEditDiff trigger the pipeline",
+      "AI blame attribution tracks change sources",
+      "Structure parsing precedes analysis",
+      "Context maintains three change severity levels: minor, notable, major",
+      "Compilation must succeed before visualization",
+      "Exit code 0 indicates success, exit code 139 indicates failure"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff monitoring",
+        "what_stops_working": "No code changes are detected or processed"
+      },
+      {
+        "what_fails": "Compilation or build process",
+        "what_stops_working": "Executable cannot be generated and visualization cannot display results"
+      },
+      {
+        "what_fails": "Neovm server",
+        "what_stops_working": "Cannot serve code or display Stage interface"
+      },
+      {
+        "what_fails": "Rendering pipeline (raylib, X11, OpenGL)",
+        "what_stops_working": "Cannot display visualization on DISPLAY, exit code 139"
+      }
+    ],
+    "confusing": [
+      "The exact flow between serve.c/nvim.c and Neovm is unclear",
+      "Whether bashEditDiff is a separate tool or part of aigource",
+      "The specific meaning of AI blame and how it tracks sources",
+      "The relationship between minor/notable/major context changes and what triggers each level",
+      "Cannot tell if exit 0 and exit 139 are expected states or error conditions"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1115,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00925,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiinVGc3CHAziRnuw6K5",
+      "structured": true
+    },
+    "cost_usd": 0.00925
+  }
+}

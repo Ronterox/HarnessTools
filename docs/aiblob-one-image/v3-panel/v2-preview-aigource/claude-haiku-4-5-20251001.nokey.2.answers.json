@@ -1,0 +1,174 @@
+{
+  "answers": {
+    "what_it_does": "Aigource replays AI agents' repository edits by animating Claude Code sessions in a staged manner. It takes transcript data from AI-generated code changes and recreates them visually, allowing developers to follow the AI agent's modifications step-by-step in real time.",
+    "who_uses_it": "Developers who want to understand and audit AI agents' code modifications to their repositories.",
+    "how_to_start_it": "Run 'aigource --serve' command with a path to build aigource, or use 'aigource --help' for options. The serve command animates Claude Code sessions and allows live following of edits.",
+    "how_to_interact": "Users interact through a web interface (Neovim plugin shown) that displays the transcript, structure, context, and an animated view showing the code changes being replayed. Users can navigate through the replay timeline.",
+    "what_goes_in": "Repository transcript data from Claude Code sessions (transcript.json format), including the git repository state and AI agent edit history.",
+    "what_comes_out": "An animated visual replay of code changes showing the progression of edits made by the AI agent, displayed in a stage-based timeline format.",
+    "run_order": [
+      "Parse transcript data from repository edits",
+      "Initialize stage and structure display",
+      "Render the animated timeline of changes",
+      "Display context and analysis of modifications",
+      "Show live replay of code changes in editor"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and CLI argument handling"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parse and process transcript data"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Ingest repository and transcript information"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for edits and state"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline management for replay"
+      },
+      {
+        "name": "render.c",
+        "role": "Render the animated visualization"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structured view display"
+      },
+      {
+        "name": "sinsp.c",
+        "role": "Inspection of source structure"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface elements"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analysis of code changes"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core replay engine"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context viewer"
+      },
+      {
+        "name": "cwin.c",
+        "role": "Context window management"
+      },
+      {
+        "name": "context.c",
+        "role": "Context data handling"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Web server for serving replays"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "cwin.c",
+        "context.c",
+        "nvim.c",
+        "serve.c"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "git",
+        "X11 OpenGL",
+        "tree-sitter",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Transcripts must follow a specific JSON format",
+      "Edits are replayed in the order they appear in the transcript",
+      "Context is displayed alongside code changes",
+      "The replay follows a stage-based timeline structure",
+      "Git repository state is tracked throughout replay"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude session found",
+        "what_stops_working": "Application cannot initialize and shows empty state"
+      },
+      {
+        "what_fails": "Transcript parsing error",
+        "what_stops_working": "Replay cannot start or progresses incorrectly"
+      },
+      {
+        "what_fails": "Git repository unavailable",
+        "what_stops_working": "Cannot access or validate the target repository"
+      },
+      {
+        "what_fails": "OpenGL initialization failure",
+        "what_stops_working": "Visual rendering stops and cannot display animations"
+      }
+    ],
+    "confusing": [
+      "The exact format and structure of the transcript.json input is not fully detailed in the image",
+      "The specific interaction patterns between all the internal components is not entirely clear",
+      "Whether the replay is deterministic or can be influenced by user interaction is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1038,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00886,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimGk4MqZYqMmQPgz1m9",
+      "structured": true
+    },
+    "cost_usd": 0.00886
+  }
+}

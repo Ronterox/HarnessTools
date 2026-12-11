@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: people register and log in, create, edit and delete text notes, and can share a note read-only via a /share/<token> link that anyone can open. Programs can access notes through a JSON API at /api/notes using a Bearer API token. Notes are stored in a SQLite database at instance/notes.sqlite.",
+    "who_uses_it": "Three kinds of users: a logged-in person using the browser (e.g. alice, bob), anyone holding a share link (read-only, no login), and programs/scripts calling the API with a Bearer token.",
+    "how_to_start_it": "From aiblob/demo/app: pip install -q flask pytest; optionally run tests with python3 -m pytest -q (22 passed); then flask --app app run --port 58417 and open http://127.0.0.1:58417. Running from the parent directory aiblob/demo fails with 'Failed to find Flask application'. A SECRET_KEY is involved; when the server was restarted the user was sent back to Log in.",
+    "how_to_interact": "In the browser: Register (username/password) at /auth/register, Log in, see 'Your notes', create a New note, open /notes/<id> to Edit, Delete, or create/Stop sharing a share link; get an API token from the API token page; Log out. Anyone opens /share/<token> to read a shared note. Programs use curl with 'Authorization: Bearer $TOKEN' to GET /api/notes (list id/title/shared), POST JSON {\"title\":...} to create, and DELETE /api/notes/<id> (returns 204).",
+    "what_goes_in": "Usernames and passwords, note titles and bodies, share/unshare actions, HTTP requests from browsers (with session cookie) and from programs (Bearer token, JSON bodies), and SECRET_KEY configuration.",
+    "what_comes_out": "HTML pages (note list, note view, shared read-only view, error pages 403/404/429/500), JSON responses from the API (note lists, created note, errors like {\"error\":\"Unauthorized\"}), HTTP status codes (200, 204, 401, 403, 404, 429, 500), share links, and rows in instance/notes.sqlite.",
+    "run_order": [
+      "Install flask and pytest; run tests",
+      "Start server with flask --app app run --port 58417 (app.py creates the Flask app)",
+      "Request arrives from browser, share link, or API program",
+      "auth.py handles register/login and enforces login_required; api.py checks token_required",
+      "notes.py / api.py handle note list, create, edit, delete, share",
+      "models.py and db.py read/write instance/notes.sqlite via SQLite",
+      "templates/ render HTML via Jinja (or api.py returns JSON)",
+      "errors.py turns failures into 403/404/429/500 pages or JSON errors"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates and starts the Flask application"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, log in, log out, login_required, password hashing, login rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Browser routes for listing, viewing, editing, deleting and sharing notes"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs with Bearer token (token_required)"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error responses: 403, 404, 429, 500 and JSON Unauthorized"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest test suite (22 tests)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock",
+        "browser",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Note pages require login (login_required)",
+      "API requires a valid Bearer token (token_required); otherwise 401 Unauthorized JSON",
+      "Password must be at least 8 characters",
+      "Usernames must be unique ('Username is already taken')",
+      "Wrong credentials show 'Invalid username or password'",
+      "Repeated failed logins (after about 5 401s) return 429 Too Many Requests",
+      "Shared notes are read-only for anyone with the link; sharing can be stopped",
+      "Users cannot access other users' notes (403 Forbidden for bob); unknown resources give 404",
+      "Unexpected errors return 500 Internal Server Error"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running flask from aiblob/demo instead of the app folder",
+        "what_stops_working": "Server won't start: 'Failed to find Flask application or factory in module app'"
+      },
+      {
+        "what_fails": "Server restart / SECRET_KEY changes",
+        "what_stops_working": "Existing sessions are invalidated and logged-in users are sent back to Log in"
+      },
+      {
+        "what_fails": "Database schema changed manually (ALTER TABLE notes ADD COLUMN pinned)",
+        "what_stops_working": "Share links and API return HTTP 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "API calls return 401 Unauthorized"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login blocked with 429 Too Many Requests"
+      }
+    ],
+    "confusing": [
+      "Exact role of clock, secrets and hashlib is only implied by icons (rate limit timing, tokens, password hashing)",
+      "Why the ALTER TABLE causes 500 is not explained",
+      "SECRET_KEY panel meaning is inferred from the logout after restart",
+      "Some terminal text is cut off"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2051,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06264,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikUkqTwVLprix9Jtfx9",
+      "structured": true
+    },
+    "cost_usd": 0.06264
+  }
+}

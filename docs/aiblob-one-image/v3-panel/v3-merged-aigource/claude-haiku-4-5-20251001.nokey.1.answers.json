@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "AISource is a development tool that replays code execution and attributes changes to AI edits. It captures the state of a codebase, tracks modifications through a transcript system, and displays which changes were made by AI agents versus manual edits.",
+    "who_uses_it": "Developers working with AI-assisted code generation and editing.",
+    "how_to_start_it": "Run 'aigsource $ make -jB' to build, then execute with 'your-repo $ aigsource --serve 2>/dev/null' or similar commands to start the server.",
+    "how_to_interact": "Users interact through a Neovim editor interface, viewing code structure with a timeline showing edits. They can examine transcript details, see context of changes, and navigate through the analysis of edits via UI panels showing structure, context, and agent calls.",
+    "what_goes_in": "A git repository containing code and an AI edit transcript that records modifications.",
+    "what_comes_out": "A visual replay and blame attribution showing which edits were made by AI, displayed with timelines and execution traces.",
+    "run_order": [
+      "Developer builds with make",
+      "AISource analyzes repository and transcript",
+      "AISource serves analysis via server",
+      "Neovim displays structure and timeline",
+      "User views code with edit blame attribution",
+      "Render displays sview and cview outputs",
+      "Analysis engine processes context and AI calls"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Records and manages AI edit history"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders output to display"
+      },
+      {
+        "name": "model.c timeline.c",
+        "role": "Manages code model and execution timeline"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "Handles UI rendering and syntax handling"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view for code display"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view for edit context"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim editor integration"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "Analyzes edits and AI attribution"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the replay interface"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages execution context"
+      },
+      {
+        "name": "tests/draft",
+        "role": "Test and draft files"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "model.c",
+        "timeline.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c",
+        "engine.c",
+        "serve.c",
+        "context.c",
+        "nvim.c"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Mark AI edits distinctly from manual edits in replay",
+      "Track execution timeline through transcript",
+      "Display context for each edit",
+      "Show main agent and sub-calls in context view",
+      "Render changes with timeline attribution"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Transcript parsing",
+        "what_stops_working": "Edit replay and blame attribution cannot be generated"
+      },
+      {
+        "what_fails": "Display rendering",
+        "what_stops_working": "User cannot view code structure or timeline visualization"
+      },
+      {
+        "what_fails": "Segmentation fault or core dump",
+        "what_stops_working": "Application crashes and exits"
+      },
+      {
+        "what_fails": "bashEditDiff detection",
+        "what_stops_working": "Edit diff analysis fails and shows error state"
+      },
+      {
+        "what_fails": "Neovim socket connection",
+        "what_stops_working": "Cannot display results in Neovim editor"
+      }
+    ],
+    "confusing": [
+      "The exact command flow between 'make -jB' and aigsource startup is unclear",
+      "The relationship between bashEditDiff, DISPLAY, and the empty test shown in the third panel is ambiguous",
+      "What specific AI agent modifications trigger the blame system",
+      "Whether tests/draft is a testing framework or manual draft code"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1069,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00902,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinfgSqHGiKrA3vz95pU",
+      "structured": true
+    },
+    "cost_usd": 0.00902
+  }
+}

@@ -1,0 +1,5 @@
+your-repo $ aigource -a --dump | head -3 | ta
+il -1
+{"ts":1791975610.000,"kind":"turn","actor":"s
+t1","name":"claude·st1","turn":1,"text":"Add
+a greeting fallback","prompt":"human"}

@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI edits in source code. It parses AI conversation transcripts (from ~/.claude/projects/), analyzes edits with git, classifies changes by severity (minor/notable/major), and renders an interactive visual stage showing code context, structure, and AI blame information.",
+    "who_uses_it": "Developers who use AI coding assistants (like Claude) and want to review, replay, and attribute AI-generated code changes. It can be used directly by a user via CLI or integrated with Neovim via --serve mode.",
+    "how_to_start_it": "Build with `$ make`, test with `$ make test`, then run with `$ cd your-repo && /path/to/build/aigource`. It supports `--dump` flag for direct user use and `--serve` flag for Neovim integration.",
+    "how_to_interact": "Users interact via a visual Stage UI (rendered with raylib/X11/OpenGL) that shows code context, structure, and AI blame. Users can also interact through Neovim with the --serve mode. The UI shows turn-by-turn analysis and blame information.",
+    "what_goes_in": "AI conversation transcripts from ~/.claude/projects/, git repository data, and source code from the user's repo.",
+    "what_comes_out": "A visual Stage view showing rendered code with AI blame annotations, context views, structure views, and a dedicated AI blame panel. In --dump mode, likely text output.",
+    "run_order": [
+      "User invokes aigource with --dump or Neovim invokes with --serve",
+      "main.c initializes the application",
+      "transcript.c loads and parses AI conversation transcripts from ~/.claude/projects/",
+      "model.c classifies changes as minor/notable/major",
+      "analysis.c analyzes edits turn by turn",
+      "context.c builds code context using git",
+      "serve.c handles serving mode for Neovim",
+      "Structure component organizes code structure",
+      "ui.c handles UI logic",
+      "render.c renders the visual output",
+      "Stage/Context/AI blame panels displayed to user"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, handles --dump and --serve flags"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Classifies changes by severity (minor/notable/major)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits turn by turn"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds code context"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visual output"
+      },
+      {
+        "name": "serve.c",
+        "role": "Handles Neovim serve mode"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles UI interactions"
+      },
+      {
+        "name": "Context",
+        "role": "Displays code context information"
+      },
+      {
+        "name": "Structure",
+        "role": "Organizes and displays code structure"
+      },
+      {
+        "name": "Stage",
+        "role": "Main visual replay/display panel"
+      },
+      {
+        "name": "AI blame",
+        "role": "Shows AI attribution for code changes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "render.c",
+        "serve.c",
+        "ui.c",
+        "Context",
+        "Structure",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/ (transcript storage)",
+        "git",
+        "raylib X11 OpenGL"
+      ]
+    },
+    "rules": [
+      "Changes are classified into minor, notable, and major severity levels",
+      "Analysis is organized by conversation turns",
+      "AI edits are attributed/blamed to specific AI interactions"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY (X11 display unavailable)",
+        "what_stops_working": "The visual rendering pipeline fails - the user cannot see the Stage/UI output"
+      },
+      {
+        "what_fails": "bashEditDiff (git diff or edit parsing)",
+        "what_stops_working": "The analysis pipeline fails - turns and blame information cannot be computed"
+      }
+    ],
+    "confusing": [
+      "The exact data flow between model.c and analysis.c is hard to trace due to overlapping arrows",
+      "The 'S' and 'X' labels on connections between components are unclear",
+      "The smiley face icon near serve.c is ambiguous",
+      "The dotted lines vs solid lines distinction is not explicitly explained",
+      "The bottom failure diagrams use color-coded flows that are hard to map precisely to components"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1042,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04443,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijtAWH6KCZLSmNeAwz2",
+      "structured": true
+    },
+    "cost_usd": 0.04443
+  }
+}

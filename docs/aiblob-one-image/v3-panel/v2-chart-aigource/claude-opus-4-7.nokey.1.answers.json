@@ -1,0 +1,137 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits, letting users inspect Claude AI coding sessions as a visual transcript with stages, context, structure and AI blame views.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) in their repos, likely Neovim users.",
+    "how_to_start_it": "Build and run via: `make`, `make test`, then `cd your-repo && /path/to/build/aigource`. Flags: `--dump` and `--serve`. Can also integrate with Neovim.",
+    "how_to_interact": "Through a graphical UI (raylib/X11/OpenGL) showing Stage, Context (X), Structure (S), and AI blame panels; navigate turns, quit with Q/exit button.",
+    "what_goes_in": "Claude project transcripts from ~/.claude/projects/, git repository data, and user command-line flags (--dump, --serve).",
+    "what_comes_out": "A rendered UI with Stage view, context view, structure view, AI blame list; also a dump output (green stream) and a served mode.",
+    "run_order": [
+      "User runs aigource with flag",
+      "main.c starts up",
+      "transcript.c loads transcripts from ~/.claude/projects/",
+      "model.c classifies turns (minor/notable/major)",
+      "analysis.c analyzes turns using git",
+      "render.c / context.c / ui.c render Stage, Context, Structure",
+      "serve.c serves output or UI displays",
+      "User quits (Q)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, handles flags"
+      },
+      {
+        "name": "transcript.c",
+        "role": "loads/parses Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "models turns with severity (minor/notable/major)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes turns, uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the visual stage"
+      },
+      {
+        "name": "context.c",
+        "role": "builds Context (X) view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view (S)"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface rendering"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves output in --serve mode"
+      },
+      {
+        "name": "Stage",
+        "role": "main visual replay panel"
+      },
+      {
+        "name": "AI blame",
+        "role": "shows which AI edits are responsible"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "ui.c",
+        "serve.c",
+        "Structure"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Turns are classified as minor, notable, or major",
+      "Transcripts are read from ~/.claude/projects/",
+      "Requires a DISPLAY to run the UI (otherwise fails)",
+      "Must be run from inside a repo (cd your-repo)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY available",
+        "what_stops_working": "UI cannot render; app exits with error"
+      },
+      {
+        "what_fails": "bashEditDiff / database (transcript store) issue",
+        "what_stops_working": "Transcript loading degraded; serve mode / external path still partially works but outputs are incomplete"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of X and S labels on Context/Structure",
+      "Difference between --dump and --serve outputs",
+      "Role of the 'turn' bubble near analysis.c",
+      "What Q and exit icon exactly map to"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1225,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05767,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijomEgYyDqkUAnwR2co",
+      "structured": true
+    },
+    "cost_usd": 0.05767
+  }
+}

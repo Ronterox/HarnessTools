@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'AI coding session mapper' and interactive map, but says input is Python source files/runtime state and output is architecture/auth flows/resource usage rather than transcript → per-edit map of what the AI changed."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers with AI sessions is close but misses 'supervising an agent'; interaction is vague (map with nodes) and invents auth-flow panels; no keys, steps, drill-down."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "make timeline is right; live command garbled and port 18790 confuses the trial port with serve; misses make serve and opening the page."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order roughly analyze→timeline→web, but misses transcript replay as the start and step deltas; includes invented auth-flow and resource-usage steps."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists real modules with generic roles; replay role misses 'transcript to file tree per edit', label role misses model names; invents web/timeline.js and misspells liveserve.py/areas.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list largely right (tree-sitter, llama-server, nvidia-smi, Pillow, git, browser, http.server) but misses Claude Code transcripts and includes typos/invented files."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "No real business rules (blob definition, step = edit, size thresholds, 20% label rule, 60 s finality); rules given are generic or invented."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "resource_facts ModuleNotFoundError is a real failure mode; the others are generic guesses."
+    }
+  },
+  "false_beliefs": [
+    "Reader says output shows 'authentication flows' and 'resource allocation/usage in real-time'; the map shows blobs of app behaviour and edit marks, with no resource monitoring.",
+    "Reader says input is Python source files and runtime state of the session; the input is Claude Code transcript files replayed into file trees.",
+    "Reader says 'make live' starts a live server on port 18790; make live runs the writer, make live-serve serves on 8791 (18790 was a trial port for the static page).",
+    "Reader says web/timeline.js renders the timeline; the page is a single web/index.html reading timeline.json.",
+    "Reader says the map tracks 'live Python processes'; it maps the edited app's code structure, not running processes.",
+    "Reader says 'Resource usage is monitored and displayed in real-time' is a rule; nothing like that exists."
+  ],
+  "missing": [
+    "Input is the Claude Code transcript; each file-changing tool call is a step replayed onto an in-memory tree.",
+    "A blob = an entry point plus code only it reaches; hubs and orphans; edge types (call, error, data, ref).",
+    "The purpose is to see what the AI did to the app without reading code, via per-step change marks and diffs.",
+    "make serve plus opening /?step=N in the browser; the live writer/server split (live.py vs liveserve.py, port 8791).",
+    "Labels come from a local Qwen model via llama-server, cached, and only renamed after 20% change.",
+    "Size rules (fold <20 lines, cut 500+ lines, max 12 areas) and live finality after 60 s."
+  ],
+  "total": 8,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13824,
+      "output_tokens": 1090,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0771,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimmMd3h9gLFot1Vjhwk"
+    },
+    "reader_cost_usd": 0.00886,
+    "cost_usd": 0.08596
+  }
+}

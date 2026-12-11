@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI session (Claude project logs) into a visual app map / timeline. It reads session data, analyzes it into timeline and area structures, and serves an interactive web visualization that can be replayed step by step.",
+    "who_uses_it": "A developer or user working with AI (Claude) sessions who wants to visualize them (shown by the single person icon at top-left using a terminal).",
+    "how_to_start_it": "Via make commands shown in the terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, and `make live-serve NAME=x LABELS=…`. The web app is served at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "Through a browser at 127.0.0.1:8790, viewing an interactive node/bubble graph; stepping through with ?step= parameter, using Space/play controls, and a --relabel-at 0.2 option.",
+    "what_goes_in": "AI session data from ~/.claude/projects/, labels (demo/labels.json), and parameters like NAME, PROJECT, ROOT, LABELS.",
+    "what_comes_out": "A web visualization (index.html) with web/timeline.json, label data, and a live/NAME/ served view rendered in the browser.",
+    "run_order": [
+      "User runs make command in terminal",
+      "timeline.py / live.py reads ~/.claude/projects/ session data",
+      "replay.py replays steps",
+      "analyze.py analyzes (blob, hub, orphan) using tree-sitter",
+      "areas.py folds/cuts areas",
+      "label.py applies labels (demo/labels.json) optionally via llama-server",
+      "data written to web/timeline.json and live/NAME/",
+      "liveserve.py / index.html serves visualization",
+      "browser displays interactive map at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline from session data"
+      },
+      {
+        "name": "live.py",
+        "role": "live mode entry processing session data"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays/steps through session"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes session into blob/hub/orphan structures"
+      },
+      {
+        "name": "areas.py",
+        "role": "folds and cuts areas"
+      },
+      {
+        "name": "label.py",
+        "role": "applies labels, supports --relabel-at"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves the live view"
+      },
+      {
+        "name": "index.html",
+        "role": "web UI rendering the visualization"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "timeline data store"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "label data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "per-session live output store"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "referenced in failure scenario (bottom panel)"
+      },
+      {
+        "name": "schema",
+        "role": "referenced in failure/validation scenario"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/",
+        "resource_facts.py"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold controls relabeling",
+      "live mode requires NAME, PROJECT, ROOT parameters",
+      "analyze classifies nodes as blob, hub, or orphan",
+      "areas can be folded or cut",
+      "step-based replay (?step=18)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails (red burst after replay)",
+        "what_stops_working": "all three pipelines (timeline, live, label) fail — no output served"
+      },
+      {
+        "what_fails": "demo/labels.json fails (label data store error)",
+        "what_stops_working": "the label/purple pipeline fails while timeline and live still succeed"
+      },
+      {
+        "what_fails": "schema validation fails at the data store stage",
+        "what_stops_working": "timeline pipeline degrades/partial (shown as half-state) while others still serve"
+      }
+    ],
+    "confusing": [
+      "exact meaning of blob/hub/orphan and fold/cut labels",
+      "whether llama-server is required or optional",
+      "the difference between live and live-serve flows",
+      "truncated terminal commands (dir…, LABELS=…)"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1515,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06489,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikAh41NL21j71gwzWFm",
+      "structured": true
+    },
+    "cost_usd": 0.06489
+  }
+}

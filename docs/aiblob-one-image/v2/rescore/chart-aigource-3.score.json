@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Covers replaying, following live and AI blame from Claude transcripts, but does not mention per-line authorship by prompt and has an odd 'Q/analysis view'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names developers, the window, the Neovim --serve path and CLI dumps, but does not know S/X screens, clicks or the socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Gives make and 'cd your-repo && aigource' correctly; misses the X11/OpenGL and transcript-location requirements and the flags."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Loose module sequence; omits the event queue, reader thread, frame loop and the exit-1-on-no-sessions path, and places analysis wrongly in the main line."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are mostly right (main, transcript, model, render, serve, context), but ui.c's role is wrong and the s*/c* screen files and engine are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own src files are right; externals list git, raylib, X11/OpenGL, Neovim and transcripts but miss yyjson and tree-sitter grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only minor/notable/major sizing, with no thresholds; misses whose-change attribution, turn definition, the blame replay and friction flags."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-DISPLAY and bashEditDiff cases are roughly right, but misses the segfault and the silent loss of command-made changes; the third case is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "ui.c does 'user interface and input handling' — ui.c is fonts/text/code colouring; input is handled in render.c (handle_input)."
+  ],
+  "missing": [
+    "AI blame works by replaying every change so each line of today's file carries the change and prompt that wrote it",
+    "S opens the Structure screen and X opens the Context screen (an agent's exact context window)",
+    "A transcript field rename such as bashEditDiff silently drops command-made edits with exit 0 and no warning; no display gives a segfault (exit 139)",
+    "The run loop: a reader thread polls transcripts into a mutex event queue, which is drained each frame and applied to the scene",
+    "Requires Linux X11/OpenGL and transcripts under ~/.claude/projects/<slug>; with no sessions it exits 1 before opening a window",
+    "Ownership rules: Edit/Write and bashEditDiff are the agent's, files from failed commands are guessed, and unexplained changes with --watch are 'you'"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11741,
+      "output_tokens": 1961,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08618,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidGbn6vS99rEU3xqZFx"
+    },
+    "reader_cost_usd": 0.02727,
+    "cost_usd": 0.11345
+  }
+}

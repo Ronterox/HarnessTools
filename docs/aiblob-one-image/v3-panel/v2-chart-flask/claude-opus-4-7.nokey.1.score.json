@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with read-only share links and a JSON API, with inputs and outputs described accurately; it omits edit here but mentions it elsewhere."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three actors and their routes correctly: browser user, share-link visitor and token-holding API client."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented install, test and start commands and the address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible generic flow, but it misses create_app startup, load_logged_in_user and close_db, and puts rate limiting on every request."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules and their roles are right, but it omits tests and requirements and slightly misdescribes SECRET_KEY."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct, but the external list leaves out Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership, login and token gates, read-only share and the lockout, but not 5-in-10-minutes, the reset on success, keys not crossing doors, share-link reuse or input limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The templates and DB failures are roughly right; the SECRET_KEY and lockout effects are vague or overstated, and the subtler breaks are absent."
+    }
+  },
+  "false_beliefs": [
+    "Reader: SECRET_KEY is used for 'session/token signing'. Fact: it signs only the session cookie; API and share tokens are random values from secrets, not signed.",
+    "Reader: missing SECRET_KEY means the 'human login flow fails'. Fact: a random key is generated each start, so a restart only logs existing browsers out; users can log in again and notes, tokens and share links keep working.",
+    "Reader: auth.py checks rate limits on every request in the run order. Fact: the lockout applies only at login (auth.py:141)."
+  ],
+  "missing": [
+    "Lockout is 5 failed logins per username within 10 minutes, giving 429 even with the correct password; a success resets the count.",
+    "Logout only clears the browser's copy; a resent old cookie stays logged in, because the server keeps no list of sessions.",
+    "Simultaneous wrong guesses bypass the lockout: the count is checked before the slow hash and recorded after.",
+    "The login cookie does not open the API and the token does not open browser pages; regenerating the token revokes the old one.",
+    "Sharing twice keeps the same link; 'Stop sharing' kills it and sharing again makes a new one.",
+    "There are no migrations: table columns must match the dataclass fields exactly, so an extra column makes every note page a 500."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11707,
+      "output_tokens": 1902,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08487,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijRXfVv7FBxLo4iH9oc"
+    },
+    "reader_cost_usd": 0.06664,
+    "cost_usd": 0.15151
+  }
+}

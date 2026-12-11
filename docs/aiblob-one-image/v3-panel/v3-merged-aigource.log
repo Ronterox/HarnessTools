@@ -1,0 +1,411 @@
+panel models (11):
+  claude-haiku-5-5             Claude Haiku 5.5     weaker  structured, effort=medium
+  claude-sonnet-5-5            Claude Sonnet 5.5    strong  structured, effort=medium
+  claude-opus-5-5              Claude Opus 5.5      strong  structured, effort=medium
+  claude-opus-5                Claude Opus 5        strong  structured, effort=medium
+  claude-sonnet-5              Claude Sonnet 5      strong  structured, effort=medium
+  claude-opus-4-8              Claude Opus 4.8      weaker  structured, effort=medium
+  claude-opus-4-7              Claude Opus 4.7      weaker  structured, effort=medium
+  claude-sonnet-4-6            Claude Sonnet 4.6    weaker  structured, effort=medium
+  claude-opus-4-6              Claude Opus 4.6      weaker  structured, effort=medium
+  claude-opus-4-5-20251101     Claude Opus 4.5      weaker  structured, effort=medium
+  claude-haiku-4-5-20251001    Claude Haiku 4.5     weaker  structured, effort=(none)
+  excluded claude-fable-5-2: Fable/Mythos family (excluded by request)
+  excluded claude-fable-5-1: Fable/Mythos family (excluded by request)
+  excluded claude-fable-5: Fable/Mythos family (excluded by request)
+66 runs, 6 at a time
+read:
+read:
+read:
+read:
+read:
+read:
+  [claude-haiku-5-5] in=5686 out=1614 cache_w=0 cache_r=0 ~$0.0014
+  [claude-haiku-5-5] in=5686 out=1671 cache_w=0 cache_r=0 ~$0.0014
+grade:
+grade:
+  [claude-haiku-5-5] in=5405 out=1599 cache_w=0 cache_r=0 ~$0.0013
+grade:
+  [claude-haiku-5-5] in=5686 out=1810 cache_w=0 cache_r=0 ~$0.0015
+grade:
+  [claude-haiku-5-5] in=5405 out=1973 cache_w=0 cache_r=0 ~$0.0015
+grade:
+  [claude-haiku-5-5] in=5405 out=2079 cache_w=0 cache_r=0 ~$0.0016
+grade:
+  [claude-opus-5-5] in=12270 out=1184 cache_w=0 cache_r=0 ~$0.0728
+[1/66] claude-haiku-5-5 nokey #2: total=15/24 fb=5
+read:
+  [claude-opus-5-5] in=11724 out=1927 cache_w=0 cache_r=0 ~$0.0854
+[2/66] claude-haiku-5-5 nokey #1: total=14/24 fb=5
+read:
+  [claude-opus-5-5] in=11730 out=2112 cache_w=0 cache_r=0 ~$0.0892
+[3/66] claude-haiku-5-5 key #3: total=15/24 fb=3
+read:
+  [claude-opus-5-5] in=11935 out=2248 cache_w=0 cache_r=0 ~$0.0927
+[4/66] claude-haiku-5-5 key #2: total=16/24 fb=4
+read:
+  [claude-opus-5-5] in=11799 out=2139 cache_w=0 cache_r=0 ~$0.0900
+[5/66] claude-haiku-5-5 key #1: total=15/24 fb=6
+read:
+  [claude-opus-5-5] in=12158 out=2370 cache_w=0 cache_r=0 ~$0.0960
+[6/66] claude-haiku-5-5 nokey #3: total=14/24 fb=6
+read:
+  [claude-sonnet-5-5] in=5405 out=1812 cache_w=0 cache_r=0 ~$0.0289
+grade:
+  [claude-sonnet-5-5] in=5405 out=1644 cache_w=0 cache_r=0 ~$0.0272
+grade:
+  [claude-sonnet-5-5] in=5686 out=1754 cache_w=0 cache_r=0 ~$0.0289
+grade:
+  [claude-sonnet-5-5] in=5686 out=1736 cache_w=0 cache_r=0 ~$0.0287
+grade:
+  [claude-sonnet-5-5] in=5686 out=1664 cache_w=0 cache_r=0 ~$0.0280
+grade:
+  [claude-sonnet-5-5] in=5405 out=1809 cache_w=0 cache_r=0 ~$0.0289
+grade:
+  [claude-opus-5-5] in=11931 out=2290 cache_w=0 cache_r=0 ~$0.0935
+[7/66] claude-sonnet-5-5 nokey #1: total=18/24 fb=4
+read:
+  [claude-opus-5-5] in=11760 out=1929 cache_w=0 cache_r=0 ~$0.0856
+[8/66] claude-sonnet-5-5 nokey #2: total=16/24 fb=2
+read:
+  [claude-opus-5-5] in=11931 out=1820 cache_w=0 cache_r=0 ~$0.0841
+[9/66] claude-sonnet-5-5 nokey #3: total=16/24 fb=3
+read:
+  [claude-opus-5-5] in=11789 out=2144 cache_w=0 cache_r=0 ~$0.0900
+[10/66] claude-sonnet-5-5 key #3: total=17/24 fb=2
+read:
+  [claude-opus-5-5] in=11861 out=2254 cache_w=0 cache_r=0 ~$0.0925
+[11/66] claude-sonnet-5-5 key #2: total=17/24 fb=3
+read:
+  [claude-opus-5-5] in=11864 out=2667 cache_w=0 cache_r=0 ~$0.1008
+[12/66] claude-sonnet-5-5 key #1: total=16/24 fb=4
+read:
+  [claude-opus-5-5] in=5686 out=1931 cache_w=0 cache_r=0 ~$0.0614
+grade:
+  [claude-opus-5-5] in=5405 out=1865 cache_w=0 cache_r=0 ~$0.0589
+grade:
+  [claude-opus-5-5] in=5405 out=2070 cache_w=0 cache_r=0 ~$0.0630
+grade:
+  [claude-opus-5-5] in=5686 out=2147 cache_w=0 cache_r=0 ~$0.0657
+grade:
+  [claude-opus-5-5] in=5405 out=1799 cache_w=0 cache_r=0 ~$0.0576
+grade:
+  [claude-opus-5-5] in=5686 out=2078 cache_w=0 cache_r=0 ~$0.0643
+grade:
+  [claude-opus-5-5] in=12062 out=2046 cache_w=0 cache_r=0 ~$0.0892
+[13/66] claude-opus-5-5 key #1: total=17/24 fb=1
+read:
+  [claude-opus-5-5] in=11903 out=2044 cache_w=0 cache_r=0 ~$0.0885
+[14/66] claude-opus-5-5 nokey #3: total=16/24 fb=2
+read:
+  [claude-opus-5-5] in=12234 out=2112 cache_w=0 cache_r=0 ~$0.0912
+[15/66] claude-opus-5-5 nokey #1: total=18/24 fb=3
+read:
+  [claude-opus-5-5] in=11993 out=2299 cache_w=0 cache_r=0 ~$0.0940
+[16/66] claude-opus-5-5 nokey #2: total=18/24 fb=3
+read:
+  [claude-opus-5-5] in=12281 out=2447 cache_w=0 cache_r=0 ~$0.0981
+[17/66] claude-opus-5-5 key #2: total=19/24 fb=3
+read:
+  [claude-opus-5-5] in=12230 out=2309 cache_w=0 cache_r=0 ~$0.0951
+[18/66] claude-opus-5-5 key #3: total=19/24 fb=2
+read:
+  [claude-opus-5] in=5403 out=2116 cache_w=0 cache_r=0 ~$0.0799
+grade:
+  [claude-opus-5] in=5403 out=2321 cache_w=0 cache_r=0 ~$0.0850
+grade:
+  [claude-opus-5] in=5403 out=2365 cache_w=0 cache_r=0 ~$0.0861
+grade:
+  [claude-opus-5] in=5684 out=2449 cache_w=0 cache_r=0 ~$0.0896
+grade:
+  [claude-opus-5] in=5684 out=2356 cache_w=0 cache_r=0 ~$0.0873
+grade:
+  [claude-opus-5] in=5684 out=2466 cache_w=0 cache_r=0 ~$0.0901
+grade:
+  [claude-opus-5-5] in=12244 out=1657 cache_w=0 cache_r=0 ~$0.0821
+[19/66] claude-opus-5 nokey #3: total=17/24 fb=1
+read:
+  [claude-opus-5-5] in=12484 out=912 cache_w=0 cache_r=0 ~$0.0682
+[20/66] claude-opus-5 key #3: total=16/24 fb=3
+read:
+  [claude-opus-5-5] in=12458 out=2160 cache_w=0 cache_r=0 ~$0.0930
+[21/66] claude-opus-5 nokey #1: total=17/24 fb=2
+read:
+  [claude-opus-5-5] in=12583 out=2029 cache_w=0 cache_r=0 ~$0.0909
+[22/66] claude-opus-5 key #1: total=18/24 fb=3
+read:
+  [claude-opus-5-5] in=12494 out=2227 cache_w=0 cache_r=0 ~$0.0945
+[23/66] claude-opus-5 nokey #2: total=17/24 fb=2
+read:
+  [claude-sonnet-5] in=5403 out=1816 cache_w=0 cache_r=0 ~$0.0290
+grade:
+  [claude-opus-5-5] in=12600 out=2220 cache_w=0 cache_r=0 ~$0.0948
+[24/66] claude-opus-5 key #2: total=19/24 fb=4
+read:
+  [claude-sonnet-5] in=5403 out=1949 cache_w=0 cache_r=0 ~$0.0303
+grade:
+  [claude-sonnet-5] in=5403 out=1821 cache_w=0 cache_r=0 ~$0.0290
+grade:
+  [claude-sonnet-5] in=5684 out=1606 cache_w=0 cache_r=0 ~$0.0274
+grade:
+  [claude-sonnet-5] in=5684 out=1688 cache_w=0 cache_r=0 ~$0.0282
+grade:
+  [claude-sonnet-5] in=5684 out=1632 cache_w=0 cache_r=0 ~$0.0277
+grade:
+  [claude-opus-5-5] in=11956 out=2084 cache_w=0 cache_r=0 ~$0.0895
+[25/66] claude-sonnet-5 nokey #1: total=15/24 fb=4
+read:
+  [claude-opus-5-5] in=12080 out=1986 cache_w=0 cache_r=0 ~$0.0880
+[26/66] claude-sonnet-5 nokey #2: total=15/24 fb=3
+read:
+  [claude-opus-5-5] in=11936 out=1847 cache_w=0 cache_r=0 ~$0.0847
+[27/66] claude-sonnet-5 nokey #3: total=16/24 fb=5
+read:
+  [claude-opus-5-5] in=11710 out=2060 cache_w=0 cache_r=0 ~$0.0880
+[28/66] claude-sonnet-5 key #1: total=15/24 fb=3
+read:
+  [claude-opus-5-5] in=11827 out=2137 cache_w=0 cache_r=0 ~$0.0900
+[29/66] claude-sonnet-5 key #2: total=15/24 fb=3
+read:
+  [claude-opus-4-8] in=5403 out=1639 cache_w=0 cache_r=0 ~$0.0680
+grade:
+  [claude-opus-5-5] in=11741 out=2203 cache_w=0 cache_r=0 ~$0.0910
+[30/66] claude-sonnet-5 key #3: total=16/24 fb=5
+read:
+  [claude-opus-4-8] in=5403 out=1805 cache_w=0 cache_r=0 ~$0.0721
+grade:
+  [claude-opus-4-8] in=5684 out=1600 cache_w=0 cache_r=0 ~$0.0684
+grade:
+  [claude-opus-4-8] in=5403 out=1698 cache_w=0 cache_r=0 ~$0.0695
+grade:
+  [claude-opus-4-8] in=5684 out=1879 cache_w=0 cache_r=0 ~$0.0754
+grade:
+  [claude-opus-5-5] in=11759 out=1825 cache_w=0 cache_r=0 ~$0.0835
+[31/66] claude-opus-4-8 nokey #1: total=16/24 fb=2
+read:
+  [claude-opus-4-8] in=5684 out=1919 cache_w=0 cache_r=0 ~$0.0764
+grade:
+  [claude-opus-5-5] in=11723 out=2108 cache_w=0 cache_r=0 ~$0.0891
+  [claude-opus-5-5] in=11935 out=2031 cache_w=0 cache_r=0 ~$0.0884
+[32/66] claude-opus-4-8 nokey #2: total=16/24 fb=2
+[33/66] claude-opus-4-8 key #1: total=16/24 fb=2
+read:
+read:
+  [claude-opus-5-5] in=11818 out=2236 cache_w=0 cache_r=0 ~$0.0920
+[34/66] claude-opus-4-8 nokey #3: total=17/24 fb=3
+read:
+  [claude-opus-5-5] in=12011 out=2071 cache_w=0 cache_r=0 ~$0.0895
+[35/66] claude-opus-4-8 key #2: total=16/24 fb=3
+read:
+  [claude-opus-5-5] in=12051 out=2071 cache_w=0 cache_r=0 ~$0.0896/home/rontero/Documents/Projects/AIProjects/HarnessTools/docs/aiblob-one-image/blind.py:495: DeprecationWarning: The model 'claude-opus-4-5-20251101' is deprecated and will reach end-of-life on January 22nd, 2027.
+Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resources/model-deprecations for more information.
+  answers, meta = call_reader(content, info) if info else call(model, content, Answers)
+
+[36/66] claude-opus-4-8 key #3: total=16/24 fb=3
+read:
+  [claude-opus-4-7] in=5409 out=1796 cache_w=0 cache_r=0 ~$0.0719
+grade:
+  [claude-opus-4-7] in=5690 out=1630 cache_w=0 cache_r=0 ~$0.0692
+grade:
+  [claude-opus-4-7] in=5409 out=1823 cache_w=0 cache_r=0 ~$0.0726
+grade:
+  [claude-opus-4-7] in=5409 out=1946 cache_w=0 cache_r=0 ~$0.0757
+grade:
+  [claude-opus-4-7] in=5690 out=1537 cache_w=0 cache_r=0 ~$0.0669
+grade:
+  [claude-opus-5-5] in=11958 out=2305 cache_w=0 cache_r=0 ~$0.0939
+[37/66] claude-opus-4-7 nokey #1: total=18/24 fb=4
+read:
+  [claude-opus-4-7] in=5690 out=1699 cache_w=0 cache_r=0 ~$0.0709
+grade:
+  [claude-opus-5-5] in=11973 out=2064 cache_w=0 cache_r=0 ~$0.0892
+[38/66] claude-opus-4-7 nokey #3: total=16/24 fb=3
+read:
+  [claude-opus-5-5] in=11777 out=2333 cache_w=0 cache_r=0 ~$0.0938
+[39/66] claude-opus-4-7 key #1: total=16/24 fb=4
+read:
+  [claude-opus-5-5] in=12099 out=2258 cache_w=0 cache_r=0 ~$0.0936
+[40/66] claude-opus-4-7 nokey #2: total=16/24 fb=4
+read:
+  [claude-opus-5-5] in=11681 out=2253 cache_w=0 cache_r=0 ~$0.0918
+[41/66] claude-opus-4-7 key #2: total=16/24 fb=4
+read:
+  [claude-opus-5-5] in=11810 out=1958 cache_w=0 cache_r=0 ~$0.0864
+[42/66] claude-opus-4-7 key #3: total=16/24 fb=4
+read:
+  [claude-sonnet-4-6] in=3676 out=1403 cache_w=0 cache_r=0 ~$0.0321
+grade:
+  [claude-sonnet-4-6] in=3887 out=1411 cache_w=0 cache_r=0 ~$0.0328
+grade:
+  [claude-sonnet-4-6] in=3676 out=1467 cache_w=0 cache_r=0 ~$0.0330
+grade:
+  [claude-sonnet-4-6] in=3676 out=1579 cache_w=0 cache_r=0 ~$0.0347
+grade:
+  [claude-sonnet-4-6] in=3887 out=1418 cache_w=0 cache_r=0 ~$0.0329
+grade:
+  [claude-opus-5-5] in=12126 out=2059 cache_w=0 cache_r=0 ~$0.0897
+[43/66] claude-sonnet-4-6 nokey #1: total=16/24 fb=7
+read:
+  [claude-sonnet-4-6] in=3887 out=1478 cache_w=0 cache_r=0 ~$0.0338
+grade:
+  [claude-opus-5-5] in=12276 out=1884 cache_w=0 cache_r=0 ~$0.0868
+[44/66] claude-sonnet-4-6 nokey #3: total=12/24 fb=6
+read:
+  [claude-opus-5-5] in=12164 out=2088 cache_w=0 cache_r=0 ~$0.0904
+[45/66] claude-sonnet-4-6 key #1: total=15/24 fb=5
+read:
+  [claude-opus-5-5] in=12450 out=2164 cache_w=0 cache_r=0 ~$0.0931
+[46/66] claude-sonnet-4-6 nokey #2: total=16/24 fb=6
+read:
+  [claude-opus-5-5] in=12185 out=2600 cache_w=0 cache_r=0 ~$0.1007
+[47/66] claude-sonnet-4-6 key #2: total=14/24 fb=8
+read:
+  [claude-opus-5-5] in=12254 out=2402 cache_w=0 cache_r=0 ~$0.0971
+[48/66] claude-sonnet-4-6 key #3: total=15/24 fb=8
+read:
+  [claude-opus-4-6] in=3676 out=1274 cache_w=0 cache_r=0 ~$0.0502
+grade:
+  [claude-opus-4-6] in=3676 out=1207 cache_w=0 cache_r=0 ~$0.0486
+grade:
+  [claude-opus-4-6] in=3676 out=1269 cache_w=0 cache_r=0 ~$0.0501
+grade:
+  [claude-opus-4-6] in=3887 out=1300 cache_w=0 cache_r=0 ~$0.0519
+grade:
+  [claude-opus-4-6] in=3887 out=1312 cache_w=0 cache_r=0 ~$0.0522
+grade:
+  [claude-opus-5-5] in=11897 out=2107 cache_w=0 cache_r=0 ~$0.0897
+[49/66] claude-opus-4-6 nokey #2: total=15/24 fb=4
+read:
+  [claude-opus-5-5] in=11933 out=2742 cache_w=0 cache_r=0 ~$0.1026
+[50/66] claude-opus-4-6 nokey #1: total=14/24 fb=6
+read:
+  [claude-opus-4-6] in=3887 out=1314 cache_w=0 cache_r=0 ~$0.0523
+grade:
+  [claude-opus-5-5] in=11959 out=2158 cache_w=0 cache_r=0 ~$0.0910
+[51/66] claude-opus-4-6 nokey #3: total=15/24 fb=5
+read:
+  [claude-opus-5-5] in=12002 out=2147 cache_w=0 cache_r=0 ~$0.0909
+[52/66] claude-opus-4-6 key #1: total=15/24 fb=6
+read:
+  [claude-opus-5-5] in=12006 out=2471 cache_w=0 cache_r=0 ~$0.0974
+[53/66] claude-opus-4-6 key #2: total=14/24 fb=6
+read:
+  [claude-opus-4-5-20251101] in=3777 out=1043 cache_w=0 cache_r=0 ~$0.0450
+grade:
+  [claude-opus-5-5] in=12027 out=2152 cache_w=0 cache_r=0 ~$0.0911
+[54/66] claude-opus-4-6 key #3: total=15/24 fb=4
+read:
+  [claude-opus-4-5-20251101] in=3777 out=1068 cache_w=0 cache_r=0 ~$0.0456
+grade:
+  [claude-opus-4-5-20251101] in=3777 out=1048 cache_w=0 cache_r=0 ~$0.0451
+grade:
+  [claude-opus-4-5-20251101] in=3988 out=1077 cache_w=0 cache_r=0 ~$0.0469
+grade:
+  [claude-opus-4-5-20251101] in=3988 out=978 cache_w=0 cache_r=0 ~$0.0444
+grade:
+  [claude-opus-5-5] in=11670 out=2089 cache_w=0 cache_r=0 ~$0.0885
+[55/66] claude-opus-4-5-20251101 nokey #1: total=14/24 fb=5
+read:
+  [claude-opus-5-5] in=11691 out=1951 cache_w=0 cache_r=0 ~$0.0858
+[56/66] claude-opus-4-5-20251101 nokey #2: total=16/24 fb=5
+read:
+  [claude-opus-4-5-20251101] in=3988 out=1033 cache_w=0 cache_r=0 ~$0.0458
+grade:
+  [claude-opus-5-5] in=11648 out=1928 cache_w=0 cache_r=0 ~$0.0852
+[57/66] claude-opus-4-5-20251101 nokey #3: total=15/24 fb=4
+read:
+  [claude-haiku-4-5-20251001] in=3675 out=1069 cache_w=0 cache_r=0 ~$0.0090
+grade:
+  [claude-opus-5-5] in=11680 out=2068 cache_w=0 cache_r=0 ~$0.0881
+[58/66] claude-opus-4-5-20251101 key #1: total=15/24 fb=4
+read:
+  [claude-opus-5-5] in=11543 out=1829 cache_w=0 cache_r=0 ~$0.0828
+[59/66] claude-opus-4-5-20251101 key #2: total=15/24 fb=3
+read:
+  [claude-haiku-4-5-20251001] in=3675 out=1050 cache_w=0 cache_r=0 ~$0.0089
+grade:
+  [claude-haiku-4-5-20251001] in=3675 out=961 cache_w=0 cache_r=0 ~$0.0085
+grade:
+  [claude-opus-5-5] in=11637 out=1862 cache_w=0 cache_r=0 ~$0.0838
+[60/66] claude-opus-4-5-20251101 key #3: total=15/24 fb=3
+read:
+  [claude-opus-5-5] in=11499 out=1148 cache_w=0 cache_r=0 ~$0.0690
+[61/66] claude-haiku-4-5-20251001 nokey #1: total=11/24 fb=7
+  [claude-haiku-4-5-20251001] in=3886 out=1114 cache_w=0 cache_r=0 ~$0.0095
+grade:
+  [claude-haiku-4-5-20251001] in=3886 out=1076 cache_w=0 cache_r=0 ~$0.0093
+grade:
+  [claude-opus-5-5] in=11562 out=1125 cache_w=0 cache_r=0 ~$0.0687
+[62/66] claude-haiku-4-5-20251001 nokey #2: total=10/24 fb=7
+  [claude-haiku-4-5-20251001] in=3886 out=1046 cache_w=0 cache_r=0 ~$0.0091
+grade:
+  [claude-opus-5-5] in=11404 out=1125 cache_w=0 cache_r=0 ~$0.0681
+[63/66] claude-haiku-4-5-20251001 nokey #3: total=11/24 fb=5
+  [claude-opus-5-5] in=11598 out=1245 cache_w=0 cache_r=0 ~$0.0713
+  [claude-opus-5-5] in=11483 out=1165 cache_w=0 cache_r=0 ~$0.0692
+[64/66] claude-haiku-4-5-20251001 key #2: total=10/24 fb=7
+[65/66] claude-haiku-4-5-20251001 key #1: total=7/24 fb=9
+  [claude-opus-5-5] in=11448 out=1072 cache_w=0 cache_r=0 ~$0.0672
+[66/66] claude-haiku-4-5-20251001 key #3: total=9/24 fb=5
+wrote v3-panel/v3-merged-aigource/panel.json and v3-panel/v3-merged-aigource/panel.md  cost ~$8.741
+# Panel: v3/merged/aigource.png
+
+Facts `facts/aigource.md`; key `v3/merged/KEY.md`; grader `claude-opus-5-5`; repeats 3; reader effort `medium` where the model has effort; made 2026-12-05 16:08.
+
+Strong readers: Opus/Sonnet 5.x. Weaker readers: every older or smaller model.
+
+## Totals (0–24): mean ±sd [min–max] (n)
+
+| model | group | no key | key | gain | false beliefs no key / key | cost $ |
+|-|-|-|-|-|-|-|
+| claude-haiku-5-5 | weaker | 14.3 ±0.6 [14–15] (n=3) | 15.3 ±0.6 [15–16] (n=3) | +1.0 | 5.3 / 4.3 | 0.535 |
+| claude-sonnet-5-5 | strong | 16.7 ±1.2 [16–18] (n=3) | 16.7 ±0.6 [16–17] (n=3) | +0.0 | 3.0 / 3.0 | 0.717 |
+| claude-opus-5-5 | strong | 17.3 ±1.2 [16–18] (n=3) | 18.3 ±1.2 [17–19] (n=3) | +1.0 | 2.7 / 2.0 | 0.927 |
+| claude-opus-5 | strong | 17.0 ±0.0 [17–17] (n=3) | 17.7 ±1.5 [16–19] (n=3) | +0.7 | 1.7 / 3.3 | 1.042 |
+| claude-sonnet-5 | strong | 15.3 ±0.6 [15–16] (n=3) | 15.3 ±0.6 [15–16] (n=3) | +0.0 | 4.0 / 3.7 | 0.703 |
+| claude-opus-4-8 | weaker | 16.3 ±0.6 [16–17] (n=3) | 16.0 ±0.0 [16–16] (n=3) | -0.3 | 2.3 / 2.7 | 0.962 |
+| claude-opus-4-7 | weaker | 16.7 ±1.2 [16–18] (n=3) | 16.0 ±0.0 [16–16] (n=3) | -0.7 | 3.7 / 4.0 | 0.976 |
+| claude-sonnet-4-6 | weaker | 14.7 ±2.3 [12–16] (n=3) | 14.7 ±0.6 [14–15] (n=3) | +0.0 | 6.3 / 7.0 | 0.757 |
+| claude-opus-4-6 | weaker | 14.7 ±0.6 [14–15] (n=3) | 14.7 ±0.6 [14–15] (n=3) | +0.0 | 5.0 / 5.3 | 0.868 |
+| claude-opus-4-5-20251101 | weaker | 15.0 ±1.0 [14–16] (n=3) | 15.0 ±0.0 [15–15] (n=3) | +0.0 | 4.7 / 3.3 | 0.787 |
+| claude-haiku-4-5-20251001 | weaker | 10.7 ±0.6 [10–11] (n=3) | 8.7 ±1.5 [7–10] (n=3) | -2.0 | 6.3 / 7.0 | 0.468 |
+| **panel** | | **15.3** (n=33) | **15.3** (n=33) | | 4.1 / 4.2 | **8.741** |
+
+## Criteria (0–3), pooled over runs
+
+INTUITIVE: no-key mean ≥ 2.0. NEEDS A HINT: no-key < 2.0 and (key ≥ 2.0 or key gains ≥ 0.7). NOT CONVEYED: both < 2.0.
+
+| criterion | no key | key | panel | strong no key / key | strong | weaker no key / key | weaker |
+|-|-|-|-|-|-|-|-|
+| purpose | 2.03 | 2.03 | INTUITIVE | 2.08 / 2.25 | INTUITIVE | 2.00 / 1.90 | INTUITIVE |
+| users_and_interaction | 1.73 | 1.67 | NOT CONVEYED | 1.92 / 1.92 | NOT CONVEYED | 1.62 / 1.52 | NOT CONVEYED |
+| how_to_run | 2.12 | 2.00 | INTUITIVE | 2.42 / 2.25 | INTUITIVE | 1.95 / 1.86 | NOT CONVEYED |
+| entry_to_exit | 1.09 | 1.09 | NOT CONVEYED | 1.25 / 1.33 | NOT CONVEYED | 1.00 / 0.95 | NOT CONVEYED |
+| parts_and_roles | 1.85 | 1.88 | NOT CONVEYED | 2.00 / 2.00 | INTUITIVE | 1.76 / 1.81 | NOT CONVEYED |
+| own_vs_external | 2.85 | 2.88 | INTUITIVE | 2.92 / 3.00 | INTUITIVE | 2.81 / 2.81 | INTUITIVE |
+| rules | 1.73 | 1.64 | NOT CONVEYED | 2.00 / 1.83 | INTUITIVE | 1.57 / 1.52 | NOT CONVEYED |
+| breaks | 1.94 | 2.12 | NEEDS A HINT | 2.00 / 2.42 | INTUITIVE | 1.90 / 1.95 | NOT CONVEYED |
+
+## Readers
+
+| model | name | group | output | effort |
+|-|-|-|-|-|
+| claude-haiku-5-5 | Claude Haiku 5.5 | weaker | structured outputs | medium |
+| claude-sonnet-5-5 | Claude Sonnet 5.5 | strong | structured outputs | medium |
+| claude-opus-5-5 | Claude Opus 5.5 | strong | structured outputs | medium |
+| claude-opus-5 | Claude Opus 5 | strong | structured outputs | medium |
+| claude-sonnet-5 | Claude Sonnet 5 | strong | structured outputs | medium |
+| claude-opus-4-8 | Claude Opus 4.8 | weaker | structured outputs | medium |
+| claude-opus-4-7 | Claude Opus 4.7 | weaker | structured outputs | medium |
+| claude-sonnet-4-6 | Claude Sonnet 4.6 | weaker | structured outputs | medium |
+| claude-opus-4-6 | Claude Opus 4.6 | weaker | structured outputs | medium |
+| claude-opus-4-5-20251101 | Claude Opus 4.5 | weaker | structured outputs | medium |
+| claude-haiku-4-5-20251001 | Claude Haiku 4.5 | weaker | structured outputs | (none) |
+| claude-fable-5-2 | excluded | | Fable/Mythos family (excluded by request) | |
+| claude-fable-5-1 | excluded | | Fable/Mythos family (excluded by request) | |
+| claude-fable-5 | excluded | | Fable/Mythos family (excluded by request) | |
+
+## Failures
+
+(none)
+

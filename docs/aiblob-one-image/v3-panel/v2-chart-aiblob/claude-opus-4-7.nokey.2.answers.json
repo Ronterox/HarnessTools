@@ -1,0 +1,141 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude project logs) into a visual app map. It analyzes the session timeline, folds/cuts areas into blobs, hubs and orphans, and renders an interactive diagram in the browser.",
+    "who_uses_it": "Developers who use Claude (AI coding assistant) and want to visualize/understand their session as an app structure.",
+    "how_to_start_it": "Via make commands: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, `make live-serve NAME=x LABELS=…`. Browser opens at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "Through a web browser viewing index.html at 127.0.0.1:8790, navigating steps via URL (?step=18), pressing Space, and clicking on the diagram.",
+    "what_goes_in": "Claude project session data from ~/.claude/projects/, plus optional labels (demo/labels.json) and flags like --relabel-at 0.2.",
+    "what_comes_out": "web/timeline.json, live/NAME/ data, and an interactive HTML visualization (app map with blobs, hubs, orphans) shown in the browser.",
+    "run_order": [
+      "User runs make command (timeline / serve / live / live-serve)",
+      "replay.py (from timeline.py or live.py) reads ~/.claude/projects/ and emits steps",
+      "analyze.py processes steps into blob/hub/orphan structure",
+      "areas.py folds and cuts areas",
+      "Output written to web/timeline.json or live/NAME/",
+      "liveserve.py / index.html serves the visualization",
+      "Browser displays interactive map at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point for timeline mode"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry point for live mode"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes into blob/hub/orphan"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels from demo/labels.json"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Live server for the map"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser UI for the visualization"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Produced timeline data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Per-session live output directory"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label data file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "Claude (AI assistant producing sessions)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Analysis classifies nodes as blob, hub, or orphan",
+      "areas.py performs fold and cut operations",
+      "--relabel-at 0.2 controls a relabel threshold",
+      "Step navigation via ?step= parameter"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py / replay stage fails",
+        "what_stops_working": "Timeline, live and label pipelines all break; no output reaches the browser"
+      },
+      {
+        "what_fails": "demo/labels.json missing or broken",
+        "what_stops_working": "Label path fails; timeline and live still produce a map but labels are lost"
+      },
+      {
+        "what_fails": "Schema mismatch at the stored JSON stage",
+        "what_stops_working": "Live/label pipelines break; timeline mode degrades but partially works"
+      }
+    ],
+    "confusing": [
+      "Exact difference between timeline vs live vs live-serve modes",
+      "Meaning of 'fold cut areas' and blob/hub/orphan classification criteria",
+      "What the Space key does",
+      "Role of llama-server and tree-sitter in the flow"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1422,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06259,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikD1mwMQaHB9AmhXzN6",
+      "structured": true
+    },
+    "cost_usd": 0.06259
+  }
+}

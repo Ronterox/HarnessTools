@@ -1,0 +1,169 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude transcripts from ~/.claude/projects/) into a timeline JSON of steps and blobs, and renders it as an interactive map in the browser. Blobs are areas of the code (routes, entries, handlers, tests, etc.) with size, border and stain encoding code complexity and change. The viewer lets you step through the session, follow edits, and see which files were modified, deleted or moved.",
+    "who_uses_it": "A developer who works with an AI coding assistant and wants to review or replay what the session did.",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json. Then run `cd web && python3 -m http.server 18790 --bind 127.0.0.1` and open http://127.0.0.1:18790/?step=18. For live mode, run `make -s live NAME=demo` (cold start, 18 steps committed) and `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`, which serves live/demo and a /live/status endpoint.",
+    "how_to_interact": "In the browser map, click blobs, areas and steps. The controls are play, step back/forward with arrow keys, esc to go back, and L for legend. Top-bar buttons are Areas, Follow, Review and Legend. You can wheel to zoom, drag to pan, and click a blob to open a card (route, auth, lines, complexity, error exits, functions). F follows each step's edited blob, A shows areas, and clicking outside returns to the app map. The timeline scrubber at the bottom shows steps.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, plus the project files such as tests, and the git history. Optional labels come from demo/labels.json. Live mode takes a NAME for the session.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 40 edges, with cache hits and labels). The browser output is an interactive blob map with a step timeline, diffs, thumbs and labelled areas. Live mode writes live/NAME/ and a ready/steps status.",
+    "run_order": [
+      "Developer works in an AI coding session, which writes transcripts under ~/.claude/projects/",
+      "live.py / replay.py reads the session and replays or streams it into live/NAME/",
+      "analyze.py and lang_*.py (with tree-sitter) analyze the code",
+      "areas.py and clusters.py group the code into areas",
+      "timeline.py builds web/timeline.json",
+      "label.py adds labels (llama-server) and saves demo/labels.json",
+      "diffs.py and thumbs.py create diffs and thumbnails (git, Pillow, browser)",
+      "http.server serves web/index.html",
+      "The developer opens /?step=18 and explores the map, stepping through the session"
+    ],
+    "parts": [
+      {
+        "name": "live.py / liveserve.py / livelabel.py",
+        "role": "live mode: watch the session, serve the status endpoint and label live"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays a session into steps"
+      },
+      {
+        "name": "analyze.py + lang_*.py",
+        "role": "parse code per language and analyze it"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "group blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "labels blobs and writes demo/labels.json"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "create diffs and thumbnails for steps"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser viewer for the map"
+      },
+      {
+        "name": "web/atlas/ + study_server.py",
+        "role": "atlas and study server, role not fully shown"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live session data folder"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "study_server.py",
+        "demo/labels.json",
+        "live/NAME/",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "git",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Blob border encodes type: route, entry, error handler, tests, shared hub, hook, command, orphan (unreached), referenced file, text file",
+      "Blob size encodes lines and the border encodes complexity",
+      "Line styles: solid is a call on the main path, dashed red is an error branch, dotted is shared data, solid dot is data shared by more than 3 blobs, and dash-dot is passed as a callback",
+      "Stains: modified, mostly deleted, new blob, code moved in, lit for 2 s when created or modified or deleted",
+      "Satellite is a small blob folded into this one; a piece cut out of a big blob is a bite",
+      "Pure additions leave no stain",
+      "A one-liner used once is folded into the blob",
+      "Resolved percentage for labels (99%) with cache hits",
+      "Labels are not re-requested when kept (cache hits)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "The resource_facts module is missing (ModuleNotFoundError after rm resource_facts.py)",
+        "what_stops_working": "make timeline fails with an error, so no timeline.json is produced"
+      },
+      {
+        "what_fails": "Diffs are unavailable (404 for timeline.diffs/index.json.gz)",
+        "what_stops_working": "The diff view for a blob shows nothing and shows 'diffs unavailable: no timeline.diffs'"
+      },
+      {
+        "what_fails": "Schema stripped with jq, a lightning-bolt failure at web/noschema.json",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "Unresolved calls at end (2/148)",
+        "what_stops_working": "Some edges are missing from the map"
+      },
+      {
+        "what_fails": "Tools like llama-server, git, tree-sitter, nvidia-smi are unavailable",
+        "what_stops_working": "cannot tell precisely; labels, diffs or analysis would lack their inputs"
+      }
+    ],
+    "confusing": [
+      "Role of the web/atlas/ and study_server.py is not explained",
+      "Lightning-bolt marks show failures but the details are cut off",
+      "What nvidia-smi, Pillow and http.server connect to is only implied by lines",
+      "Exact arrows between the Python scripts are hard to follow",
+      "The test-suite thumbnail at bottom right is unexplained",
+      "Text in the small panels is tiny and partly unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "low",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2306,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03387,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWcf33vQQofNBnHoNyR"
+    },
+    "cost_usd": 0.03387
+  }
+}

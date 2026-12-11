@@ -1,0 +1,148 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying Claude project conversation history, analyzing and clustering code changes into a visual graph, and serving an interactive timeline visualization in a browser. It processes session steps from ~/.claude/projects/, parses code with tree-sitter, labels and diffs changes, then renders them as a navigable node graph at each step.",
+    "who_uses_it": "Developers who want to visualize and review their AI-assisted coding sessions.",
+    "how_to_start_it": "Run 'make serve' to start the server (serves HTTP on 127.0.0.1). For live mode run 'aiblob $ make -s live NAME=demo &' with optional '--lag 60' flag. Access via browser at /?step=N or /index.html?live=1 for live view.",
+    "how_to_interact": "Navigate the browser UI by stepping through session steps via URL query parameter (?step=N). In live mode the visualization updates automatically. User authentication is handled via route /auth/auth.login.",
+    "what_goes_in": "Claude project conversation history from ~/.claude/projects/; code is parsed by tree-sitter. Parameters: SPLIT_LINES=500, SPLIT_FUNCS=50; --relabel-at 0.2 threshold for label.py.",
+    "what_comes_out": "web/timeline.json (step data), web/index.html (interactive graph visualization), web/atlas/ (map assets), and diff data via diffs.py. The browser displays a node-graph visualization of the coding session steps.",
+    "run_order": [
+      "replay.py reads session history from ~/.claude/projects/",
+      "analyze.py and lang_*.py parse and analyze code using tree-sitter",
+      "areas.py and clusters.py segment and cluster code regions (SPLIT_LINES=500, SPLIT_FUNCS=50)",
+      "label.py labels clusters (--relabel-at 0.2)",
+      "diffs.py computes diffs between steps",
+      "web/timeline.json is written",
+      "web/index.html serves the visualization",
+      "Browser renders the graph; live.py/liveserve.py handle live mode with --lag 60"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Reads and replays AI coding session history"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code and handles language-specific parsing"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Segments code into areas and clusters them"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters with --relabel-at threshold"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between session steps"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline data structure"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "JSON data file holding step-by-step session data"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser-based interactive visualization UI"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas/map assets for the visualization"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Handles live mode streaming with lag offset"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "web/timeline.json",
+        "web/index.html",
+        "web/atlas/",
+        "live.py",
+        "liveserve.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI project data)",
+        "tree-sitter (code parser)",
+        "browser (rendering)",
+        "http.server (Python built-in HTTP server)"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES=500 and SPLIT_FUNCS=50 control how code is segmented",
+      "--relabel-at 0.2 threshold controls when labels are recalculated",
+      "--lag 60 delays live mode by 60 seconds",
+      "User authentication required via /auth/auth.login route",
+      "Cache hits are tracked; 0 kept labels triggers relabeling",
+      "Stale titles are detected and refreshed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (file deleted)",
+        "what_stops_working": "ModuleNotFoundError - the developer tool and live/satellite views crash (shown with X marks); browser view may still work"
+      },
+      {
+        "what_fails": "del(.schema) (schema deleted)",
+        "what_stops_working": "Developer tool breaks, browser shows partial/broken visualization (red border); satellite/live view may still work"
+      },
+      {
+        "what_fails": "demo/labels.json corrupted or missing",
+        "what_stops_working": "Developer tool and browser show degraded/half-working state; satellite view partially works"
+      }
+    ],
+    "confusing": [
+      "The satellite/dish icon role is not explicitly labeled",
+      "Exact meaning of the dice icons on each step panel is unclear",
+      "web/atlas/ contents and exact purpose are not detailed",
+      "The three failure scenario icons (bottom panels) have unlabeled row icons that may represent developer/browser/satellite states",
+      "The 'User authentication' box placement in the flow is ambiguous - unclear if it is a middleware or separate service",
+      "What 'areas' vs 'clusters' distinction means architecturally is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1269,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03006,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio48oi8GD51ErQNs9NM",
+      "structured": true
+    },
+    "cost_usd": 0.03006
+  }
+}

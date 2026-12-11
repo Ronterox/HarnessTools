@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private Flask notebook with browser, API and share-link access is right, but it never says what the share link is for (a secret read-only link to one note) or that a script can add and delete notes."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Correctly names the three callers (browser user, token script, anonymous share-link holder) and how each one gets in."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the exact install, test and run commands and the correct address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow through app, auth/api/notes, models/db, templates and the response is plausible, but it misses the cookie load before each request, the redirect to login, and closing the connection after the request."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules and their roles are right, but tests and requirements are omitted and models.py's role (all the SQL) is described too thinly."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is correct but incomplete: Werkzeug, hashlib/hmac, secrets, the OS clock and disk are missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, login/token gates, read-only sharing and the lockout are captured, but the lockout lacks its numbers (5 in 10 minutes, applies even with the right password), and input limits, token separation and the stable share link are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The SECRET_KEY and SQLite-file cases roughly match the fact sheet, but the notes.py case wrongly says the API fails."
+    }
+  },
+  "false_beliefs": [
+    "Reader: if notes.py fails, the API also fails. Fact: without notes.py every HTML page crashes but the API still works (TRIED)."
+  ],
+  "missing": [
+    "Lockout details: 5 failed logins per username within 10 minutes gives 429 even with the correct password, and an attacker can lock out someone else's account; concurrent guesses bypass the count",
+    "The cookie and the API token are separate keys: the login cookie does not open the API, and regenerating the token revokes the old one",
+    "Logout only empties the browser's cookie; resending an old cookie still works, and sessions are lost on restart unless SECRET_KEY is set",
+    "No migrations: table columns must exactly match the dataclass fields, otherwise every page that loads a note returns 500",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; login has no username length cap",
+    "The tests (22 pytest tests) do not pin several rules, such as the 10-minute window"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12008,
+      "output_tokens": 1823,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08449,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhT5S6DfGTkZgjZ7yofk"
+    },
+    "reader_cost_usd": 0.02973,
+    "cost_usd": 0.11422
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 50
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Accurately describes live review and steering of a Claude worker, the read-only compiler checking docs, ask, submit, and hold."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim and tmux developer plus keymaps and CLI are right; misses the worker's indirect use via hooks and the /aic-prompts skill, and the standalone shell compile/fix FILE mode."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Init, tmux worker, lazy setup, :Aic and the Python and smoke tests all match; only the blame tests are missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main flow is correct but omits the render/preview/:w submit path, the Neovim fs_event reload and the SessionEnd exit."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Most Python modules and the Lua client are covered with right reasons; misses why aic-hook is a separate light entry, the template dirs, the skill, plugin/aic.lua and the tests."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly the full CLI table, most keymaps, the :w compile trigger and all 8 hook events; only status, compact worker and buffer-local keys are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Good worker record, diagnostics, trace event, state and template fields; misses control.jsonl, human.jsonl, the receipt and the ask context file."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Main split is right; misses the OMC HUD cache and gitsigns, and does not list the skill as own."
+    }
+  },
+  "false_beliefs": [
+    "Reader says worker.py renders the prompts/*.md template on submit; rendering is done by prompts.py via `aic render` into a preview, and worker.py only delivers the rendered file."
+  ],
+  "missing": [
+    "Submit goes through a render step, the aic://preview buffer, then :w runs `aic submit --rendered`; the header is typed and the body pasted as data.",
+    "The worker itself is an indirect user via its hooks and the /aic-prompts skill, which runs `aic history`.",
+    "The compiler never writes and never talks to the worker; doc fixes come back as data that Neovim applies.",
+    "Neovim follows the session dir with an fs_event watcher (with a polling fallback) to reload the trace, chat, usage and diagnostics.",
+    "bin/aic-hook exists as a lighter entry that imports only hook.py and paths.py, because it runs on every tool call.",
+    "The control.jsonl, human.jsonl, receipt and ask context-file records and their fields."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23267,
+      "output_tokens": 2060,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13427,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjaigKLQtjAXh7CcWcLV"
+    },
+    "reader_cost_usd": 0.19604,
+    "cost_usd": 0.33031,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook on the web: a Flask app (aiblob/demo/app) where users register, log in, create and view their own notes, and optionally share a note through a read-only share link. It also has a token-protected JSON API at /api/notes for programs. Data is stored in a SQLite file (instance/notes.sqlite).",
+    "who_uses_it": "Three kinds of users are shown: a person (logged in with a password, key icon), anyone (opens a shared link, no login), and a program (calls the API with a bearer token, e.g. curl).",
+    "how_to_start_it": "From the aiblob/demo/app folder: pip install -q flask pytest, run tests with python3 -m pytest -q (22 passed), then start with flask --app app run --port 58417. The app serves at http://127.0.0.1:58417. Running flask --app app run from the parent aiblob/demo folder fails, because the app must be found from the app folder. SECRET_KEY is also shown as something needed.",
+    "how_to_interact": "Person: use the browser pages /auth/register, log in, /notes/1 (notes list, new note, API token, log out; edit, delete, share link, stop sharing). Anyone: open /share/<token> for a read-only note. Program: curl with an Authorization: Bearer $TOKEN header against /api/notes (GET, POST JSON, DELETE) and /api/notes/3.",
+    "what_goes_in": "Username and password on registration and login, note titles and body text (e.g. milk, eggs, coffee), share-link tokens in URLs, API bearer tokens, and JSON bodies such as {\"title\":\"from a script\"}.",
+    "what_comes_out": "HTML pages (Register, Log in, Your notes, a note page, a shared read-only note), error pages (403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error), JSON from the API (list of notes with id, title, shared; error JSON such as Unauthorized), HTTP status codes (200, 204, 500), and the SQLite database file.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417 from the app folder (app.py creates the app)",
+      "Visitor opens /auth/register, fills username and password; auth.py checks and stores the user",
+      "Log in; auth.py checks credentials (login_required guards pages), and failed attempts are rate limited (429 after 5 tries)",
+      "Logged-in person sees Your notes at /notes/1 pages, rendered from templates/",
+      "notes.py creates, edits, deletes notes and can generate a share link; models.py and db.py read and write instance/notes.sqlite",
+      "Anyone with the link opens /share/<token> to see a read-only note",
+      "A program calls /api/notes via api.py with a bearer token (token_required)",
+      "errors.py turns failures into 403, 404, 429 or 500 pages or JSON errors"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates and starts the Flask app and ties the parts together"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated pytest tests (22 passed)"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, logout, login_required, rate limiting of login attempts"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, edit, delete, share and stop sharing"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML pages shown to users"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs, protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and the error pages/JSON (403, 404, 429, 500)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data handling for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing the data"
+      },
+      {
+        "name": "login_required",
+        "role": "Guard that requires a logged-in person for pages"
+      },
+      {
+        "name": "token_required",
+        "role": "Guard that requires a bearer token for the API"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Secret setting for the app (sessions); needed or login breaks across restarts"
+      },
+      {
+        "name": "clock",
+        "role": "Time source used by the app (likely for rate limiting); exact use not shown"
+      },
+      {
+        "name": "secrets",
+        "role": "Python library for generating tokens (share links, API tokens)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite",
+        "login_required",
+        "token_required"
+      ],
+      "external": [
+        "Werkzeug",
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "secrets",
+        "clock",
+        "SQLite",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Username and password are required; password must be at least 8 characters",
+      "Usernames must be unique (Username is already taken)",
+      "Invalid username or password gives an error on login",
+      "After 5 failed logins (401 x5) the 6th attempt is rejected with 429 Too Many Requests and the user is locked out for a while",
+      "Pages need login (login_required); the API needs a bearer token (token_required); otherwise Unauthorized",
+      "Users can only see their own notes; another user gets 403 Forbidden",
+      "Missing notes give 404 Not Found",
+      "Shared notes are read-only via /share/<token> without login; sharing can be stopped",
+      "Passwords are hashed (hashlib)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Starting flask from the wrong folder (aiblob/demo) so the app is not found",
+        "what_stops_working": "The app does not start: Error: Failed to find Flask application or factory in module 'app'"
+      },
+      {
+        "what_fails": "Database schema changed manually (ALTER TABLE notes ADD COLUMN pinned) without the code knowing",
+        "what_stops_working": "Share links (/share/$$) and the API /api/notes return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked with 429 Too Many Requests until the wait is over"
+      },
+      {
+        "what_fails": "Missing or wrong token or not logged in",
+        "what_stops_working": "Access refused (401 Unauthorized, error JSON)"
+      },
+      {
+        "what_fails": "Server stopped (^C) or SECRET_KEY lost/changed",
+        "what_stops_working": "The site goes away; logged-in sessions end and users are sent back to Log in"
+      },
+      {
+        "what_fails": "Unexpected server error",
+        "what_stops_working": "A 500 Internal Server Error page is shown"
+      }
+    ],
+    "confusing": [
+      "Exact role of clock, secrets and hashlib is only inferred from names and lines",
+      "The SECRET_KEY panel shows the port command and a login page after restart; the exact failure is not spelled out",
+      "Small text in the pages and terminal output was partly cut off",
+      "The browser icon's role is not explained",
+      "Which user owns the 403 page (bob) is only hinted"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2365,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03446,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhU8w8QrV7jhGpZHr8nt"
+    },
+    "cost_usd": 0.03446
+  }
+}

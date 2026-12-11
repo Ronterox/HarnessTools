@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude project) into a visual app map. It analyzes a session's recorded timeline, folds/cuts it into areas of blobs/hubs/orphans, and serves an interactive HTML visualization in the browser.",
+    "who_uses_it": "A developer/user working with Claude AI sessions (shown as a single user at a terminal).",
+    "how_to_start_it": "Run make targets in a terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir...\" ROOT=...`, or `make live-serve NAME=x LABELS=...`. Then open the browser at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "Through a web browser at 127.0.0.1:8790, viewing the visualization (index.html), navigating via ?step= parameter, and pressing Space (shown as a key) to advance/play.",
+    "what_goes_in": "A Claude session from ~/.claude/projects/, plus optional labels (demo/labels.json) and flags like --relabel-at 0.2.",
+    "what_comes_out": "A web visualization (index.html served) showing the session as a graph/map with timeline, areas, and labels; backed by web/timeline.json and live/NAME/ data.",
+    "run_order": [
+      "User runs make command",
+      "timeline.py / live.py reads ~/.claude/projects/ session",
+      "replay.py produces steps",
+      "analyze.py identifies blob/hub/orphan (using tree-sitter)",
+      "areas.py folds/cuts into areas",
+      "Output written to web/timeline.json or live/NAME/",
+      "label.py applies labels from demo/labels.json",
+      "liveserve.py (or static serve) serves index.html",
+      "Browser renders visualization at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline from a recorded session"
+      },
+      {
+        "name": "live.py",
+        "role": "Live variant that tracks an ongoing session"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session into steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Classifies nodes as blob, hub, or orphan"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts the graph into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels (supports --relabel-at)"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live visualization"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser-side visualization UI"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Static timeline data output"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Per-session live data directory"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label definitions input"
+      },
+      {
+        "name": "Makefile targets",
+        "role": "Entry commands (timeline, serve, live, live-serve)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session store)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Nodes are classified as blob, hub, or orphan",
+      "Graph is folded and cut into areas",
+      "Labels can be re-applied at a given threshold (--relabel-at 0.2)",
+      "Visualization is navigated by step (?step=N)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py missing/failing early in pipeline",
+        "what_stops_working": "Entire timeline, live, and label pipelines fail; nothing renders"
+      },
+      {
+        "what_fails": "demo/labels.json broken",
+        "what_stops_working": "Label pipeline fails and visualization output is not produced for labels path"
+      },
+      {
+        "what_fails": "Schema mismatch at the stored data stage",
+        "what_stops_working": "Visualization partially degrades (shown as a warning) though core paths still succeed"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'blob hub orphan' and 'fold cut areas' labels",
+      "Role of llama-server (connected but purpose not stated)",
+      "Difference between serve and live-serve beyond naming",
+      "What 'Space' key specifically triggers"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1503,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06462,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikDdoNdhZkuDCikVyDd",
+      "structured": true
+    },
+    "cost_usd": 0.06462
+  }
+}

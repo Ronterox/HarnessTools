@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private web notebook with per-user notes, a read-only share link and a token-authenticated JSON API."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser user, share-link holder, API script) and accurately describes the browser flow, the token page, the Bearer header and that the API ignores cookies."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the right folder, install, `flask --app app run` on 127.0.0.1:5000 and `pytest -q` (22 passed); omits the `python3 app.py` alternative."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Gives the broad flow of auth, then notes and models, then db, then templates, plus the share and API paths, but omits create_app's wiring, the before-request cookie load, the login redirect with next, and connection teardown."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers most modules with right reasons, but db.py is reduced to 'connection' (it also holds the schema and query helpers), notes.py's reason leaves out the public share page, and requirements.txt and instance/notes.sqlite are not listed."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All routes are listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "All three tables have exact fields, but the API note JSON lists only id/title/shared and omits user_id, body and the timestamps."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct and Flask, SQLite and the browser are named as external, but Jinja, Werkzeug, hashlib/hmac and secrets are missing."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Request flow details: the cookie is read before every request, and a logged-out visitor is redirected to /auth/login?next=<path>",
+    "db.py also defines the table schema and the query/execute helpers that commit every statement",
+    "The full API note JSON is {id, user_id, title, body, created_at, updated_at, shared}, and the share token is never sent",
+    "The API also accepts an X-API-Token header as an alternative to Authorization: Bearer",
+    "instance/notes.sqlite (the data, created at run time) and requirements.txt as components",
+    "Delegated libraries: Jinja escaping and url_for, the Werkzeug dev server, hashlib PBKDF2, and secrets for tokens"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12711,
+      "output_tokens": 1723,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0853,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiurWQxUbDtjWbsFjzML"
+    },
+    "reader_cost_usd": 0.06582,
+    "cost_usd": 0.15112,
+    "rubric": "purpose"
+  }
+}

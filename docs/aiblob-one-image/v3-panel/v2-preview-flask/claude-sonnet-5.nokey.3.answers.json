@@ -1,0 +1,165 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application where users can register/login, create and view personal notes, and share individual notes via a generated link (read-only, toggleable). It also exposes an API for programmatic access to notes.",
+    "who_uses_it": "A registered person (e.g., alice, bob), anyone with a share link (no login required), and programs/scripts that use the API with a token.",
+    "how_to_start_it": "Install dependencies with 'pip install -q flask pytest', run tests with 'python3 -m pytest -q', then start the server with 'flask --app app run --port 58417'. Must be run from the aiblob/demo/app directory (running from aiblob/demo fails with a Flask app-finding error).",
+    "how_to_interact": "Via a web browser at http://127.0.0.1:58417 using pages like /auth/register, /notes/1, /share/<token>; clicking links/buttons (Register, Log in, New note, Edit, Delete, Share link, Stop sharing, Log out); or via curl/API calls using Authorization Bearer token for /api/notes endpoints.",
+    "what_goes_in": "Username and password for registration/login, note title and content text, share toggle actions, and API requests (GET, POST, DELETE) with JSON bodies and bearer tokens.",
+    "what_comes_out": "Rendered HTML pages (Notes list, Register, Login, note view, share view), JSON API responses, HTTP status codes (200, 204, 401, 403, 404, 429, 500), and error messages.",
+    "run_order": [
+      "User registers an account at /auth/register",
+      "User logs in at /auth/login (login_required check)",
+      "User views notes list at /notes",
+      "User creates/edits/deletes a note via notes.py",
+      "User can generate a share link for a note (/share/<token>)",
+      "Anyone with the link can view the shared note read-only",
+      "Programs can call /api/notes with a token for CRUD operations",
+      "Database (SQLite) stores/retrieves note and user data",
+      "Errors (401/403/404/429/500) returned via errors.py when rules are violated"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, runs the server"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated test suite verifying app behavior (22 tests)"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendering pages like Register, Notes, Login"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, editing, deletion, sharing logic"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout, and login_required protection"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and query handling (SQLite)"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Defines and returns HTTP error responses (401,403,404,429,500)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes and user data"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Used for session security, can be set via environment or config"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "tests/",
+        "templates/",
+        "notes.py",
+        "auth.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "instance/notes.sqlite",
+        "SECRET_KEY"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Users must log in to access their notes (login_required)",
+      "Passwords must be at least 8 characters",
+      "Usernames must be unique (cannot register existing username)",
+      "Invalid username or password returns 401 Unauthorized",
+      "Too many requests from a user triggers 429 Too Many Requests",
+      "Shared notes are read-only for non-owners",
+      "Accessing a note without permission returns 403 Forbidden",
+      "Nonexistent notes return 404 Not Found",
+      "API requests require a valid Authorization Bearer token (token_required)",
+      "Unauthorized API access returns 401 with JSON error message",
+      "Sharing can be toggled on/off (Share link / Stop sharing)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running 'flask --app app run' from the wrong directory (aiblob/demo instead of aiblob/demo/app)",
+        "what_stops_working": "Flask cannot find the app module and fails to start the server"
+      },
+      {
+        "what_fails": "Login with wrong credentials or too many requests",
+        "what_stops_working": "User receives 401 Unauthorized or 429 Too Many Requests and cannot access notes"
+      },
+      {
+        "what_fails": "Accessing another user's note or protected resource without permission",
+        "what_stops_working": "Returns 403 Forbidden, denying access to the note"
+      },
+      {
+        "what_fails": "Requesting a note that does not exist",
+        "what_stops_working": "Returns 404 Not Found"
+      },
+      {
+        "what_fails": "API call without valid token",
+        "what_stops_working": "Returns 401 Unauthorized JSON error, blocking API access"
+      },
+      {
+        "what_fails": "Unexpected server-side error (e.g., after modifying database schema like adding a 'pinned' column)",
+        "what_stops_working": "Returns 500 Internal Server Error, breaking the share link or API endpoint functionality"
+      }
+    ],
+    "confusing": [
+      "Exact relationship between 'own/vs external' labeling for hashlib, secrets, clock, browser is unclear—whether they are truly external dependencies or conceptual icons",
+      "The exact trigger causing the 500 error after the ALTER TABLE command is not fully explained",
+      "The token_required icon's exact scope (which endpoints it applies to) is not fully clear",
+      "It's unclear if SECRET_KEY is user-configurable or just an internal detail shown for illustration"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1985,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03066,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikaKjXC485LLxuoiFFN",
+      "structured": true
+    },
+    "cost_usd": 0.03066
+  }
+}

@@ -1,0 +1,12 @@
+app $ pip install -q flask pytest
+app $ python3 -m pytest -q
+......................            [100%]
+22 passed in 13.66s
+app $ flask --app app run --port 58417
+ * Serving Flask app 'app'
+ * Debug mode: off
+WARNING: This is a development server. Do
+ not use it in a production deployment. U
+se a production WSGI server instead.
+ * Running on http://127.0.0.1:58417
+Press CTRL+C to quit

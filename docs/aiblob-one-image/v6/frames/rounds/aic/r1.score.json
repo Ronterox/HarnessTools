@@ -1,0 +1,253 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Covers the doc compile, ask, submit, watch and hold, but misses the core idea of reviewing a read-only compiler's diagnostics while the worker keeps working."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The developer in Neovim and tmux and the main keys (ask float, submit preview, hold, trace) are right; the worker as an indirect user and continue are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Prerequisites, init, restart, setup, :Aic and the tests are right; the reader could not tell that there is no install (bin/aic is run by its path)."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The main flow is mostly right, but it omits :Aic starting the watcher and the exit, and wrongly says the hook writes the transcript."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Core modules have correct reasons; paths.py and sources.py are vague, and cli, prompts, anchors, fixes, docs, usage, templates, skill and the lighter aic-hook entry are missing."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "Only about ten of the many commands and keys are named; hold/continue CLI, attach, status, render, usage, compact, anchor, history and most keymaps are absent."
+    },
+    "data_model": {
+      "score": 1,
+      "reason": "The file list is good, but the worker-record fields are attributed to state.json, and the trace and diagnostics fields are partial (no diagnostic kind)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main split is right; aigource, /proc, the OMC HUD cache and the fcntl locks are missing as externals."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists session_id, pane, tmux_socket, state and last_event as state.json fields; those belong to the worker record workers/<sid>.json, while state.json holds compiler session ids and upto_seq.",
+    "Reader says the aic-hook writes the transcript; Claude Code writes the transcript, and the hook writes workers/<sid>.json and control.jsonl.",
+    "Reader says aic fix FILE uses git restore -p 'to revert'; it uses git restore -p as a hunk picker to apply the suggestions.",
+    "Reader implies every :w of a doc triggers compile; compile runs only when the doc's first line is the <!-- aic: compile --> marker."
+  ],
+  "missing": [
+    "The core idea: a read-only compiler Claude reviews the human's docs against the worker's trace while the worker keeps working, and never writes or talks to the worker.",
+    "There is no install: run /path/to/aic/bin/aic directly, using only the Python standard library.",
+    "aic continue / <prefix>c releases a hold and types into the worker; the hold is one-shot.",
+    "Diagnostics schema: items with kind (mismatch/incoherent/model/unspecified), severity, file, line, spec_line and message.",
+    "Further entry points: attach/sessions/status, render/prompts, usage/compact, anchor, history/skill, :AicFix, :AicDocs.",
+    "Human words arrive as real typed input (a checked [aic] header plus a pasted body), never as hook text."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 22501,
+      "output_tokens": 2333,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13666,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjZdCaiJ3VeuzGZor12v"
+    },
+    "reader_cost_usd": 0.07945,
+    "cost_usd": 0.21611,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 11,
+      "images": 11,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2360,
+            1100
+          ],
+          "px": [
+            1920,
+            894
+          ],
+          "scale": 0.8136
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2330,
+            0,
+            2500,
+            1100
+          ],
+          "px": [
+            1920,
+            844
+          ],
+          "scale": 0.768
+        },
+        {
+          "step": 3,
+          "title": "Write a doc",
+          "rect": [
+            100,
+            1120,
+            2250,
+            1100
+          ],
+          "px": [
+            1920,
+            938
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 4,
+          "title": "Ask it",
+          "rect": [
+            2150,
+            1120,
+            1850,
+            1180
+          ],
+          "px": [
+            1920,
+            1224
+          ],
+          "scale": 1.0378
+        },
+        {
+          "step": 5,
+          "title": "Steer it",
+          "rect": [
+            3330,
+            1040,
+            3270,
+            1580
+          ],
+          "px": [
+            1920,
+            927
+          ],
+          "scale": 0.5872
+        },
+        {
+          "step": 6,
+          "title": "Worker works",
+          "rect": [
+            3200,
+            1880,
+            3400,
+            1820
+          ],
+          "px": [
+            1920,
+            1027
+          ],
+          "scale": 0.5647
+        },
+        {
+          "step": 7,
+          "title": "Watch it",
+          "rect": [
+            0,
+            2180,
+            3300,
+            1520
+          ],
+          "px": [
+            1920,
+            884
+          ],
+          "scale": 0.5818
+        },
+        {
+          "step": 8,
+          "title": "Hold it",
+          "rect": [
+            3150,
+            2980,
+            2500,
+            1060
+          ],
+          "px": [
+            1920,
+            814
+          ],
+          "scale": 0.768
+        },
+        {
+          "step": 9,
+          "title": "Files kept",
+          "rect": [
+            1150,
+            1930,
+            3700,
+            1150
+          ],
+          "px": [
+            1920,
+            596
+          ],
+          "scale": 0.5189
+        },
+        {
+          "step": 10,
+          "title": "At once",
+          "rect": [
+            3020,
+            4280,
+            3580,
+            840
+          ],
+          "px": [
+            1920,
+            450
+          ],
+          "scale": 0.5363
+        },
+        {
+          "step": 11,
+          "title": "One file",
+          "rect": [
+            0,
+            4280,
+            3020,
+            840
+          ],
+          "px": [
+            1920,
+            534
+          ],
+          "scale": 0.6358
+        }
+      ],
+      "visual_tokens": 22977,
+      "request_mb": 6.71
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 71,
+    "words": 111
+  }
+}

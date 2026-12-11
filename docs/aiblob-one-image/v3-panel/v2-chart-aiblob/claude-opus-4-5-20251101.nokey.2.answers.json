@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aiblob transforms AI session data into interactive application maps/visualizations. It processes Claude project data through analysis pipelines to generate timeline visualizations, extract blob/hub/orphan structures, identify areas, and produce labeled interactive web views.",
+    "who_uses_it": "Developers or analysts working with AI session data from Claude projects stored in ~/.claude/projects/",
+    "how_to_start_it": "Via make commands: 'make timeline', 'make serve', 'make live NAME=x PROJECT=\"dir...\" ROOT=...', or 'make live-serve NAME=x LABELS=...'",
+    "how_to_interact": "Access via browser at 127.0.0.1:8790/?step=N, use Space key to play/navigate through steps in the visualization",
+    "what_goes_in": "AI session data from ~/.claude/projects/, labels configuration (demo/labels.json), and optional relabel parameters (--relabel-at 0.2)",
+    "what_comes_out": "Interactive web visualization (index.html), timeline JSON (web/timeline.json), labeled data, and live session views stored in live/NAME/",
+    "run_order": [
+      "User runs make command (timeline, serve, live, or live-serve)",
+      "timeline.py or live.py initiates processing",
+      "replay.py steps through session data",
+      "analyze.py identifies blob, hub, and orphan structures",
+      "areas.py performs fold/cut area analysis",
+      "label.py applies labels using demo/labels.json and --relabel-at parameter",
+      "liveserve.py serves the visualization",
+      "index.html displays in browser at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point for timeline generation"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry point for live session processing"
+      },
+      {
+        "name": "replay.py",
+        "role": "Steps through session data sequentially"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis identifying blob/hub/orphan structures"
+      },
+      {
+        "name": "areas.py",
+        "role": "Performs fold/cut area analysis"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to analyzed data"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the interactive visualization"
+      },
+      {
+        "name": "index.html",
+        "role": "Frontend web visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Generated timeline data for visualization"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label configuration data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Storage for live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 parameter controls relabeling threshold",
+      "Structures are classified as blob, hub, or orphan",
+      "Areas undergo fold/cut processing"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "All three processing paths fail (replay, analysis, labeling)"
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "Labeling path fails while replay and analysis continue"
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "Analysis path fails with partial success on other paths"
+      }
+    ],
+    "confusing": [
+      "The exact data flow relationships between some components",
+      "What 'step' parameter in replay.py specifically controls",
+      "The precise difference between timeline and live modes",
+      "What tree-sitter and llama-server specifically contribute"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 907,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04156,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikLD6mthYNosYqxUQYP",
+      "structured": true
+    },
+    "cost_usd": 0.04156
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits: it reads Claude transcript files, parses them into turns and edits, analyses them (using git), and renders them in a raylib window as a Stage animation, a context view and an AI blame list. Output is shown on screen via X11/OpenGL.",
+    "who_uses_it": "A developer working with AI coding assistants (Claude), possibly alongside Neovim. The image does not name the user exactly.",
+    "how_to_start_it": "In a terminal: `$ make`, `$ make test`, then `$ cd your-repo && /path/to/build/aigource`. Flags `--dump` and `--serve` are also shown; Neovim connects to `--serve`.",
+    "how_to_interact": "Keys are shown: S, X and Q (Q appears to quit, with an exit icon). A Stage view and AI blame panel are displayed. Neovim can talk to the app via --serve. The exact key meanings are not fully explained.",
+    "what_goes_in": "Claude transcript files from ~/.claude/projects/, the git repository state, command-line flags (--dump, --serve), Neovim input and keyboard keys.",
+    "what_comes_out": "A dump of text output (--dump, green line), a Stage replay window, context/graph views, an analysis view, and an AI blame list (purple, served to Neovim). All appear as on-screen panels.",
+    "run_order": [
+      "Run aigource from the terminal (main.c) with an optional flag",
+      "main.c passes control to transcript.c, which reads ~/.claude/projects/",
+      "model.c builds a model of the data, labelled minor, notable and major",
+      "analysis.c processes turns and uses git",
+      "render.c draws the Stage via raylib, X11 and OpenGL",
+      "context.c and Context produce the context view",
+      "Structure and ui.c handle layout and the UI, with keys S, X and Q",
+      "serve.c supplies AI blame to Neovim/the AI blame panel",
+      "Q exits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that handles flags and starts the pipeline"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "holds the data model, with minor/notable/major levels"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyses turns and uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the Stage view"
+      },
+      {
+        "name": "context.c / Context",
+        "role": "builds the context view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view/layout"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves AI blame to Neovim"
+      },
+      {
+        "name": "Neovim",
+        "role": "external editor client"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "source of transcripts"
+      },
+      {
+        "name": "git",
+        "role": "repository history"
+      },
+      {
+        "name": "raylib X11 OpenGL",
+        "role": "graphics and display"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Context",
+        "Structure",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major",
+      "The data is split into turns",
+      "Three input channels (dump, UI, serve) are tracked in the lower diagrams",
+      "A run is only successful when all three lanes reach the end with a check mark"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is not available",
+        "what_stops_working": "The UI lane fails (red X) and nothing can be rendered, while the dump and serve lanes still complete"
+      },
+      {
+        "what_fails": "bashEditDiff is unavailable",
+        "what_stops_working": "The transcript parse step is marked broken, so the lanes only partly complete (half circles) and edits made via bash cannot be diffed"
+      }
+    ],
+    "confusing": [
+      "Meaning of keys S, X and Q is not explicit",
+      "What the right-hand lower diagram shows exactly (partial results)",
+      "Small text in the screenshots is unreadable",
+      "What the ui.c pen icon does"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1462,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02543,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijeht2V5h2vFyyroJZ8",
+      "structured": true
+    },
+    "cost_usd": 0.02543
+  }
+}

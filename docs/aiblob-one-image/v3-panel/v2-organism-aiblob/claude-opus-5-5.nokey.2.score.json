@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the core idea: session logs are replayed into a step-by-step map of the app, with a live mode. It does not say what a blob is (an entry point plus the code only it reaches) or why the map exists."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The developer supervising an AI agent is correct, as are Space, arrow keys and ?step=. It misses drill-down, Areas, Follow, the diff views and find."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve on 8790 is right, and live mode is mentioned. It does not give the make live / live-serve commands and wrongly suggests passing --root to make timeline."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The overall order is right. It misses clusters, deltas and the page rebuilding steps, and wrongly places labelling via llama-server before timeline.json is written."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "It names the main modules, but several roles are wrong. Labels go on blobs, not areas; diffs.py stores texts rather than computing diffs; lag is live.py's flag, not liveserve's; resource_facts.py is not outside the pipeline."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "tree-sitter, llama-server, http.server and the transcripts are correctly listed as external. It misses git, the browser and Pillow, and gives a wrong path for resource_facts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only vague mentions of blob/hub/orphan and the 0.2 and 60 values. It does not explain the 20% relabel rule, the size thresholds, what a step is or the line types."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "It gets the 'has no steps' message for a wrong root but misplaces where it appears. It misreads the resource_facts failure, which happens on deletion and crashes the core tools."
+    }
+  },
+  "false_beliefs": [
+    "Reader: resource_facts.py is an experimental script outside the main pipeline. Fact: analyze.py:17 imports it, so the core needs it.",
+    "Reader: running experiments/resource_facts.py crashes with ModuleNotFoundError. Fact: deleting resource_facts.py makes timeline.py, label.py and liveserve.py die with ModuleNotFoundError.",
+    "Reader: with a wrong --root, make timeline yields 'has no steps' and no timeline is produced. Fact: it exits 0 and writes a valid empty file; the page then says 'has no steps'.",
+    "Reader: label.py names areas. Fact: it labels blobs, keyed by their function hashes.",
+    "Reader: in make timeline, label.py labels via llama-server. Fact: the default build uses the cache with a dead server URL and no model.",
+    "Reader: liveserve.py takes --lag 60. Fact: --lag is a flag of live.py, the writer.",
+    "Reader: diffs.py computes per-step diffs. Fact: it stores texts by hash, and the page computes the hunks."
+  ],
+  "missing": [
+    "What a blob is: an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code.",
+    "Stability rules: a blob keeps its label until 20% of it changes; live steps become final after 60 s and committed steps never change; blobs never move.",
+    "Size rules: fold blobs under 20 lines, cut those at 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "resource_facts.py is imported by analyze.py but missing from live.py's CODE list, so live mode warm-starts with stale code (a failing test guards this).",
+    "timeline.json is delta-encoded (schema 6) and the page rebuilds every step; removing schema silently breaks the map.",
+    "Drill-down interaction and diff marks (Skins/Twins, keys 7/8/9, M morph), plus the live server's SSE endpoints."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13945,
+      "output_tokens": 2683,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10944,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiitECAHfbmXz1HT42gC"
+    },
+    "reader_cost_usd": 0.05372,
+    "cost_usd": 0.16316
+  }
+}

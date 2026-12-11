@@ -1,0 +1,15 @@
+aiblob $ make -s live NAME=demo &
+[1] 2949858
+aiblob $ live: cold start, 18 steps committed
+
+aiblob $ make -s live-serve NAME=demo LIVE_PO
+RT=18791 LIVE_SERVE_ARGS=--no-ask &
+[2] 2950392
+aiblob $ liveserve: http://127.0.0.1:18791/ (
+/tmp/claude-1000/s/176561046379/scratchpad/pr
+eview/blob/aiblob/live/demo, labels demo/labe
+ls.json)
+
+aiblob $ curl -s 127.0.0.1:18791/live/status
+| jq -c '{ready,steps}'
+{"ready":true,"steps":18}

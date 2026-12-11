@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus AI line blame from Claude transcripts, repo and git, and the Neovim output. Misses the animated film-like replay and live following, and wrongly broadens it to similar agents."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correct developer user, GUI views, timeline, stage, context screen and socket/Neovim. Misses the plugin as a programmatic user, keys and clicks, CLI dumps and --shot."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The cd repo && aigource command, make -j8 and --serve are right. Missing the ./build/aigource path and requirements (X11/OpenGL, transcripts under ~/.claude/projects)."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of modules, not a flow. No flag parsing, reader thread, frame loop or exit, and it wrongly ends with running tests."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Most modules are named but roles are generic. stage is misread as a staging area, the threshold is misplaced in timeline.c, and tests/draft are merged."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own src modules and external yyjson, raylib, X11/OpenGL, tree-sitter, git, Neovim and Claude transcripts are all correctly split."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Catches the correction-word and untested/failing friction flags and the 0.15 number. Misses blame replay, change attribution and turn definition, and misreads prompts as correction choices."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-DISPLAY segfault (139) and no sessions → exit 1 are exact. The bashEditDiff case is misread as a build/test failure."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Carry on with the helper' / 'Add a greeting fallback' are correction choices. Fact: they are turn prompt texts shown as blame labels.",
+    "Reader: the bashEditDiff failure means the build/test pipeline fails. Fact: renaming the transcript field silently drops all command-made create/edit/delete events, with exit 0 and no warning.",
+    "Reader: stage is a 'staging area for processing edits'. Fact: the stage is the default animated screen (folder tree, agents moving to files).",
+    "Reader: timeline.c holds the RING_NOTABLE_AT 0.15 'timeline significance' threshold. Fact: the change-size classification (minor/notable/major) lives in model.c/model.h.",
+    "Reader: the run order ends with running tests from tests/draft/. Fact: tests are not part of a run, and draft/ is a separate Python/HTML prototype used as test oracle.",
+    "Reader: it parses transcripts from Claude 'and similar agents'. Fact: it reads only Claude Code JSONL transcripts."
+  ],
+  "missing": [
+    "Real run flow: read all history up front, a reader thread polling every 100 ms into a mutex queue, the frame loop draining events, applying them to the scene, laying out and drawing, then exit via Q/Esc",
+    "AI blame rule: every change is replayed on the file as it was then, so each line of today's file carries its change and turn",
+    "Attribution and turn rules: Edit/Write results and bashEditDiff belong to the agent, failed commands are guessed from their text, and with --watch untracked changes are 'you'; a turn exists only if it changed a file, and subagents belong to the parent's turn",
+    "Headless outputs: --dump, --structure-dump, --context-dump and --shot, plus the socket requests (blame, subscribe, focus, quit)",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start",
+    "Other failures: corrupt input is silently ignored; missing git shrinks the tree to touched files; missing Neovim grammars removes function nodes; a second server prints 'already up' and exits"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11933,
+      "output_tokens": 2742,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10257,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinapVPEj8D9pdNTKyVs"
+    },
+    "reader_cost_usd": 0.05023,
+    "cost_usd": 0.1528
+  }
+}

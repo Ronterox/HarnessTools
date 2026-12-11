@@ -1,0 +1,197 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that allows users to create, store, and share notes with other users via share links. It provides authentication, note management, and sharing capabilities with a Flask-based backend and SQLite database.",
+    "who_uses_it": "Individual users who want to create and manage private notes, with the ability to selectively share notes with others.",
+    "how_to_start_it": "cd aiblob/demo/app && pip3 install -r requirements.txt && flask --app app run. Run tests with: python3 -m pytest -q",
+    "how_to_interact": "Users log in via the web interface at http://127.0.0.1:5000, create notes by filling in title and body, view their notes in a list, click on notes to edit them, and share notes by generating share links or unsharing them.",
+    "run_order": [
+      "cd aiblob/demo/app",
+      "pip3 install -r requirements.txt",
+      "flask --app app run",
+      "navigate to http://127.0.0.1:5000",
+      "log in or register",
+      "create/view/edit/delete notes",
+      "share or unshare notes",
+      "log out"
+    ],
+    "components": [
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication including login, registration, and password hashing"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Manages note creation, retrieval, editing, deletion, and sharing operations"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides API endpoints for programmatic access to notes"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines the data models for users, notes, and login attempts"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages database initialization and configuration"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles error handling and error page rendering"
+      },
+      {
+        "name": "app.py",
+        "why_it_exists": "Main Flask application entry point and request routing"
+      },
+      {
+        "name": "tests/",
+        "why_it_exists": "Contains unit tests to verify application functionality"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Display login form (GET) and handle user login authentication (POST)"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Display registration form (GET) and handle new user registration (POST)"
+      },
+      {
+        "method_and_path": "POST /auth/token",
+        "what_it_does": "Generate and return an API authentication token"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Log out the current user"
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Display the user's notes list page"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Display new note form (GET) and create a new note (POST)"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Display a specific note by ID"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Display note edit form (GET) and update the note (POST)"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Delete a note by ID"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Generate a share link for a note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Remove sharing from a note"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Access a shared note using a share token"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "API endpoint to list notes (GET) or create a note (POST)"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "API endpoint to delete a note"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "shared",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "errors.py",
+        "app.py",
+        "notes.sqlite",
+        "login_attempts table",
+        "notes table",
+        "users table"
+      ],
+      "external": [
+        "Flask",
+        "Python",
+        "SQLite",
+        "Jinja2 templating",
+        "HTTP/HTTPS"
+      ]
+    },
+    "confusing": [
+      "The exact structure of share tokens and how they are validated is not clearly shown",
+      "Whether the application supports any form of note permissions beyond simple sharing is unclear",
+      "The rate limiting mechanism for login attempts (MAX_FAILED_LOGINS = 5) is shown but not how it recovers"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "high",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3652,
+      "output_tokens": 1327,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01029,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiuq6i9jFAVqB1VSf827",
+      "structured": true
+    },
+    "cost_usd": 0.01029,
+    "rubric": "purpose"
+  }
+}

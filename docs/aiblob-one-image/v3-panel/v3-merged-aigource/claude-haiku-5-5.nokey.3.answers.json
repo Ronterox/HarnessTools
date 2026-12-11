@@ -1,0 +1,181 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits. It reads the Claude session transcript (from ~/.claude/projects/ and the aigource -a --dump output) and turns the turns and edits into a replayable timeline, with per-line blame showing which turn wrote each line of code.",
+    "who_uses_it": "A developer working in a repo with Claude AI sessions, who wants to replay or blame AI-made edits; the image shows 'developer' as the user.",
+    "how_to_start_it": "Run 'aigource -a --dump' in the repo to dump turns, or 'aigource --serve 2>/dev/null' to start the Neovim server; 'cd your-repo && aigource' is shown as the launch step; 'make -j8' builds aigource to build/aigource.",
+    "how_to_interact": "Through Neovim, using the sview (structure, blame per line), cview (context at call N) and serve views; keys S, X and Q are shown as shortcuts, and echo of JSON commands such as {\"cmd\":\"blame\",\"file\":\"src/new.py\"} piped to socat talks to the server.",
+    "what_goes_in": "Claude session transcript data (turns, edits, prompts such as 'Add a greeting fallback' and 'Carry on with the helper'), the repo's source files, and the ~/.claude/projects/ directory.",
+    "what_comes_out": "A replay of the AI edits, per-line blame in the code view, a context view showing calls, tokens and tools, and JSON output (.runs, .turns[].prompt) from the serve command.",
+    "run_order": [
+      "Run make -j8 to build aigource into build/aigource",
+      "Run cd your-repo && aigource or aigource -a --dump to read the Claude session transcript",
+      "transcript.c reads the session data and passes turns to main.c and render.c",
+      "render.c draws the timeline in model.c and ui.c",
+      "sview.c shows structure and per-line blame; cview.c shows context at a call",
+      "nvim.c and serve.c expose the results to Neovim and to socat clients",
+      "analysis.c engine computes the results and tests/ draft is checked"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that starts aigource and dispatches commands"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude session transcript turns"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the replay timeline"
+      },
+      {
+        "name": "model.c timeline",
+        "role": "model of the timeline with notable ring entries (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "ui.c syntax",
+        "role": "syntax highlighting for the displayed code"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure and blame view of the source"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view showing calls, tokens and tools"
+      },
+      {
+        "name": "analysis.c engine",
+        "role": "analyses turns to find notable changes"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves JSON commands such as blame over a socket"
+      },
+      {
+        "name": "context.c",
+        "role": "holds context for calls"
+      },
+      {
+        "name": "tests/ draft",
+        "role": "test area, shown with a checkmark"
+      },
+      {
+        "name": "yyjson",
+        "role": "JSON parsing library"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Claude session data store"
+      },
+      {
+        "name": "raylib",
+        "role": "graphics library used for rendering"
+      },
+      {
+        "name": "X11 OpenGL",
+        "role": "windowing and graphics backend"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parser used for code structure"
+      },
+      {
+        "name": "git",
+        "role": "version control used for blame and diffs"
+      },
+      {
+        "name": "Neovim",
+        "role": "editor host of the plugin"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "model.c timeline",
+        "ui.c syntax",
+        "sview.c",
+        "cview.c",
+        "analysis.c engine",
+        "nvim.c",
+        "serve.c",
+        "context.c",
+        "tests/ draft"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Every turn is recorded with its prompt, e.g. 'Carry on with the helper' followed by 'Add a greeting fallback'",
+      "A change is notable when it follows a prompt that reads like a correction",
+      "A turn that was interrupted is marked",
+      "A change with no build or test after a failed build/test is flagged",
+      "A change with no build or test after it in the run is flagged",
+      "Notable ring threshold is 0.15"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: sed -i edit of the file fails with a bad substitution pattern",
+        "what_stops_working": "the edit is not applied and the diff shows a failure (exit code 6)"
+      },
+      {
+        "what_fails": "DISPLAY= is unset so the X11 OpenGL window cannot open",
+        "what_stops_working": "aigource segfaults (core dumped, exit 139)"
+      },
+      {
+        "what_fails": "no Claude sessions are found under ~/.claude/projects/",
+        "what_stops_working": "aigource prints 'no Claude sessions found' and exits with code 1"
+      }
+    ],
+    "confusing": [
+      "The meaning of the stage box and the dashed stage link to raylib is unclear",
+      "The exact role of the S, X and Q key boxes is not explained",
+      "The meaning of the small icons (dice, star bursts, checkmarks, X marks) in the bottom panels is not labelled",
+      "The blame view's color meanings are not explained",
+      "The text in the small terminal panels is partly cut off and hard to read",
+      "The difference between the 'replay' and 'blame' functions is not spelled out",
+      "It is unclear whether tests/ draft is part of the app or a separate directory"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1973,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00153,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin7YuGAfCWLpfRcZi9A",
+      "structured": true
+    },
+    "cost_usd": 0.00153
+  }
+}

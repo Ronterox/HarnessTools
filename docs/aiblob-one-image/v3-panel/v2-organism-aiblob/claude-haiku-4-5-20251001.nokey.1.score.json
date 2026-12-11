@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'maps AI edits to an app' and transcripts in ~/.claude/projects, but misses blobs-as-features, the map of the app, and adds 'security verification'."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers is roughly right; the web page, port 8790, Space/arrows and ?step are right, but 'security verification' is invented and drill-down, areas and live mode are missed."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "'make timeline' is correct, but 'make serve' and opening the page are omitted."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is scrambled: serve is placed before analysis, replay is missing as the first stage, and diffs and labels are misplaced."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles, but they are generic (analyze 'processes edit data' instead of building blobs), and label.py is misnamed as labels.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and tree-sitter/llama-server/http.server as external are right, but 'experiments' and 'blob hub' are wrongly listed as external."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "No blob definition, size thresholds or step rule; only vague flag readings, and one is wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts ModuleNotFoundError and the wrong-root zero-steps cases are both roughly right, though the effects are misattributed."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the output includes 'security verification'. Nothing like that exists; it is a map with diffs and labels.",
+    "Reader says '--root flag is required (has no steps without it)'. In fact the root defaults to the session's working folder; only a wrong root gives 0 steps.",
+    "Reader says the ModuleNotFoundError means 'experiments cannot proceed'. In fact the core timeline.py, label.py and liveserve.py die.",
+    "Reader lists 'experiments' and 'blob hub' as external. Both are aiblob's own: experiments are uncommitted own code, and blob/hub are its own concepts.",
+    "Reader places make serve before analysis in the run order. In fact the build (replay→analyze→areas→timeline.json→label) completes before serving.",
+    "Reader calls the labelling module 'labels.py'. It is label.py."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code.",
+    "Each step is one file-changing tool call from the Claude Code transcript, replayed onto an in-memory tree.",
+    "The pipeline order is replay → analyze → areas/clusters → delta-compacted timeline.json → label.py → make serve → the page rebuilds from deltas.",
+    "Labels come from a local llama-server model, are cached, and a blob keeps its name until 20% of it changes.",
+    "Live mode: live.py writes a store; liveserve.py pushes steps over SSE; steps become final after 60 s.",
+    "Size rules: fold blobs under 20 lines, cut blobs at 500+ lines or 50+ functions, at most 12 areas."
+  ],
+  "total": 10,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13602,
+      "output_tokens": 1063,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07567,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijAwcz34grfN5jtVRPk"
+    },
+    "reader_cost_usd": 0.00855,
+    "cost_usd": 0.08422
+  }
+}

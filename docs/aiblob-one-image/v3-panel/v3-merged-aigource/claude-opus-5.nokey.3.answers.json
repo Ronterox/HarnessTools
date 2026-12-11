@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C/raylib desktop tool that reads Claude Code session transcripts (~/.claude/projects/) from a git repo and replays the AI's edits so you can see who wrote each line ('blame' for AI edits). It renders interactive views: a timeline/stage replay, a code structure view (icicle/treemap) showing per-line authorship, a context view breaking down token usage per agent call, and analysis notes (e.g. turns followed by a correction, interrupted turns, changes with no build/test). It also exposes a --serve mode over an abstract unix socket that answers JSON queries like blame for a file.",
+    "who_uses_it": "A developer working in a repo with Claude Code sessions (the 'developer' actor shown at top left); also usable from Neovim.",
+    "how_to_start_it": "Build with `make -j8` (produces ~2.2M build/aigource), then `cd your-repo && aigource`. Variants shown: `aigource -a --dump` to dump transcript turns, and `aigource --serve 2>/dev/null` for socket service mode.",
+    "how_to_interact": "Through the graphical replay window: keyboard keys toggle views (S = structure/code view, X = context view, Q = query/serve-related panel per the labeled key badges), watching the stage replay of turns. Also non-interactively via CLI dump output and by sending JSON commands to the socket, e.g. `echo '{\"cmd\":\"blame\",\"file\":\"src/new.py\"}' | socat - ABSTRACT-CONNECT:aigource/$ROOT_SHA1 | jq`, including from Neovim.",
+    "what_goes_in": "Claude session transcripts in ~/.claude/projects/ (JSONL lines with ts, kind:turn, actor, name, text, prompt), the git repository and its source files, and CLI flags/queries.",
+    "what_comes_out": "An interactive visual replay window (stage, timeline, code structure with per-line authorship, context/token breakdown, analysis findings), textual --dump of turns and file reads/edits, and JSON responses over the socket (e.g. blame ranges like [[1,2],[1,6]] with the prompts that produced them).",
+    "run_order": [
+      "Build with make -j8",
+      "Run aigource inside the git repo (main.c entry)",
+      "transcript.c loads/parses ~/.claude/projects JSONL session data",
+      "model.c/timeline.c build the model and timeline of turns",
+      "analysis.c/engine.c compute findings (corrections, interruptions, untested changes)",
+      "render.c draws the stage/replay via raylib (ui.c, syntax.c with tree-sitter)",
+      "sview.c / cview.c / context.c present structure, context and per-line authorship views",
+      "nvim.c and serve.c answer external queries (Neovim, socket clients)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "program entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads/parses Claude session transcript JSONL"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and turn timeline (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the replay/stage"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap, who wrote each line)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view (token breakdown per agent call)"
+      },
+      {
+        "name": "context.c",
+        "role": "context/token accounting"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of turns (corrections, interruptions, untested changes)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "--serve socket service answering JSON commands"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/ transcripts",
+        "raylib",
+        "X11 / OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "socat/jq (shown in example command)"
+      ]
+    },
+    "rules": [
+      "Each code line is attributed to the turn/prompt that wrote it (AI blame)",
+      "Flags notable patterns: a turn followed by a correcting prompt, interrupted turns, changes where the last build/test failed, changes with no build or test after them",
+      "Notability threshold constant RING_NOTABLE_AT 0.15f",
+      "Socket is addressed per repository root: ABSTRACT-CONNECT:aigource/$ROOT_SHA1",
+      "Context per call is split into system/injected/text/action vs tools/prompt/thinking/result token counts"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff issue (sed -i s/bashEditDi... on the repo)",
+        "what_stops_working": "Partial/degraded behavior across developer, transcript and plugin paths (half-working states)"
+      },
+      {
+        "what_fails": "Running with empty DISPLAY= (no X display)",
+        "what_stops_working": "Segmentation fault (core dumped), exit 139 — the GUI fails while transcript and socket/plugin paths still work"
+      },
+      {
+        "what_fails": "No Claude sessions found (empty directory)",
+        "what_stops_working": "Exits with 'aigource: no Claude sessions found', status 1 — GUI and transcript views unavailable; plugin path still ok"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of key badges S, X, Q (and a fourth badge) is only implied",
+      "Partially obscured transcript JSON text and overlapping labels (ui.c syntax.c, model.c timeline.c, analysis.c engine.c pairings)",
+      "Whether 'stage' is a view name or a pipeline phase",
+      "The role of the dashed tests/ draft/ cluster"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2116,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07991,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinFSTY7msZbK84Mr42U",
+      "structured": true
+    },
+    "cost_usd": 0.07991
+  }
+}

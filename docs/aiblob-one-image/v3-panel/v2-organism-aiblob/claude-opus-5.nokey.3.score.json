@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session logs → replayed edits → blob map + timeline.json + web view + live mode, but not what a blob is or the 'see without reading code' aim."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Right user and basic stepping controls (Space, arrows, ?step, click); misses drill-down, areas, follow, legend and diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve on 8790 and /?step=18 are correct, but it wrongly attaches --relabel-at and --lag to make timeline."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay → analyze → areas → write is right; labelling is placed before the write, and diffs and the page's delta rebuild are misdescribed."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named correctly, but there is an invented experiments/ folder, a wrong diffs.py role, and no clusters or livelabel."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Key externals are listed (tree-sitter, llama-server, http.server, transcripts, browser); git, Pillow and nvidia-smi are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly flags restated without meaning; orphan is misdefined; misses the blob definition, size thresholds, step definition and stability rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Wrong root is correct; resource_facts is wrongly called peripheral, and the model-down effect is wrong (the map still works with structural names)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: resource_facts.py is an experimental script outside the main pipeline. Fact: analyze.py:17 imports it, and deleting it makes timeline.py, label.py and liveserve.py die with ModuleNotFoundError.",
+    "Reader: 'experiments/' is a folder. Fact: the experiment files are untracked and scattered across web/, demo/ and the top level.",
+    "Reader: tests/ is passing. Fact: test_clusters.py::test_live_code_lists_every_local_module_the_build_imports fails today.",
+    "Reader: label.py uses llama-server during make timeline. Fact: make timeline labels from the cache only, pointing at a dead server URL; no model is involved.",
+    "Reader: diffs.py computes per-step diffs. Fact: it stores texts by hash; the page computes the hunks.",
+    "Reader: orphan = nodes with no connections. Fact: an orphan is code reached by no entry point.",
+    "Reader: make timeline takes --lag 60. Fact: --lag is a live.py option.",
+    "Reader: label.py runs before timeline.py writes timeline.json. Fact: label.py rewrites the file afterward with cached labels.",
+    "Reader: if llama-server is unavailable, labeling 'would not work'. Fact: the map never waits for the model and blobs simply keep their structural names."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are code shared by several entries; orphans are unreached code.",
+    "Labels cache keyed by function hashes, and the 20% rule: a blob keeps its name until 20% of it changed.",
+    "Live mode: a step becomes final (committed) only after 60 s; committed steps never change; separate writer and server processes linked through the live/NAME store.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines, at most 12 areas, plus clusters inside big blobs.",
+    "timeline.json is stored as deltas (schema 6) and expanded by the page; removing the schema field silently breaks later steps.",
+    "Drill-down and diff marks (Skins/Twins, hairs, bites, stains) for seeing what each edit changed."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14254,
+      "output_tokens": 2435,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10572,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiwKErRFCDsbKnw7B5m"
+    },
+    "reader_cost_usd": 0.07426,
+    "cost_usd": 0.17998
+  }
+}

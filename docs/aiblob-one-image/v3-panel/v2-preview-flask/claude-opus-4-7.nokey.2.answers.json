@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook where registered users can create, view, edit, delete and share notes via tokenized read-only share links, with an API accessible via bearer tokens.",
+    "who_uses_it": "A person (e.g. alice) via a browser, another anonymous visitor (anyone) via share links, and a program via the HTTP API using a bearer token.",
+    "how_to_start_it": "Install deps with `pip install -q flask pytest`, run tests with `python3 -m pytest -q`, then start with `flask --app app run --port 58417`, served on http://127.0.0.1:58417.",
+    "how_to_interact": "Through a web UI (Register, Log in, Notes list, New note, Edit, Delete, Share link, Log out), via anonymous /share/<token> URLs, or via HTTP API calls with Authorization: Bearer $TOKEN.",
+    "what_goes_in": "Username and password for registration/login, note titles and contents, share tokens, API bearer tokens, and HTTP requests.",
+    "what_comes_out": "Rendered HTML pages of notes, shareable read-only links, JSON API responses listing/creating/deleting notes, and HTTP status codes (200, 204, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "Start Flask app on port 58417",
+      "User registers or logs in (auth.py)",
+      "Session established via SECRET_KEY",
+      "User views/creates/edits/deletes notes (notes.py, models.py)",
+      "Notes persisted in instance/notes.sqlite via db.py",
+      "Optionally generate share link accessed by anyone at /share/<token>",
+      "Program may call /api/notes with bearer token via api.py",
+      "Errors handled by errors.py",
+      "Log out"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout (login_required)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note CRUD and share link views"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API with token_required auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (401/403/404/429/500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Session signing secret"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "SECRET_KEY",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "hashlib",
+        "secrets",
+        "clock",
+        "SQLite",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique (already taken rejected)",
+      "Invalid username or password returns 401",
+      "After repeated failed logins, 429 Too Many Requests",
+      "login_required for user pages",
+      "token_required for API access",
+      "Share links give read-only access to anyone",
+      "Accessing others' notes returns 403; missing returns 404",
+      "Unauthorized API calls return 401 Unauthorized"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running `flask --app app run` without correct context fails to find app",
+        "what_stops_working": "Server does not start"
+      },
+      {
+        "what_fails": "Missing/altered schema (e.g. ALTER TABLE adding 'pinned' column)",
+        "what_stops_working": "Share pages and API return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing bearer token on API",
+        "what_stops_working": "Returns 401 Unauthorized"
+      },
+      {
+        "what_fails": "Too many login attempts",
+        "what_stops_working": "User locked out with 429"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "403 Forbidden"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 'clock' external component (likely rate limiting)",
+      "Whether SECRET_KEY is randomly generated or configured",
+      "Exact share token format"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1480,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06405,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikd9jb6AktLyaXYdhbj",
+      "structured": true
+    },
+    "cost_usd": 0.06405
+  }
+}

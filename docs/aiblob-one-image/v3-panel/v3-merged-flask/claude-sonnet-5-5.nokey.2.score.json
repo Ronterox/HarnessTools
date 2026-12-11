@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes private notes, read-only share links, a token-based JSON API, SQLite storage, and the inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and their doors, but omits edit/delete/unshare, the token page, the X-API-Token header and that the cookie does not open the API."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, pytest (22 passed) and flask --app app run commands are correct; only the folder name is slightly off."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow is right, but it misses the per-request cookie load, the login_required gate, logout and connection teardown, and the order is loose."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main parts are listed with roughly correct roles; db schema, SQL in models, edit/delete in notes and requirements.txt are thin or missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are right, but the external list misses Werkzeug, secrets/OS randomness, hmac and the browser's cookie/SameSite role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the lockout numbers, password length, unique usernames and 403/404; misses the reset on success, same-link sharing, token revocation and title limits."
+    },
+    "breaks": {
+      "score": 3,
+      "reason": "The four scenarios (SECRET_KEY, lockout, extra column, templates deleted) are accurate, including which users keep working."
+    }
+  },
+  "false_beliefs": [
+    "Reader wrote 'cd aiblob-demo/app'; the app folder is aiblob/demo/app (minor)."
+  ],
+  "missing": [
+    "Logout only clears the browser cookie; a resent old cookie still works because the server keeps no session list",
+    "Anyone can lock out another user by typing wrong passwords for their username, and simultaneous guesses bypass the 5-strike count",
+    "Sharing twice keeps the same link; Stop sharing kills it and re-sharing makes a new one",
+    "Cookie and API token are separate keys that never open each other's door; regenerating the token revokes the old one",
+    "There are no migrations: table columns must match dataclass fields exactly, and a failed note create still saves the note",
+    "Forms carry no CSRF token; SameSite=Lax is the only defence against cross-site requests"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11927,
+      "output_tokens": 1885,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08541,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimdQ2SWyiShSgL7QEDv"
+    },
+    "reader_cost_usd": 0.02871,
+    "cost_usd": 0.11412
+  }
+}

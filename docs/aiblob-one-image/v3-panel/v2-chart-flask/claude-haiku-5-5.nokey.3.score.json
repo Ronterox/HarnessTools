@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook, share link, API GET/POST/DELETE all right; 'trip plan' output is odd and the 'why' is thin."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Three user kinds correct, main routes right; misses edit, unshare, token page and how the API token is sent."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented commands and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Roughly layered but wrong ordering (errors.py as a step, api/auth handling before notes); no create_app, before-request cookie load or teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files listed with broadly correct roles; tests and requirements omitted, roles thin."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split right, but it misses Werkzeug, hashlib/secrets and the OS clock, and lists 'browser cookie' loosely."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Owner-only, lockout, token and login gates, and read-only share are right; misses the 10-minute window, the 403/404 split, two-keys separation and input limits, and generalizes 429 to all excess requests."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly generic expected behaviours, not the real failure modes: restart logout, logout not revoking, parallel-guess bypass, schema mismatch, lockout DoS."
+    }
+  },
+  "false_beliefs": [
+    "'Excess requests get 429 Too Many Requests' — 429 is only for 5 failed logins per username within 10 minutes; there is no general request rate limit.",
+    "'errors.py produces 429 / handles rate-limit' as a pipeline step — the lockout decision is in auth.py (abort 429); errors.py only renders error responses.",
+    "'HTML pages (... trip plan ...)' — the app has no trip plan page; pages are notes, login, register, token, share and error pages."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs everyone out, and logout does not invalidate the old cookie on the server.",
+    "The lockout lets anyone lock out another user's username, and concurrent guesses bypass it because the count is checked before it is recorded.",
+    "Columns must exactly match the dataclass fields (from_row cls(**row)); there are no migrations, so adding a column causes 500s.",
+    "The two keys are separate: the cookie does not open the API, the token does not open the browser pages, and regenerating the token revokes the old one.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; login has no length cap.",
+    "Request flow: create_app wiring, load_logged_in_user before each request, and close_db teardown after it; no background jobs."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11842,
+      "output_tokens": 924,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06585,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijEQX5SAna6fWbg41JH"
+    },
+    "reader_cost_usd": 0.00139,
+    "cost_usd": 0.06724
+  }
+}

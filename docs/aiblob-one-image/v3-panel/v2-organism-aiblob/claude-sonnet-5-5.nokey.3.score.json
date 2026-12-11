@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcripts → replayable map of the edited app and timeline.json, but not what a blob is or that marks show each edit's changes."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Right user (developer watching an AI agent) and some keys/URL, but misses drill-down by clicking blobs, Areas/Follow/Legend and the diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve on 8790 is correct; live mode is only named, and the recorded transcript prerequisite is not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas→timeline→label→serve→browser is broadly right, but llama-server is wrongly placed in analyze and labelling is put before the JSON write."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with plausible roles; it misses clusters and livelabel, and mischaracterizes the tests and resource_facts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Key externals are correct (tree-sitter, llama-server, transcripts, http.server, browser); git, Pillow and Node are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 0.2 relabel threshold and the 60-second lag only as flag values; misses the blob/hub/orphan definition, the step definition and the size thresholds."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mentions resource_facts and --root but misreads both: deletion kills the core tools, and a wrong root gives 0 steps with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader: analyze.py builds the map using llama-server. Fact: the model is used only by label.py and the live labelling worker; analyze uses tree-sitter.",
+    "Reader: tests are 'passing'. Fact: test_clusters.py::test_live_code_lists_every_local_module_the_build_imports fails today.",
+    "Reader: a resource_facts.py ModuleNotFoundError only breaks the experiments path. Fact: analyze.py imports it, so timeline.py, label.py and liveserve.py die.",
+    "Reader: label.py labels the areas. Fact: it gives human names to blobs, cached by function hashes.",
+    "Reader: a --root problem makes the timeline step fail. Fact: edits outside the root are dropped silently, giving 0 steps, exit 0 and a valid empty file."
+  ],
+  "missing": [
+    "A blob = entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans; lines = calls and shared data",
+    "A step = one file-changing tool call replayed onto one in-memory tree; marks and diffs show what each edit changed (drill-down, Skins/Twins)",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps are final after 60 s and committed steps never change",
+    "resource_facts.py is missing from live.py's CODE list, so changing it gives a stale warm start (the failing test)",
+    "The labels cache is the only store of model output; a corrupt cache silently drops all labels"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13946,
+      "output_tokens": 2000,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09578,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiise6ordKZUpE1sqtcr"
+    },
+    "reader_cost_usd": 0.02651,
+    "cost_usd": 0.12229
+  }
+}

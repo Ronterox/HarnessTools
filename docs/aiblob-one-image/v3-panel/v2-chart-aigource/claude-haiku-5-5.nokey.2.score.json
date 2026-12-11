@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Got replay/follow/blame AI edits, inputs transcripts+git, outputs stage/blame/dump; lacks prompt-level detail and live following."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer and Neovim identified, but interaction is vague (ui.c as controls); S/X keys loosely noted, no socket/click details."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test, cd repo && build/aigource is correct; claim that Neovim connects via --dump is wrong."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough flow main→transcript→model→render, but misses ingest/reader thread, event queue, frame loop, exit paths; ui.c step invented."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists file names but roles are mostly icon descriptions (play button, layers icon); serve.c role vague."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src parts vs external transcripts, git, raylib/X11/OpenGL, Neovim match the fact sheet."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Minor/notable/major size classification right; no thresholds, no whose-change, turn definition or friction rules; third rule is a misreading."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Display failure and bashEditDiff failure identified, but the consequences (segfault; command-made edits silently vanish) are missed or vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: Neovim can connect with --dump. Fact: --dump prints NDJSON events to stdout; Neovim connects only via --serve socket.",
+    "Reader: ui.c handles user input/controls. Fact: ui.c is fonts, text and code colouring; input is in render.c handle_input.",
+    "Reader: render.c is a 'play button'. Fact: render.c owns the window, main frame loop, stage drawing and input.",
+    "Reader: bashEditDiff failure means edit diffs aren't shown/step doesn't complete. Fact: renaming the field silently drops all command-made create/edit/delete events, exit 0, no warning."
+  ],
+  "missing": [
+    "Missing display causes a segfault (exit 139) because the window is never checked; --dump/--serve are unaffected",
+    "--serve runs a headless blame server on an abstract unix socket using NDJSON requests (blame, subscribe, focus, quit); the Neovim plugin starts it",
+    "A reader thread polls transcripts into a mutex event queue that the frame loop drains each frame; S/X switch to the Structure/Context screens",
+    "AI blame replays every change so each line of today's file maps to the change and prompt (turn) that wrote it",
+    "Business rules: whose change it is (Edit/Write and bashEditDiff, cmdguess, 'you' under --watch), what counts as a turn, the 0.15/1 size thresholds, and friction flags",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, the repo and git at each start; no sessions found means exit 1"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11593,
+      "output_tokens": 1021,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06679,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdsXRs7URGCmvAGina"
+    },
+    "reader_cost_usd": 0.00127,
+    "cost_usd": 0.06806
+  }
+}

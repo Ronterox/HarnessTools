@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with read-only share links and a token-authenticated JSON API, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three actors (browser person, share-link holder, token-holding program) and both doors, including the Bearer header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the correct folder, install, pytest and flask run steps, and notes that starting from the parent folder fails."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The overall flow is right, but it misses the per-request cookie load, the redirect to login, and closing the DB connection after each request."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Every main file is listed with a broadly correct role, but the models/db roles are vague and miss that models.py holds all the SQL and the strict dataclass mapping."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Splits own code from Flask/Werkzeug/Jinja/SQLite/hashlib/secrets/clock/browser correctly."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers ownership 403, password length, login and token gating, and sharing, but the lockout rule is vague, and the title limits and token separation/revocation are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets the wrong-directory, SECRET_KEY restart and added-column cases; the rest are generic error responses rather than real failure modes."
+    }
+  },
+  "false_beliefs": [
+    "Reader frames the 429 as a generic request-rate limit ('Too many requests / rate limit', 'allotted request count exceeded'); in fact it is a lockout after 5 failed logins for one username within 10 minutes, applied even when the password is correct."
+  ],
+  "missing": [
+    "Lockout details: 5 failures per username in 10 minutes; anyone can lock out another user; parallel guesses bypass it.",
+    "Logout only clears the browser's cookie; a replayed old cookie stays logged in (no server-side sessions).",
+    "Cookie and API token are separate doors (the cookie does not open the API); regenerating the token revokes the old one.",
+    "No migrations: table columns must exactly match dataclass fields, or every note load fails with a 500 (and creates still save).",
+    "Input limits: username 1–64 characters, title 1–200 characters; login has no username length cap.",
+    "Errors come back as JSON or HTML depending on /api/ or the Accept header; share tokens are never exposed in the API."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12535,
+      "output_tokens": 1750,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08514,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikZEKZCX2YhYk2Z6w1E"
+    },
+    "reader_cost_usd": 0.08546,
+    "cost_usd": 0.1706
+  }
+}

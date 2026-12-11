@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with login, notes, sharing and SQLite is right, but it misses the personal API key for scripts and that sharing is a secret read-only link."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Only names registered browser users; misses programs holding API tokens and anonymous share-link holders, and the interaction description is vague."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's install, run and test commands exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "A plausible login-to-list-to-templates flow, but it omits sign-up, the login_required redirect, the cookie, the share-link flow and logout."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Roles of the main modules are broadly right; app.py is absent from parts and errors.py's JSON-or-HTML role is not mentioned."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and external libraries are correctly split; Werkzeug, secrets and the browser are not mentioned."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets owner-only access and token auth for the API, but misses the five-strike lockout, input limits, separate keys for the two doors, and share/unshare link behaviour."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic failure modes; the SECRET_KEY claim is wrong, and none of the real breaks (logout replay, lockout abuse, schema mismatch, parallel guesses) appear."
+    }
+  },
+  "false_beliefs": [
+    "Reader: SECRET_KEY not configured makes session management and token generation fail. Fact: a random key is generated at each start; only browser logins are lost on restart, and API and share tokens keep working.",
+    "Reader: users can view notes that are shared, and the app shows shared notes from other users. Fact: sharing only creates a secret read-only link (/share/<token>) that anyone holding it can open without an account; shared notes do not appear in other users' views.",
+    "Reader: a Flask server crash returns 500 Internal Server Error. Fact: 500s come from in-app errors such as schema mismatch or a missing table; a crashed server cannot answer at all."
+  ],
+  "missing": [
+    "A second door: a JSON API for scripts using a per-user API token (Bearer or X-API-Token header); the login cookie does not open it, and regenerating the token revokes the old one.",
+    "Five failed logins for a username within 10 minutes locks that username (429), even with the correct password.",
+    "Share is a secret read-only link: sharing twice keeps the same link; unsharing kills it, and sharing again makes a new one.",
+    "Logout only clears the browser cookie, so a replayed old cookie still works, and sessions are lost on restart without a fixed SECRET_KEY.",
+    "Table columns must exactly match the dataclass fields; adding a column breaks every note page with a 500 (there are no migrations).",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; login has no username length cap."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11676,
+      "output_tokens": 1943,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08556,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiNMKhYtUf5SuheZhy3"
+    },
+    "reader_cost_usd": 0.00912,
+    "cost_usd": 0.09468
+  }
+}

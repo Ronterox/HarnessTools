@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay/follow/blame of AI edits from Claude transcripts, but wrongly frames it as data flowing through aigource's own components."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim are right; interaction is vague and lumps the three separate screens into one 'Stage' with panels."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, cd repo && build/aigource, and --dump/--serve all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough data pipeline only; missing the reader thread, frame loop, screen swaps and exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Several roles are right (transcript, model's minor/notable/major, serve, render); analysis, ui and main are vague, and screens are listed as modules."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Main externals are right (transcripts, git, raylib/X11/GL, Neovim); misses yyjson, tree-sitter and grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major classification, with no thresholds; the other items are not business rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Identifies DISPLAY and bashEditDiff as failure points, but misses the segfault and the silent drop of command-made changes."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the app is 'shown as a flow of data through its own components (main.c, transcript.c...)'. Fact: it animates AI agents acting on the user's repo, not its own modules.",
+    "Reader: inputs include 'the source files of the repo (main.c, transcript.c, etc.)'. Fact: those are aigource's own sources; the input is the user's repo files.",
+    "Reader: Stage is a display showing replay, context, structure and AI blame panels. Fact: Stage, Structure (S) and Context (X) are three separate screens.",
+    "Reader: a bashEditDiff failure means 'the data flow is interrupted'. Fact: only command-made create/edit/delete events vanish, silently with exit 0, while other events continue."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on each file, so each line of today's code carries the AI change and prompt (turn) that wrote it",
+    "Three screens: Stage (default), Structure (S key) and Context (X on an agent), with clicks on agents, steps and files",
+    "With no display, it segfaults (exit 139) because the window is never checked",
+    "The blame server is an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…), also hosted by -a; Neovim starts it",
+    "Run flow: read all history first, then a reader thread polls every 100 ms while the frame loop drains events, applies them to the scene and draws; Q/Esc exits",
+    "A turn is a prompt until the next one, subagents belong to the parent's turn, and nothing is written to disk (everything is recomputed each start)"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11534,
+      "output_tokens": 2155,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08924,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijduRHQxNQA4Kdwkp3M"
+    },
+    "reader_cost_usd": 0.00127,
+    "cost_usd": 0.09051
+  }
+}

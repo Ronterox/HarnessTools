@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application built with Flask that allows authenticated users to create, view, edit, and delete personal notes. Notes can optionally be shared publicly via a unique token-based URL, and the app also exposes a JSON API for programmatic access.",
+    "who_uses_it": "Three types of users: a logged-in person (browser user with session), anyone with a share link (read-only public access via token), and programs/scripts accessing the JSON API with a Bearer token.",
+    "how_to_start_it": "Install dependencies with 'pip install -a flask pytest', then run 'flask --app app run --port 58417' from the aiblob/demo/app directory. A SECRET_KEY must be configured. Running without the correct directory or app name causes a 'Failed to find Flask application' error.",
+    "how_to_interact": "Browser users interact via web UI at routes like /auth/register, /notes, /notes/1, and /share/<token>. API users interact via curl or HTTP clients sending Authorization: Bearer <TOKEN> headers to /api/notes and /api/notes/<id>. Tests are run with 'python3 -m pytest -q'.",
+    "what_goes_in": "Username and password for registration/login, note title and body text, share toggle actions, and JSON payloads with note fields for the API (e.g., {\"title\":\"from a script\"}).",
+    "what_comes_out": "HTML pages showing note lists and individual notes, JSON responses from the API (list of notes with id/title/shared fields), share links (e.g., http://127.0.0.1:58417/share/0lX7fWpz...), HTTP status codes (200, 204, 401, 403, 404, 429, 500), and error messages.",
+    "run_order": [
+      "User sends HTTP request",
+      "auth.py checks session (login_required) or token (token_required)",
+      "app.py routes request to appropriate blueprint (auth.py, notes.py, api.py)",
+      "notes.py or api.py calls models.py for business logic",
+      "models.py calls db.py to query instance/notes.sqlite",
+      "Result passed to templates/ (Jinja) for HTML rendering or returned as JSON",
+      "errors.py handles 403, 404, 500 error responses",
+      "Response returned to client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, registers blueprints and configuration"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration, login, logout, and login_required decorator"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD routes for browser users"
+      },
+      {
+        "name": "api.py",
+        "role": "Handles JSON API routes with Bearer token authentication and token_required decorator"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models and business logic layer"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and query interface to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers for HTTP error responses (403, 404, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja2 HTML templates for rendering web UI pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock (rate limiting)",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must not already be taken",
+      "Login required to access notes (login_required decorator)",
+      "API access requires Bearer token (token_required decorator)",
+      "Rate limiting enforced: too many login attempts returns 429 Too Many Requests",
+      "Shared notes are read-only for anyone with the link",
+      "Non-owner cannot access another user's note (403 Forbidden)",
+      "Non-existent resources return 404 Not Found",
+      "Altering database schema (e.g., adding a column) without migrating causes 500 Internal Server Error"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many login requests",
+        "what_stops_working": "Returns 429 Too Many Requests; user cannot log in temporarily"
+      },
+      {
+        "what_fails": "Invalid username or password",
+        "what_stops_working": "Login rejected with 401 error message"
+      },
+      {
+        "what_fails": "Missing or invalid Bearer token on API",
+        "what_stops_working": "Returns 401 Unauthorized; API request fails"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "Returns 403 Forbidden; note is not shown"
+      },
+      {
+        "what_fails": "Note or resource not found",
+        "what_stops_working": "Returns 404 Not Found"
+      },
+      {
+        "what_fails": "Database schema change (e.g., ALTER TABLE adds column) without app update",
+        "what_stops_working": "Returns 500 Internal Server Error on affected API endpoints"
+      },
+      {
+        "what_fails": "Running flask without correct --app argument or wrong directory",
+        "what_stops_working": "Flask fails to start: 'Failed to find Flask application or factory in module app'"
+      },
+      {
+        "what_fails": "Unexpected server-side error",
+        "what_stops_working": "Returns 500 Internal Server Error with 'An unexpected error occurred'"
+      }
+    ],
+    "confusing": [
+      "The share link URL in /notes/1 is partially cut off and unreadable",
+      "The exact authentication mechanism for share tokens vs API tokens is not fully detailed",
+      "The 'clock' external dependency's exact role (rate limiting library?) is implied but not named explicitly",
+      "The SECRET_KEY configuration source/format is not shown clearly",
+      "Some terminal text is small and partially unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1389,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03186,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikg28metYkkgcqRoYKR",
+      "structured": true
+    },
+    "cost_usd": 0.03186
+  }
+}

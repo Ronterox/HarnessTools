@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits by reading Claude session transcripts and attributing lines of code to turns/prompts from an AI agent. It shows the structure, timeline, and context of AI-assisted edits in a repo, letting a developer see who (which turn/prompt) wrote each line.",
+    "who_uses_it": "A developer working in a repo that has AI (Claude) coding sessions.",
+    "how_to_start_it": "From inside a repo: `cd your-repo && aigource`. Also supports `aigource -a --dump` to dump transcript, and `aigource --serve 2>/dev/null` to run a server queried via socat on an abstract socket (ABSTRACT-CONNECT:aigource/$ROOT_SHA1) with JSON commands like {\"cmd\":\"blame\",\"file\":\"src/new.py\"}.",
+    "how_to_interact": "Through a graphical TUI/GUI with keyboard keys (S for structure/icicle/treemap view, X for context view, Q to quit shown as dice-labeled panels), plus a Neovim integration and a serve mode answering JSON queries over a socket.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/, the repo's source files, and git history.",
+    "what_comes_out": "A blame-like view mapping code lines to AI turns/prompts, a structure/icicle/treemap of the code, a timeline of turns, a context breakdown (system/injected/text/action vs tools/prompt/thinking/result tokens), and JSON responses like [[1,2],[1,6]] with prompt text in serve mode.",
+    "run_order": [
+      "Developer runs `aigource` inside a repo",
+      "main.c entry starts the app",
+      "transcript.c ingests Claude session JSON from ~/.claude/projects/",
+      "model.c / timeline.c build the turn model and timeline",
+      "Staging step prepares data for display",
+      "render.c with ui.c/syntax.c draws the UI (raylib + X11/OpenGL, tree-sitter for syntax)",
+      "sview.c shows structure; analysis.c/engine.c analyze; cview.c + context.c show context; nvim.c bridges Neovim",
+      "serve.c optionally answers socket queries",
+      "User quits (Q)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "program entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "in-memory data model of turns/edits"
+      },
+      {
+        "name": "timeline.c",
+        "role": "builds timeline of turns (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the UI"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI widgets"
+      },
+      {
+        "name": "syntax.c",
+        "role": "syntax highlighting via tree-sitter"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view (icicle/treemap)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "code/turn analysis"
+      },
+      {
+        "name": "engine.c",
+        "role": "analysis engine"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "context data (tokens by system/injected/text/action and tools/prompt/thinking/result)"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode answering JSON queries over abstract socket"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Detects notable patterns: a turn followed by a prompt reading like a correction (e.g. 'That's wrong, the greeting broke'), turns the user interrupted, changes where the last build/test failed, changes with no build or test after them in the turn",
+      "RING_NOTABLE_AT threshold 0.15f for marking notable timeline events",
+      "Serve mode requires JSON commands and uses $ROOT_SHA1 to namespace the abstract socket",
+      "Blame attributes each code line to a specific AI turn/prompt"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff issue — a `sed -i s/bashEditDi...` style edit mismatch (exit 8 vs 6)",
+        "what_stops_working": "Edits/diff application fails for that case"
+      },
+      {
+        "what_fails": "No DISPLAY set (`DISPLAY= aigource`) — segmentation fault (core dumped), exit 139",
+        "what_stops_working": "GUI cannot start without a display; serve/transcript paths still work"
+      },
+      {
+        "what_fails": "Run in a directory with no Claude sessions (`empty $ aigource` -> 'aigource: no Claude sessions found', exit 1)",
+        "what_stops_working": "Nothing to replay/blame; app exits"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the dice-numbered panels (S, X, Q) as keybinds vs steps",
+      "The '8' and '6' numbers in the bashEditDiff failure panel",
+      "Whether 'stage' is a command, a phase, or a UI state",
+      "Role boundary between analysis.c and engine.c, and between sview/cview and render",
+      "Whether tests/draft/ is shipped or dev-only"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1946,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07569,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinR2mY3iY8KkngzpKiP",
+      "structured": true
+    },
+    "cost_usd": 0.07569
+  }
+}

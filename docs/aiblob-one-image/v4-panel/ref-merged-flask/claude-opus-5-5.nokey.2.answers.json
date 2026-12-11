@@ -1,0 +1,189 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app (Flask) where a person registers and logs in, creates and views notes (e.g. 'Groceries', 'Trip ideas'), and can share a note read-only via a /share/<token> link. It also exposes a JSON API (GET/POST/DELETE /api/notes) authenticated with a Bearer token for programs, and stores data in a SQLite file instance/notes.sqlite.",
+    "who_uses_it": "Three kinds of user: a person using the browser (cookie session login), anyone holding a share link (read-only view of a shared note), and a program/script using the API with a Bearer token. A developer runs it and its tests.",
+    "how_to_start_it": "cd aiblob/demo/app; pip install -q flask pytest; run tests with python3 -m pytest -q (shows '22 passed in 13.66s'); start with flask --app app run --port 58417, then open http://127.0.0.1:58417.",
+    "how_to_interact": "In a browser: go to /auth/register to create an account (password must be at least 8 characters; username must be unique), log in at /auth/login, see 'Your notes' list, create a note at /notes/new (title and body), view a note at /notes/<id> with a share link, open /share/<token> as anyone to read a shared note read-only. Navigation links: Notes, New note, API token, Log out. Programs call e.g. curl -s -H \"Authorization: Bearer $TOKEN\" 127.0.0.1:58417/api/notes and get JSON; without credentials they get 401 {\"error\":\"Unauthorized\",\"message\":\"...credentials required.\",\"status\":401}.",
+    "run_order": [
+      "Developer runs tests (pytest) and starts the app with flask run on port 58417 (app.py).",
+      "Unauthenticated request to a page redirects (302) to /auth/login?next=/.",
+      "User registers at /auth/register (validation: password >= 8 chars, username not already taken).",
+      "User logs in at /auth/login; repeated failures are limited (MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 600) returning 429.",
+      "User sees 'Your notes' and creates a note at /notes/new.",
+      "Note is saved through models.py/db.py into instance/notes.sqlite.",
+      "User views /notes/<id>; others get 403 Forbidden or 404 Not Found.",
+      "User shares the note; anyone can read it at /share/<token> read-only.",
+      "Programs use /api/notes with a Bearer token to list, create, delete notes (DELETE returns 204)."
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Application entry point that creates the Flask app and wires everything."
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Registration, login/logout, session handling, password hashing (hashlib) and login rate limiting."
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Web routes for listing, creating, viewing and sharing notes, with access checks (403/404)."
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API at /api/notes for programs using Bearer tokens."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling (e.g. 401/403/404/429/500 responses)."
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Data access for users and notes."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "SQLite connection to instance/notes.sqlite."
+      },
+      {
+        "name": "tests/",
+        "why_it_exists": "Pytest test suite (22 tests)."
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "The database file holding the data."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET/POST /auth/login",
+        "what_it_does": "Login page (with ?next= redirect target); rate limited with 429 after too many failures."
+      },
+      {
+        "method_and_path": "GET/POST /auth/register",
+        "what_it_does": "Create an account; validates password length and unique username."
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "'Your notes' list; redirects 302 to /auth/login?next=/ when not logged in."
+      },
+      {
+        "method_and_path": "GET/POST /notes/new",
+        "what_it_does": "Form to create a new note."
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "View own note and its share link; 403 or 404 otherwise."
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Read-only view of a shared note for anyone with the link."
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "List notes as JSON (Bearer token required, else 401)."
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Create a note via API."
+      },
+      {
+        "method_and_path": "DELETE /api/notes",
+        "what_it_does": "Delete a note via API (204 response); exact path with id cannot tell."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "body",
+          "shared",
+          "share token",
+          "owner"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)",
+          "API token"
+        ]
+      },
+      {
+        "name": "Login attempt tracking",
+        "fields": [
+          "failed login count (max 5)",
+          "window 600 seconds"
+        ]
+      },
+      {
+        "name": "API error",
+        "fields": [
+          "error",
+          "message",
+          "status"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "models.py",
+        "db.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "pytest"
+      ]
+    },
+    "confusing": [
+      "Bottom panels (SECRET_KEY rotation, many failed logins, ADD COLUMN pinned, deleting templates/) appear to show failure scenarios and which user types are affected, but their exact meaning is implied, not stated.",
+      "Exact path of DELETE in the API (with or without id) is not shown.",
+      "Note and user fields are partially inferred from screenshots; small text is hard to read.",
+      "Exact route of the 'Your notes' page and the API token page is not clearly labeled."
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "medium",
+      "data_model": "low",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5376,
+      "output_tokens": 2113,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06376,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisXA2qrZMyLyfYZjQdn",
+      "structured": true
+    },
+    "cost_usd": 0.06376,
+    "rubric": "purpose"
+  }
+}

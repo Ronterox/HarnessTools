@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcripts → replayed steps → blobs → labelled timeline.json map, but misses the why: seeing what the AI changed without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer watching an AI session is about right; interaction stops at stepping and Space play, with no drill-down, diffs, areas or keys."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline/serve/live/live-serve commands and the 127.0.0.1:8790/?step=18 URL."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas→label→timeline.json→page is right, but clusters, delta compaction and the page rebuilding steps are missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules and roles are mostly right; label.py is said to label areas rather than blobs, and analyze is said to work on 'steps/session' rather than file trees."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, llama-server and browser are correctly external; git, Pillow and the stdlib are omitted."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the 0.2 relabel threshold touches a real rule; the rest describes the diagram, not the blob, step, size or live-commit rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The three failures (resource_facts, a corrupt labels cache, a missing schema) and their rough effects match, but it misses that a corrupt cache gives no error and that the key resource_facts issue is a warm start, not a crash."
+    }
+  },
+  "false_beliefs": [
+    "label.py 'names areas' — it names blobs (cached per blob content key), not areas",
+    "'A failed stage blocks all downstream stages' — a corrupt labels.json gives no error; the map still builds, and only the labels vanish while the cache is rewritten as {}"
+  ],
+  "missing": [
+    "A blob = one entry point plus the code only it reaches; hubs are shared code and orphans are unreached code",
+    "A step = one file-changing tool call replayed onto one in-memory tree",
+    "Stability rules: a label is kept until 20% of the blob changed; live steps are final only after 60 s and never change; size thresholds (fold under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas)",
+    "Page interactions: click a blob to drill down, diffs (Skins/Twins, hairs/bites), Areas/Follow/Legend, keys",
+    "resource_facts.py is missing from live.py's CODE list, so changing it gives a warm start on stale code (a committed test fails)",
+    "Git as an external dependency, and the diffs sidecar stored by hash"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14409,
+      "output_tokens": 1958,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0968,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidJEguCL9Efcri4U17m"
+    },
+    "reader_cost_usd": 0.03093,
+    "cost_usd": 0.12773
+  }
+}

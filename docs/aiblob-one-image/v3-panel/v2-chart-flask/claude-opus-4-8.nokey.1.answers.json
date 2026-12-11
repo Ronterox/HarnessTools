@@ -1,0 +1,137 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook where users register/log in and manage personal notes. Notes can be created, viewed, edited, deleted, and shared read-only via a token link. It offers both a browser UI (HTML pages) and a JSON API.",
+    "who_uses_it": "Three kinds of clients: an API/automation client (robot, token-authenticated), an anonymous share-link visitor (viewing shared notes via /share/<token>), and a logged-in human user via the browser.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; optionally run tests with python3 -m pytest -q; then start with flask --app app run. Served at 127.0.0.1:5000.",
+    "how_to_interact": "Via browser at 127.0.0.1:5000/auth/register (and login), navigating Notes pages to create/edit/delete/share notes; via share links /share/<token> for read-only view; or via JSON API calls GET/POST /api/notes and DELETE /api/notes/<id> using a token.",
+    "what_goes_in": "User credentials (register/login), note content (title, body), share tokens, API tokens/cookies, and HTTP requests to the API and auth endpoints.",
+    "what_comes_out": "HTML pages rendered via templates (Notes, Trip plan, etc.), JSON note data (body, created_at, id, shared, title, updated_at, user_id), error responses like 429 Too Many Requests, and share-read-only views.",
+    "run_order": [
+      "Request enters via API client, share link, or browser to auth/register",
+      "app.py starts the Flask app and routes the request",
+      "auth.py handles authentication (login_required / token_required, cookie/session)",
+      "api.py or notes.py handles the request (get_owned_note ownership check)",
+      "models.py / db.py query the SQLite database (instance/notes.sqlite)",
+      "errors.py handles errors such as 429 rate limiting",
+      "templates/ render HTML via Jinja, or JSON is returned to the client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that starts the Flask application"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication: login_required, token_required, MAX_FAILED_LOGINS, cookie/session handling"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints (GET/POST /api/notes, DELETE /api/notes/<id>), token_required"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note logic including get_owned_note ownership check"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (e.g. 429 Too Many Requests, rate limiting)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates rendering pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes/users"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "api.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Authentication required (login_required for browser, token_required for API)",
+      "Notes are access-controlled by ownership (get_owned_note)",
+      "Shared notes are read-only (Shared read-only by alice)",
+      "Rate limiting enforced, returning 429 Too Many Requests when exceeded",
+      "MAX_FAILED_LOGINS limits failed login attempts",
+      "Share access granted via /share/<token> token"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY misconfigured/missing (shown breaking auth path)",
+        "what_stops_working": "Browser/user login session fails while API and share paths still work"
+      },
+      {
+        "what_fails": "Too many failed logins / rate limit (MAX_FAILED_LOGINS)",
+        "what_stops_working": "User login path blocked while API and share work"
+      },
+      {
+        "what_fails": "templates/ missing or failing",
+        "what_stops_working": "HTML rendering for share and user views fails; API still works"
+      },
+      {
+        "what_fails": "Database (SQLite) failure",
+        "what_stops_working": "All paths (API, share, user) fail"
+      }
+    ],
+    "confusing": [
+      "Exact distinction between notes.py and api.py responsibilities",
+      "Whether share link requires login or is fully anonymous",
+      "The precise meaning of the dashed vs solid connection lines",
+      "Which exact failure the bottom-right red cylinder represents (database vs other)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1608,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06721,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijMkPcY7aaGKACuK4HG",
+      "structured": true
+    },
+    "cost_usd": 0.06721
+  }
+}

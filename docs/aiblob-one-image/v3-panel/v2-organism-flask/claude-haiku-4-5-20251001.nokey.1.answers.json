@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that allows users to create and store notes with authentication. Users log in with username and password, and can create shared notes organized by topic (e.g., trip plans, ideas, groceries), with access controlled through a bearer token authorization system.",
+    "who_uses_it": "Users who access the application through a web browser at http://127.0.0.1:5000",
+    "how_to_start_it": "Run 'cd aiblob/demo/app' then 'pip3 install --user flask pytest' then 'flask --app app run'. Tests can be run with 'python3 -m pytest -q'.",
+    "how_to_interact": "Users interact through a web interface by logging in with username and password, then accessing notes organized in categories. Users can view notes, create new notes, share links, and perform operations like edit and delete.",
+    "what_goes_in": "Username and password credentials for login; note content including title, body, and sharing settings; authorization bearer tokens.",
+    "what_comes_out": "Rendered web pages displaying user notes organized by notebook; JSON responses from API endpoints; error pages (403 Forbidden, 500 Internal Server Error).",
+    "run_order": [
+      "Start Flask development server",
+      "User navigates to login page at http://127.0.0.1:5000",
+      "User submits username and password credentials",
+      "Authentication verified through auth.py",
+      "User session established with bearer token",
+      "User can view notes from notes.py using Jinja templates",
+      "User can interact with notes through API endpoints",
+      "API endpoints route through models.py and db.py",
+      "Database queries execute against SQLite instance/notes.sqlite",
+      "Response rendered and returned to user browser"
+    ],
+    "parts": [
+      {
+        "name": "Flask",
+        "role": "Web framework and development server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication and login logic"
+      },
+      {
+        "name": "app.py",
+        "role": "Main application entry point and configuration"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note retrieval and display logic"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model definitions"
+      },
+      {
+        "name": "db.py",
+        "role": "Database operations and queries"
+      },
+      {
+        "name": "api.py",
+        "role": "API endpoints for GET POST DELETE operations"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and error page rendering"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "SQLite",
+        "role": "Database storage at instance/notes.sqlite"
+      },
+      {
+        "name": "pytest",
+        "role": "Testing framework"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Test suite with 429 test cases"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "auth.py",
+        "app.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "pytest",
+        "SQLite",
+        "Python",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "Users must authenticate with username and password before accessing notes",
+      "Authorization uses bearer tokens in request headers",
+      "Users can only access notes they own or that are shared with them",
+      "API endpoints enforce GET, POST, and DELETE operations on /api/notes",
+      "Session tokens are required for authenticated endpoints",
+      "Notes have shared/private status controlling visibility",
+      "Error 403 is returned when users lack permission to access resources",
+      "Error 500 is returned for server-side failures"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Authentication system",
+        "what_stops_working": "Users cannot log in or access notes"
+      },
+      {
+        "what_fails": "Database connection",
+        "what_stops_working": "Notes cannot be retrieved or stored, returning 500 error"
+      },
+      {
+        "what_fails": "Bearer token validation",
+        "what_stops_working": "Authorized API requests fail, returning 403 Forbidden"
+      },
+      {
+        "what_fails": "Flask server",
+        "what_stops_working": "Application is completely inaccessible"
+      },
+      {
+        "what_fails": "Test suite (10 min timeout)",
+        "what_stops_working": "Tests fail to complete, blocking deployment"
+      },
+      {
+        "what_fails": "SECRET_KEY configuration",
+        "what_stops_working": "Session management and token generation fail"
+      }
+    ],
+    "confusing": [
+      "The exact structure of the JSON data format shown at the bottom is partially illegible",
+      "The specific nature of the 'shared' attribute and sharing permissions is not fully detailed",
+      "Whether all users can see all shared notes or if there are additional permission layers is unclear",
+      "The timeout duration ('10 min') and its purpose are not explicitly explained",
+      "Cannot determine if Jinja is a separate component or part of Flask templates"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1196,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00966,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiMDJUKjohpfzyC3XVQ",
+      "structured": true
+    },
+    "cost_usd": 0.00966
+  }
+}

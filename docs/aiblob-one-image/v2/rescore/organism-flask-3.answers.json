@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users log in through a browser form and view, create, edit and delete notes stored in a SQLite database. It also offers a JSON API (GET/POST/DELETE /api/notes) protected by a bearer token, and read-only share links (/share/<token>) for individual notes.",
+    "who_uses_it": "A person using a browser (logged in with a cookie session, e.g. alice or bob), an API client or script holding a bearer token, and an anonymous visitor who has a share link. A developer also runs the app and its tests.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app, then pip3 install --user flask pytest, then flask --app app run, and open http://127.0.0.1:5000. Tests are run with python3 -m pytest -q.",
+    "how_to_interact": "In the browser, use the Log in/Register pages and the Notes, New note, API token and Log out links; open a note to edit, delete or copy its share link. API clients send GET/POST/DELETE requests to /api/notes with the header Authorization: Bearer <token>. Anyone with a link can open /share/<token>.",
+    "what_goes_in": "Login/register form credentials (username, password), note content (title, body), a session cookie, an API bearer token, a share token in the URL, and the SECRET_KEY setting.",
+    "what_comes_out": "HTML pages rendered from templates (Your notes list, note page, read-only shared page), JSON note lists from the API (body, created_at, shared, title, updated_at, user_id), redirects (302), error responses (401, 403 Forbidden, 429, 500 Internal Server Error), and notes saved to instance/notes.sqlite.",
+    "run_order": [
+      "Developer runs cd aiblob/demo/app, pip3 install --user flask pytest, then flask --app app run (optionally python3 -m pytest -q for tests)",
+      "app.py starts the Flask app using SECRET_KEY",
+      "Request arrives at http://127.0.0.1:5000 (browser), at /api/notes (token) or at /share/<token>",
+      "auth.py checks login (cookie session), redirecting with 302 to log in if not logged in; repeated failed logins are rate limited (429, 10 min)",
+      "api.py checks the bearer token and returns 401 if invalid",
+      "notes.py handles note actions",
+      "models.py and db.py read/write the SQLite database (instance/notes.sqlite)",
+      "templates/ rendered by Jinja produce HTML pages; API returns JSON",
+      "errors.py turns failures into error pages (403, 500)",
+      "Response goes back to the browser or API client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point launched by flask --app app run; uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login/register, cookie session, password hashing, login rate limiting, redirects"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note create/view/edit/delete logic for web pages and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes using bearer token authorization"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 500 pages)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest tests run with python3 -m pytest -q"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite (data file)"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "web browser",
+        "terminal"
+      ]
+    },
+    "rules": [
+      "Not logged in (no valid cookie) means redirect to Log in",
+      "API requests require a valid Authorization: Bearer token, otherwise 401",
+      "Shared notes are readable by anyone with /share/<token> but read-only",
+      "Users can only access their own notes; accessing another user's note gives 403 Forbidden (bob sees 403)",
+      "Repeated failed login attempts are blocked with 429 for 10 minutes",
+      "Passwords are hashed (hashlib)",
+      "Unhandled errors show a 500 Internal Server Error page"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or invalid login cookie",
+        "what_stops_working": "Web pages redirect to Log in (302) and notes are not shown"
+      },
+      {
+        "what_fails": "Missing or wrong API token",
+        "what_stops_working": "API calls get 401 and no notes are returned"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login blocked with 429 for 10 minutes"
+      },
+      {
+        "what_fails": "Accessing a note owned by someone else",
+        "what_stops_working": "A 403 Forbidden page is shown instead of the note"
+      },
+      {
+        "what_fails": "Database/server error (SQLite)",
+        "what_stops_working": "A 500 Internal Server Error appears for web and API requests; data cannot be read or saved"
+      },
+      {
+        "what_fails": "Changes to code or settings",
+        "what_stops_working": "Needs a restart (restart icon) to take effect"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of some small icons (diamond, pinwheel, torii gate, eye) is unclear",
+      "Whether the 429 rate limit applies per user or per address is not stated",
+      "Exact SECRET_KEY usage is not explained",
+      "Text in the JSON sample box is cut off",
+      "Exact role split between notes.py, models.py and db.py is inferred from the drawing"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1995,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03076,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chid3Zpuv13mQ6M639GKb"
+    },
+    "cost_usd": 0.03076
+  }
+}

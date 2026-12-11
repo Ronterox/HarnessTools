@@ -1,0 +1,173 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps/analyzes AI edits made to a codebase (from Claude project sessions), building a timeline of changes and serving an interactive web visualization of them.",
+    "who_uses_it": "A developer (shown at a terminal) inspecting AI-generated code edits; the AI agent (robot icon) is the source of the edits.",
+    "how_to_start_it": "Run 'make timeline' to build the timeline, then 'make serve' to serve it via http.server on port 8790; also 'live.py'/'liveserve.py' with --lag 60 for live mode.",
+    "how_to_interact": "Through a web browser at the served page (web/index.html), navigating steps using Space and left/right arrows, mouse, or a ?step=18 URL parameter.",
+    "what_goes_in": "Claude project session logs from ~/.claude/projects/ (scrolls), processed via tree-sitter and llama-server.",
+    "what_comes_out": "web/timeline.json and an interactive HTML timeline visualization (web/index.html) showing diffs, labels, and steps of AI edits.",
+    "run_order": [
+      "Read sessions from ~/.claude/projects/",
+      "replay.py replays the events",
+      "analyze.py analyzes them (with tree-sitter, llama-server)",
+      "areas.py and diffs.py compute areas/diffs",
+      "timeline.py builds web/timeline.json",
+      "label.py labels steps (--relabel-at 0.2)",
+      "http.server on 8790 serves web/index.html",
+      "User browses the timeline"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays Claude session events"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes edits (central hub)"
+      },
+      {
+        "name": "areas.py",
+        "role": "Computes code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline data"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels/relabels steps"
+      },
+      {
+        "name": "live.py",
+        "role": "Live mode entry"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Live serving with lag"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Interactive front-end viewer"
+      },
+      {
+        "name": "tests/",
+        "role": "Verifies app security/behavior"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Experimental module (orphan)"
+      },
+      {
+        "name": "experiments",
+        "role": "Experimental area"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Internal data concepts"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "External code parser"
+      },
+      {
+        "name": "llama-server",
+        "role": "External LLM server"
+      },
+      {
+        "name": "http.server",
+        "role": "Serves static web files on 8790"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Input session logs"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "timeline.py",
+        "label.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "resource_facts.py",
+        "experiments"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "~/.claude/projects/",
+        "Claude agent"
+      ]
+    },
+    "rules": [
+      "--root option requires steps; a root with no steps is rejected",
+      "--relabel-at 0.2 threshold for relabeling",
+      "--lag 60 seconds for live serve",
+      "Timeline navigable by step (?step=N)",
+      "Tests verify app security"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Root provided has no steps",
+        "what_stops_working": "Pipeline rejects input, timeline cannot be built"
+      },
+      {
+        "what_fails": "resource_facts.py in experiments causes ModuleNotFoundError",
+        "what_stops_working": "Experiments module import fails"
+      },
+      {
+        "what_fails": "orphan code (unconnected)",
+        "what_stops_working": "Unused/unreachable functionality"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'blob' and 'hub' icons",
+      "Distinction between live.py and liveserve.py",
+      "Whether tests connect to the main pipeline",
+      "The small icons near analyze.py (microscope, scissors)"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1464,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06364,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij1c12REFagK8w3uUx3",
+      "structured": true
+    },
+    "cost_usd": 0.06364
+  }
+}

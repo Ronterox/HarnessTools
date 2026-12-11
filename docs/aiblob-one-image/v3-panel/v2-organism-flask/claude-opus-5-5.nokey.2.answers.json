@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users register and log in (passwords hashed with hashlib) to create, edit, delete and view their own notes, stored in a SQLite database. Notes can be shared read-only via a /share/<token> link, and a JSON API at /api/notes (GET, POST, DELETE) is available using an Authorization: Bearer <token> header.",
+    "who_uses_it": "Three kinds of users are shown: a person in a browser who logs in with a session cookie (e.g. alice, bob), an anonymous visitor who opens a share link, and a script/bot client that calls the API with a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000. Tests run with python3 -m pytest -q.",
+    "how_to_interact": "In the browser: Register / Log in, then use Notes, New note, Edit, Delete, API token, Share link and Log out. Visitors open /share/<token> to read a shared note read-only. Programs send GET/POST/DELETE to /api/notes with Authorization: Bearer <token>.",
+    "what_goes_in": "Username and password at login/register, note title and body text, share tokens in URLs, API bearer tokens and JSON requests, and a SECRET_KEY setting for app.py.",
+    "what_comes_out": "HTML pages rendered with Jinja templates: notes list, note view with Edit/Delete/Share link, a read-only shared view ('Shared read-only by alice'), and error pages (403 Forbidden, 500 Internal Server Error). The API returns JSON note lists with body, created_at, id, shared, title, updated_at and user_id. Status codes 302, 401 and 429 also appear.",
+    "run_order": [
+      "Run flask --app app run; app.py starts using SECRET_KEY",
+      "A request arrives at http://127.0.0.1:5000",
+      "auth.py handles login and the session cookie; unauthenticated browser requests get a 302 redirect to login; repeated failed logins get 429 with a 10 min lock",
+      "notes.py handles note pages; /share/<token> gives read-only access",
+      "api.py handles /api/notes with a bearer token; a missing or invalid token gets 401",
+      "models.py and db.py read and write instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML; errors.py renders 403 and 500 pages",
+      "The response is returned to the browser or client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point; uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login and logout; session cookie; password hashing via hashlib; 302 redirects; rate limiting (429, 10 min lock)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, edit, delete, share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes with bearer token; returns 401 on bad auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "SQLite database access"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 500 pages)"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest tests"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "Python 3 / pip3"
+      ]
+    },
+    "rules": [
+      "Login is required for note pages; unauthenticated users are redirected (302)",
+      "After repeated failed login attempts, the user is locked out for 10 min (429)",
+      "The API requires a valid Authorization: Bearer token; a cookie alone or a missing token gets 401",
+      "A share link gives read-only access and does not allow editing",
+      "Users cannot access other users' notes (403 Forbidden, e.g. bob opening alice's note)",
+      "Passwords are hashed with hashlib",
+      "SECRET_KEY signs the sessions; after a restart, the cookie session no longer works and the user must log in again, while API tokens and share links keep working"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "The SQLite database (instance/notes.sqlite) fails or is deleted",
+        "what_stops_working": "All users (browser, share link, API) get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "The app restarts and SECRET_KEY changes",
+        "what_stops_working": "Browser session cookies become invalid, so users must log in again; API tokens and share links still work"
+      },
+      {
+        "what_fails": "Too many wrong passwords",
+        "what_stops_working": "Login is blocked with 429 for 10 min"
+      },
+      {
+        "what_fails": "A missing or invalid bearer token",
+        "what_stops_working": "API calls return 401"
+      }
+    ],
+    "confusing": [
+      "Whether the restart behavior is caused by a randomly generated SECRET_KEY is inferred, not stated",
+      "The exact meaning of the eye icon on the share path and the pencil-X near api.py (editing denied?) is unclear",
+      "The exact count of failed attempts before the lockout (5 X marks?) is unclear",
+      "The JSON sample is cut off"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1878,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05918,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii3SPmem5RpKM2Lvpe8",
+      "structured": true
+    },
+    "cost_usd": 0.05918
+  }
+}

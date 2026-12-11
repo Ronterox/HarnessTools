@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets an AI coding tool in Neovim with specs and a transcript, but misses the core idea: a read-only compiler Claude reviews the human's docs against what the worker did, while the worker keeps going."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Neovim developers and some keys (:Aic, <leader>zs/h/c, docs in .aic/docs) are right, but it confuses tmux with Neovim keymaps and omits shell use and the worker's indirect use via hooks."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has aic init, :Aic and both test commands, but omits starting claude in a tmux pane and the lazy.nvim plugin setup."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Has the rough pieces but the order and roles are muddled: compile through the ask/Opus session, worker storing in control.jsonl, and a 'final' trace file."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers most components; many reasons are fine, but worker.py ('background executor'), compiler.py ('makes prompts') and aic-hook (SessionStart only) are wrong or partial."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Good CLI coverage with mostly right effects; misses prompts/render/status, mislabels hook events (PreToolUseFailure), gives a vague keymap list and a wrong paste-buffer direction."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics item fields and state.json are right and the worker record is partial; the trace event fields are thin and touched.json is misnamed."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "The own list is fine, but the external list says 'Claude API' instead of the Claude Code CLI as worker and compiler, and omits aigource and /proc."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the compiler sends the spec to Claude 'via .ask session opus'. Fact: compiles use the separate compile session (Sonnet by default); ask is a different session.",
+    "Reader: the worker 'receives submission and stores in control.jsonl'. Fact: the CLI appends a submit line to control.jsonl; the worker gets the words as typed and pasted tmux input.",
+    "Reader: paste-buffer 'transfers code from worker to Claude Code'. Fact: it pastes the human's body into the worker's tmux pane.",
+    "Reader: worker.py is a 'command processor that executes aic operations in background'. Fact: it handles init, sessions, attach, status and tmux delivery (submit/hold/continue).",
+    "Reader: the final transcript is saved to .aic/trace.jsonl. Fact: the trace lives at .aic/sessions/<sid>/trace.jsonl and is built live by aic watch.",
+    "Reader: a 'PreToolUseFailure' hook event. Fact: the event is PostToolUseFailure.",
+    "Reader: the external dependency is the 'Claude API'. Fact: aic has no API key or HTTP code; it only runs the claude CLI (Claude Code).",
+    "Reader: Claude 'iteratively refines code' and the compiler 'asks Claude for implementations'. Fact: the compiler is read-only and reports diagnostics on the docs; only the worker writes code."
+  ],
+  "missing": [
+    "The core idea: a second, read-only compiler Claude checks the human's docs against the worker's actual activity and answers questions, without stopping the worker.",
+    "Standalone mode: aic compile FILE gives a rustc-style review of any file, and aic fix FILE applies suggestions through git restore -p.",
+    "Compile runs on :w of a doc whose first line is the <!-- aic: compile --> marker; diagnostics go to the quickfix list and vim.diagnostic.",
+    "The worker is a Claude Code TUI the human starts in a tmux pane after aic init; submit types the header and pastes the body into it.",
+    "Claude Code is the external dependency for both the worker (transcript, hooks) and the compiler (claude -p with Read/Grep/Glob only).",
+    "Trace event and worker record fields in full (e.g. tool events with file/hunks/why; worker state busy|idle|held|asking|ended)."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 24087,
+      "output_tokens": 2681,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.14997,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUaWbmafDaptBf6b4jJ"
+    },
+    "reader_cost_usd": 0.04096,
+    "cost_usd": 0.19093,
+    "rubric": "purpose"
+  }
+}

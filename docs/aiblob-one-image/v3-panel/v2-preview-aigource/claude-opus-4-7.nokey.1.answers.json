@@ -1,0 +1,162 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays what Claude Code (AI agent) sessions did to a repository: it animates the edits as a replay and can then follow live sessions. It visualizes structure and context of the agent's turns, edits, and prompts.",
+    "who_uses_it": "Developers (a 'developer' figure is shown) who use AI coding agents like Claude Code on their repos.",
+    "how_to_start_it": "Build with `make -j8` producing `build/aigource`. Run `./build/aigource [options] [transcript.jsonl ...]`. Also `cd your-repo && /path/to/build/aigource`. A serve mode: `aigource --serve` exposing an abstract socket `aigource.$ID` controllable via `socat ABSTRACT-CONNECT:aigource.$ID`. Other flags seen: `-a --dump`, `--shot x.png`.",
+    "how_to_interact": "Keyboard/mouse: hover inspects + partners, wheel scrolls panel, click opens, center / path / Esc back, / search, 1 2 3 views, [ ] turns, S for structure, X for context, Q quit, space calls/play, L follow the stage, / filter, f a fit, X/Esc back, drag background pans, title moves a window, wheel zoom, corner resize, chip opens. Also JSON commands over socket (e.g. {\"cmd\":\"blame\",\"file\":\"src/new.py\"}).",
+    "what_goes_in": "Claude Code session transcripts (`.jsonl` files from `~/.claude/projects/` / `$CLAUDE_CONFIG_DIR/projects/*/*.jsonl`), and the target repo (your-repo, via git). JSON commands on the serve socket.",
+    "what_comes_out": "An animated TUI/graphical replay with Structure and Context views, timelines, blame/code strips showing turn and comment per line, flags about suspicious edits, optional PNG screenshots (`--shot x.png`), and dumped text (`--dump`) listing turns/reads/edits/creates.",
+    "run_order": [
+      "Build binary with make",
+      "Invoke aigource in a repo with transcript(s) or --serve",
+      "Ingest transcripts from ~/.claude/projects/",
+      "Model turns and build timeline",
+      "Analyze edits/reads and compute context/flags",
+      "Render structure and context views",
+      "User interacts (hover/keys) to replay or follow live",
+      "Exit via Q/Esc"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / CLI"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and ingest Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "build data model and timeline of turns"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering / stage animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view and windows"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of edits, flags, engine"
+      },
+      {
+        "name": "context.c",
+        "role": "per-call context (system/injected/text/action, tools/prompt/thinking/result counts, 'why it decided')"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode socket server"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "stage",
+        "role": "animation/replay stage"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "stage",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "git",
+        "X11 OpenGL",
+        "Neovim",
+        "~/.claude/projects/",
+        "your-repo",
+        "Claude Code (agent producing transcripts)"
+      ]
+    },
+    "rules": [
+      "Flag a turn followed by a prompt that reads like a correction",
+      "Flag a turn the user interrupted",
+      "Flag changes where the last build/test failed",
+      "Flag changes with no build or test after them in the turn",
+      "Flag changes made without reading that code first (no Read/cat/sed -n of it in agent's context)",
+      "If no Claude sessions found for the path, exit with error (exit code 1 shown)",
+      "Serve mode uses an abstract socket named aigource.$ID"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path",
+        "what_stops_working": "aigource exits with error 'no Claude sessions found', nothing to replay"
+      },
+      {
+        "what_fails": "No DISPLAY / X11 unavailable (GLFW error 65550, failed to initialize)",
+        "what_stops_working": "Segmentation fault, screenshot/GUI mode doesn't run"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'partners' on hover",
+      "Whether serve mode is JSON-RPC or custom protocol",
+      "Relationship between 'stage' and render.c",
+      "What the dice icons on nodes mean"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1839,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07302,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim52sZrTGXvFSAAo95g",
+      "structured": true
+    },
+    "cost_usd": 0.07302
+  }
+}

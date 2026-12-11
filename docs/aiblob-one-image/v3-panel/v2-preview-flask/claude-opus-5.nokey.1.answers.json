@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that is a private notebook: users register and log in, create/edit/delete personal notes, and can publish a note via a read-only share link. It also exposes a JSON API (/api/notes) authenticated with a bearer token for programmatic access.",
+    "who_uses_it": "Three actor types shown: a logged-in 'person' (e.g. alice, bob) with a password, 'anyone' with a share link (read-only, no login), and a 'program' (script/curl) using an API bearer token.",
+    "how_to_start_it": "From the aiblob/demo/app directory: pip install -q flask pytest, optionally python3 -m pytest -q to run tests, then flask --app app run --port 58417; it serves the development server at http://127.0.0.1:58417 (debug mode off). Running 'flask --app app run' from the parent aiblob/demo directory fails to find the app.",
+    "how_to_interact": "Through a browser UI with nav links (Notes, New note, API token, username, Log out; Log in / Register when anonymous): register/log in with username+password, view 'Your notes' list, open a note (/notes/1), Edit, Delete, create a share link and Stop sharing; visit /share/<token> to read a shared note; or call the HTTP JSON API with curl using 'Authorization: Bearer $TOKEN'.",
+    "what_goes_in": "Username and password at register/login, note titles and bodies (e.g. 'Groceries' – milk, eggs, coffee), share tokens in URLs, API tokens in Authorization headers, and JSON payloads like {\"title\":\"from a script\"} posted to /api/notes.",
+    "what_comes_out": "Rendered HTML pages (notes list, note view, register/login forms, error pages), share URLs like http://127.0.0.1:58417/share/0lX7fWpzhl, JSON responses such as [{\"id\":1,\"title\":\"Groceries\",\"shared\":true}] and {\"id\":3,\"title\":\"from a script\"}, HTTP status codes (200, 204, 401, 403, 404, 429, 500), and data stored in instance/notes.sqlite.",
+    "run_order": [
+      "Install dependencies (pip install flask pytest) and optionally run pytest",
+      "Start the server: flask --app app run --port 58417",
+      "app.py creates the app, wires auth.py, notes.py, api.py, errors.py, models.py, db.py",
+      "User opens /auth/register or logs in; auth.py validates credentials and starts a session (SECRET_KEY)",
+      "login_required guards note routes; user lists/creates/edits/deletes notes via notes.py and Jinja templates",
+      "Notes are persisted via models.py/db.py into SQLite (instance/notes.sqlite)",
+      "Optionally share a note -> share token URL readable by anyone read-only, or Stop sharing",
+      "Programs call /api/notes with token_required bearer auth via api.py",
+      "errors.py returns 401/403/404/429/500 pages or JSON on failure"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point / factory started with flask --app app run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login/logout, sessions, login_required guard, rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note listing, viewing, editing, deleting and share-link handling"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints (/api/notes) with token_required bearer auth"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling: 401, 403, 404, 429, 500 responses"
+      },
+      {
+        "name": "models.py",
+        "role": "User and note data model"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages and form error messages"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest test suite (22 passed in 13.66s)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Session signing secret; restart invalidates sessions (logs users out)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite (data file)"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock/time",
+        "browser (with cookies)",
+        "pytest",
+        "curl/jq (shown in examples)"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username is already taken -> registration rejected",
+      "Invalid username or password -> login error (401)",
+      "Too many login attempts -> 429 Too Many Requests, allotted request count exceeded",
+      "Note routes require login (login_required)",
+      "API requests require a bearer token (token_required); without it 401 {\"error\":\"Unauthorized\"}",
+      "Accessing another user's note (bob on alice's note) -> 403 Forbidden",
+      "Share links give read-only access to anyone; Stop sharing revokes them",
+      "Deleted or non-existent resources -> 404 Not Found; DELETE returns 204"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Starting flask from the wrong directory (aiblob/demo)",
+        "what_stops_working": "Error: Failed to find Flask application or factory in module 'app' – server does not start"
+      },
+      {
+        "what_fails": "Restarting the server with a new random SECRET_KEY",
+        "what_stops_working": "Existing sessions invalid; users are bounced from 'Your notes' back to Log in"
+      },
+      {
+        "what_fails": "Database schema changed underneath (ALTER TABLE notes ADD COLUMN pinned)",
+        "what_stops_working": "Share pages and API return HTTP 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "API returns 401 Unauthorized JSON; programmatic access blocked"
+      },
+      {
+        "what_fails": "Too many requests / rate limit",
+        "what_stops_working": "Login blocked with 429 Too Many Requests until later"
+      },
+      {
+        "what_fails": "Unauthorized access to another user's note",
+        "what_stops_working": "403 Forbidden; note not readable"
+      },
+      {
+        "what_fails": "Unexpected server error",
+        "what_stops_working": "500 Internal Server Error page shown instead of content"
+      }
+    ],
+    "confusing": [
+      "Exact share token string (http://127.0.0.1:58417/share/0lX7fWpzhl) is partly unreadable",
+      "How API tokens are issued via the 'API token' nav link is not shown in detail",
+      "Rate-limit thresholds and exact rules are not specified",
+      "Role of hashlib/secrets/clock is implied (password hashing, token generation, rate limiting) but not stated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2338,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08546,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikWsDVrer5CgpXm1y5t",
+      "structured": true
+    },
+    "cost_usd": 0.08546
+  }
+}

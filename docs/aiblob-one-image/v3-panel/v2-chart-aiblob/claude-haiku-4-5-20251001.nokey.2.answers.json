@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "AIBlob is an AI session visualization and analysis tool that converts an interactive AI conversation session into an app map/diagram. It captures and processes the AI interaction flow, analyzes it to identify key areas and components, labels them, and generates an interactive web-based visualization showing the session structure and relationships.",
+    "who_uses_it": "Data scientists, AI researchers, and developers who want to understand and visualize AI session workflows.",
+    "how_to_start_it": "Run 'make timeline', 'make serve', 'make live NAME=x PROJECT=\"dir,\" ROOT=...', or 'make live-serve NAME=x LABELS=...' from the command line.",
+    "how_to_interact": "Users interact with it through a web browser at address 127.0.0.1:8790/?step=18, viewing an interactive timeline visualization with controls (play buttons, space bar navigation) to explore the AI session step-by-step.",
+    "what_goes_in": "AI session data, specifically a timeline of interactions stored in web/timeline.json and labels from demo/labels.json and live/NAME/ directories.",
+    "what_comes_out": "An interactive HTML-based visualization (index.html) displaying the session as a node-and-link diagram showing the flow of data through various processing stages, viewable in a web browser.",
+    "run_order": [
+      "Start timeline.py to generate base timeline data",
+      "Run replay.py to replay and process the session steps",
+      "Execute analyze.py to perform analysis and fold cut areas",
+      "Run areas.py to identify and extract key regions",
+      "Execute label.py to apply labels and annotations",
+      "Serve live.py to provide the web interface",
+      "Load index.html in browser to display final interactive visualization"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Generates initial timeline data from AI session"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps for processing"
+      },
+      {
+        "name": "live.py",
+        "role": "Acts as the base live server component"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes session data and identifies patterns"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies and folds cut areas in the visualization"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels and annotations to data"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the live web interface"
+      },
+      {
+        "name": "index.html",
+        "role": "Web-based interactive visualization display"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Stores timeline data"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stores label definitions"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Stores live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude projects directory)",
+        "tree-sitter (parsing library)",
+        "llama-server (AI backend)",
+        "browser (web display)"
+      ]
+    },
+    "rules": [
+      "Session data must be processed in order: timeline → replay → analyze → areas → label before serving",
+      "Labels must be relabeled at version 0.2 as indicated",
+      "Timeline data is stored in JSON format in web/timeline.json",
+      "Labels data is stored in JSON format in demo/labels.json",
+      "The visualization displays step-by-step progression controllable via browser interface"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "timeline.py fails",
+        "what_stops_working": "No initial timeline data is generated, blocking entire pipeline"
+      },
+      {
+        "what_fails": "replay.py fails",
+        "what_stops_working": "Session steps cannot be replayed, blocking analysis"
+      },
+      {
+        "what_fails": "analyze.py fails",
+        "what_stops_working": "Pattern analysis fails, cannot identify key areas"
+      },
+      {
+        "what_fails": "label.py fails",
+        "what_stops_working": "Labels cannot be applied, visualization is unnotated"
+      },
+      {
+        "what_fails": "liveserve.py fails",
+        "what_stops_working": "Web server stops, browser cannot access visualization"
+      },
+      {
+        "what_fails": "web/timeline.json is corrupted",
+        "what_stops_working": "Timeline data is unavailable, visualization cannot load"
+      },
+      {
+        "what_fails": "llama-server is unavailable",
+        "what_stops_working": "AI backend is inaccessible, cannot process new sessions"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between resource_facts.py, demo/labels.json, and schema shown in the bottom diagrams is unclear",
+      "Whether the three diagrams at the bottom represent different failure modes or different valid states is ambiguous",
+      "The specific meaning of '--relabel-at 0.2' is not fully clear from context",
+      "Cannot determine if live/NAME/ is a file or directory structure"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1186,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00961,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikNtsz7LMZz28DXBxQq",
+      "structured": true
+    },
+    "cost_usd": 0.00961
+  }
+}

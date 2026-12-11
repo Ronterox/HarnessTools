@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude transcripts read from ~/.claude/projects/) into an interactive app map. Python scripts replay the session step by step, analyze it into blobs, hubs and orphans, fold and cut areas, label them using a local llama-server, and write web/timeline.json for index.html to show in a browser.",
+    "who_uses_it": "A developer at a terminal (the person icon) who wants to visualise an AI coding session. The image does not name the user more precisely.",
+    "how_to_start_it": "Run in a terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, `make live-serve NAME=x LABELS=…`. Then open 127.0.0.1:8790/?step=18 in a browser. Full command arguments are truncated.",
+    "how_to_interact": "In the browser, view the map in index.html and step through the timeline, with the step in the URL (?step=18). The Space key with a play icon appears to play or advance steps. A mouse cursor is shown, and there is a view-switch arrow between the two screenshots (a graph view and a clustered-blob view). The relabel option is --relabel-at 0.2.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/ (read by replay.py), make command arguments (NAME, PROJECT, ROOT, LABELS), and optionally demo/labels.json for labels.",
+    "what_comes_out": "web/timeline.json, which index.html renders as an interactive map in the browser. In live mode, live/NAME/ data is served by liveserve.py. Labels are written to or read from demo/labels.json.",
+    "run_order": [
+      "User runs make commands in the terminal (make timeline / make live)",
+      "timeline.py (play icon) runs the batch path; live.py (clock icon) runs the live path",
+      "replay.py reads the session transcripts from ~/.claude/projects/ and emits steps",
+      "analyze.py groups the steps into blob, hub and orphan structures, using tree-sitter",
+      "areas.py folds and cuts areas of the map",
+      "label.py names areas using llama-server and demo/labels.json (--relabel-at 0.2)",
+      "Batch output goes to web/timeline.json; live output goes to live/NAME/",
+      "liveserve.py serves the live data",
+      "index.html displays the map in the browser at 127.0.0.1:8790/?step=18",
+      "User views and steps through it (Space)"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Batch entry that starts the timeline pipeline (blue lane)"
+      },
+      {
+        "name": "live.py",
+        "role": "Live entry that starts the live pipeline (green lane)"
+      },
+      {
+        "name": "replay.py",
+        "role": "Reads the session and replays it step by step"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes the session into blob, hub and orphan structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas of the analysis"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas (purple lane), using demo/labels.json"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stores labels"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file for the web UI"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live data store"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data to the page"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser UI showing the map"
+      },
+      {
+        "name": "Makefile targets",
+        "role": "Commands the user types"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Source of session logs written by the AI agent (external)"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Code parsing used by analyze.py"
+      },
+      {
+        "name": "llama-server",
+        "role": "Local LLM used for labelling"
+      },
+      {
+        "name": "browser",
+        "role": "Displays index.html"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json",
+        "make targets"
+      ],
+      "external": [
+        "~/.claude/projects/ (the AI agent's session files)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Labels are re-done at a relabel threshold of 0.2 (--relabel-at 0.2)",
+      "Three lanes are shown: blue (timeline), green (live), purple (labels)",
+      "Batch and live pipelines both go through replay, analyze, areas and then the page",
+      "The external zone is only read or called, not owned",
+      "Failure panels show a failed stage blocks all downstream stages and turns their outputs red"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py crashes (red burst in the first panel)",
+        "what_stops_working": "All three lanes (timeline, live, labels) fail downstream, shown with red X marks"
+      },
+      {
+        "what_fails": "demo/labels.json problem (red burst on the label lane in the middle panel)",
+        "what_stops_working": "Only the label lane fails (red X); timeline and live still succeed (green checks)"
+      },
+      {
+        "what_fails": "schema problem (burst on the timeline lane in the third panel)",
+        "what_stops_working": "Timeline lane ends in a half-done state (amber half circle); live and labels still succeed"
+      }
+    ],
+    "confusing": [
+      "Command arguments are truncated with ellipses",
+      "Exact meaning of the 'step' label and the Space key is unclear",
+      "Which stage is which in the failure panels' icons is small and ambiguous",
+      "The arrow from analyze.py to tree-sitter is dotted, and its meaning is not stated",
+      "Dotted line from liveserve.py to browser is not explained",
+      "The label.py role is inferred from the tag icon",
+      "Whether the person runs the make commands or the AI does is not explicit"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2012,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03093,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidGJhCAQNx64mvxQiGJ"
+    },
+    "cost_usd": 0.03093
+  }
+}

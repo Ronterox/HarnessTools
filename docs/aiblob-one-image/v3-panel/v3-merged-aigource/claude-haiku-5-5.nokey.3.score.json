@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay and per-line AI blame from Claude transcripts are right, but live following and the animated stage are missing, and the '-a --dump output' as input is wrong."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The developer user and S/X/Q keys are right, but the reader places the views inside Neovim rather than aigource's own window."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, cd repo && aigource and --serve are right; '-a --dump to dump turns' slightly misreads the flags."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vague and partly wrong ordering, with no reader thread, frame loop or exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most parts are named with plausible roles, but analysis.c's role (blame replay) is wrong and context.c's is vague."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own src files and the external libs, git, Neovim and transcripts are correctly separated."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The untested flag and the 0.15 threshold are roughly right, but notability is conflated with correction wording, and there is nothing on whose change it is, what a turn is, or the blame replay."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "DISPLAY segfault 139 and no-sessions exit 1 are correct; the bashEditDiff case is misread as a sed failure."
+    }
+  },
+  "false_beliefs": [
+    "Reader says interaction is 'through Neovim, using the sview, cview and serve views'; in fact these are screens in aigource's own raylib window, and Neovim is only a socket client/plugin.",
+    "Reader says analysis.c 'analyses turns to find notable changes'; in fact it replays every change to give each line its blame. Notability is a size ratio in model.c.",
+    "Reader says 'a change is notable when it follows a prompt that reads like a correction'; in fact notability is lines ÷ max(file before, average file), and correction wording flags a turn as fix/corrected.",
+    "Reader lists 'the aigource -a --dump output' as an input source; --dump is an output (NDJSON events), and -a means all sessions/host server.",
+    "Reader's bashEditDiff break is a sed failure with exit 6; the actual break is that renaming the bashEditDiff field silently drops all command-made edits with exit 0.",
+    "Reader says render.c draws 'in model.c'; model.c is pure scene state with no drawing."
+  ],
+  "missing": [
+    "The stage: an animated film of agents moving to files, with live following of new activity.",
+    "Run flow: history is read before the first frame, a reader thread polls every 100 ms, the frame loop drains events, and Q/Esc closes and exits 0.",
+    "Ownership rules: Edit/Write/bashEditDiff are the agent's, failed commands are guessed by cmdguess, and unaccounted changes under --watch are 'you'.",
+    "What a turn is: a prompt until the next one, subagents belong to the parent, and only turns that changed files exist.",
+    "Silent failures: a renamed transcript field or corrupt input loses events with exit 0 and no warning; missing git or grammars shrink results.",
+    "Nothing is written to disk; everything is recomputed at each start. The socket is an abstract unix socket, and -a also hosts the blame server."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12158,
+      "output_tokens": 2370,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09603,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin8KkGqZQTTtQFj1fxN"
+    },
+    "reader_cost_usd": 0.00153,
+    "cost_usd": 0.09756
+  }
+}

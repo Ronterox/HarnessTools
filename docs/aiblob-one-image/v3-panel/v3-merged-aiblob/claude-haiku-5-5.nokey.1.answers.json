@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by turning session data into an interactive visual map of the project. The diagram shows timeline.py and replay.py feeding analyze.py, areas.py clusters, and label.py into web/timeline.json, which web/index.html renders as steps, with tests/ and web/atlas/ shown as outputs. It is shown as a pipeline from a recorded Claude projects session through a local HTTP server to a browser view.",
+    "who_uses_it": "A developer runs it from the terminal (the developer column), and a browser viewer is shown consuming the output.",
+    "how_to_start_it": "make -s timeline builds the timeline, then make serve starts a server on 127.0.0.1 (Serving HTTP on 127.0.0.1). Also make -s live NAME=demo & starts a live session, and index.html?live=1 opens the live view.",
+    "how_to_interact": "The user opens the served page in a browser, steps through the session with ?step=N URLs, and can use the live view with a lag setting (--lag 60).",
+    "what_goes_in": "Claude projects session data from ~/.claude/projects/, read by replay.py, plus source files analyzed by analyze.py lang_*.py and split settings SPLIT_LINES=500 and SPLIT_FUNCS=50.",
+    "what_comes_out": "web/timeline.json, label.py labels, diffs.py output, the rendered web/index.html map, and web/atlas/ with tests/ results shown.",
+    "run_order": [
+      "make -s timeline runs timeline.py",
+      "replay.py reads ~/.claude/projects/ session data",
+      "analyze.py lang_*.py analyzes the code",
+      "areas.py clusters the results",
+      "label.py labels the clusters with relabel-at 0.2",
+      "web/timeline.json is written",
+      "make serve or live.py liveserve serves web/index.html via http.server",
+      "browser displays the map and steps"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "generates the timeline from the session"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays the Claude projects session"
+      },
+      {
+        "name": "analyze.py lang_*.py",
+        "role": "analyzes source code by language"
+      },
+      {
+        "name": "areas.py clusters.py",
+        "role": "groups code into clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "labels clusters"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stored timeline data"
+      },
+      {
+        "name": "web/index.html",
+        "role": "main map page in the browser"
+      },
+      {
+        "name": "live.py liveserve",
+        "role": "serves the live view"
+      },
+      {
+        "name": "tests/",
+        "role": "test results shown in the map"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "atlas output shown in the map"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parses code"
+      },
+      {
+        "name": "browser",
+        "role": "displays the map"
+      },
+      {
+        "name": "http.server",
+        "role": "serves the web files"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py lang_*.py",
+        "areas.py clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "live.py liveserve",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Steps are shown as index.html?step=N",
+      "Split limits are SPLIT_LINES=500 and SPLIT_FUNCS=50",
+      "Relabeling happens at --relabel-at 0.2",
+      "Live view uses --lag 60",
+      "Server binds to 127.0.0.1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py fails with ModuleNotFoundError",
+        "what_stops_working": "the resource_facts module cannot be removed or loaded in that run"
+      },
+      {
+        "what_fails": "del(.schema) step in the developer and browser paths",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "demo/labels.json removal shows partial success in the browser",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "The purpose of the red panels at the bottom (rm resource_facts.py, del(.schema), demo/labels.json) is not explained",
+      "Icons and symbols such as the star bursts, half-circles and checkmarks have no legend",
+      "Whether the lag and live options are part of the app or a separate tool is unclear",
+      "The text in the terminal snippets is too small to read reliably",
+      "The relationship between diffs.py and the other parts is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1579,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00133,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinjDauuqZQpGQ2xhZGG",
+      "structured": true
+    },
+    "cost_usd": 0.00133
+  }
+}

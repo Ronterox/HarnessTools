@@ -1,0 +1,74 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, blobs, areas and an interactive map are right, but the reader misses what a blob is (an entry point plus the code only it reaches) and the goal of seeing changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and most keys and buttons are right; misses the supervising-agent framing, drill-down diff keys and URL params."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline plus a static http.server on web/, opening ?step=18, plus live and live-serve commands; matches the tried runs."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Stages are listed, but label.py is placed before timeline.py and study_server sits in the main flow; deltas and the page-side rebuild are absent."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with shallow roles; live.py (the writer) and clusters.py are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is largely correct (tree-sitter, git, llama-server, browser, Pillow external); Node, Python stdlib and the filesystem are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly legend visuals; none of the core rules (blob/hub/orphan definition, step = one edit, size thresholds, 20% relabel rule, live finality)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The resource_facts deletion is right; the schema and diffs cases are garbled or wrong in effect; other cases are absent."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the map has '3 areas'; fact: the build gives 5 areas.",
+    "Reader: label.py runs before timeline.py builds timeline.json; fact: timeline.py writes the file first, then label.py rewrites it in place with labels.",
+    "Reader: diffs.py computes diffs per step; fact: diffs.py stores texts by hash and the page computes the hunks.",
+    "Reader: the fourth line style is a 'dash-dot callback'; fact: the four line kinds are main call, error path, shared data and file reference.",
+    "Reader: removing the schema yields a failed jq step and no output; fact: the page loads with 0 errors but the last step shows 1 blob and 0 edges.",
+    "Reader: study_server.py is part of the main serving flow; fact: it is an uncommitted experiment, and the core uses make serve / http.server."
+  ],
+  "missing": [
+    "A blob is an entry point plus the functions only it reaches; shared code becomes a hub and unreached code an orphan.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps are final after 60 s and committed steps never change.",
+    "live.py is a separate writer process that keeps the store; liveserve.py only reads it and pushes steps over server-sent events.",
+    "timeline.json holds deltas per step (schema 6), which the page expands back into full steps.",
+    "Break cases such as a corrupt labels cache silently dropping all labels, and a wrong --root giving 0 steps."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14441,
+      "output_tokens": 1920,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09616,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWEfWDAuMojYohbBTa3"
+    },
+    "reader_cost_usd": 0.03122,
+    "cost_usd": 0.12738
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 25,
+    "words": 35
+  }
+}

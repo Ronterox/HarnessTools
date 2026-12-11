@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask that sits behind a login lock. Users log in or register in a browser to list, create, edit, delete and share notes, and a token-protected API at /api/notes serves the same notes as JSON. Notes are stored in a SQLite file, and shared notes are readable through a /share/<token> link.",
+    "who_uses_it": "A person in a browser (logged in, e.g. alice or bob), an API client or script using a bearer token (robot icon), and an anonymous visitor with a share link who gets read-only access. A developer runs and tests it.",
+    "how_to_start_it": "In a terminal: cd aiblog/demo/app; pip3 install --user flask pytest; flask --app app run. Then open http://127.0.0.1:5000. Tests run with python3 -m pytest -q.",
+    "how_to_interact": "In the browser: go to the Log in page, enter username and password, or Register. Then use the Notes, New note, API token and Log out links, and Edit, Delete and Share link on a note. Via API: send GET, POST or DELETE to /api/notes with the header Authorization: Bearer <token>. A shared note is opened at /share/<token>.",
+    "what_goes_in": "Username and password from the login form, a session cookie, note content (title, body), a bearer token for the API, a share token in the URL, and the SECRET_KEY setting.",
+    "what_comes_out": "HTML pages (Log in, Your notes, note view, read-only shared note, 403 Forbidden and 500 Internal Server Error pages), JSON note lists from the API (body, created_at, shared, title, updated_at, id, user_id), redirects (302), 401 and 429 error codes, and a test pass result.",
+    "run_order": [
+      "Developer starts the app with flask --app app run (app.py, using SECRET_KEY)",
+      "Browser visits http://127.0.0.1:5000 and sees the Log in page",
+      "auth.py checks the login and sets a cookie (302 redirect); failures are rate limited (429 after repeated bad tries, 10 min lock); passwords are hashed with hashlib",
+      "Logged-in requests reach notes.py, which handles notes through models.py",
+      "models.py reads and writes SQLite through db.py (instance/notes.sqlite)",
+      "templates/ rendered by Jinja produces the HTML pages (Your notes, Trip plan)",
+      "API requests with a bearer token go through api.py (checked for 401) to models.py and return JSON",
+      "Share links /<token> go to a read-only view without login",
+      "Errors are handled by errors.py (403, 500 pages)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that starts the Flask app and uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, register, sessions and cookies, rate limiting, redirects"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web routes for listing, creating, editing, deleting and sharing notes"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes at /api/notes, protected by a bearer token"
+      },
+      {
+        "name": "models.py",
+        "role": "Notes and users data logic"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and error pages"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest tests, run with python3 -m pytest -q"
+      },
+      {
+        "name": "SQLite instance/notes.sqlite",
+        "role": "Stores the data file"
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine"
+      },
+      {
+        "name": "hashlib",
+        "role": "Hashing, likely for passwords or tokens"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite (instance/notes.sqlite)",
+        "pytest",
+        "pip3",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Pages require login; anonymous users are sent to Log in (302)",
+      "Cookie login is required for the browser, bearer token for the API",
+      "Wrong or missing token or login gives 401",
+      "Too many failed logins gives 429 and a 10 minute wait (five strikes shown)",
+      "A user cannot read another user's note: 403 Forbidden (bob viewing alice's note)",
+      "Shared notes are read-only via /share/<token> without login",
+      "The SECRET_KEY is needed by the app",
+      "Unhandled errors show a 500 page"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong or missing login cookie",
+        "what_stops_working": "Browser access is redirected to the Log in page"
+      },
+      {
+        "what_fails": "Bad or missing bearer token",
+        "what_stops_working": "API calls return 401 and the notes are not returned"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked with 429 for about 10 minutes"
+      },
+      {
+        "what_fails": "Accessing a note without permission",
+        "what_stops_working": "A 403 Forbidden page is shown instead of the note"
+      },
+      {
+        "what_fails": "Database or server error (SQLite)",
+        "what_stops_working": "A 500 Internal Server Error is shown to web and API users"
+      },
+      {
+        "what_fails": "Tests fail",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "The purpose of the red zigzag arrow near app.py is unclear",
+      "hashlib's exact use is not stated",
+      "The restart icon in the top right is not explained",
+      "The exact connections between notes.py, models.py and db.py are partly guessed from the arrows",
+      "Some JSON text in the box is cut off"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1991,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03072,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChicyuKKosHDMrE9LoNnF"
+    },
+    "cost_usd": 0.03072
+  }
+}

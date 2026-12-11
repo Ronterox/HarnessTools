@@ -1,0 +1,224 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that works as a private notebook: users register and log in, then create, view, edit, delete and share notes. A note can be shared through a secret read-only link (/share/<token>), and the same notes are also reachable through a JSON API (/api/notes) using a bearer API token. Logins are rate-limited (MAX_FAILED_LOGINS = 5, failed attempts stored in a login_attempts table, 429 on lockout) and data is kept in a SQLite file.",
+    "who_uses_it": "Human users in a browser (registered account holders who write notes and share them), people who receive a read-only share link, and scripts or bots that call the API with a token. The image shows no named audience beyond these.",
+    "how_to_start_it": "Run: cd aiblob/demo/app, then pip3 install -r requirements.txt, then flask --app app run. The app is served at http://127.0.0.1:5000. Run the tests with python3 -m pytest -q; the shown result is 22 passed in 13.54s.",
+    "how_to_interact": "In a browser at http://127.0.0.1:5000: register, log in, see 'Your notes', create a note (title and body), open, edit, delete, or share it (Share read-only creates a link; unshare removes it), and log out. Anyone with a share link opens /share/<token> read-only. Scripts send requests to /api/notes with the header Authorization: Bearer <token>, where the token comes from the API token page (Regenerate button).",
+    "run_order": [
+      "Start the app with flask --app app run; app.py is the entry point",
+      "Browser goes to http://127.0.0.1:5000 and passes the Flask layer",
+      "Register or log in via /auth/register or /auth/login (auth.py hashes passwords with hashlib/hmac/secrets, checks failed logins)",
+      "Session cookie is set after a successful login",
+      "Notes routes (notes.py) handle list, new, view, edit, share, unshare and delete",
+      "models.py reads and writes via db.py to the SQLite file instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML pages",
+      "Share link /share/<token> shows a note read-only without login",
+      "API clients get a token from /auth/token and call /api/notes (api.py) with bearer auth, receiving JSON",
+      "Logout via POST /auth/logout",
+      "errors.py handles error responses (401/403/404/429 and similar)"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "App entry point that starts Flask and wires everything together"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Registration, login, logout and API token handling, including password hashing and the failed-login limit"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Web routes for listing, creating, viewing, editing, deleting and sharing notes"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API for notes with token-based authentication"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines the Note and User records and their data access"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Database connection to the SQLite store"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling and error responses"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "The SQLite file that persists users, notes and login attempts"
+      },
+      {
+        "name": "tests (pytest)",
+        "why_it_exists": "Automated test suite, 22 tests"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Shows 'Your notes', the list of the user's notes"
+      },
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Log-in form; returns 401 on bad credentials and 429 when locked out"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Registration form with username and password"
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Shows the API token page and regenerates the token"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs the user out"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Form to create a note (title, body)"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Shows a note with Edit, Delete and Share read-only options; 403 or 404 if not allowed or missing"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Edits a note's title and body"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Creates a share link for the note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Removes sharing of the note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes a note and shows 'Note deleted.' with the list"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Read-only view of a shared note, labeled 'Shared read-only by alice'"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "Lists notes or creates a note via JSON; the create example returns 201"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Deletes a note via the API; returns 204"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "shared",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      },
+      {
+        "name": "API note JSON",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "shared",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "HTML pages and forms",
+        "pytest tests"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite database file",
+        "Python standard library (hashlib, hmac, secrets)",
+        "pip/requirements.txt packages",
+        "pytest"
+      ]
+    },
+    "confusing": [
+      "Which file hosts the notes routes is guessed from the diagram; there is no clear label",
+      "Exact requirements.txt contents are not shown",
+      "Session or cookie handling is only implied by a cookie icon",
+      "The way the API token is read (Bearer header) is only partly legible",
+      "Some tiny text on the form mockups and JSON is hard to read",
+      "Whether the API supports GET/PUT for single notes is not shown",
+      "The exact error responses in errors.py are unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "medium",
+      "data_model": "medium",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5376,
+      "output_tokens": 2293,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03368,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivVqTUBvU4vcXePYwfd"
+    },
+    "cost_usd": 0.03368,
+    "rubric": "purpose"
+  }
+}

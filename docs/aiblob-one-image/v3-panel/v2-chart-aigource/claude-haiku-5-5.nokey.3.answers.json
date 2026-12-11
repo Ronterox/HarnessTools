@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool to replay, follow, and blame AI edits made to a codebase, as the title 'aigource — replay, follow, blame AI edits' indicates. The diagram shows a main.c entry point feeding transcript.c, model.c, render.c, context.c, analysis.c, Structure, and ui.c, which drive visual outputs (Stage, Context view, a replay view, and AI blame). It reads Claude project transcripts from ~/.claude/projects/ and uses raylib X11 OpenGL for display and git for history.",
+    "who_uses_it": "A developer working in a repo who uses Claude/AI coding sessions; the diagram shows a user figure and a Neovim icon as inputs, but explicit user roles are cannot tell.",
+    "how_to_start_it": "cd your-repo && /path/to/build/aigource, after running make and make test; the --dump and --serve flags are also shown.",
+    "how_to_interact": "A Q key control and an exit icon appear near the right panels; the Stage, Context, and AI blame panels are shown as views. Further interaction details cannot tell.",
+    "what_goes_in": "Input from the user, a Neovim source via --serve, the ~/.claude/projects/ transcript store, and git history.",
+    "what_comes_out": "Visual replay output on the Stage, Context, and AI blame panels, plus a --dump output; a DISPLAY failure is shown as a red X.",
+    "run_order": [
+      "main.c starts the program (power icon)",
+      "transcript.c reads the Claude projects transcript data from ~/.claude/projects/",
+      "model.c and analysis.c process the transcript events (turn, S markers)",
+      "render.c draws frames via raylib X11 OpenGL to the display",
+      "context.c and Structure provide context and structure views",
+      "ui.c handles user interface controls",
+      "AI blame output is produced and shown in the AI blame panel"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point with power icon, starts the app"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses transcript data"
+      },
+      {
+        "name": "model.c",
+        "role": "model/data handling with minor, notable, major change levels"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyses turns of AI edits"
+      },
+      {
+        "name": "render.c",
+        "role": "renders frames with play button"
+      },
+      {
+        "name": "context.c",
+        "role": "context view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface controls"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves Neovim connection via --serve"
+      },
+      {
+        "name": "Stage",
+        "role": "display panel for playback"
+      },
+      {
+        "name": "Context",
+        "role": "context display panel"
+      },
+      {
+        "name": "AI blame",
+        "role": "panel showing blame for AI edits"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "external transcript storage"
+      },
+      {
+        "name": "git",
+        "role": "external version history"
+      },
+      {
+        "name": "raylib X11 OpenGL",
+        "role": "external graphics library for display"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "ui.c",
+        "serve.c",
+        "Stage",
+        "Context",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Changes are classified as minor, notable, or major",
+      "Transcript data is read from ~/.claude/projects/",
+      "Output uses raylib X11 OpenGL for display"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY (X11 display unavailable)",
+        "what_stops_working": "Rendering to the screen stops; the red X in the bottom panel shows the display path fails"
+      },
+      {
+        "what_fails": "bashEditDiff step with the database-like icon",
+        "what_stops_working": "The bash edit diff processing stops, shown by the red burst at the transcript stage"
+      }
+    ],
+    "confusing": [
+      "Meaning of the minor/notable/major labels beyond classification",
+      "Exact role of the S and X badges between context.c, Structure, and Context",
+      "Meaning of the Q key and exit icon",
+      "Whether the bottom panels are two separate run scenarios",
+      "Meaning of the turn label on analysis.c",
+      "Exact difference between --dump and --serve"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1490,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00129,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdKgGAZKGGWXoBY9fo",
+      "structured": true
+    },
+    "cost_usd": 0.00129
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code transcripts, the animated repo view and per-line AI blame, but leaves out the dump outputs and the three-screen design."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Names developers and the Neovim link, but only space/arrow keys; misses the S/X screens, clicking, CLI flags, dumps and the socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives exactly make, then running aigource from inside the repo."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a loose module list, not the real flow (flags, event queue, history read, reader thread, frame loop, quit on Q/Esc/close)."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main files are named correctly, but roles are thin and ingest, engine and event.h are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs external split is correct, but yyjson, Neovim's grammars and the undocumented transcript format are not called out."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has size classes, friction flags and blame, but no thresholds and nothing on whose change it is or what a turn is."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault (exit 139) is exact; the bashEditDiff loss is roughly right but vague about its cause (a field rename) and its silence."
+    }
+  },
+  "false_beliefs": [
+    "Run order ends with 'Replay finishes, exit 0': the window keeps running and following live until Q, Esc or window close.",
+    "Run order puts context.c building context in every run: context.c runs only when the user opens an agent's context screen (X) or uses --context-dump."
+  ],
+  "missing": [
+    "The three screens: Stage, Structure (S: icicle/treemap, heat modes, per-line blame inspector) and Context (X: an agent's exact context window per API call).",
+    "The socket server details: an abstract unix socket per root, NDJSON requests (blame, subscribe, focus, quit…), handover, and -a hosting the server in the window.",
+    "The headless dump modes (--dump, --structure-dump, --context-dump) and --shot.",
+    "The runtime flow: a reader thread polling transcripts into a mutex event queue, drained each frame; analysis built on a worker and swapped in.",
+    "Business rules on attribution: Edit/Write and bashEditDiff are the agent's, files of failed commands are guessed, unexplained changes under --watch are 'you'; a turn is a prompt that changed files, with subagents in the parent's turn.",
+    "No sessions for the root gives exit 1 before any window; nothing is persisted, everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11656,
+      "output_tokens": 2030,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08722,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiUQ9Xn1zoAipAC4JwA"
+    },
+    "reader_cost_usd": 0.05278,
+    "cost_usd": 0.14
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits. It reads the Claude session transcript (~/.claude/projects/ JSON turns) that aigource -a --dump or the transcript module collects, then lets you step through the turns and see which turn and prompt wrote each line of code (blame view, timeline, context view). Failing runs show errors such as a segmentation fault or 'no Claude sessions found'.",
+    "who_uses_it": "A developer working on a repo edited by Claude (the image shows a developer persona). Neovim users can use it through the serve mode.",
+    "how_to_start_it": "Run 'make -j8' to build aigource (2.2M build/aigource), then in your repo run 'aigource -a --dump' to dump the transcript, or 'cd your-repo && aigource' to open the stage view. For Neovim, run 'aigource --serve 2>/dev/null' and connect via 'socat - ABSTRACT-CONNECT:aigource/$ROOT_SHA1' piping JSON such as {\"cmd\":\"blame\",\"file\":\"src/new.py\"}.",
+    "how_to_interact": "Use the stage view with tabs for structure, Icicle and Treemap; the code panel shows who wrote each line; the context panel shows the calls and token categories at a call; keys S, X and Q appear as shortcuts; Neovim sends JSON commands such as blame, runs and turns.",
+    "what_goes_in": "A Claude Code session transcript (JSON turns, prompts from the human, tool calls and edits) under ~/.claude/projects/, and for Neovim a JSON command over the abstract socket naming a file.",
+    "what_comes_out": "A replayed timeline of turns, per-line blame showing which turn and prompt wrote each line, context call summaries (system, text, tools, thinking, results), and JSON responses for Neovim (runs, turns, prompt).",
+    "run_order": [
+      "make -j8 builds the aigource binary",
+      "aigource -a --dump reads the transcript from ~/.claude/projects/ (transcript.c)",
+      "main.c dispatches the command to transcript.c, timeline/model.c and render.c",
+      "render.c draws the stage view with structure, blame and context panels",
+      "sview.c and cview.c provide the structure and context views, analysis.c engine computes the blame/analysis, nvim.c and serve.c expose results to Neovim",
+      "ui.c syntax highlights the code in the view"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that dispatches commands"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses the Claude session transcript"
+      },
+      {
+        "name": "model.c timeline",
+        "role": "builds the turn timeline and ring-notable data"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the stage view and panels"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "analysis.c engine",
+        "role": "computes blame and analysis from turns"
+      },
+      {
+        "name": "context.c",
+        "role": "context and token breakdown"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves JSON commands over an abstract socket"
+      },
+      {
+        "name": "ui.c syntax",
+        "role": "syntax highlighting"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "test area, drafts"
+      },
+      {
+        "name": "yyjson",
+        "role": "JSON parsing library"
+      },
+      {
+        "name": "raylib",
+        "role": "graphics library"
+      },
+      {
+        "name": "X11 OpenGL",
+        "role": "windowing and GPU rendering"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parses source code"
+      },
+      {
+        "name": "git",
+        "role": "version control source for blame"
+      },
+      {
+        "name": "Neovim",
+        "role": "editor client"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "stored Claude session transcripts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c timeline",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c engine",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "ui.c syntax",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Each line is blamed to the turn and prompt that wrote it",
+      "Turns are grouped by the prompt that caused them (e.g. a correction after a failed build)",
+      "Replay reads turns in order from the transcript",
+      "Commands must be sent as JSON with a cmd field (e.g. blame, runs, turns)",
+      "Failing builds or tests are flagged as a change where the last build or test failed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is not set so the GUI cannot open",
+        "what_stops_working": "the stage view shows a segmentation fault (core dumped), exit code 139"
+      },
+      {
+        "what_fails": "no Claude session transcript exists in ~/.claude/projects/",
+        "what_stops_working": "aigource exits with 'no Claude sessions found', exit code 1"
+      },
+      {
+        "what_fails": "sed edit on the file path does not match (bashEditDiff)",
+        "what_stops_working": "the bashEditDiff edit fails with exit code 6 and the diff is not applied"
+      },
+      {
+        "what_fails": "transcript read or dump step fails",
+        "what_stops_working": "transcript.c produces no turns so the timeline and blame views are empty"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the stage area and the dashed boxes is unclear",
+      "The Neovim socket path and the ROOT_SHA1 value are only partly readable",
+      "The keys S, X and Q are shown but their action is not labelled",
+      "The meaning of the symbols (red star, yellow circle, check and cross) in the bottom panels is not explained",
+      "The purpose of RING_NOTABLE_AT 0.15f is unclear",
+      "It is unclear how the transcript timestamp fields map to turns",
+      "Whether git is required or only used for blame is unclear",
+      "The tests/ draft/ box has no detail"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2079,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00158,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin7YjbUf9bfUpDFuj9Z",
+      "structured": true
+    },
+    "cost_usd": 0.00158
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is an AI session visualization system that transforms AI processing workflows into interactive app maps. It orchestrates a pipeline that takes input data, processes it through multiple analysis stages (replay, step, analyze, fold cut areas, label), and outputs visualized results with live updates to a web interface.",
+    "who_uses_it": "Data scientists or AI researchers who want to visualize and interact with AI session processing workflows.",
+    "how_to_start_it": "Run 'make timeline', 'make serve', 'make live NAME=x PROJECT=dir= ROOT=', or 'make live-serve NAME=x LABELS=' commands from the command line.",
+    "how_to_interact": "Users interact through a web browser at 127.0.0.1:8790 with query parameters like ?step=18, viewing interactive visualizations and navigating through different analysis views by clicking on interface elements.",
+    "what_goes_in": "AI session data, project directories, and labels passed as parameters to the make commands; external dependencies include data from ~/.claude/projects/, tree-sitter, and llama-server.",
+    "what_comes_out": "Interactive web-based visualizations displayed in a browser showing timeline analysis, labeled data maps, and resource facts with live updates from the processing pipeline.",
+    "run_order": [
+      "Start timeline.py or live.py",
+      "Execute replay.py to process the session",
+      "Run step.py to advance through steps",
+      "Execute analyze.py to perform analysis",
+      "Run areas.py to fold cut areas",
+      "Execute label.py to apply labels",
+      "Serve results via liveserve.py to web interface at index.html"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point that initiates the session timeline"
+      },
+      {
+        "name": "live.py",
+        "role": "Live session runner with named project and root configuration"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded session data"
+      },
+      {
+        "name": "step.py",
+        "role": "Steps through individual processing operations"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Performs analysis on session data via blob hub orphan"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts analysis areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to processed data with relabeling at 0.2 threshold"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live results to web interface"
+      },
+      {
+        "name": "index.html",
+        "role": "Web interface for visualization display"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data storage"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Labeled data storage"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Runtime data directory"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "step.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "blob hub orphan"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Replay must occur before step execution",
+      "Analysis via blob hub orphan is performed after replay and step",
+      "Label relabeling threshold is set at 0.2",
+      "Areas must be folded and cut before labeling",
+      "Labels are applied before serving to web interface",
+      "Live serving requires both NAME and ROOT parameters to be specified"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "replay.py execution",
+        "what_stops_working": "Session data processing cannot proceed, blocking all downstream analysis"
+      },
+      {
+        "what_fails": "analyze.py via blob hub orphan",
+        "what_stops_working": "Analysis results are unavailable, preventing areas.py from processing"
+      },
+      {
+        "what_fails": "label.py",
+        "what_stops_working": "Labels are not applied to data, breaking demo/labels.json output"
+      },
+      {
+        "what_fails": "liveserve.py",
+        "what_stops_working": "Web interface cannot display results, breaking user interaction"
+      },
+      {
+        "what_fails": "External dependencies (tree-sitter, llama-server, ~/.claude/projects/)",
+        "what_stops_working": "Complete pipeline fails as these are required for processing"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between 'blob hub orphan' and analyze.py is unclear from the diagram",
+      "The purpose and mechanism of '--relabel-at 0.2' in label.py is not fully explained",
+      "Whether resource_facts.py, demo/labels.json, and schema shown at bottom are part of the main pipeline or separate validation flows is ambiguous",
+      "The three red-X/green-check boxes at the bottom appear to show different failure scenarios but their exact trigger conditions are unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1133,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00934,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikNq5nWnog5StrFHotb",
+      "structured": true
+    },
+    "cost_usd": 0.00934
+  }
+}

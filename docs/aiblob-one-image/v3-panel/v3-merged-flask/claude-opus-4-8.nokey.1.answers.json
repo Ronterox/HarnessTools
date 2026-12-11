@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook (Flask app) where registered users log in to create and view their own notes. It also provides an API with bearer-token auth and a read-only shared note link via tokens.",
+    "who_uses_it": "Registered people (e.g. 'alice') who log in via the browser, anyone with a share token (read-only), and programs/scripts calling the API with a bearer token.",
+    "how_to_start_it": "Install deps and run: 'pip install -q flask pytest', then 'flask --app app run --port 58417'. App runs on http://127.0.0.1:58417. Tests via 'python3 -m pytest -q'.",
+    "how_to_interact": "Through a browser: register at /auth/register, log in at /auth/login?next=/, view 'Your notes', create via /notes/new, view a note at /notes/1, open shared notes at /share/<token>. Programmatically via curl to /api/notes with 'Authorization: Bearer $TOKEN'.",
+    "what_goes_in": "Username and password for registration/login, note title and body text, API bearer tokens, and share tokens in URLs.",
+    "what_comes_out": "HTML pages listing and showing notes, JSON from the API (e.g. [{\"id\":1,\"title\":\"Groceries\",\"shared\":true}]), HTTP status codes (200, 302, 403, 404, 429, 500), and read-only shared note pages.",
+    "run_order": [
+      "Start app with flask run on port 58417",
+      "User registers at /auth/register",
+      "User logs in at /auth/login?next=/",
+      "auth.py validates credentials (hashlib), sets session",
+      "Redirect to 'Your notes' listing (notes.py)",
+      "User creates note at /notes/new",
+      "notes.py stores note via models.py -> db.py -> SQLite",
+      "User views note at /notes/1 or shares via /share/<token>",
+      "API requests hit api.py with bearer token, return JSON"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point / Flask app runner"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, and session auth"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note listing, creation, viewing, sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API for notes with bearer-token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403/404/429/500 responses)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite (22 passed)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60",
+      "Password must be at least 8 characters",
+      "Username must be unique (rejects already taken)",
+      "Unauthenticated requests redirect (302) to /auth/login?next=",
+      "API requires credentials; missing returns 401 Unauthorized",
+      "Accessing others' notes returns 403 Forbidden",
+      "Shared notes are read-only",
+      "Too many failed logins returns 429 Too Many Requests"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Changing/rotating SECRET_KEY",
+        "what_stops_working": "Person sessions break (login fails), but share links and API still work"
+      },
+      {
+        "what_fails": "Exceeding 5 failed logins in the window",
+        "what_stops_working": "Person gets 429 Too Many Requests; links and API unaffected"
+      },
+      {
+        "what_fails": "Adding a column (ADD COLUMN pinned) / schema change",
+        "what_stops_working": "500 Internal Server Error across person, link, and API access"
+      },
+      {
+        "what_fails": "Deleting templates/",
+        "what_stops_working": "Person and link HTML pages break (errors), but API (JSON) still works"
+      }
+    ],
+    "confusing": [
+      "Exact share token value in /share/<token> URL is unreadable",
+      "Full curl command and JSON output partly cut off",
+      "Exact division of responsibilities between notes.py and api.py not fully explicit"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1573,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06634,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimo5HqdiAuu91eMzswq",
+      "structured": true
+    },
+    "cost_usd": 0.06634
+  }
+}

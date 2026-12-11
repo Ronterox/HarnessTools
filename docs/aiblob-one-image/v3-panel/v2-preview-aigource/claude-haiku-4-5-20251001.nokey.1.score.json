@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code agent edits; misses live follow and AI blame per line; input wrongly a single transcript.json file."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers right, but calls it a web interface; misses the native window, keys, three screens, socket protocol."
+    },
+    "how_to_run": {
+      "score": 0,
+      "reason": "Says run 'aigource --serve transcript.json'; real use is building with make then running aigource in the repo (window mode); --serve is headless for editors."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic parse-display-animate; misses root resolution, reading history before first frame, reader thread, frame loop, exit paths."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists many real files but several roles wrong (sview 'source view', serve 'web server', engine 'core execution'); no blame role."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and externals raylib, yyjson, git, X11/OpenGL, Neovim right; misses tree-sitter and Claude transcript format as dependency."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "Generic statements; none of attribution, turn definition, AI blame replay, change size, friction flags."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No sessions and GLFW failure touched but vague; misses segfault, silent field-rename data loss, git/grammars degradation."
+    }
+  },
+  "false_beliefs": [
+    "Input is 'a transcript.json file' — actually Claude Code JSONL transcripts found under ~/.claude/projects/<slug>/ or passed as .jsonl paths",
+    "'Web interface' / serve.c is a 'Web server' — it is a native raylib/X11 window, and serve.c is an abstract unix socket NDJSON blame server; no network code at run time",
+    "Start with 'aigource --serve <transcript.json>' — normal start is plain 'aigource' in the repo; --serve is headless for the Neovim plugin",
+    "sview.c is 'source code view' / sinsp 'source inspection' — s = structure screen",
+    "Neovim plugin is the interface that displays the timeline — it starts --serve to colour lines by AI turn"
+  ],
+  "missing": [
+    "AI blame: every line of today's code attributed to the AI change and prompt that wrote it",
+    "Live following of agents (reader thread tails transcripts, --watch inotify, unexplained changes marked 'you')",
+    "Real run: make builds build/aigource; run in repo; needs Linux X11/OpenGL; exit 1 when no sessions",
+    "Three screens (stage, structure S, context X) plus --dump modes and socket protocol",
+    "Business rules: turn definition, change size thresholds, friction flags, command-file guessing",
+    "Failure modes: missing display segfaults; renamed transcript field silently drops events; no git/grammars degrades silently"
+  ],
+  "total": 8,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11650,
+      "output_tokens": 962,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06584,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimHL5VvqBUkJgR18hRJ"
+    },
+    "reader_cost_usd": 0.0095,
+    "cost_usd": 0.07534
+  }
+}

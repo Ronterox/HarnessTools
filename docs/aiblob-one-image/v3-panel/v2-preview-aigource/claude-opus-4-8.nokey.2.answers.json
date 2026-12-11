@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and visualizes what AI coding agents (Claude Code sessions) do to a repository: it animates repo edits as a replay, then can follow live. It reads agent transcripts and renders a structure view and context view showing who wrote each line, what the agent read/edited, and why it decided to make each change.",
+    "who_uses_it": "Developers (shown by a 'developer' avatar) who use AI coding agents like Claude Code and want to inspect/replay the agents' repo edits.",
+    "how_to_start_it": "From a repo: `cd your-repo && /path/to/build/aigource`. Build with `make -j8`. General usage: `aigource [options] [transcript.jsonl ..]`. Options include `-a --dump`, `--serve 2>/dev/null &`, `--shot x.png`, `--help`. A Neovim plugin mode uses `aigource --serve` with commands piped via socat to an ABSTRACT-CONNECT:aigource socket.",
+    "how_to_interact": "Keyboard/mouse in a terminal/graphical UI: hover inspects, wheel scrolls panel, click opens, center/path/Esc back, '/' search, 1 2 3 views, [ ] turns; space calls/play, L follow the stage, 'f a' fit, X/Esc back; drag background pans, wheel zoom, corner resize. Keys S (structure), X (context), Q shown.",
+    "what_goes_in": "Claude Code session transcripts as .jsonl files from ~/.claude/projects/, the target repo, and live commands (JSON like {\"cmd\":\"blame\",\"file\":\"src/new.py\"}) sent over a socket.",
+    "what_comes_out": "A visual replay/animation of repo edits: structure view, context view, code lines showing who wrote each line, per-turn flags, 'why it decided' explanations, context-at-call stats, and optional PNG screenshots (--shot x.png).",
+    "run_order": [
+      "Build with make and locate ./build/aigource",
+      "Run aigource inside your-repo (or pass transcript.jsonl)",
+      "Ingest Claude session transcripts from ~/.claude/projects/",
+      "Build model/timeline from read/edit/create turns",
+      "Render structure and context views",
+      "User navigates/plays/follows live via keys and socket commands",
+      "Output visuals and optional PNG shots"
+    ],
+    "parts": [
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Ingests Claude session transcript jsonl files"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Builds the data model and timeline of turns/edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the animation/stage"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and windows"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analysis engine (flags, why-it-decided)"
+      },
+      {
+        "name": "context.c",
+        "role": "Context-at-call computation"
+      },
+      {
+        "name": "nvim.c / serve.c",
+        "role": "Neovim plugin serving and live follow"
+      },
+      {
+        "name": "main.c",
+        "role": "Program entry point"
+      },
+      {
+        "name": "stage",
+        "role": "Playback stage of the replay"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c"
+      ],
+      "external": [
+        "raylib",
+        "tree-sitter",
+        "yyjson",
+        "git",
+        "X11 OpenGL",
+        "Neovim",
+        "socat",
+        "~/.claude/projects/ (Claude sessions)",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Animates what Claude Code sessions do: replay then follow live",
+      "Shows who wrote each line (turn + comment behind each line)",
+      "Flags turns: a prompt that reads like a correction, interrupted turns, changes where last build/test failed, changes with no build/test, changes made without reading the code first",
+      "Requires Claude sessions to exist or it errors (no Claude sessions found)",
+      "Context attributed to system/injected/text/action vs tools/prompt/thinking/result"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path",
+        "what_stops_working": "aigource exits with error (exit 1), nothing to replay"
+      },
+      {
+        "what_fails": "X11/GLFW cannot open display (DISPLAY unset)",
+        "what_stops_working": "GLFW error 65550, failed to init, segmentation fault / core dumped (exit 139)"
+      },
+      {
+        "what_fails": "Empty session/scratchpad directory",
+        "what_stops_working": "no sessions found, exit 1"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of dice icons and colored node glyphs",
+      "Precise difference between structure (S) and context (X) views beyond labels",
+      "Whether socket/socat flow is required or optional for Neovim plugin",
+      "Small terminal text in screenshots is largely unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1806,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07217,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim2XqmAvQfbci5eaocP",
+      "structured": true
+    },
+    "cost_usd": 0.07217
+  }
+}

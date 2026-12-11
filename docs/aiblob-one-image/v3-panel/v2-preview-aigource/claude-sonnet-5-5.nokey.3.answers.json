@@ -1,0 +1,164 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' (Claude Code) repo edits: it reads Claude Code session transcripts, extracts turns and edit/create/delete tool calls, and animates them as a visual scene of the repo. It offers structure and context views plus a Neovim plugin and a server mode.",
+    "who_uses_it": "A developer who uses Claude Code sessions and wants to replay or inspect what the agent did to a repo; Neovim users via the plugin.",
+    "how_to_start_it": "Build with 'make -j8' to get ./build/aigource, then run from the repo: 'aigource [options] [transcript.jsonl ...]' (see --help). 'aigource -a --dump' dumps edits. 'aigource --serve' runs a server for the Neovim plugin. 'aigource --shot x.png' takes a screenshot (needs a display). Running in your-repo replays then follows live.",
+    "how_to_interact": "In the window: hover to inspect partners, wheel to scroll the panel, click to open, center/path/Esc back, / to search, 1 2 3 switch views, [ ] step turns, space calls/play, L follows the stage, f fits, X / Esc go back, Q quits, S and X switch to structure/context views. Drag moves background panes, wheel zooms, corner resizes, chip opens. Neovim plugin sends commands to the server.",
+    "what_goes_in": "Claude Code session transcript .jsonl files from ~/.claude/projects/ for the current repo, plus the repo files, and optional command-line options and Neovim requests such as blame for a file and line.",
+    "what_comes_out": "An animated OpenGL replay of the edits with structure and context views, an analysis of who wrote each line (blame by turn, with the prompt), flags such as corrections or interruptions, text dumps, a JSON reply to the Neovim plugin, and optional screenshots.",
+    "run_order": [
+      "Build aigource with make",
+      "Run aigource in your-repo",
+      "main.c parses options",
+      "transcript.c / ingest.c read session transcripts from ~/.claude/projects",
+      "model.c / timeline.c build turns and edits",
+      "render.c and stage draw the replay",
+      "analysis.c / engine.c compute blame, flags and context",
+      "sview/sinsp feed the structure view; cview/cwin feed the context view",
+      "ui.c / syntax.c draw the interface",
+      "user interacts; serve.c answers Neovim queries via nvim.c"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point and option handling"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and ingest transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model of turns and edits and their timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage"
+      },
+      {
+        "name": "stage",
+        "role": "main replay scene"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view windows"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of authorship, flags and decisions"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "context.c",
+        "role": "context of calls and token usage"
+      },
+      {
+        "name": "serve.c",
+        "role": "server mode for the plugin"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Neovim plugin",
+        "role": "queries blame in editor"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "serve.c",
+        "nvim.c"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "your-repo",
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Neovim",
+        "Claude Code"
+      ]
+    },
+    "rules": [
+      "Only edit/create/delete tool calls are replayed",
+      "Turns are grouped by prompt, and task-notification turns are shown as separate turns",
+      "Flags: a turn followed by a prompt reading like a correction, an interrupted turn, or changes without a build/test or without reading code first",
+      "Needs Claude Code sessions for the cwd path",
+      "Blame shows the turn and prompt for each line"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the path",
+        "what_stops_working": "Prints 'no Claude sessions found' and exits with 1; no replay"
+      },
+      {
+        "what_fails": "No display (X11/GLFW fails to open)",
+        "what_stops_working": "Screenshot or window fails and segfaults (exit 139)"
+      },
+      {
+        "what_fails": "Claude transcript format changes (bashEditDiff renamed)",
+        "what_stops_working": "Edit counts drop to 0 or differ, so edits are not detected"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots is hard to read",
+      "Exact commands for the Neovim plugin cannot be fully read",
+      "Meaning of the dice, flag and lightning icons is unclear",
+      "tests/ draft/ role unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1807,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02888,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiktHaHv8kP82eQqKcJc",
+      "structured": true
+    },
+    "cost_usd": 0.02888
+  }
+}

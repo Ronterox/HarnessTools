@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets transcripts in and a steppable web view out, but misses the core idea: a map of the edited app where each blob is one thing the app does."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising Claude, browser page, Space/arrows and ?step=N are right; misses drill-down, areas and the diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus make serve on 8790 is correct; it says nothing of live mode or the recorded transcript needed, and mixes in flags from other tools."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay, analyze, areas, timeline, serve is broadly right; labelling actually runs after timeline.json is written, and index.html is not produced."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Names the right files, but the roles are vague or wrong (areas 'of change', label 'edits', diffs computed by the page, lag flag misattributed)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are mostly correct; misses git, the browser and Node, and lists make as a dependency."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gestures at the 20% relabel rule and the 60 s lag without saying what they mean; misses what a blob, step and line are and the size rules, and invents a security rule."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "'has no steps' loosely matches the wrong-root case, but it understates the resource_facts failure and misreads orphan as a pipeline failure."
+    }
+  },
+  "false_beliefs": [
+    "'analyzes recorded edit sessions (blobs)': a blob is a unit of the edited app (an entry point plus the code only it reaches), not an edit session.",
+    "'areas.py identifies areas/regions of change': areas.py folds, cuts and groups blobs into areas for readable sizes.",
+    "'label.py labels edits': it gives blobs human names from a local model, cached.",
+    "'liveserve.py serves live updates (with --lag 60)': --lag belongs to live.py, the writer.",
+    "'Output written to web/index.html': index.html is the static page; only timeline.json (and diffs) are generated.",
+    "'resource_facts.py import failure only makes that experimental module fail to load': deleting it makes timeline.py, label.py and liveserve.py die with ModuleNotFoundError, because analyze.py imports it.",
+    "'orphan node = part not linked into the pipeline': an orphan is unreached code in the analyzed app.",
+    "'Tests verify app security': the tests prove incremental = full and live = batch, plus goldens and the page's delta code.",
+    "label.py runs before timeline.py builds the output: labels are applied after timeline.json is written."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code and orphans unreached code; the map shows the app, not just a list of edits.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree; timeline.json stores deltas after step 0.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines, at most 12 areas, clusters inside big blobs.",
+    "Stability rules: a name holds until 20% of the blob changes; live steps become final after 60 s and never change.",
+    "Live mode: live.py writes a store, liveserve.py serves it over server-sent events, and labelling uses an optional local llama-server.",
+    "Breakage behaviors: a corrupt labels cache silently drops all labels; a missing schema field draws 1 blob; a missing .diffs folder still drills down."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13808,
+      "output_tokens": 2396,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10315,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij1EWhy5y7zewWvFd7r"
+    },
+    "reader_cost_usd": 0.06309,
+    "cost_usd": 0.16624
+  }
+}

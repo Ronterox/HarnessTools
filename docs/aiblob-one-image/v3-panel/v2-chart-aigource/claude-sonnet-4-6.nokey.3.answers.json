@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that records, replays, follows, and blames AI code edits made in a codebase. It tracks AI-driven changes turn by turn, allowing users to replay edit history, see context, and assign blame to specific AI edits. It integrates with Neovim and can serve a UI for browsing the edit timeline.",
+    "who_uses_it": "Developers who use AI coding assistants (e.g. Claude) and want to audit, replay, or blame AI-generated edits in their codebase.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run via 'cd your-repo && /path/to/build/aigource'. It supports '--dump' and '--serve' flags; Neovim integration uses '--serve'.",
+    "how_to_interact": "Users interact through a Neovim plugin (--serve mode) or through a rendered UI stage showing replay controls (play button, Q to quit, forward/back). The UI shows edit stages, context, structure, and AI blame views. Users can step through turns (minor/notable/major) and inspect diffs.",
+    "what_goes_in": "A local git repository with AI edit history stored in ~/.claude/projects/. The transcript of AI interactions (transcript.c) and the codebase files (main.c, model.c, render.c, etc.) are the primary inputs.",
+    "what_comes_out": "A replay/follow/blame view of AI edits: a staged visual timeline, context diffs, structure view, AI blame annotations, and rendered UI output (via raylib/X11/OpenGL). Can also dump data (--dump).",
+    "run_order": [
+      "User invokes aigource in their repo (--serve or --dump)",
+      "main.c initializes and reads transcript.c from ~/.claude/projects/",
+      "analysis.c processes turns (minor/notable/major)",
+      "model.c builds the edit model",
+      "render.c renders the visual stage",
+      "context.c provides per-edit context",
+      "serve.c serves the UI to Neovim or standalone viewer",
+      "ui.c handles user interaction (Q to quit, play/pause, navigation)",
+      "Output displayed as Stage, Context, Structure, or AI blame views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses AI session transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns and classifies edits (minor/notable/major)"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the internal data model of edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual replay stage"
+      },
+      {
+        "name": "context.c",
+        "role": "Provides edit context information"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the UI (integration with Neovim or standalone)"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles UI interaction and display"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual playback view of AI edits"
+      },
+      {
+        "name": "Context",
+        "role": "Contextual diff/annotation view"
+      },
+      {
+        "name": "Structure",
+        "role": "Structural view of edits"
+      },
+      {
+        "name": "AI blame",
+        "role": "Blame view assigning edits to AI turns"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "serve.c",
+        "ui.c",
+        "Stage",
+        "Context",
+        "Structure",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI project storage)",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, or major turns",
+      "Replay follows turn order sequentially",
+      "--serve flag enables Neovim/UI integration mode",
+      "--dump flag outputs data directly",
+      "Q key quits the UI",
+      "Display failure (no DISPLAY env) causes a fatal error (shown in bottom-left broken state)",
+      "bashEditDiff failure causes a pipeline break (shown in bottom-right broken state)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY environment variable missing or X11 unavailable",
+        "what_stops_working": "The UI cannot render; the display stage fails fatally (red X shown)"
+      },
+      {
+        "what_fails": "bashEditDiff tool fails",
+        "what_stops_working": "Edit diff processing breaks, stopping the analysis/serve pipeline"
+      }
+    ],
+    "confusing": [
+      "The exact distinction between 'follow' and 'replay' modes is not fully shown",
+      "The two bottom diagrams (broken states) are partially ambiguous — it's unclear if they are error states or alternate run modes",
+      "The role of the smiley-face icon node in the flow is unclear",
+      "The 'S' node connecting serve.c to Structure is ambiguous",
+      "The color coding of the flow lines (green, blue, purple) is not explicitly labeled"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1170,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02858,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijrYs8Ww8wA8vpJpAGp",
+      "structured": true
+    },
+    "cost_usd": 0.02858
+  }
+}

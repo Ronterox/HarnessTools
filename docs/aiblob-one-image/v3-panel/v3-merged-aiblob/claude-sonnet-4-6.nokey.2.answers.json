@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying Claude project conversation history, analyzing code changes through parsing and clustering, and rendering an interactive graph visualization of the session timeline in a web browser. It processes ~/.claude/projects/ data, extracts code blobs, labels them, and serves a navigable step-by-step visual map at a local HTTP address.",
+    "who_uses_it": "Developers who use Claude AI for coding and want to visualize or review their AI coding sessions.",
+    "how_to_start_it": "Run 'make serve' from the command line. For live mode run 'aiblob $ make -s live NAME=demo &' which starts a live server; the app serves HTTP on 127.0.0.1. Access the UI at /index.html (optionally with ?live=1 for live mode).",
+    "how_to_interact": "Navigate the session timeline via browser at addresses like /?step=9 or /?step=18 to view different steps. The browser shows an interactive node-graph that updates per step. A --lag 60 flag can be passed for live mode delays.",
+    "what_goes_in": "Claude project conversation/session data from ~/.claude/projects/, parsed with tree-sitter to extract code blobs, split by SPLIT_LINES=500 and SPLIT_FUNCS=50 thresholds.",
+    "what_comes_out": "A web/timeline.json file containing step-by-step blob/edge data, a web/index.html interactive graph visualization served over HTTP, and optionally a demo/labels.json. Diffs between steps are also computed.",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/ session data",
+      "analyze.py and lang_*.py parse code using tree-sitter",
+      "areas.py and clusters.py group/cluster code blobs (SPLIT_LINES=500, SPLIT_FUNCS=50)",
+      "label.py labels clusters (--relabel-at 0.2 threshold, cache hits checked)",
+      "diffs.py computes diffs between steps",
+      "web/timeline.json is written",
+      "web/index.html is served via http.server",
+      "live.py / liveserve.py handle live/streaming updates",
+      "Browser renders the interactive graph at /?step=N"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Reads and replays Claude project session history from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes and parses code blobs by language using tree-sitter"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Groups code into areas and clusters based on split thresholds"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters, with cache and relabel threshold (--relabel-at 0.2)"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between session steps"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Orchestrates timeline construction and writes web/timeline.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Intermediate data file holding the full step timeline"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser-based interactive graph visualization UI"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Possibly atlas/map data assets for the visualization (dashed, optional)"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Handles live/streaming session mode with lag support"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "live.py",
+        "liveserve.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI data)",
+        "tree-sitter (code parsing library)",
+        "browser (rendering)",
+        "http.server (Python stdlib HTTP server)"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES=500 and SPLIT_FUNCS=50 thresholds control how code is chunked",
+      "--relabel-at 0.2 controls when labels are recalculated (cache hit threshold)",
+      "label.py uses cache: 40 cache hits reported, 0 kept labels, 0 new calls, 0 stale titles",
+      "--lag 60 delays live mode updates by 60 seconds",
+      "User authentication route exists (route=auth, auth.login)",
+      "Live mode requires NAME parameter (e.g., NAME=demo)",
+      "Steps are navigable by ?step=N query parameter"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (a module is deleted)",
+        "what_stops_working": "ModuleNotFoundError: No module named ... — developer and satellite/live components fail (shown with X marks), browser still works"
+      },
+      {
+        "what_fails": "del(.schema) — schema deletion",
+        "what_stops_working": "Developer component fails (burst), browser shows partial/broken graph (red border), satellite/live recovers (checkmark)"
+      },
+      {
+        "what_fails": "demo/labels.json issues",
+        "what_stops_working": "Developer and browser show half-broken state (half-circle icons), satellite/live partially works"
+      }
+    ],
+    "confusing": [
+      "The exact role of web/atlas/ is unclear (dashed border suggests optional or incomplete)",
+      "The three failure scenario panels at the bottom have small icons that are partially unreadable",
+      "The 'satellite' icon's exact meaning in the architecture is ambiguous",
+      "What exactly the half-circle icons mean in the break scenarios is not fully clear",
+      "The user authentication route shown mid-diagram context is ambiguous — whether it is part of the app or a demo session artifact"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1372,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03161,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio4QKN3ZhuEzZuXs6sn",
+      "structured": true
+    },
+    "cost_usd": 0.03161
+  }
+}

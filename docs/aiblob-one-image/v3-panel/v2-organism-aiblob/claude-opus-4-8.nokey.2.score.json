@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets AI-session-to-map over steps from Claude transcripts, but misses that blobs are features (entry point + reachable code) and the 'without reading code' aim."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising AI and browser keys (Space, arrows) right; 'test/security info per step' is wrong and drill-down/areas are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline + make serve, port 8790, ?step=18 correct; --root misattributed as a start necessity, no live mode."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough order replay→analyze→areas→label is there, but labels come after timeline.json is written, liveserve does not serve the batch page, and the deltas and the browser rebuild are missing."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several parts named with vague roles; areas, diffs and tests are misdescribed, and resource_facts is described only by an error."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "tree-sitter, llama-server, transcripts and http.server counted as external is right; misses git, browser and Pillow, and puts the Claude AI vaguely."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The --root effect is right and the 0.2 threshold is noted but misread; misses the blob definition, the size rules and the live-commit rule; 'tests verify security' is wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Wrong --root → no steps is exact; the resource_facts failure is partly right but its impact is understated."
+    }
+  },
+  "false_beliefs": [
+    "'Tests verify app security': the tests prove that incremental equals full and live equals batch (goldens, fake model, headless Chrome); they have nothing to do with security.",
+    "'areas.py determines changed code areas': areas.py folds small blobs, cuts big ones and groups blobs into areas for readability; it does not track what changed.",
+    "'--relabel-at 0.2 controls diff relabeling threshold': it is the rule that a blob keeps its name until 20% of it changed; it is not about diffs.",
+    "'liveserve.py supports --lag 60': --lag belongs to live.py, the writer, not to liveserve.py.",
+    "'liveserve.py / live.py serves via http.server 8790': port 8790 is make serve, a plain static http.server; liveserve runs on port 8791.",
+    "'label.py labels diffs': it gives human names to blobs (features) using a local model and a cache.",
+    "'You view ... test/security info per step': the page shows blobs, edges, edit marks and diffs; there is no security view.",
+    "'resource_facts.py raises ModuleNotFoundError ... That module/experiment path fails to load': ModuleNotFoundError happens only if resource_facts.py is deleted, and then the core timeline.py, label.py and liveserve.py die, not just an experiment path."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes a hub, unreached code an orphan; lines are calls, error paths, shared data and file references.",
+    "Each step is one file-changing tool call, replayed onto an in-memory file tree; timeline.json stores only the deltas, which the page rebuilds.",
+    "Live mode: live.py writes a store, liveserve.py serves it over server-sent events, and a step is final only once it is 60 s old.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas, plus clusters inside big blobs.",
+    "Labels come from a local Qwen model through llama-server and are cached in demo/labels.json; without them, blobs keep structural names.",
+    "Drill-down into a blob with diff marks (Skins/Twins, hairs, bites) and the Areas and Follow modes."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13881,
+      "output_tokens": 1275,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08102,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij124MW7fXgc7Ukk9aq"
+    },
+    "reader_cost_usd": 0.06492,
+    "cost_usd": 0.14594
+  }
+}

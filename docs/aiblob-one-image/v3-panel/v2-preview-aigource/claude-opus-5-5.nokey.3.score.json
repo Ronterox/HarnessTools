@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Replay, live follow, per-line AI blame, context view, Neovim serving, inputs and outputs all match."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, and many window controls are listed; misses that the plugin starts --serve itself, the other dump modes and the editor click-through."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, cd repo && aigource, --serve, --shot and --help are correct; X11/OpenGL needs, make test and the vendor download are not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A component list in rough order; no reader thread, history read before the first frame, frame loop, async build swap or exit path, and context.c is wrongly placed in the main line."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are right; misses metrics, slayout/ssearch, clay, pyjson, watch, cmdguess and event.h, and draft/ is not seen as the test oracle."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and externals (raylib, yyjson, tree-sitter, X11/GL, git, Neovim, transcripts) are correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, line attribution and the no-session exit are covered; missing the turn definition, change-size thresholds and the watch 'you' attribution."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Three accurate break cases (no sessions, renamed field, no display segfault); misses the silent no-warning nature and the git, grammar and corrupt-input cases."
+    }
+  },
+  "false_beliefs": [
+    "Reader calls bashEditDiff an 'unrecognized tool name'; it is a transcript field name (bashEditDiff/structuredPatch) inside tool results."
+  ],
+  "missing": [
+    "Concurrency: a reader thread polls transcripts into a mutex queue drained each frame; analysis builds on a worker and is swapped in whole",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start",
+    "Socket protocol: abstract unix socket keyed by sha1(root), NDJSON requests (blame, subscribe, focus, quit…); -a makes the window host it",
+    "Business rules: a turn = a prompt that changed files, with subagents in the parent's turn; change size minor/notable/major thresholds; unexplained changes with --watch are 'you'",
+    "Failures are silent: a format change drops events with exit 0, corrupt or missing input gives nothing with exit 0, and missing git or grammars quietly shrink the output",
+    "Other headless modes: --structure-dump, --context-dump, --metrics"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12298,
+      "output_tokens": 2035,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08989,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikvkmU3XKyV7msgruD1"
+    },
+    "reader_cost_usd": 0.06484,
+    "cost_usd": 0.15473
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repository edits (title: \"replay AI agents' repo edits\"). It reads Claude transcripts from ~/.claude/projects/, parses them into turns and edits, and renders them through several views (JSON dump, a Stage playback, Context, Structure, and a Neovim-served view). Which outputs correspond to which view is only partly legible.",
+    "who_uses_it": "Developers who want to review what AI coding agents (Claude, via ~/.claude/projects/) changed in their repo; a user icon and Neovim are shown as entry points.",
+    "how_to_start_it": "Build with `make` (and optionally `make test`), then run `cd your-repo && /path/to/build/aigource` from inside the repo. A `--dump` flag (JSON/braces icon) and a `--serve` flag (Neovim icon) are also shown as entry options.",
+    "how_to_interact": "Run it interactively from a terminal (person icon) to see the Stage playback. Keyboard keys appear as shortcuts: X near context, S near structure, Q (with exit icon) to quit. Neovim can drive it via --serve. Details of other controls cannot be read.",
+    "what_goes_in": "Transcript files from ~/.claude/projects/, the current git repo (via git), and command-line flags (--dump, --serve) or interactive user input.",
+    "what_comes_out": "A --dump text output (green lines, JSON-like), a Stage video-like playback visualization, a Context view, a Structure view (screenshots of dark UIs), and a Neovim-served output (purple lines list). Q exits.",
+    "run_order": [
+      "Build with make and run aigource in the repo (main.c) with --dump, interactive, or --serve (Neovim)",
+      "main.c starts and routes the input mode",
+      "transcript.c reads ~/.claude/projects/ transcripts and splits them into turns (minor/notable/major)",
+      "model.c holds the parsed data model",
+      "render.c (using raylib) draws the Stage playback",
+      "analysis.c analyzes turns and uses git for AI blame",
+      "context.c (layers) feeds the Context view (key X)",
+      "Structure view uses tree-sitter (key S)",
+      "serve.c serves output to Neovim",
+      "Outputs go to dump, Stage, Context, Structure and Neovim; Q quits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, handles flags and modes"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses transcripts into turns and edits, classified minor/notable/major"
+      },
+      {
+        "name": "model.c",
+        "role": "data model of the parsed history"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the Stage playback using raylib"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits, including AI blame via git"
+      },
+      {
+        "name": "context.c",
+        "role": "builds the Context view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view of code, using tree-sitter"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves output for Neovim (--serve)"
+      },
+      {
+        "name": "Stage",
+        "role": "playback output view"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "analysis.c",
+        "context.c",
+        "Structure",
+        "Context",
+        "serve.c",
+        "Stage"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "tree-sitter",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major",
+      "Each turn is a unit of replay",
+      "Keys X, S, Q toggle context, structure and quit",
+      "Failure of a stage shows as a red X and blocks downstream stages in the bottom diagrams",
+      "Nothing else clearly stated"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Transcript reading/parsing (main/transcript stage)",
+        "what_stops_working": "Everything downstream: the pipeline is blocked and the outputs show red X marks and half-complete markers"
+      },
+      {
+        "what_fails": "raylib display (DISPLAY)",
+        "what_stops_working": "Stage rendering and downstream views fail while dump and serve outputs remain partly OK"
+      },
+      {
+        "what_fails": "git (bashEditDiff)",
+        "what_stops_working": "AI blame/analysis; some outputs only partially complete"
+      },
+      {
+        "what_fails": "tree-sitter",
+        "what_stops_working": "Structure view fails; other outputs succeed"
+      }
+    ],
+    "confusing": [
+      "Exact mapping of output screenshots to views is unclear",
+      "Meaning of half-filled circles in bottom diagrams is not explained",
+      "Bottom panels' failure scenarios are only labeled DISPLAY and bashEditDiff",
+      "Which dotted lines link which external tools is inferred",
+      "Screenshots are too small to read"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1641,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02722,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUThNTf4tPnhuZSehJ3"
+    },
+    "cost_usd": 0.02722
+  }
+}

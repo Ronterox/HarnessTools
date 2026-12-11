@@ -1,0 +1,165 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that lets registered users log in and create, view, and manage personal text notes. Notes can be shared read-only via a tokenized link, and there's also a JSON API for programmatic access with bearer token authentication.",
+    "who_uses_it": "A person (end user) who registers/logs in to manage notes, anyone with a share link (read-only), and a program/script that accesses notes via the API with a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip install -q flask pytest; python3 -m pytest -q (runs tests, e.g. '22 passed in 13.66s'); then flask --app app run --port 58417 (runs on http://127.0.0.1:58417).",
+    "how_to_interact": "Via a web browser: register/login at /auth/register and /auth/login, then use the notes UI at /notes/new and /notes/1 to create and view notes, and share links via /share/<token>. Programmatically via curl/API calls to /api/notes with an Authorization Bearer token header.",
+    "run_order": [
+      "User runs setup commands (pip install, pytest, flask run)",
+      "User visits /auth/login or /auth/register to authenticate",
+      "On success, redirected to /notes/new or notes list",
+      "User creates a new note via /notes/new",
+      "User views a note at /notes/1",
+      "User can share a note producing a /share/<token> link",
+      "Anyone with the token can view the shared note read-only",
+      "A program can call /api/notes endpoints with a bearer token for GET/POST/DELETE operations"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Main entry point that starts the Flask application"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication: login, registration, rate limiting of failed logins"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Handles note creation, viewing, and sharing logic"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides JSON API endpoints for programmatic access to notes"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines data models and interacts with the database"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages database connection to the SQLite file"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles error responses like 401, 403, 404"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Holds Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "tests/",
+        "why_it_exists": "Contains automated tests for the application"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file storing persistent note and user data"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET/POST /auth/login?next=/",
+        "what_it_does": "Displays login form and authenticates user, rate-limited after repeated failures (401s then 429)"
+      },
+      {
+        "method_and_path": "GET/POST /auth/register",
+        "what_it_does": "Displays registration form and creates new user account; validates password length and username uniqueness"
+      },
+      {
+        "method_and_path": "GET /notes/new",
+        "what_it_does": "Shows form to create a new note"
+      },
+      {
+        "method_and_path": "GET /notes/1",
+        "what_it_does": "Displays a specific note; returns 403 Forbidden or 404 Not Found if unauthorized or missing"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Displays a shared, read-only note via token link"
+      },
+      {
+        "method_and_path": "GET/POST/DELETE /api/notes",
+        "what_it_does": "JSON API to list, create, or delete notes; requires Authorization Bearer token, returns 401 if missing/invalid"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "content",
+          "shared (boolean)",
+          "owner"
+        ]
+      },
+      {
+        "name": "ShareToken",
+        "fields": [
+          "token",
+          "note_id"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "confusing": [
+      "Exact relationship between MAX_FAILED_LOGINS and LOGIN_WINDOW_SECONDS values and their effect on rate limiting is only partially shown",
+      "The exact fields/schema of Note and User objects are not explicitly listed, inferred from UI",
+      "The ADD COLUMN pinned and SECRET_KEY panels at the bottom seem to represent some kind of test/config scenarios but their exact purpose and relation to the main app flow is unclear",
+      "The exact meaning of the colored dots/sliders (person/link/robot icons with pass/fail indicators) in the bottom panels is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "low",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5374,
+      "output_tokens": 1658,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02733,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisXA1rZzzXsSQyjTAGH",
+      "structured": true
+    },
+    "cost_usd": 0.02733,
+    "rubric": "purpose"
+  }
+}

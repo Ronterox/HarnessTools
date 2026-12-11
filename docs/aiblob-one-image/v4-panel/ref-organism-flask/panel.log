@@ -1,0 +1,78 @@
+panel models (3):
+  claude-opus-5-5              Claude Opus 5.5      strong  structured, effort=medium
+  claude-sonnet-5              Claude Sonnet 5      strong  structured, effort=medium
+  claude-haiku-4-5-20251001    Claude Haiku 4.5     weaker  structured, effort=(none)
+6 runs, 6 at a time
+read:
+read:
+read:
+read:
+read:
+read:
+  [claude-haiku-4-5-20251001] in=3652 out=1077 cache_w=0 cache_r=0 ~$0.0090
+grade:
+  [claude-haiku-4-5-20251001] in=3652 out=1273 cache_w=0 cache_r=0 ~$0.0100
+grade:
+  [claude-sonnet-5] in=5374 out=1655 cache_w=0 cache_r=0 ~$0.0273
+grade:
+  [claude-opus-5-5] in=5376 out=1849 cache_w=0 cache_r=0 ~$0.0585
+grade:
+  [claude-opus-5-5] in=5376 out=1907 cache_w=0 cache_r=0 ~$0.0596
+grade:
+  [claude-sonnet-5] in=5374 out=1907 cache_w=0 cache_r=0 ~$0.0298
+grade:
+  [claude-opus-5-5] in=11706 out=1770 cache_w=0 cache_r=0 ~$0.0822
+[1/6] claude-haiku-4-5-20251001 nokey #2: total=15/24 fb=6
+  [claude-opus-5-5] in=12024 out=1919 cache_w=0 cache_r=0 ~$0.0865
+[2/6] claude-haiku-4-5-20251001 nokey #1: total=13/24 fb=8
+  [claude-opus-5-5] in=12057 out=1748 cache_w=0 cache_r=0 ~$0.0832
+[3/6] claude-sonnet-5 nokey #1: total=15/24 fb=3
+  [claude-opus-5-5] in=12285 out=1809 cache_w=0 cache_r=0 ~$0.0853
+[4/6] claude-opus-5-5 nokey #1: total=18/24 fb=0
+  [claude-opus-5-5] in=12239 out=2097 cache_w=0 cache_r=0 ~$0.0909
+[5/6] claude-opus-5-5 nokey #2: total=18/24 fb=2
+  [claude-opus-5-5] in=12342 out=1915 cache_w=0 cache_r=0 ~$0.0877
+[6/6] claude-sonnet-5 nokey #2: total=16/24 fb=5
+wrote v4-panel/ref-organism-flask/panel.json and v4-panel/ref-organism-flask/panel.md  cost ~$0.710
+# Panel: v2/organism/flask.png
+
+Rubric `purpose`; facts `facts/flask.md`; key `(none)`; grader `claude-opus-5-5`; repeats 2; reader effort `medium` where the model has effort; made 2026-12-05 17:11.
+
+Strong readers: Opus/Sonnet 5.x. Weaker readers: every older or smaller model.
+
+## Totals (0–24): mean ±sd [min–max] (n)
+
+| model | group | no key | key | gain | false beliefs no key / key | cost $ |
+|-|-|-|-|-|-|-|
+| claude-opus-5-5 | strong | 18.0 ±0.0 [18–18] (n=2) | – | – | 1.0 / – | 0.294 |
+| claude-sonnet-5 | strong | 15.5 ±0.7 [15–16] (n=2) | – | – | 4.0 / – | 0.228 |
+| claude-haiku-4-5-20251001 | weaker | 14.0 ±1.4 [13–15] (n=2) | – | – | 7.0 / – | 0.188 |
+| **panel** | | **15.8** (n=6) | **–** (n=0) | | 4.0 / – | **0.710** |
+
+## Criteria (0–3), pooled over runs
+
+INTUITIVE: no-key mean ≥ 2.0. NEEDS A HINT: no-key < 2.0 and (key ≥ 2.0 or key gains ≥ 0.7). NOT CONVEYED: both < 2.0.
+
+| criterion | no key | key | panel | strong no key / key | strong | weaker no key / key | weaker |
+|-|-|-|-|-|-|-|-|
+| purpose | 2.50 | – | INTUITIVE | 2.75 / – | INTUITIVE | 2.00 / – | INTUITIVE |
+| users_and_interaction | 2.17 | – | INTUITIVE | 2.50 / – | INTUITIVE | 1.50 / – | below 2 (no key run) |
+| how_to_run | 3.00 | – | INTUITIVE | 3.00 / – | INTUITIVE | 3.00 / – | INTUITIVE |
+| entry_to_exit | 1.83 | – | below 2 (no key run) | 2.00 / – | INTUITIVE | 1.50 / – | below 2 (no key run) |
+| component_reasons | 2.00 | – | INTUITIVE | 2.00 / – | INTUITIVE | 2.00 / – | INTUITIVE |
+| endpoints | 1.00 | – | below 2 (no key run) | 1.00 / – | below 2 (no key run) | 1.00 / – | below 2 (no key run) |
+| data_model | 1.33 | – | below 2 (no key run) | 1.50 / – | below 2 (no key run) | 1.00 / – | below 2 (no key run) |
+| own_vs_external | 2.00 | – | INTUITIVE | 2.00 / – | INTUITIVE | 2.00 / – | INTUITIVE |
+
+## Readers
+
+| model | name | group | output | effort |
+|-|-|-|-|-|
+| claude-opus-5-5 | Claude Opus 5.5 | strong | structured outputs | medium |
+| claude-sonnet-5 | Claude Sonnet 5 | strong | structured outputs | medium |
+| claude-haiku-4-5-20251001 | Claude Haiku 4.5 | weaker | structured outputs | (none) |
+
+## Failures
+
+(none)
+

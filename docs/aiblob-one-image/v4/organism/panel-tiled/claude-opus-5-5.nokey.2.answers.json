@@ -1,0 +1,269 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that lets users register and log in to keep private notes (create, view, edit, delete) and optionally share a note read-only via a secret share-token link (/share/<token>) that anyone can open. It also exposes a JSON API (/api/notes) authenticated with a per-user Bearer API token, and rate-limits failed logins (MAX_FAILED_LOGINS = 5, 429) by recording login attempts.",
+    "who_uses_it": "Registered users via a browser (session cookie), anonymous visitors who open a share link, and scripts/bots that call the JSON API with a Bearer API token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install -r requirements.txt; flask --app app run, then open http://127.0.0.1:5000. Tests: python3 -m pytest -q (shown: 22 passed in 13.54s). Data is stored in instance/notes.sqlite.",
+    "how_to_interact": "In the browser: register at /auth/register, log in at /auth/login, see 'Your notes' at /, create notes at /notes/new, open/edit/delete a note, click 'Share read-only' to get a share link, or unshare it; log out via /auth/logout. Get or regenerate an API token at /auth/token and send it as 'Authorization: Bearer <token>' to /api/notes to list/create notes and DELETE /api/notes/<id>. Anyone with a share link opens /share/<token> to read the note.",
+    "run_order": [
+      "Run flask --app app run; app.py creates the Flask app",
+      "Browser user registers/logs in through auth.py (failed logins recorded in login_attempts, 401/429 on failure), receiving a session cookie",
+      "notes.py handles note pages using the cookie, uses models.py and renders Jinja templates/",
+      "models.py reads/writes through db.py to instance/notes.sqlite",
+      "Share-link visitors hit /share/<token> via notes.py without login",
+      "API clients send a Bearer token (no cookie) to api.py, which uses models.py and returns JSON",
+      "errors.py handles error responses (e.g. 403/404)",
+      "User logs out via /auth/logout"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Flask application entry point started by flask --app app run"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Registration, login (with hashlib/hmac/secrets, MAX_FAILED_LOGINS=5), logout and API token page"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Browser routes for listing, creating, viewing, editing, deleting, sharing/unsharing notes and the public share view"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "JSON API for notes authenticated by Bearer API token"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "User and Note data access logic"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "SQLite database connection"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling (e.g. 403/404/401/429 responses)"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file storing users, notes, login attempts"
+      },
+      {
+        "name": "tests (pytest)",
+        "why_it_exists": "Test suite, 22 tests"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Login form; 401 on bad credentials, 429 when too many failed attempts"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Registration form with username and password"
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Shows the user's API token and allows regenerating it"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs out and returns to login page"
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Lists the user's notes ('Your notes')"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Form to create a new note (title, body)"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Shows a note with Edit, Delete, Share read-only; 403 if not owner, 404 if missing"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Edit a note's title and body"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Creates a share token and shows the share link"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Revokes the share link"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes the note and shows 'Note deleted.' on the list"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Public read-only view of a shared note ('Shared read-only by alice')"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "GET lists notes as JSON (200); POST creates a note (201 with id)"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Deletes a note via API, returns 204"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      },
+      {
+        "name": "API note JSON",
+        "fields": [
+          "body",
+          "created_at",
+          "id",
+          "shared",
+          "title",
+          "updated_at",
+          "user_id"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite (instance/notes.sqlite)",
+        "pytest",
+        "Python hashlib/hmac/secrets",
+        "web browser"
+      ]
+    },
+    "confusing": [
+      "Exact methods of password hashing are not shown beyond imports of hashlib/hmac/secrets",
+      "Whether the API supports GET/PUT on /api/notes/<id> is not shown",
+      "Exact role of errors.py is only implied by its icon",
+      "Fields are truncated with '+N' characters in the data dumps"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 8874,
+      "output_tokens": 2192,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07934,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjF3LYeSgJntqp1CRbcX",
+      "structured": true
+    },
+    "cost_usd": 0.07934,
+    "rubric": "purpose",
+    "view": {
+      "view": "tiles",
+      "tier": "high",
+      "image_px": [
+        1920,
+        1200
+      ],
+      "overview_px": [
+        1920,
+        1200
+      ],
+      "tile_px": [
+        1008,
+        648
+      ],
+      "tile_overlap_px": 96,
+      "tile_scale": 1.0,
+      "grid": [
+        2,
+        2
+      ],
+      "tiles": 4,
+      "images": 5,
+      "tile_boxes": [
+        [
+          0,
+          0,
+          1008,
+          648
+        ],
+        [
+          912,
+          0,
+          1920,
+          648
+        ],
+        [
+          0,
+          552,
+          1008,
+          1200
+        ],
+        [
+          912,
+          552,
+          1920,
+          1200
+        ]
+      ],
+      "visual_tokens": 6423,
+      "request_mb": 2.83
+    }
+  }
+}

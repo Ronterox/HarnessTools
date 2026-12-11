@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of agent edits from transcripts plus per-line AI blame is right, but it wrongly says Neovim shows the replay."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The users are right, and the Stage keys and Neovim link are partly right; Structure/Context screens, clicks, dumps and the socket are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd into the repo and run build/aigource, plus --serve: matches the sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of modules rather than the flow: no flag parse, reader thread, event queue drain or frame loop, and analysis/context are misplaced."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are roughly right, but ui.c's role is wrong, several roles are vague, and ingest/engine/metrics/event are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and most externals are right; it misses yyjson and the vendored-vs-system distinction."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has the minor/notable/major classes and the friction flags (correction, failed/untested, blind), but no thresholds, no attribution rule, no turn definition."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault (139) is right; the bashEditDiff failure is misdescribed as visible/halting rather than silent loss; the Neovim failure is vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: replay of code edits is shown in Neovim / serve pushes replays to Neovim. Fact: the Neovim plugin only asks the socket for blame and colours lines by AI turn; the replay is in the raylib window.",
+    "Reader: ui.c is the Stage UI controller. Fact: ui.c holds fonts, text and code colouring shared by all screens; render.c owns the main loop, stage drawing and input.",
+    "Reader: a bashEditDiff failure is shown with an error icon and may halt the replay. Fact: a renamed field silently drops command-made changes, with exit 0 and no warning.",
+    "Reader: run order goes transcript → analysis.c → context.c → model → render. Fact: events go through a queue into model_apply each frame; analysis runs on a background worker; context loads only on X for one agent."
+  ],
+  "missing": [
+    "Three screens: Stage, Structure (S) with heat modes and blame inspector, and Context (X) showing an agent's context window per API call",
+    "Real flow: flag parse, read all history, start the reader thread polling every 100 ms into a mutex queue, frame loop that drains, applies, lays out and draws; no sessions → exit 1",
+    "Headless modes: --dump, --structure-dump, --context-dump, and the abstract unix socket protocol (blame, subscribe, focus, quit, handover)",
+    "Size thresholds: lines ÷ max(file before, average file), under 0.15 minor, up to 1 notable, above that major; plus who owns a change and what a turn is",
+    "Nothing is written to disk; everything is recomputed from transcripts + repo + git at each start",
+    "Requirements: Linux X11/OpenGL, and transcripts under ~/.claude/projects/<slug>; the transcript format is undocumented and fragile"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11899,
+      "output_tokens": 2758,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10276,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiifTn7ddUmbxipe8YEn"
+    },
+    "reader_cost_usd": 0.03012,
+    "cost_usd": 0.13288
+  }
+}

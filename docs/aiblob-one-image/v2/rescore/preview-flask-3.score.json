@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with per-user notes, secret read-only share links, a token API and SQLite storage, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main pages and doors, but omits that the cookie does not open the API, the X-API-Token header, and that the API cannot edit."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the install, pytest (22 passed) and flask run commands, and notes the app must start from inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible high-level flow, but misses the per-request cookie load before each request and the connection close after it, and ties few steps to specific functions."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All files are listed with broadly correct roles; models and db roles are vague, and clock and secrets are treated as parts."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own code (the modules, templates, tests and decorators) is cleanly separated from Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock and browser."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership 403/404, password length, unique username, lockout after 5 and share/unshare, but misses the 10-minute window, the title limits and that the lockout is per username even with the right password."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets the wrong-folder start and the restart without SECRET_KEY right, but inverts the pinned-column break and misses the logout replay and parallel-guess gaps."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the break is that the 'database schema lacks the pinned column ... after it was added'; in fact an extra column added directly to the SQLite table, which the Note dataclass lacks, causes the 500 errors.",
+    "Reader says the lockout comes after 5 'login attempts'; in fact only 5 failed attempts for one username within 10 minutes count, and a successful login resets the count."
+  ],
+  "missing": [
+    "Logout only empties the browser cookie, so a replayed old cookie stays logged in.",
+    "Anyone can lock out another user's account with 5 wrong passwords, and parallel guesses bypass the lockout because the count is checked before the slow hash.",
+    "The lockout window is 10 minutes, and the tests stay green when rule constants such as the window or hashing rounds are changed.",
+    "The login cookie does not open the API; the API also accepts an X-API-Token header and cannot edit or share notes.",
+    "There are no migrations, so table columns must exactly match the dataclass fields.",
+    "Input limits: title 1–200 characters after trimming and username 1–64 characters, with no length cap on the login username (it can bloat the database)."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12558,
+      "output_tokens": 1681,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08385,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidWwjHyQi6okM6o4gQn"
+    },
+    "reader_cost_usd": 0.03415,
+    "cost_usd": 0.118
+  }
+}

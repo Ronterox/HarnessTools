@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI (Claude) code-editing sessions. It reads Claude session transcripts for a repo, reconstructs the timeline of turns/edits (who wrote each line, prompts, tool calls), and displays them in interactive views; it can also dump data, blame specific file lines, and serve output.",
+    "who_uses_it": "A developer working in a git repo who uses Claude AI sessions and wants to replay/blame AI edits.",
+    "how_to_start_it": "Run inside a repo: `cd your-repo && aigsource`. Other invocations shown: `aigource -a --dump`, `aigource --serve 2>/dev/null`, `DISPLAY= aigource`, and `aigource` combined with `echo '{\"cmd\":\"blame\",\"file\":\"src/new.py\"}' | socat - ABSTRACT-CONNECT:aigource`. Build with `make -j8` producing `build/aigource` (2.2M).",
+    "how_to_interact": "Through a graphical TUI/GUI with keyboard keys (S=structure/stage, X=context, Q=serve) switching views; views include structure (code/who-wrote-each-line, Icicle, Treemap), context at call, timeline/replay, and a Neovim integration. Also scriptable via a socket (socat) sending JSON commands.",
+    "what_goes_in": "Claude session transcripts/JSON from ~/.claude/projects/, the git repo source files, prompts and tool-call data, and JSON commands (e.g. blame on a file).",
+    "what_comes_out": "Rendered views of the session: who wrote each line, turn/prompt timeline, context breakdown (system/injected/text/action/tools/prompt/thinking/result token counts), blame info, and served/dumped output; exit codes/errors on stdout.",
+    "run_order": [
+      "Developer builds with make -j8 → build/aigource",
+      "cd into repo and run aigource (or with flags)",
+      "aigource reads Claude session transcripts from ~/.claude/projects/ and repo files",
+      "Parses transcript into turns/edits (transcript.c, model.c)",
+      "Builds timeline and renders views (render.c, sview.c, cview.c)",
+      "User navigates views via keys (structure, context, serve) or sends JSON over socket",
+      "Outputs blame/context/replay; serve mode exposes data"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads/parses Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Data model and timeline (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view (icicle/treemap)"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analysis engine"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "context.c",
+        "role": "Context/token accounting"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode / socket interface"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Identifies turns followed by a correction prompt (e.g. 'That's wrong, the greeting broke')",
+      "Flags turns that were interrupted",
+      "Flags a change where the last build/test failed",
+      "Flags a change with no build or test after it in the turn",
+      "Tracks actor/prompt (e.g. 'human' vs claude) per turn",
+      "RING_NOTABLE_AT 0.15f threshold for notable items"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY set (DISPLAY= aigource)",
+        "what_stops_working": "Segmentation fault (core dumped), exit 139 — GUI cannot run"
+      },
+      {
+        "what_fails": "Empty repo / no Claude sessions (empty $ aigource)",
+        "what_stops_working": "'aigource: no Claude sessions found', exit 1"
+      },
+      {
+        "what_fails": "bashEditDiff edit mismatch (sed -i s/bashEditDi)",
+        "what_stops_working": "Diff/edit between lines 8 and 6 breaks across terminal/transcript/nvim"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of S/X/Q key bindings vs view labels",
+      "Whether serve.c uses a plain socket or abstract namespace only",
+      "The sed/bashEditDiff panel's exact failure semantics",
+      "Several small file labels (ui.c syntax.c, analysis.c engine.c) share nodes ambiguously"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1805,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07214,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinMnR1H6s8Vu35jwj2b",
+      "structured": true
+    },
+    "cost_usd": 0.07214
+  }
+}

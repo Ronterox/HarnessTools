@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures reviewing and steering a working Claude by compiling docs against its activity, asking questions, hold/continue and a trace."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer in Neovim plus CLI with a tmux worker is right; misses the worker as an indirect user via hooks and the /aic-prompts skill."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, claude in tmux, setup, :Aic and the Python tests are right; the nvim test command lacks cd/-u NONE, the blame tests are absent, and claude is not listed as a dependency."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main steps are present, but watch is placed late, hold is said to go via tmux, the hook is said to log to the transcript, and the exit steps are missing."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers the entries, compiler, watch, hook and the Lua client; Python modules are lumped together and templates, skill, sources, transcript and tests are missing; aic-hook's gate role is underplayed."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Near-complete CLI list, most keymaps and all 8 hook events, with mostly correct effects."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state.json, diagnostics and trace fields are accurate; control log, human saves, doc marker, templates and receipt are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Claude, tmux, Neovim and git are named; aigource, /proc, gitsigns and the OMC cache are missing; settings.local.json is counted as own."
+    }
+  },
+  "false_beliefs": [
+    "Reader says hold/continue are sent through tmux send-keys/paste-buffer; in fact hold writes a sessions/<sid>/hold file that the next PreToolUse hook consumes (only continue types into tmux).",
+    "Reader says the PreToolUse hook logs to the transcript/trace; the hook writes workers/<sid>.json and control.jsonl, while the transcript is written by Claude Code and the trace by aic watch."
+  ],
+  "missing": [
+    "Delivery types a checked [aic] header and pastes the body as real user input, confirmed in the transcript",
+    "The worker as an indirect user via hooks and the /aic-prompts skill (aic history)",
+    "Separate ask compiler session (Opus) alongside the compile session (Sonnet), with fix reusing the compile session",
+    "Standalone compile FILE / fix FILE mode needing no worker, Neovim or docs",
+    "External aigource for AI blame, plus Linux /proc checks",
+    "Exit path: VimLeavePre stops the watcher, and SessionEnd marks the worker ended"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23663,
+      "output_tokens": 2134,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13733,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjajN8yNnWLzysn9GUZS"
+    },
+    "reader_cost_usd": 0.10219,
+    "cost_usd": 0.23952,
+    "rubric": "purpose"
+  }
+}

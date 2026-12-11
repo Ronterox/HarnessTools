@@ -1,0 +1,175 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application where users can log in and create, edit, delete notes, and optionally share them read-only via a link. It uses password hashing, session cookies, and rate limiting for login attempts to secure access.",
+    "who_uses_it": "Registered users (e.g. alice, bob) who log in to write personal notes; a 'bot' icon with a key suggests API token access for automated/API clients.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run (serves at http://127.0.0.1:5000). Run tests with: python3 -m pytest -q.",
+    "how_to_interact": "Via a web browser interacting with HTML pages (Log in, Register, Notes list, New note, Edit, Delete, Share link) or via API calls to /api/notes using a Bearer token for authentication.",
+    "run_order": [
+      "User runs flask --app app run to start the server",
+      "User visits http://127.0.0.1:5000 and logs in or registers",
+      "auth.py validates credentials (hashed password, cookie session)",
+      "notes.py handles CRUD requests for notes",
+      "models.py defines data and interacts with db.py",
+      "db.py reads/writes to SQLite database (instance/notes.sqlite)",
+      "templates/ renders HTML via Jinja for the response",
+      "errors.py handles error conditions (401, 403, 429, 500)",
+      "Response returned to browser or API client",
+      "Optional: shared notes accessed via /share/<token> link"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Main entry point that starts the Flask application and holds the SECRET_KEY for sessions"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles login, registration, password hashing, and rate limiting failed login attempts"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Handles web routes for creating, editing, and deleting notes"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines the data models representing notes and users"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages the SQLite database connection and queries"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Holds Jinja2 HTML templates for rendering pages"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles error responses like 401, 403, 429, 500"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides API endpoints for notes using token-based authentication"
+      },
+      {
+        "name": "tests/test_app.py",
+        "why_it_exists": "Contains automated tests for the application, run via pytest"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Shows notes list (implied by Notes link)"
+      },
+      {
+        "method_and_path": "GET /login, POST /login",
+        "what_it_does": "Displays login form and authenticates user"
+      },
+      {
+        "method_and_path": "GET /register, POST /register",
+        "what_it_does": "Displays and processes registration form"
+      },
+      {
+        "method_and_path": "GET /logout",
+        "what_it_does": "Logs the user out"
+      },
+      {
+        "method_and_path": "GET /notes",
+        "what_it_does": "Lists the user's notes"
+      },
+      {
+        "method_and_path": "GET /notes/new, POST /notes/new",
+        "what_it_does": "Creates a new note"
+      },
+      {
+        "method_and_path": "GET /notes/<id>/edit, POST /notes/<id>/edit",
+        "what_it_does": "Edits an existing note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes a note"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Shows a shared, read-only note via token link"
+      },
+      {
+        "method_and_path": "GET/POST/DELETE /api/notes",
+        "what_it_does": "API endpoint for managing notes, requires Authorization: Bearer <token> header"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "body",
+          "created_at",
+          "updated_at",
+          "shared",
+          "user_id"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "api.py",
+        "tests/test_app.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask framework",
+        "Jinja templating engine",
+        "SQLite database engine",
+        "hashlib (Python standard library for password hashing)"
+      ]
+    },
+    "confusing": [
+      "The exact relationship between the 'bot' icon and API token usage is unclear",
+      "The meaning of the restart icon and its dashed circle with login/bot/user flows is ambiguous",
+      "It's unclear if api.py is a separate file or part of notes.py",
+      "The purpose of the eye icon near the share link is not explained",
+      "The 302 and 429 status labels' exact triggering conditions are not fully clear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "medium",
+      "data_model": "medium",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5374,
+      "output_tokens": 1655,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0273,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisU14WqwivDGJbb8pG8",
+      "structured": true
+    },
+    "cost_usd": 0.0273,
+    "rubric": "purpose"
+  }
+}

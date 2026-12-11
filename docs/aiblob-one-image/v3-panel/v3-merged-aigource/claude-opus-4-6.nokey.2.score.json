@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcript parsing, AI line blame and structure views, but misses the film-like animated replay of agents on a stage and live following."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user, S/X views and Neovim/socket are right, but calls it a terminal UI and treats fixture prompts as menu options; misses the Neovim plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has `cd your-repo && aigource`, `make -j8`, `--dump` and `--serve`, but not the X11/OpenGL display requirement or where transcripts must live."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists modules rather than the real flow (parse flags, ingest history, reader thread, window, frame loop, quit), and invents a final 'stage' step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most file roles are roughly right, but several are generic, ingest/event/metrics are missing, and 'stage' is misread as an output staging area."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The split is accurate: src files are own; raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and Claude transcripts are external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Catches the fix/correction flags, untested/failing flags and the 0.15 threshold, but misses what counts as a turn, whose change it is, and that blame works by replay."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No display → segfault 139 and no sessions → exit 1 are right; the bashEditDiff item misreads the real break, which is a renamed field silently dropping events."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it runs as a 'terminal UI'; in fact it opens an X11/OpenGL raylib window (or runs headless for dumps and serve).",
+    "Reader says it offers options like 'Carry on with the helper' / 'Add a greeting fallback'; these are prompts from transcripts/fixtures, not UI options.",
+    "Reader describes 'stage' as a 'staging area for output presentation' and as the final run step; the stage is the default animated screen showing agents moving to files.",
+    "Reader says running bashEditDiff with sed commands makes build/edit operations fail; the real break is that renaming the bashEditDiff transcript field silently drops command-made edits, with exit 0 and no warning."
+  ],
+  "missing": [
+    "The stage screen: a film-like replay of agents moving to files, with a timeline, seeking and live following.",
+    "The real run order: history is read before the first frame, a background reader thread polls transcripts, and a frame loop drains events, applies them to the scene and draws.",
+    "The dependency on Claude Code's undocumented transcript format, where field renames fail silently.",
+    "Business rules for whose change it is (Edit/Write results, bashEditDiff, guessing files from shell commands, 'you' under --watch) and what counts as a turn.",
+    "Needs an X11 display with OpenGL and transcripts under ~/.claude/projects/<slug>; aigource writes nothing of its own to disk.",
+    "The Neovim plugin as a program user, which starts --serve and talks NDJSON over an abstract unix socket (blame/subscribe/focus requests)."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11897,
+      "output_tokens": 2107,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08973,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chinb7e1TYYMDM9gynFVt"
+    },
+    "reader_cost_usd": 0.04856,
+    "cost_usd": 0.13829
+  }
+}

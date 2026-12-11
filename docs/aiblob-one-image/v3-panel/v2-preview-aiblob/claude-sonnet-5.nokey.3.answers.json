@@ -1,0 +1,183 @@
+{
+  "answers": {
+    "what_it_does": "aiblob analyzes an AI coding session (like a Claude Code project) and generates an interactive visual map ('blob' diagram) of files, functions, and their relationships, call paths, and data flows over the session's timeline. It can run as a live-updating server that replays or follows the session step by step, showing a graph of code areas, functions (blobs), and diffs as the session progresses.",
+    "who_uses_it": "Developers working with AI coding assistants who want to visualize and review an AI coding session's structure and history.",
+    "how_to_start_it": "Run 'aiblob make -s timeline' to build a timeline.json from a project; run 'aiblob make -s live NAME=demo' for a live session; run 'aiblob make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask' to serve it; or 'cd web && python3 -m http.server' to serve the web viewer, then open the browser at the given localhost address (e.g. http://127.0.0.1:18790/).",
+    "how_to_interact": "Interact via the web UI: click blobs to see functions, click a function to see the page/file card, use space to play, arrow keys to step, Esc to go back or click outside, drag to pan, click an area or scroll wheel to zoom into an area, use breadcrumbs or backspace to go up, and 'F' to follow each step as it flies to the edited blob; also via CLI commands and curl requests to query status (e.g. curl .../live/status).",
+    "what_goes_in": "A Claude Code / AI project directory (~/.claude/projects/), source files (Python, HTML, JSON, etc.), and live session data/logs captured during coding.",
+    "what_comes_out": "A web/timeline.json file describing blobs and edges, a web/index.html interactive viewer, diffs.gz archives, labels.json, and a visual map with timeline scrubber showing code structure, call paths, and changes (stains) over time.",
+    "run_order": [
+      "Run 'aiblob make -s timeline' to parse project and build timeline.json",
+      "Run 'aiblob make -s live NAME=demo' to start live capture of a coding session",
+      "Run 'aiblob make -s live-serve ...' to serve live updates",
+      "Serve web/index.html via python3 http.server",
+      "Open browser to view the generated map",
+      "Step through /?step=N to replay session progress",
+      "Click blobs/functions to drill into function or file details",
+      "View diffs, stains, and test suite results as the timeline progresses"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline.json representing steps, blobs and edges"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "parses source code per language to extract structure"
+      },
+      {
+        "name": "clusters.py",
+        "role": "groups related blobs into areas/clusters"
+      },
+      {
+        "name": "areas.py",
+        "role": "manages area definitions and layout"
+      },
+      {
+        "name": "label.py",
+        "role": "generates labels/titles for blobs using caching"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes and stores diffs between steps"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "generates thumbnail images for steps"
+      },
+      {
+        "name": "live.py",
+        "role": "handles live session capture"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live updates over HTTP"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays a recorded session"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "labels live session blobs"
+      },
+      {
+        "name": "web/index.html",
+        "role": "interactive visual map viewer"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file describing session structure"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "stores atlas/map assets"
+      },
+      {
+        "name": "study_server.py",
+        "role": "serves study/test views"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite for the project"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stores demo label data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "aiblob CLI (make, live, live-serve)",
+        "timeline.py",
+        "analyze.py",
+        "lang_*.py",
+        "clusters.py",
+        "areas.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "live.py",
+        "liveserve.py",
+        "replay.py",
+        "livelabel.py",
+        "web/index.html",
+        "web/timeline.json",
+        "study_server.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow"
+      ]
+    },
+    "rules": [
+      "Pure additions to a blob leave no stain; the blob grows instead",
+      "Clicking a blob shows functions; clicking a function shows the page/file card",
+      "Space plays, arrow keys step, Esc goes back or clicking outside",
+      "Areas: click or wheel zooms into an area; breadcrumb/backspace pans out; drag pans; F follows each step to the edited blob",
+      "A satellite is a small blob folded into another; a piece is cut out of a big blob that one has a bite",
+      "Stains are colored/sized by change type and shrink/settle over 6 steps",
+      "Line width represents call count; line style indicates call type (main path, error branch, shared data, literal, drill-down)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Removing a required module (e.g. rm resource_facts.py)",
+        "what_stops_working": "'aiblob make -s timeline' fails with ModuleNotFoundError and Makefile error, stopping timeline generation"
+      },
+      {
+        "what_fails": "Deleting a required JSON schema field (e.g. jq del(.schema) on timeline.json)",
+        "what_stops_working": "The resulting noschema.json breaks the viewer's test suite run and node rendering (reduces to a plain circle, loses connections)"
+      },
+      {
+        "what_fails": "Diffs file missing (404)",
+        "what_stops_working": "Diffs become unavailable for that step, so no diff details can be shown for the function"
+      },
+      {
+        "what_fails": "Unresolved calls remain at end of parse (2/148)",
+        "what_stops_working": "Some call edges remain unlinked/orphaned in the graph, slightly reducing map accuracy"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'stain' lifecycle and its numeric parameters (0 -4 mostly deletion) is unclear",
+      "Relationship between live.py, liveserve.py, livelabel.py, and replay.py is not fully explained",
+      "Purpose of study_server.py and web/atlas/ is ambiguous",
+      "What exactly triggers the 404 diffs unavailable error is unclear",
+      "The precise meaning of 'orphan (unreached)' category vs 'referenced file' is not fully explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 2257,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03338,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimUsQDiwMMdyGMY5GEG",
+      "structured": true
+    },
+    "cost_usd": 0.03338
+  }
+}

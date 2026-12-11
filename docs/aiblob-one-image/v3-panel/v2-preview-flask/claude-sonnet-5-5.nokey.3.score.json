@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private Flask notebook with read-only share links, a token API and SQLite storage, and gets the inputs and outputs right."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and the browser pages, share URLs and bearer-token API calls; omits X-API-Token and that the cookie cannot open the API."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, pytest (22 passed), flask --app app run, and the must-run-from-the-app-folder failure all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible coarse flow, but it misses create_app initialising tables, the per-request cookie load, the redirect to login?next and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All files are listed with broadly correct roles, but the roles are shallow (models holds all the SQL; errors handles seven codes and chooses JSON or HTML by client)."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The split between own files and Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock and browser matches the fact sheet."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has owner-only 403/404, password ≥8, unique usernames and a 5-strike 429, but misses that strikes are failed logins within 10 minutes, the share-link rules, title and username length limits, and the two-keys rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "SECRET_KEY restart, lockout and the pinned-column 500 are right, but it misses logout cookie replay, the parallel-guess bypass, lockout of other users, the oversized username and weak tests."
+    }
+  },
+  "false_beliefs": [
+    "Reader: a missing login on note pages returns 401 or 403. Fact: a browser that is not logged in gets a 302 redirect to /auth/login?next=...; 403 is only for someone else's note, and 401 only for the API or a wrong password."
+  ],
+  "missing": [
+    "Lockout counts only failed logins in a 10-minute window, blocks even the correct password, and lets anyone lock out another user's account; parallel guesses bypass it",
+    "Logout only clears the browser's cookie; resending the old cookie still logs in, because the server keeps no session list",
+    "Share rules: sharing twice keeps the same link, and stop-sharing then re-sharing makes a new link",
+    "Two separate keys: the login cookie does not open the API, and regenerating the API token revokes the old one",
+    "Input limits: username 1–64 characters, title 1–200 characters; login has no length cap, so a huge username bloats the database",
+    "Rules can be changed (lockout window, hash rounds) while all tests stay green; adding a column makes create return 500 even though the note is saved"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11992,
+      "output_tokens": 1984,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08765,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikVP25Vp6Mq483yT7hN"
+    },
+    "reader_cost_usd": 0.029,
+    "cost_usd": 0.11665
+  }
+}

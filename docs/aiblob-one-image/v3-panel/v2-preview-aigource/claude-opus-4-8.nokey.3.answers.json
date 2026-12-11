@@ -1,0 +1,148 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and visualizes what AI agents (Claude Code sessions) do to a code repository: it animates repo edits as a Gource-style timeline, then can follow live. It ingests Claude session transcripts and renders an animated structure/context view showing who wrote each line, context at each call, and flags about agent decisions.",
+    "who_uses_it": "Developers (shown by the 'developer' avatar) who work with Claude Code AI agents on their repos.",
+    "how_to_start_it": "Build with 'make -j8', then run './build/aigource [options] [transcript.jsonl]'. Example: 'cd your-repo && /path/to/build/aigource'. Serve mode: 'aigource --serve 2>/dev/null &'. Other flags: '--help', '-a --dump', '--shot x.png', 'DISPLAY= aigource'.",
+    "how_to_interact": "Keyboard/mouse: hover inspects, wheel scrolls panels, click opens, center/path/Esc back, '/' search, 1 2 3 views, [ ] turns; space calls/play, L follow the stage, / filter, f a fit, X/Esc back; drag pans background, wheel zoom, corner resize. Also a Neovim plugin interface via socat ABSTRACT-CONNECT:aigource.",
+    "what_goes_in": "Claude Code session transcripts (JSONL) from ~/.claude/projects/, the target repo, and commands/queries (e.g. blame/file JSON over socket).",
+    "what_comes_out": "An animated visualization (structure and context views) of repo edits, per-line authorship, context-at-call stats, decision flags, screenshots (x.png), and dumped/filtered edit data via jq.",
+    "run_order": [
+      "Build aigource with make",
+      "Run aigource pointed at a repo and/or transcript.jsonl",
+      "Ingest Claude session transcripts (ingest.c)",
+      "Build model/timeline from edits",
+      "Render structure and context views",
+      "User navigates/plays the animation or follows live",
+      "Optionally serve for Neovim plugin queries"
+    ],
+    "parts": [
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Read and ingest Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Build data model and edit timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "Render the animation"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and window"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analysis engine (flags, decisions)"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "context.c",
+        "role": "Context-at-call handling"
+      },
+      {
+        "name": "serve.c / nvim.c",
+        "role": "Serve mode and Neovim plugin integration"
+      },
+      {
+        "name": "main.c",
+        "role": "Program entry point"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "ui.c",
+        "syntax.c",
+        "context.c",
+        "serve.c",
+        "nvim.c"
+      ],
+      "external": [
+        "raylib",
+        "tree-sitter",
+        "yyjson",
+        "git",
+        "X11 OpenGL",
+        "Neovim",
+        "~/.claude/projects/ (Claude sessions)",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Flags turns followed by a correction-like prompt ('That's wrong, the greeting broke')",
+      "Flags turns the user interrupted",
+      "Flags changes where the last build/test failed",
+      "Flags changes made with no build or test after them",
+      "Flags changes made without reading that code first",
+      "Per-line blame maps each line to the turn/comment that wrote it",
+      "Requires Claude sessions to exist for the repo path, else errors"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path",
+        "what_stops_working": "aigource exits with error 'no Claude sessions found' (exit 1)"
+      },
+      {
+        "what_fails": "X11 display unavailable (GLFW Error 65550, failed to open/init display)",
+        "what_stops_working": "Segmentation fault (core dumped), rendering crashes (exit 139)"
+      },
+      {
+        "what_fails": "Empty/missing transcript input",
+        "what_stops_working": "Nothing to replay"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of dice/clapperboard/lightning icons",
+      "Precise CLI option set beyond examples shown",
+      "The socket query/response JSON format details"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1614,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06736,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim2oy7rz54xrqnK2eWR",
+      "structured": true
+    },
+    "cost_usd": 0.06736
+  }
+}

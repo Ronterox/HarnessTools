@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with read-only share links and a token-based JSON API on SQLite, plus inputs and outputs, all correct."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types (browser person, share-link holder, API script) and how each one gets in."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, pytest (22 passed) and flask --app app run from the app folder match the sheet; only a path typo (aiblab)."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level flow is correct but has no internal steps (cookie loading, login_required, DB close) and no logout."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files are listed with right but thin roles; models/db are vague and requirements.txt is missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external list omits Werkzeug, secrets/OS randomness, clock and the browser's role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets lockout numbers, owner-only 403/404, password length, unique username and read-only sharing; misses that lockout overrides a correct password, share-link reuse, keys not crossing doors, and title limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "SECRET_KEY, lockout and added-column cases are right; deleted-DB case is overgeneralized; misses logout replay and parallel-guess bypass."
+    }
+  },
+  "false_beliefs": [
+    "Reader: deleting instance/notes.sqlite makes 'everything fail with 500'. Fact: data pages give 500, but the login form and 404 page still render, and a restart recreates empty tables."
+  ],
+  "missing": [
+    "Logout only clears the browser's cookie; replaying the old cookie keeps you logged in, because the server keeps no session list",
+    "Simultaneous wrong guesses all get 401 and none get 429, because the count is checked before the slow hash and recorded after",
+    "Five wrong guesses at someone else's username lock out the owner even with the correct password; response timing also reveals which usernames exist",
+    "The login cookie does not open the API and the API token does not open browser pages; regenerating the token revokes the old one",
+    "Sharing twice keeps the same link; 'Stop sharing' kills it and sharing again makes a new one",
+    "Forms carry no CSRF token; SameSite=Lax is the only defence, and an added column makes note creation answer 500 while still saving the note"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12088,
+      "output_tokens": 1615,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08065,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiinPRNkdcHgZ1FTCh8o"
+    },
+    "reader_cost_usd": 0.03029,
+    "cost_usd": 0.11094
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 44
+  }
+}

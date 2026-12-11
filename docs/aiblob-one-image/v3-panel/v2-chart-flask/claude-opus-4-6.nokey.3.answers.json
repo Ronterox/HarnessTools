@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that allows users to register, log in, create/edit/delete notes, and share notes as read-only via share tokens. It provides both a browser-based UI and a JSON API (GET/POST/DELETE /api/notes) with token-based authentication for programmatic access.",
+    "who_uses_it": "Human users accessing via browser (register/login), automated clients (bots) accessing via API endpoints with tokens, and users who receive shared read-only links.",
+    "how_to_start_it": "cd aiblob/demo/app, pip3 install --user flask pytest, python3 -m pytest -q (to run tests), flask --app app run (starts server at 127.0.0.1:5000)",
+    "how_to_interact": "Via browser: navigate to 127.0.0.1:5000/auth/register to register, log in, then create/edit/delete notes and share them read-only. Via API: use GET /api/notes, POST /api/notes, DELETE /api/notes/<id> with an API token.",
+    "what_goes_in": "User registration/login credentials, note content (title, body), API tokens for programmatic access, share tokens for read-only access.",
+    "what_comes_out": "HTML pages rendered from templates (note lists, note details, error pages like 429 Too Many Requests), JSON responses from API (with fields like body, title, id, created_at, shared, user_id), and shared read-only note views.",
+    "run_order": [
+      "User sends request to 127.0.0.1:5000",
+      "app.py receives the request via Flask",
+      "Request routed to auth.py (login/register), notes.py (note operations), or api.py (API endpoints)",
+      "auth.py handles authentication; login_required and token_required decorators enforce access",
+      "notes.py uses get_owned_note to verify note ownership",
+      "models.py defines data structures",
+      "db.py interacts with instance/notes.sqlite database",
+      "errors.py handles error conditions (e.g., 429 rate limiting)",
+      "templates/ render HTML responses via Jinja",
+      "Response returned to user (HTML or JSON)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point and configuration"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication (login, register, session management)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD operations with login_required and get_owned_note checks"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints with token_required authentication"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses like 429 Too Many Requests"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer connecting to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering views"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing persistent data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "login_required decorator enforces authentication for note operations",
+      "token_required decorator enforces API token authentication",
+      "get_owned_note ensures users can only access their own notes",
+      "MAX_FAILED_LOGINS limits failed login attempts (rate limiting)",
+      "429 Too Many Requests returned when request count exceeded",
+      "Notes can be shared as read-only via share tokens",
+      "SECRET_KEY is required for secure session management"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY missing or compromised",
+        "what_stops_working": "Session security fails, authentication becomes insecure"
+      },
+      {
+        "what_fails": "app.py fails to start",
+        "what_stops_working": "Entire application is unavailable"
+      },
+      {
+        "what_fails": "templates/ directory missing or corrupted",
+        "what_stops_working": "HTML page rendering fails"
+      },
+      {
+        "what_fails": "instance/notes.sqlite database unavailable",
+        "what_stops_working": "All data operations (read/write notes, user auth) fail"
+      }
+    ],
+    "confusing": [
+      "The bottom four red-bordered diagrams are small and hard to read clearly - they appear to show failure scenarios but specific details are difficult to discern",
+      "Some icon meanings in the diagram are ambiguous (clock icons, key icons near auth.py)",
+      "The JSON response in the top-right is partially unreadable due to small text"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1116,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04628,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijVcbmtj7dh2CTUBedE",
+      "structured": true
+    },
+    "cost_usd": 0.04628
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users register and log in (session cookie) to create, edit, delete and view their own notes, and can share a note read-only via a /share/<token> link. It also exposes a JSON API (GET/POST/DELETE /api/notes) authenticated with a Bearer API token, and stores everything in a SQLite file (instance/notes.sqlite).",
+    "who_uses_it": "Logged-in human users in a browser (e.g. alice, bob), anonymous visitors holding a share link, and scripts/bots calling the API with a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000. Tests run with python3 -m pytest -q. A SECRET_KEY is used by app.py.",
+    "how_to_interact": "In the browser: Register / Log in with username and password, then use Notes, New note, Edit, Delete, view a share link, get an API token, Log out. Visitors open /share/<token> to read a shared note. Programs send GET/POST/DELETE to /api/notes with header 'Authorization: Bearer <token>'.",
+    "what_goes_in": "Username and password at login/registration, note title and body, share tokens in URLs, API requests with bearer tokens, SECRET_KEY configuration.",
+    "what_comes_out": "HTML pages rendered with Jinja (Your notes list, note view with Edit/Delete/Share link, read-only shared view 'Shared read-only by alice', 403 Forbidden, 500 Internal Server Error), session cookies, 302 redirects, 401/429 responses, and JSON lists of notes (body, created_at, id, shared, title, updated_at, user_id).",
+    "run_order": [
+      "Install dependencies and start with flask --app app run (app.py loads SECRET_KEY)",
+      "User visits http://127.0.0.1:5000 and logs in via auth.py; passwords checked with hashlib; session cookie set and 302 redirect",
+      "notes.py handles note list/create/edit/delete/share for the logged-in user",
+      "models.py and db.py read/write notes in SQLite instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML page returned to the browser",
+      "Share-link visitors go via /share/<token> to notes.py for a read-only view",
+      "API clients go through api.py with a Bearer token, receiving JSON",
+      "errors.py renders error pages like 403 and 500"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point, uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login/registration, password hashing, sessions, rate limiting, redirects"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, edit, delete, share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API /api/notes with bearer token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "SQLite database access"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (403, 500, etc.)"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "SECRET_KEY configuration"
+      ]
+    },
+    "rules": [
+      "Only logged-in users (valid session cookie) can see and manage notes; otherwise redirect (302) to login",
+      "Repeated failed logins are rate limited: 429 with a ~10 minute lockout",
+      "Passwords are hashed with hashlib",
+      "API requires 'Authorization: Bearer <token>'; a cookie alone is rejected with 401",
+      "Shared notes are readable read-only via /share/<token> without login; anonymous users cannot edit",
+      "A user accessing another user's note gets 403 Forbidden (bob on alice's note)",
+      "Note responses are scoped per user (user_id)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY changes / app restart",
+        "what_stops_working": "Existing session cookies become invalid so browser users must log in again; API tokens and share links keep working"
+      },
+      {
+        "what_fails": "SQLite database instance/notes.sqlite missing or deleted",
+        "what_stops_working": "All users (browser, share link, API) get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many wrong login attempts",
+        "what_stops_working": "Login blocked with 429 for 10 minutes"
+      },
+      {
+        "what_fails": "Missing/invalid bearer token",
+        "what_stops_working": "API returns 401"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the restart panel is inferred: it shows cookie login failing while key and link still work",
+      "Whether rate limit is per user or per IP is not shown",
+      "JSON sample is truncated",
+      "Relationship of the 'hashlib' icon to auth is inferred from the dotted line"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1824,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0581,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii3NGDt3fC7bbmmpd3W",
+      "structured": true
+    },
+    "cost_usd": 0.0581
+  }
+}

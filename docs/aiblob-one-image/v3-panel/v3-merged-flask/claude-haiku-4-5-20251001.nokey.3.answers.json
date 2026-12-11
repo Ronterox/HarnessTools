@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A web-based private notebook application that allows users to create, store, and share notes. Users authenticate through login/register, create notes with titles, and can share notes with others via tokens. The app stores notes in a SQLite database and enforces access controls based on authentication and sharing permissions.",
+    "who_uses_it": "Individual users who want to maintain private notes on the web, with optional sharing capabilities.",
+    "how_to_start_it": "Run app.py with Flask (pip install -r flask pytest). Access at http://127.0.0.1:5817. Register a new account via /auth/register or log in via /auth/login.",
+    "how_to_interact": "Users log in, navigate to /notes to view their notes list, create new notes via /notes/new with a title, view individual notes at /notes/1, and share notes using /share/<token> endpoint. Users can also perform POST/DELETE operations on /api/notes.",
+    "what_goes_in": "Username and password for authentication, note titles and content, sharing tokens for access control.",
+    "what_comes_out": "Rendered HTML pages showing notes, shared note data accessible via tokens, API responses with note data or error codes (403 Forbidden, 404 Not Found).",
+    "run_order": [
+      "Start app.py",
+      "Access Flask server at http://127.0.0.1:5817",
+      "Register or log in via auth.py",
+      "Navigate to notes.py for note viewing/creation",
+      "Create new note via /notes/new",
+      "View note details at /notes/1",
+      "Share note via /share/<token>",
+      "Database persists data via db.py and SQLite"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication (login, register, password validation)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Manages note creation, viewing, and listing"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes and users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database interface and ORM layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and exception definitions"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for validation"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing persistent data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5 consecutive failed attempts",
+      "LOGIN_WINDOW_SECONDS = 10 * 60 (10 minute lockout window)",
+      "Password must be at least 8 characters long",
+      "Username must be unique during registration",
+      "Users can only access their own notes unless shared via token",
+      "Shared notes accessible via /share/<token> endpoint",
+      "Notes can be deleted via POST/DELETE /api/notes"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY environment variable missing",
+        "what_stops_working": "Application cannot start securely"
+      },
+      {
+        "what_fails": "Database connectivity or SQLite file missing",
+        "what_stops_working": "Notes cannot be persisted or retrieved"
+      },
+      {
+        "what_fails": "ADD COLUMN pinned operation",
+        "what_stops_working": "Database schema migration fails, internal server error (500)"
+      },
+      {
+        "what_fails": "Rate limiting on login exceeded",
+        "what_stops_working": "User is locked out for 10 minutes (429 Too Many Requests)"
+      },
+      {
+        "what_fails": "Invalid or expired share token",
+        "what_stops_working": "User cannot access shared note (404 Not Found)"
+      },
+      {
+        "what_fails": "User not authenticated",
+        "what_stops_working": "Access to /notes and /notes/1 returns 403 Forbidden"
+      }
+    ],
+    "confusing": [
+      "The exact structure of the sharing token mechanism is not fully visible",
+      "The password hashing method (mentioned as 'password must be at least 8' but exact algorithm unclear)",
+      "Whether the 'pinned' column failure is an ongoing issue or historical"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1120,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00928,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin4cNnSSzbKj4WH9M9k",
+      "structured": true
+    },
+    "cost_usd": 0.00928
+  }
+}

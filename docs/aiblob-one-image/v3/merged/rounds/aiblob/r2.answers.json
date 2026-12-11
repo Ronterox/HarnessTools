@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session into a replayable, step-by-step visual map. It reads session logs, analyzes and clusters them into areas, labels them, and writes web/timeline.json, which a web page (web/index.html) renders as a graph viewable per step (?step=N) or live (?live=1) via a live server.",
+    "who_uses_it": "A developer (shown as the \"developer\" icon) who wants to review an AI coding session; the bottom panels also show an AI/agent-driven session, but the exact audience is not stated beyond the developer.",
+    "how_to_start_it": "Run `aiblob $ make -s timeline` to build web/timeline.json, then `make serve` (cd web && python3 -m http.server --bind 127.0.0.1, serving HTTP on 127.0.0.1 port 18790). For live mode: `make -s live NAME=demo &` (cold start, 18 steps committed), then open /index.html?live=1. Step view at /?step=9 or /?step=18.",
+    "how_to_interact": "Open the web page in a browser and step through the session using the step slider/timeline at the bottom (/?step=N), click arrows, and use the mouse to zoom into the graph and click nodes (e.g. the 'User authentication' area showing route/auth.login and complexity info). In live mode the page polls/follows a running session, with Re-layout, Areas, Follow, Review and Legend controls.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/, git repository history, and source code parsed with tree-sitter; labels may come from a llama-server LLM; in live mode, a running session streamed via curl-able endpoint.",
+    "what_comes_out": "web/timeline.json (e.g. 18 steps, 32 blobs, 5 areas, edges), a web UI map (index.html) with step views and area labels, label caches, and optionally web/atlas/ and demo/labels.json; live mode reports {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "Developer runs make -s timeline",
+      "replay.py replays the session from git and ~/.claude/projects/ logs",
+      "analyze.py / lang_*.py analyze the code using tree-sitter (split at SPLIT_LINES, SPLIT_FUNCS = 500, 50)",
+      "areas.py / clusters.py group code into areas",
+      "results are written to the store web/timeline.json",
+      "label.py names areas via llama-server (relabel at --relabel-at 0.2), with diffs.py supporting",
+      "web/index.html renders the timeline",
+      "make serve serves it over http.server on 127.0.0.1:18790",
+      "user views /?step=N or live /index.html?live=1 (live.py liveserve.py with --lag 60)"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point that builds the timeline (make -s timeline)"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays the session from git and Claude project logs"
+      },
+      {
+        "name": "analyze.py lang_*.py",
+        "role": "Analyzes code per language, with split limits"
+      },
+      {
+        "name": "areas.py clusters.py",
+        "role": "Groups code into areas/clusters"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data store of steps, blobs, areas, edges"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas using an LLM, relabels at 0.2 threshold"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Handles diffs (role not fully shown)"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser map viewer with step and live modes"
+      },
+      {
+        "name": "live.py liveserve.py",
+        "role": "Live mode server that follows a running session"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas assets (role unclear, dashed experimental)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py lang_*.py",
+        "areas.py clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "live.py liveserve.py",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "git",
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Files are split at SPLIT_LINES=500 and SPLIT_FUNCS=50",
+      "Areas are relabeled at --relabel-at 0.2",
+      "Live mode uses --lag 60",
+      "Cache hits are reused and stale titles reported (40 cache hits, 0 kept labels)",
+      "Timeline must have steps committed before live is ready",
+      "Failure checks compare outcomes across the three views (developer, web, live) for changes like removing files"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (module removed)",
+        "what_stops_working": "Developer and live views fail with ModuleNotFoundError: No module named...; the web view still works."
+      },
+      {
+        "what_fails": "del(.schema) (deleted schema)",
+        "what_stops_working": "Web view only partially works (half state); developer and live remain OK."
+      },
+      {
+        "what_fails": "demo/labels.json removed",
+        "what_stops_working": "Developer and web views degrade to partial; live still OK."
+      },
+      {
+        "what_fails": "External dependency (git, llama-server, tree-sitter, http.server) unavailable",
+        "what_stops_working": "cannot tell; dashed links imply dependence but failure effects are not shown."
+      }
+    ],
+    "confusing": [
+      "Small text in terminals and graph screenshots is hard to read",
+      "Meaning of the half-filled and red/green circles is inferred (partial/fail/ok)",
+      "Role of diffs.py, tests/ and web/atlas/ is not explained",
+      "Yellow stop-sign icons likely gates/thresholds but unexplained",
+      "Whether llama-server is required or optional is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2008,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03089,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikwLHbQdpbab24yfPoV"
+    },
+    "cost_usd": 0.03089
+  }
+}

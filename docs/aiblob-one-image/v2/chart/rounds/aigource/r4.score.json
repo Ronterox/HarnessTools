@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replaying AI-agent edits from Claude transcripts, with stage, structure and context views, AI blame, dump and serve, is right; it misses live following and per-line prompt attribution, and treats --dump as an input."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers and Neovim are named, plus the S, X and Q keys; it misses clicking agents, steps and files, the timeline, the socket requests, and that Neovim queries blame rather than sending edits."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The make / cd-repo / run binary steps are correct; the X11/OpenGL requirement and the need for transcripts of that repo are missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The rough chain main → transcript → model → render → quit is right; it lacks the reader thread, the exit 1 when no sessions exist, the frame loop, and analysis as a separate worker."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The core files have mostly correct roles; ingest/engine, the structure-screen files (sview) and nvim.c are missing, and the serve role is somewhat off."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split between own and external parts is correct; the external list omits yyjson, tree-sitter with Neovim's grammars, and X11/OpenGL."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major classification is real (no thresholds); the other items are UI keys or describe the diagram."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display failure and its unaffected modes are roughly right but the segfault is missed; the bashEditDiff case is partly right; the git effect is wrong, since blame stays unchanged and only the file tree shrinks."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Neovim sends edits via --serve'. Fact: the Neovim plugin starts aigource --serve and sends blame/focus requests; it does not send edits.",
+    "Reader lists 'a JSON-like dump input via --dump'. Fact: --dump writes NDJSON events to stdout; it is an output.",
+    "Reader: with git missing, 'AI blame is partly produced'. Fact: line blame was unchanged; only the file tree shrank to files the history touched.",
+    "Reader: analysis uses git 'for blame info'. Fact: AI blame comes from replaying every transcript change; git only lists files, applies ignore rules and supplies old file versions."
+  ],
+  "missing": [
+    "The no-display failure is a segfault (exit 139), not a graceful failure",
+    "The bashEditDiff rename makes command-made creates, edits and deletes vanish silently, with exit 0 and no warning",
+    "AI blame maps every line of today's code to the AI change and prompt (turn) that wrote it, by replaying changes",
+    "It needs Linux with an X11/OpenGL display, and exits 1 with 'no Claude sessions found' when the repo has no transcripts",
+    "A reader thread polls transcripts and follows sessions live; the frame loop drains its event queue",
+    "Key business rules: what counts as a turn, attribution of changes to an agent vs 'you' with --watch, the size thresholds (0.15 / 1), and the untested/fix friction flags"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11742,
+      "output_tokens": 2036,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08769,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUbaFZJcU2Uo6N93Ez5"
+    },
+    "reader_cost_usd": 0.02716,
+    "cost_usd": 0.11485
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 41
+  }
+}

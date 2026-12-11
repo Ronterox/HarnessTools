@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets AI review, diagnostics and asking in Neovim, but misses the core idea: a second read-only Claude checks the human's docs against what the working Claude did, while the human steers it."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim developer, the CLI command list and <leader>z keymaps are right, but it says the human edits code while the worker monitors, and it omits the worker's own indirect use via hooks."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Has aic init and the test commands, but garbles the Neovim setup into init, and omits starting claude in a tmux pane and running :Aic."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad order (init, SessionStart, watch, trace, compile, ask, submit, hold, continue) is right, but Neovim's role is missing, it says the user runs watch, and the exit is wrong."
+    },
+    "component_reasons": {
+      "score": 1,
+      "reason": "Few Python modules are named; worker.py and compiler.py have wrong reasons; Lua files are grouped vaguely; paths, prompts, docs, anchors, fixes, sources and aic-hook are missing."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "The full CLI list is described mostly accurately, plus several hook events and :Aic; individual keymaps, buffer keys and the Notification/SessionEnd events are not detailed."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics fields, a partial worker record, partial state.json and a partial trace event are right; the receipt, templates, doc marker, human.jsonl and hunk shape are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own list is good; the external list misses Claude Code as worker and hook runtime, aigource, /proc and the OMC cache, and treats Python as external."
+    }
+  },
+  "false_beliefs": [
+    "'aic init ... calls Claude via require('aic').setup({}) to return :Aic': init only creates .aic/ and installs hooks; setup() is the Neovim plugin config, and :Aic is a separate command.",
+    "worker.py is a 'Worker process that listens to hook events and manages Claude sessions': hook.py handles hook events; worker.py does init, sessions, attach and tmux delivery, and the worker is the Claude Code TUI.",
+    "compiler.py 'compiles source code': it runs a read-only compiler Claude that checks docs against the worker's activity and answers questions.",
+    "'User writes or edits code in Neovim/tmux while worker tracks activity': the human writes docs and steers; the worker Claude is the one editing code.",
+    "'Session ends via PreToolUse hook denying or Stop event': a hold deny only ends a turn; the session ends with the SessionEnd hook, and Neovim stops the watcher on VimLeavePre."
+  ],
+  "missing": [
+    "Core idea: a second, read-only compiler Claude reports diagnostics on the human's own docs/pseudocode against what the working Claude actually did, without stopping it.",
+    "Steering: submit renders a template into a preview, and :w types the header and pastes the body into the worker's tmux pane; hold denies the worker's next PreToolUse.",
+    "Neovim's :Aic starts aic watch and opens the trace view; saving a doc whose first line is <!-- aic: compile --> triggers aic compile --doc.",
+    "Docs guard: the hook refuses the worker's writes to .aic/docs/.",
+    "Setup: run claude in a tmux pane in the same dir after aic init, and add the Neovim plugin via lazy.nvim.",
+    "Standalone mode: aic compile FILE gives a rustc-style review of any file, and aic fix FILE applies the suggestions via git restore -p."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23247,
+      "output_tokens": 2794,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.14887,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUaNgmS8EtwGAtGJoT4"
+    },
+    "reader_cost_usd": 0.04036,
+    "cost_usd": 0.18923,
+    "rubric": "purpose"
+  }
+}

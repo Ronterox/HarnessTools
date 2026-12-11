@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures replaying Claude Code agents' work on a repo as an animation, AI per-line blame, inputs (transcripts, git) and outputs (window, Neovim data)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, as are the stage keys and S/X; it misses the CLI flags, the --dump modes, the socket protocol and click-through."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd into the repo and run build/aigource, plus --serve for Neovim; this matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A vague pipeline that misses flag parsing, root resolution, the event queue and reader thread, the no-sessions exit 1 and the frame loop; it also wrongly puts context building at startup."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most main files are named with roughly right roles, but some are misassigned (git to transcript.c, stage to ui.c) and ingest, engine, event and metrics are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is correct, but yyjson is missing and the vendored-vs-system nuances are absent."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the size classes and the friction/blind flags, but not the thresholds, the whose-change rule or what counts as a turn."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault (exit 139) is exact; the bashEditDiff failure is identified, but the reader wrongly claims a visible fault where the drop is silent."
+    }
+  },
+  "false_beliefs": [
+    "Reader says transcript.c reads git history; git is invoked from analysis.c and watch.c, not transcript.c.",
+    "Reader says a broken bashEditDiff shows as a red fault in the timeline; in fact the command-made events vanish silently with no warning (exit 0).",
+    "Reader says ui.c draws the stage; the stage is drawn in render.c, and ui.c handles fonts, text and code colouring.",
+    "Reader's run order builds context (context.c) as part of startup; an agent's context is only loaded on X or --context-dump."
+  ],
+  "missing": [
+    "The socket is a Linux abstract unix socket carrying NDJSON requests (blame, subscribe, focus, quit…); there is no port.",
+    "Runtime architecture: a reader thread polls transcripts into a mutex event queue that the frame loop drains each frame; the analysis runs on a background worker.",
+    "With no sessions for the root, window mode exits 1 before opening a window, while --serve stays up.",
+    "Headless dump modes exist: --dump, --structure-dump and --context-dump.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Business rules on whose change it is (cmdguess for failed commands, 'you' with --watch) and what a turn is (prompt to next prompt, subagents join the parent's turn)."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11853,
+      "output_tokens": 2225,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09191,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiWe2GPsi2oXMYHDrLb"
+    },
+    "reader_cost_usd": 0.07067,
+    "cost_usd": 0.16258
+  }
+}

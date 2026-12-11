@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns a recorded AI coding session (Claude project session logs) into a visual map of an application. Python tools replay the session, analyze code structure (via tree-sitter) into blobs/hubs/orphans, fold/cut areas, and label nodes (via a llama-server), producing a timeline JSON that a browser front-end (index.html) renders as an interactive, step-by-step animated graph.",
+    "who_uses_it": "Developers working with AI coding sessions (Claude projects) who want to visualize how an app/codebase grew; run from a terminal by a single user.",
+    "how_to_start_it": "From a terminal with make targets: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, `make live-serve NAME=x LABELS=…`. Then open the served page in a browser at 127.0.0.1:8790/?step=18 (step query parameter selects a step).",
+    "how_to_interact": "Through the browser UI: open the local URL, pass ?step=N to jump to a step, press Space to play/advance the animation, and click/navigate the graph views (two visual modes shown). Options like `--relabel-at 0.2` are given on the command line.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/ (selected via PROJECT and ROOT), the source code tree parsed by tree-sitter, and label data (demo/labels.json or LABELS=…).",
+    "what_comes_out": "web/timeline.json (the timeline/graph data), live/NAME/ output directory, demo/labels.json labels, and the rendered interactive app map in the browser (two visualization views).",
+    "run_order": [
+      "Run a make target (timeline / serve / live / live-serve) from the terminal",
+      "timeline.py or live.py reads the Claude project session data",
+      "replay.py replays the session step by step",
+      "analyze.py builds structure (blob, hub, orphan) using tree-sitter",
+      "areas.py folds, cuts and forms areas",
+      "label.py requests labels from llama-server (optionally --relabel-at 0.2), writing demo/labels.json",
+      "Results are written to web/timeline.json (or live/NAME/)",
+      "index.html / liveserve.py serves the data to the browser",
+      "User views and steps through the map in the browser (?step=18, Space)"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point that builds a timeline from a session"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry point for live/continuous mode over a project"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code into blob/hub/orphan structures using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds, cuts and computes areas of the graph"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels via llama-server, writes demo/labels.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline/graph data store consumed by the front-end"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Per-run live output directory"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data to the browser"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser front-end rendering the interactive app map"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Component referenced in a failure scenario (shown as breaking the pipeline)"
+      },
+      {
+        "name": "schema",
+        "role": "Data schema referenced in a failure scenario"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json",
+        "resource_facts.py",
+        "Makefile targets"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session logs, written by the AI agent)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Pipeline order: replay → analyze → areas → (label) → timeline.json → index.html",
+      "Nodes are classified as blob, hub or orphan",
+      "Areas are produced by fold/cut operations",
+      "Relabeling threshold configurable (--relabel-at 0.2)",
+      "Viewing starts at a given step via ?step=N; Space advances playback",
+      "Live mode requires NAME, PROJECT and ROOT parameters"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails early in the pipeline (after replay)",
+        "what_stops_working": "All three lanes fail — no timeline, no live output, no labels; the browser view produces nothing"
+      },
+      {
+        "what_fails": "demo/labels.json is broken/missing",
+        "what_stops_working": "The labeling lane fails; timeline and live lanes still succeed but the labeled view is lost"
+      },
+      {
+        "what_fails": "schema mismatch at the timeline.json data store",
+        "what_stops_working": "One view degrades (partial/half result) while the other lanes still render"
+      }
+    ],
+    "confusing": [
+      "Exact arguments of the make commands are truncated (PROJECT=\"dir…\", ROOT=…, LABELS=…)",
+      "Where resource_facts.py sits in the normal pipeline is not shown, only in failure scenarios",
+      "The difference between the two browser visualizations is not explained",
+      "Unclear whether llama-server is required or optional",
+      "The meaning of 'blob hub orphan' and 'fold cut areas' labels is only hinted at"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 1882,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07407,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik6RF8NKhiovosu9fDq",
+      "structured": true
+    },
+    "cost_usd": 0.07407
+  }
+}

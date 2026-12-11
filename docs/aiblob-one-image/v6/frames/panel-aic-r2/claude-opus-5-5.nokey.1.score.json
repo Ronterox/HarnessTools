@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures live review of a Claude worker, read-only compiler checking docs against activity, hold/guard, submit, plus standalone file mode."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Neovim+tmux developer, <leader>z keymaps, compile on save, ask, submit preview, hold/continue, and shell compile/fix FILE all described; only the worker's indirect use is omitted."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, claude in tmux, setup and :Aic, and the Python and smoke tests are right; says install 'cannot tell' (it needs none) and omits the blame tests and the cd into aic/nvim."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The main flow is accurate from init through hold and continue; it is missing the exit (VimLeavePre stops the watcher, SessionEnd), auto-attach, and Neovim's fs_event reload."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers nearly all Python and Lua modules with correct but terse reasons; it misses the prompt templates, compiler templates, skill, plugin/aic.lua and tests, and paths.py is vague."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Near-complete CLI, keymaps, :w triggers and all 8 hook events with correct effects; it misses status and a few keys, and has one mischaracterization of fix --doc."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, trace, state.json and diagnostics fields are right; it is missing human.jsonl, the prompt template/receipt, the context file and the doc marker line, and the trace fields are thin."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "Lists own code but gives no external dependencies (Claude Code, claude -p, tmux, git, /proc, Neovim, aigource)."
+    }
+  },
+  "false_beliefs": [
+    "Reader says `aic fix --doc` proposes doc edits that are 'never applied'; in fact the fix float lets the human pick them and apply them in one undo step."
+  ],
+  "missing": [
+    "External dependencies: Claude Code worker and hooks, claude -p compiler, Anthropic models, tmux, git (restore -p, anchors), Linux /proc, Neovim APIs, aigource, OMC HUD cache",
+    "Exit path: VimLeavePre SIGTERMs aic watch; the SessionEnd hook marks the worker ended and clears the pane",
+    "The worker as an indirect user: its hooks call aic-hook, and the /aic-prompts skill runs aic history",
+    "Prompt/compiler template files and the skill as components, with lookup order project > user > built-in",
+    "Data shapes for human.jsonl, prompt template front matter, render receipt, ask context file, and the doc's `<!-- aic: compile -->` marker",
+    "No install needed (runs from bin/ with the stdlib); lazy.nvim dir spec for the plugin"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 24173,
+      "output_tokens": 2062,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13793,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUsyeSAcxE4cezYAc7v"
+    },
+    "reader_cost_usd": 0.26121,
+    "cost_usd": 0.39914,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, showing a timeline/stage of code changes made by the AI agent in a repository. It analyzes transcripts from ~/.claude/projects/ and visualizes who wrote each line, flagging suspicious AI behaviors like corrections, interruptions, or unverified edits.",
+    "who_uses_it": "Developers using Claude Code who want to review/audit AI-generated edits to their repositories.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`, or run `aigource --serve` to serve (apparently to Neovim).",
+    "how_to_interact": "Use a stage/timeline UI with mouse and keyboard (space, left/right arrows) to step through changes; view function details, flags, and code with per-line authorship.",
+    "what_goes_in": "Claude Code transcripts from ~/.claude/projects/ (bashEditDiff events) and the git repository source code; tree-sitter is used for parsing.",
+    "what_comes_out": "A live visual replay/stage showing edits, AI blame per line, flags about suspicious edits, and function-level change stats; exits with code 0 on success or 139 on display failure.",
+    "run_order": [
+      "User runs make to build",
+      "Run aigource in the target repo (or --serve for Neovim)",
+      "Load transcripts from ~/.claude/projects/",
+      "Parse code via tree-sitter and read git history",
+      "Analyze edits (analysis.c) and build model/context",
+      "Render stage UI via raylib on X11+OpenGL",
+      "User scrubs timeline to inspect changes",
+      "Exit 0 (normal) or exit 139 (display crash)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point / orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads Claude transcripts (bashEditDiff)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits and structure"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "model.c",
+        "role": "Internal data model"
+      },
+      {
+        "name": "context.c",
+        "role": "Context handling"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering of frames"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI / text display with AI blame"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode (for Neovim integration)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "sview.c",
+        "cview.c",
+        "model.c",
+        "context.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "~/.claude/projects/ transcripts"
+      ]
+    },
+    "rules": [
+      "Flag turns followed by a correction-like prompt (e.g. 'That's wrong, the greeting broke')",
+      "Flag turns the user interrupted",
+      "Flag changes where the last build/test after it failed",
+      "Flag changes with no build or test after them in the turn",
+      "Flag changes made without reading the code first (no Read/cat/sed -n in agent context)",
+      "Classify changes as minor, notable, or major",
+      "Attribute each line of code to its author (human vs AI)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display / graphics (X11+OpenGL via raylib)",
+        "what_stops_working": "Program exits with code 139 (crash), UI unavailable"
+      },
+      {
+        "what_fails": "Missing or unreadable Claude transcripts",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact difference between sview.c and cview.c (Structure vs Context views)",
+      "Role of model.c vs context.c",
+      "How --serve connects to Neovim exactly",
+      "Meaning of the small/medium/large circles beyond minor/notable/major labels"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1388,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06175,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiic3EQXkEmQ5pRQg8ks",
+      "structured": true
+    },
+    "cost_usd": 0.06175
+  }
+}

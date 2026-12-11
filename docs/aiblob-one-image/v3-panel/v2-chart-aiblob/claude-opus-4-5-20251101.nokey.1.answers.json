@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aiblob transforms AI session data into interactive application maps/visualizations. It processes Claude project data through analysis pipelines to generate timeline visualizations showing blob hubs, orphans, and fold cut areas, then serves them via a web interface.",
+    "who_uses_it": "Developers or analysts who want to visualize and explore AI session data from Claude projects.",
+    "how_to_start_it": "Use make commands: 'make timeline', 'make serve', 'make live NAME=x PROJECT=\"dir...\" ROOT=...', or 'make live-serve NAME=x LABELS=...'",
+    "how_to_interact": "Access via browser at 127.0.0.1:8790/?step=N to view the visualization. Press Space to play/navigate. The web interface shows an interactive node map.",
+    "what_goes_in": "AI session data from ~/.claude/projects/ directory, labels configuration (demo/labels.json), and project parameters (NAME, PROJECT, ROOT, LABELS).",
+    "what_comes_out": "Web-based interactive visualization (index.html), timeline JSON data (web/timeline.json), and live session data stored in live/NAME/ directories.",
+    "run_order": [
+      "User runs make command (timeline, serve, live, or live-serve)",
+      "timeline.py or live.py processes Claude project data",
+      "replay.py steps through the data",
+      "analyze.py identifies blob hub orphans",
+      "areas.py performs fold cut areas analysis",
+      "label.py applies labels (--relabel-at 0.2 threshold)",
+      "Output written to web/timeline.json and live/NAME/",
+      "liveserve.py serves index.html",
+      "Browser displays visualization at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Main entry point for generating timelines"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session processing"
+      },
+      {
+        "name": "replay.py",
+        "role": "Steps through session data sequentially"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes data to identify blob hubs and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "Performs fold cut areas analysis"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to analyzed data with configurable threshold"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the web visualization"
+      },
+      {
+        "name": "index.html",
+        "role": "Web frontend for displaying the visualization"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "JSON data output for the web visualization"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label configuration data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Storage for live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold for labeling",
+      "Blob hub orphan detection in analyze.py",
+      "Fold cut areas determination in areas.py"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "All three pipelines (play, live, label) fail completely"
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "Play and live pipelines succeed but label pipeline fails"
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "Play pipeline partially fails (error on middle step), live and label succeed"
+      }
+    ],
+    "confusing": [
+      "The exact nature of 'blob hub orphan' and 'fold cut areas' analysis is unclear",
+      "The relationship between step numbers and the visualization is not fully explained",
+      "What tree-sitter and llama-server specifically do for this application"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 945,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04251,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikKikhMK15nobizGiSR",
+      "structured": true
+    },
+    "cost_usd": 0.04251
+  }
+}

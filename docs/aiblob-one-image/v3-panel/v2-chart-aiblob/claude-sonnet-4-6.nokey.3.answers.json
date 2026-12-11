@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "what_it_does": "aiblob converts an AI session (Claude project data) into an interactive visual app map. It processes session/timeline data through analysis and area-detection steps, labels the resulting graph, and serves it as an interactive web visualization navigable step by step. It supports both a one-shot timeline mode and a live/streaming mode.",
+    "who_uses_it": "Developers or researchers who want to visualize and explore AI session data as a navigable app map, operated via command line.",
+    "how_to_start_it": "Run one of the following make commands: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, or `make live-serve NAME=x LABELS=…`. The web UI is served at 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "The user navigates the web UI (served at 127.0.0.1:8790) step by step (e.g. using Space key or step parameter in URL) to browse through the app map visualization in a browser.",
+    "what_goes_in": "Claude AI session data stored in ~/.claude/projects/ (external); optionally label definitions (demo/labels.json) with a --relabel-at 0.2 threshold; a NAME and PROJECT path for live mode.",
+    "what_comes_out": "A web/timeline.json data file and an index.html interactive visual graph served in the browser showing the app map with nodes, edges, and labeled areas. In live mode, a live/NAME/ data directory is also produced.",
+    "run_order": [
+      "User runs make command (timeline or live)",
+      "timeline.py or live.py reads Claude session data from ~/.claude/projects/",
+      "replay.py steps through the session, emitting steps",
+      "analyze.py processes each step (blob hub, orphan detection)",
+      "areas.py folds and cuts areas in the graph",
+      "label.py applies labels (using llama-server for inference, demo/labels.json, --relabel-at 0.2)",
+      "Output written to web/timeline.json (or live/NAME/)",
+      "liveserve.py or static server serves index.html",
+      "User views and navigates the map in browser"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point for one-shot mode; reads and drives the session timeline"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry point for live/streaming mode; monitors ongoing session"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps one by one, feeding them into the pipeline"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis hub; detects blob hub orphans and builds the graph structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas in the graph (structural grouping)"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels graph nodes/areas using llama-server and label definitions"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the live session data to the browser"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Serialized timeline/graph data output for the web frontend"
+      },
+      {
+        "name": "index.html",
+        "role": "Frontend visualization served in the browser"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label definitions used by label.py"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Dependency/resource facts; breaks the pipeline if missing or invalid"
+      },
+      {
+        "name": "Makefile",
+        "role": "Orchestrates all commands and wires components together"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "web/timeline.json",
+        "index.html",
+        "demo/labels.json",
+        "resource_facts.py",
+        "Makefile",
+        "live/NAME/ directory"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI session storage)",
+        "tree-sitter (code parsing)",
+        "llama-server (local LLM for labeling)",
+        "browser (user's web browser)"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold controls when labels are re-applied",
+      "Blob hub orphan detection flags disconnected nodes in analyze.py",
+      "Areas are folded/cut by areas.py to simplify the graph",
+      "If resource_facts.py is missing or invalid, the entire pipeline fails",
+      "If demo/labels.json is missing or corrupt, labeling step fails",
+      "Schema validation is enforced; schema mismatch breaks the pipeline (shown in break diagrams)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py missing or invalid",
+        "what_stops_working": "Entire pipeline fails — timeline, live, and serve modes all break (shown with all-red failure panel)"
+      },
+      {
+        "what_fails": "demo/labels.json missing or corrupt",
+        "what_stops_working": "Label step fails; labeling and downstream visualization of labels breaks, but some parts may still work"
+      },
+      {
+        "what_fails": "Schema mismatch or invalid schema",
+        "what_stops_working": "Partial failure — some outputs succeed (green checks) but schema-dependent parts fail (red X), breaking structured output"
+      }
+    ],
+    "confusing": [
+      "The exact role distinction between timeline.py and live.py is not fully spelled out",
+      "What 'blob hub orphan' means precisely is not explained in the image",
+      "The 'fold cut areas' operation in areas.py is not defined",
+      "The third break panel labeled 'schema' — unclear which schema and what exactly it validates",
+      "The step number in the URL (?step=18) is unclear if it is an example or a fixed value",
+      "The arrows and flow between analyze.py and areas.py direction is slightly ambiguous",
+      "What tree-sitter is used for is not explicitly stated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1350,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03128,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikFnQ7MEAWMSXiyouam",
+      "structured": true
+    },
+    "cost_usd": 0.03128
+  }
+}

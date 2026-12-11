@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Replay, per-line AI blame by prompt, structure and context views, dumps and serve all captured; live following barely mentioned."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim client identified, with S/X/Q keys and the socket; clicking, CLI flags and the editor focus link are missing, and the socket name is wrong."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The build and `cd repo && aigource` are right, plus serve and dump forms; the requirements (Linux/X11, transcripts in place) are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough skeleton only: no ingest/reader thread, frame loop or no-sessions exit, and some steps are misattributed (context view via analysis/engine)."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with plausible roles; ingest/watch/metrics are missing, analysis.c's blame-replay role is not stated, and draft/ is misread."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files vs raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and transcripts is correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The 0.15 size threshold, friction flags and the blame rule are right; it misses whose change it is ('you' with --watch, guessed commands) and what a turn is."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault and the no-sessions exit 1 (serve unaffected) are right; the bashEditDiff failure is misread as sed edits, not a silent transcript field rename."
+    }
+  },
+  "false_beliefs": [
+    "Run order says the X context view works 'with analysis.c/engine.c' — context is rebuilt by context.c/pyjson.c, a separate transcript reader; analysis/engine do blame and metrics.",
+    "Socket is 'ABSTRACT-CONNECT:aigource' — the abstract socket is \\0aigource/<16 hex of sha1(root)>, one per root.",
+    "'tests/ draft/ ... draft area inside the app' — draft/ is the Python/HTML prototype kept as a test oracle, not shipped.",
+    "bashEditDiff failure described as 'edits made through bash sed -i are not seen' — command edits are captured via the bashEditDiff field; the break is that renaming that field (a Claude Code format change) silently drops them."
+  ],
+  "missing": [
+    "Silent dependency on the undocumented Claude transcript format (field rename drops events with exit 0, no warning)",
+    "Live following via reader thread polling every 100 ms and the --watch inotify mode, where unexplained changes are attributed to 'you'",
+    "Business rules for whose change it is and what a turn is (prompt until the next one, subagents in the parent's turn, only file-changing turns)",
+    "Run structure: ingest before the first frame, reader thread + mutex queue, frame loop, analysis built on a worker and swapped in",
+    "aigource writes nothing to disk; everything is recomputed from transcripts + repo + git at each start",
+    "Other entry points: --structure-dump, --context-dump, --shot, click-to-open in Neovim, and -a hosting the blame server"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12356,
+      "output_tokens": 2314,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0957,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikFgxvx4925uqUJHwkC"
+    },
+    "reader_cost_usd": 0.03303,
+    "cost_usd": 0.12873
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 43
+  }
+}

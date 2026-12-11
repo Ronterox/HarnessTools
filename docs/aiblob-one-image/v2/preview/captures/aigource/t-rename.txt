@@ -1,0 +1,8 @@
+your-repo $ aigource -a --dump | grep -c -E '
+edit|create|delete'
+8
+your-repo $ sed -i s/bashEditDiff/bashEditDif
+fX/ $CLAUDE_CONFIG_DIR/projects/*/*.jsonl
+your-repo $ aigource -a --dump | grep -c -E '
+edit|create|delete'
+6

@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live. It reads Claude Code transcripts from ~/.claude/projects/, passes them through a C pipeline (main, transcript, model, render, ui, analysis, sview, context, cview) and shows the edits in a staged visual replay. It also shows an AI blame view and flags like corrections, interruptions, and failed builds.",
+    "who_uses_it": "Developers who use Claude Code and want to review or replay its edits. A person at a terminal is shown, and Neovim integration suggests editor users.",
+    "how_to_start_it": "Run `make` to build, then `cd your-repo && /path/to/build/aigource`. For Neovim integration, run `aigource --serve`, which serves serve.c / nvim.c.",
+    "how_to_interact": "A Stage view is controlled with the mouse and the space key plus left/right arrows. Other views are labeled Structure (S) and Context (X), and are probably switched with those keys. In Neovim, it can be driven through a plugin over a serve mode.",
+    "what_goes_in": "Claude Code session transcripts from ~/.claude/projects/, the repo directory it is launched in, and bashEditDiff events (edits made through bash). Git data and tree-sitter parsing are also used.",
+    "what_comes_out": "A live rendered window (X11 + OpenGL via raylib) showing the Stage replay of edits, an AI blame overlay, a Structure panel (function helper with turns, changes, flags, code lines and who wrote each line) and a Context view. It can also feed Neovim. A process exit code is returned (exit 0 on success, exit 139 on a crash). Tests are drafted in tests/ draft/.",
+    "run_order": [
+      "Build with make",
+      "cd into the repo and run /path/to/build/aigource (optionally aigource --serve for Neovim)",
+      "main.c starts the app",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the data model",
+      "analysis.c analyzes changes (using git and tree-sitter)",
+      "sview.c builds the structure view; context.c and cview.c build the context view",
+      "render.c and ui.c draw through raylib on X11 + OpenGL",
+      "The user watches the Stage, Structure and Context views",
+      "The app exits with exit 0, or exit 139 if the display fails"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; launches the app and links to transcript and AI blame"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses Claude Code transcript files into events"
+      },
+      {
+        "name": "model.c",
+        "role": "Holds the data model of the edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the replay"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface and input handling; connects to raylib"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits and flags (corrections, interruptions, etc.)"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode for aigource --serve"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "Draft tests, marked as passing"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "Event type for edits made via bash, taken from transcripts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "analysis.c",
+        "sview.c",
+        "context.c",
+        "cview.c",
+        "serve.c",
+        "nvim.c",
+        "tests/draft/"
+      ],
+      "external": [
+        "Claude Code (writes ~/.claude/projects/)",
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "make"
+      ]
+    },
+    "rules": [
+      "Flags a turn followed by a prompt that reads like a correction",
+      "Flags a turn that was interrupted",
+      "Flags a change where the last build/test after it failed",
+      "Flags a change with no build or test after it in the turn",
+      "Flags a change made without reading that code first",
+      "Marks edit size as minor, notable or major (circle sizes)",
+      "Shows who wrote each line (AI blame)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display (X11/OpenGL) fails and the app crashes with exit 139",
+        "what_stops_working": "The visual rendering stops and no replay is shown"
+      },
+      {
+        "what_fails": "bashEditDiff events (edits via bash) are not parsed or tracked correctly",
+        "what_stops_working": "Those edits are missing or wrong in the replay, and the pipeline can end with a non-zero exit"
+      },
+      {
+        "what_fails": "Transcripts are missing from ~/.claude/projects/",
+        "what_stops_working": "There is nothing to replay; cannot tell exactly how it fails"
+      }
+    ],
+    "confusing": [
+      "The small text in the Structure and Context panels is hard to read",
+      "It is unclear which keys switch views beyond space and the arrows",
+      "The exact data flow arrows between modules are ambiguous",
+      "It is unclear whether exit 0 on the bash-edit path means success or a missed edit",
+      "The purpose of the tests/draft/ checkmark is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1806,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02887,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUjVEQZKjRefQFeNzzA"
+    },
+    "cost_usd": 0.02887
+  }
+}

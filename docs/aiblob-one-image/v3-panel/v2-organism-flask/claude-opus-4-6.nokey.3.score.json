@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with web UI, API and share links is right; 'shared flag' as input and error list are slightly off."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser and token API users covered; misses anonymous share-link holders as a user class and X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet commands, address and test command."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered pipeline; no create_app setup, login_required redirect, register/create/share flow, or close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Parts named with roughly right roles, but test suite described wrongly (429 tests, 10 min) and roles are thin."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files and main externals right; misses Werkzeug, secrets, browser, disk, and treats instance db ambiguously."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets ownership and share-read-only basics, but misses five-strike lockout, same-link sharing, separate keys, input limits."
+    },
+    "breaks": {
+      "score": 0,
+      "reason": "Lists normal error responses, not real failure modes like SECRET_KEY restart, logout cookie replay, lockout abuse, schema mismatch."
+    }
+  },
+  "false_beliefs": [
+    "Reader says tests/test_app.py has '429 tests, runs in ~10 min'; fact: 22 tests passing in 14–18 s (429 is the lockout HTTP status).",
+    "Reader says app.py 'holds SECRET_KEY' as a fixed thing; fact: SECRET_KEY is random each start unless set via environment.",
+    "Reader lists 'shared flag' as note input; fact: sharing is a separate POST action that mints a share token; 'shared' is only an output bool in API JSON."
+  ],
+  "missing": [
+    "Five failed logins per username in 10 minutes gives 429 lockout, even with correct password",
+    "Restarting without SECRET_KEY logs everyone out; logout does not invalidate the old cookie server-side",
+    "Session cookie and API token are separate keys; cookie does not open the API, regenerating the token revokes the old one",
+    "Input limits: username 1–64 unique, password >= 8, title 1–200",
+    "Columns must match dataclass fields exactly (no migrations); adding a column breaks note pages with 500",
+    "Sharing twice keeps same link; unshare kills it; share link needs no login"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11709,
+      "output_tokens": 828,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0634,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiKk1sNpegjvwNMXBGE"
+    },
+    "reader_cost_usd": 0.04666,
+    "cost_usd": 0.11006
+  }
+}

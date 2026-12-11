@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with read-only share links is right, but it omits the script/API access with a personal key."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The browser flow is accurate, but it misses programs using an API token and the fact that share-link holders need no account."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, `flask --app app run` and pytest from the app folder all match (path typo aside)."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user-level sequence is plausible, but it lacks the login redirect, code-level steps and per-request DB close."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Six of eleven components are named with mostly right reasons; api.py, templates and tests are missing, and the schema is misattributed to models.py."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly all endpoints are listed with correct effects; /auth/token GET-shows/POST-regenerates is only slightly simplified."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "User and Note are mostly right (User lacks created_at; 'shared' is an API field, not a column); the login_attempts table is missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are reasonable, but it omits Jinja, Werkzeug, hashlib/secrets and the browser from external, and lists SQLite as both own and external."
+    }
+  },
+  "false_beliefs": [
+    "Reader: models.py 'defines the database schema'. Fact: table definitions (SCHEMA) live in db.py; models.py holds the dataclasses and their SQL load/save functions."
+  ],
+  "missing": [
+    "A JSON API for scripts (api.py, /api/notes) authenticated by a personal API token via Bearer or X-API-Token header, separate from the login cookie",
+    "Share links (/share/<token>) are usable by anyone, with no account",
+    "login_attempts table recording failed logins",
+    "api.py and templates/ components and their roles",
+    "GET /auth/token shows the API token; POST regenerates and revokes the old one",
+    "Borrowed pieces: Jinja templating/escaping, Flask signed-cookie session, Werkzeug dev server, hashlib PBKDF2 and secrets"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11905,
+      "output_tokens": 1846,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08454,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivZBDCLAyEPfo1mG8CL"
+    },
+    "reader_cost_usd": 0.00978,
+    "cost_usd": 0.09432,
+    "rubric": "purpose"
+  }
+}

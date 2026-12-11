@@ -1,0 +1,175 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (a developer working with an AI coding assistant, logs read from ~/.claude/projects/) into an interactive map of 'blobs' (files/areas of code) over a timeline of steps. A replay/analysis pipeline (replay.py, analyze.py, areas.py, clusters.py, timeline.py, label.py, diffs.py, thumbs.py) produces web/timeline.json and demo/labels.json, which a web page (web/index.html) shows with step playback, stains for changes, and drill-down cards.",
+    "who_uses_it": "A developer who has an AI coding session they want to review (the image labels the figure 'developer').",
+    "how_to_start_it": "Shown commands: 'make -s timeline' builds web/timeline.json; 'cd web && python3 -m http.server 18790 --bind 127.0.0.1' serves it at http://127.0.0.1:18790/; 'make -s live NAME=demo' does a cold start and commits steps to live/NAME/; 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask' runs liveserve.py at http://127.0.0.1:18791/ with a /live/status endpoint. The viewer is opened at a URL like /?step=18.",
+    "how_to_interact": "In the browser, the user clicks areas/functions/blobs to drill in, uses a play/step bar (space play, arrow keys to step, esc to go back, L for legend), uses wheel to zoom, drags to pan, and F to follow (each step flies to the edited blob). Top-bar buttons: Areas, Follow, Review, Legend. Hovering shows shared-data symbols. Clicking a function shows a card with its snippet, and clicking outside returns to the app map.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/ (an AI coding transcript), plus source code and git state; live mode takes a NAME and stores session steps in live/NAME/; also tree-sitter and llama-server (for labels) as helpers.",
+    "what_comes_out": "web/timeline.json (e.g. 18 steps, 32 blobs, 5 areas, 40 edges), demo/labels.json, diffs (web/diffs/index.json.gz), thumbnails, and an interactive web map (web/index.html) with a timeline of steps and a status JSON from live-serve (ready:true, steps:18). Blobs show area, lines, complexity, and stains for modified/new/deleted code.",
+    "run_order": [
+      "Developer works with an AI coding session; logs land in ~/.claude/projects/",
+      "replay.py replays the session (live mode: live/NAME/ via liveserve.py/livelabel.py)",
+      "analyze.py with lang_*.py (using tree-sitter) parses code into blobs and edges",
+      "areas.py and clusters.py group blobs into areas",
+      "timeline.py assembles steps into web/timeline.json",
+      "label.py adds labels to demo/labels.json (via llama-server); cache hits/kept labels reported",
+      "diffs.py and thumbs.py create diffs and thumbnails",
+      "Serve web/ with python http.server (or live-serve) and open web/index.html",
+      "User plays or steps through the timeline in the browser (/?step=18)"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the recorded coding session step by step"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code per language into blobs and edges"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Group blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "Creates labels for blobs, stored in demo/labels.json"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Produce diffs and thumbnails for the viewer"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser viewer of the map with timeline playback"
+      },
+      {
+        "name": "live.py / liveserve.py / livelabel.py / live/NAME/",
+        "role": "Live mode: capture, serve and label a running session"
+      },
+      {
+        "name": "web/atlas/ study_server.py",
+        "role": "Atlas pages and a study server; exact role not clear"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data file feeding the viewer"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stored labels"
+      },
+      {
+        "name": "Legend panels",
+        "role": "Explain blob colors (route, entry, error handler, tests, etc.), line styles, and stains"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "web/index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "web/atlas/",
+        "study_server.py",
+        "tests/",
+        "live/NAME/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "git",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Labels are cached: cache hits are kept, and stale titles are replaced (0 kept labels, 0 stale titles reported)",
+      "Blob size shows lines and border shows complexity; fill color shows area/role (route, entry, error handler, tests, shared hub, hook, command, orphan)",
+      "Line styles: solid main path, dashed error branch, dotted shared data, dot-dash passed as callback",
+      "Data shared by more than 3 blobs becomes spokes",
+      "Stains show change: modified, mostly deleted, new blob, code moved in; stain size is the change",
+      "Stains last 2 s; a folded-in satellite is a small blob; a piece cut from a big blob is a separate blob",
+      "A one-liner used once is folded into its caller (record_failure example)",
+      "Build fails if a needed module is missing",
+      "Live server reports ready only when steps are committed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "A missing module (ModuleNotFoundError: No module named 'resource_facts') after deleting resource_facts.py",
+        "what_stops_working": "make timeline errors out (Makefile:15) and no timeline is produced"
+      },
+      {
+        "what_fails": "Diffs unavailable (web/diffs/index.json.gz returns 404)",
+        "what_stops_working": "The viewer cannot show diffs for functions/cards"
+      },
+      {
+        "what_fails": "Schema in timeline.json (a jq cleanup command shown; noschema output)",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "Unresolved calls (2/148, 1.4%)",
+        "what_stops_working": "Some call edges are missing from the map"
+      },
+      {
+        "what_fails": "Port or server not running",
+        "what_stops_working": "The browser cannot load the map"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots is hard to read",
+      "Exact roles of web/atlas/, study_server.py, and the hexagon items are unclear",
+      "How the lightning marks relate to failures versus events is not explained",
+      "What the final jq command does exactly is not fully readable",
+      "Whether the app maps any AI session or only Claude ones is inferred from the ~/.claude/projects path"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2518,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03599,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidMo8NMm7RXARV4FPBQ"
+    },
+    "cost_usd": 0.03599
+  }
+}

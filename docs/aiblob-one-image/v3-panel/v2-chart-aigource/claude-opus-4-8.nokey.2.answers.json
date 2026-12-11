@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows, and blames AI code edits by reading Claude project transcripts. It can dump transcripts to text or serve an interactive visual stage that shows edits turn-by-turn with context, structure and AI blame views.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review, replay, and attribute AI-made edits in their repository.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run 'cd your-repo && /path/to/build/aigource'. Flags '--dump' (produce text output) or '--serve' (interactive visual mode). Also integrates with Neovim.",
+    "how_to_interact": "Via command line flags, and in --serve mode through an interactive visual Stage window (playback controls like play, turn stepping, major/minor/notable markers) with panels for Context (X), Structure (S), and AI blame; keyboard controls like Q to quit.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, git data, and the user's repository.",
+    "what_comes_out": "A text transcript dump (green path), an interactive rendered Stage/visual replay, Context and Structure views, and an AI blame report.",
+    "run_order": [
+      "User invokes aigource with --dump or --serve (main.c)",
+      "transcript.c loads/parses transcript data from ~/.claude/projects/",
+      "model.c builds a model classifying edits as minor/notable/major",
+      "Path splits: analysis.c processes turns; render.c drives visual output",
+      "context.c and serve.c provide Context/Structure/serving; ui.c renders UI",
+      "Output produced: text dump, Stage replay, Context/Structure panels, or AI blame"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point / command dispatcher handling --dump and --serve"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Loads and parses transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds edit model, classifies minor/notable/major"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visual playback (play control)"
+      },
+      {
+        "name": "context.c",
+        "role": "Produces Context view (X)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves interactive/blame output"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface rendering"
+      },
+      {
+        "name": "Context",
+        "role": "Context panel output"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure panel output (S)"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual replay window"
+      },
+      {
+        "name": "AI blame",
+        "role": "Attribution report of AI edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "serve.c",
+        "ui.c",
+        "Stage",
+        "Context",
+        "Structure",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, or major",
+      "--dump produces text output; --serve produces interactive visual output",
+      "Must be run from within a repository (cd your-repo)",
+      "Reads transcripts from ~/.claude/projects/"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY available (X11)",
+        "what_stops_working": "The visual Stage/serve mode fails (red error), interactive replay cannot run"
+      },
+      {
+        "what_fails": "Transcript database/~/.claude/projects data error (bashEditDiff case)",
+        "what_stops_working": "Transcript loading degrades, downstream edit model/views become partial or stalled"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of X and S labels beyond Context/Structure",
+      "What the two bottom red panels represent (two failure scenarios?)",
+      "Role of 'turn' and the emoji node near serve.c",
+      "Whether AI blame is a separate command or a view"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1380,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06152,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijmZYuwdFykPnvP5FAN",
+      "structured": true
+    },
+    "cost_usd": 0.06152
+  }
+}

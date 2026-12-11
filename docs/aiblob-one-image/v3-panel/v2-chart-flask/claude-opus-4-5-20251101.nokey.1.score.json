@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with browser and API, sharing; misses read-only secret link for anonymous viewers and per-user privacy nuance, but mostly right."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and token API clients covered with routes; omits anonymous share-link viewers and header details."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet commands and address."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered flow; misses before_request cookie load, redirect to login, register/create/share sequence, teardown close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Parts listed with roughly correct roles; errors.py role ('rate limiting') is off, tests missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files right; external list partial (no Werkzeug, hashlib, secrets, OS clock, browser SameSite role)."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, lockout, two gates present; lacks the specifics (5 in 10 min, share link reuse/revoke, input limits, token revocation)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic component-failure statements; no concrete break like restart logout, stale cookie after logout, lockout DoS, schema mismatch."
+    }
+  },
+  "false_beliefs": [
+    "errors.py handles 'rate limiting' — the lockout/429 decision is in auth.py; errors.py only renders JSON or HTML error responses.",
+    "'SECRET_KEY required for session security' as if it must be supplied — the app generates a random one each start; missing it only logs everyone out on restart."
+  ],
+  "missing": [
+    "Anyone with a share link can read one note read-only without an account; sharing twice keeps the same link, unsharing kills it",
+    "Lockout specifics: 5 failed logins per username in 10 minutes gives 429 even with correct password; success resets; lockout survives restart",
+    "Restarting without SECRET_KEY logs every browser out; logout doesn't invalidate the old cookie",
+    "Cookie does not open the API and API token does not open the browser; API cannot edit or share",
+    "Per-request flow: load_logged_in_user before each request, login_required redirect to /auth/login?next=, close_db after",
+    "No migrations: columns must match dataclass fields exactly, so adding a column breaks every note page (500)"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11360,
+      "output_tokens": 802,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06148,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijYHzg1pk6JdAVePkc8"
+    },
+    "reader_cost_usd": 0.04101,
+    "cost_usd": 0.10249
+  }
+}

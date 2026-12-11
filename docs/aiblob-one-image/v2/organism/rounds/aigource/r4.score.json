@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code transcripts, the animated window, AI blame, the extra views and Neovim serving, but misses prompt-by-prompt file reads/edits and line-to-turn authorship detail."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correct users and the Neovim client; knows stage keys and S/X switching, but omits clicks, CLI flags, dumps, the socket protocol and the editor focus link."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then cd repo && aigource is right, but no prerequisites (X11/OpenGL, transcripts), and the --serve advice is off: it is headless and normally started by the plugin."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of modules, not the real flow: misses the history read before the first frame, the reader thread, the frame loop and Q/Esc exit, and wrongly puts context and serve in the normal run."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files named with roughly right but thin roles; misses ingest/engine/metrics/pyjson, and draft/ is the prototype test oracle, not a test area."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external sets are mostly correct; misses yyjson, that grammars come from Neovim's install, and that there is no network use at run time."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has change sizing, friction flags (failing/untested/correction/blind) and AI blame, but no thresholds and no whose-change or what-a-turn rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Display crash (139) and lost bashEditDiff edits roughly match tested breaks; the other two are 'cannot tell', and silent exit-0 data loss and the exit-1 no-sessions case are not mentioned."
+    }
+  },
+  "false_beliefs": [
+    "Run order puts context.c building agent context in every run; it is only loaded on X or --context-dump.",
+    "'serve.c and nvim.c send data to Neovim if --serve is used' as the last step of a window run; --serve is a separate headless mode that binds the socket before reading anything, and nvim.c is the outbound click-to-open link, not part of serve.",
+    "'Add --serve to connect with the Neovim plugin' (to the window run); the plugin itself launches aigource --serve, and a window hosts the socket only with -a.",
+    "tests/ draft/ is just a 'test area'; draft/ is the Python/HTML prototype kept as a test oracle."
+  ],
+  "missing": [
+    "Real run flow: read all history before the first frame, then a reader thread polling every 100 ms feeding a mutex queue drained by the frame loop; exit 1 if no sessions.",
+    "Socket interface: an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit...), with -a hosting it from the window.",
+    "Silent failure modes: a renamed transcript field drops events with exit 0, corrupt input gives 0 events with exit 0, and a missing display causes a segfault because the window is never checked.",
+    "Business rules on whose change it is (Edit/Write/bashEditDiff, cmdguess, 'you' with --watch) and what a turn is.",
+    "No-window dump modes (--dump, --structure-dump, --context-dump) and --shot.",
+    "Nothing is persisted; everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11988,
+      "output_tokens": 2061,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08917,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUMNy1iA3C93VEFqbPi"
+    },
+    "reader_cost_usd": 0.02917,
+    "cost_usd": 0.11834
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 47
+  }
+}

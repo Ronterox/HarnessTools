@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, transcripts, stage/structure/context views and AI blame are right, but the live-follow use is not mentioned."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right, and the GUI, CLI and socket ways in are covered, though some key details are shaky."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`make` and running from the repo are right; the socket address and the `-a --dump` example are off."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists modules in rough order but misses the real sequence: read history first, no-sessions exit, reader thread, frame loop, quit and cleanup."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Major modules are named with mostly correct roles; misses metrics, cmdguess, watch, event, pyjson and ssearch."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and the external raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and transcripts are all identified."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the correction flag, untested/failing flags, blind changes and blame by turn; misses change-size classes, 'you' changes and the turn definition."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions, no-display segfault and format change are right but lack details like silent loss and the exit codes; the serve case is partly wrong."
+    }
+  },
+  "false_beliefs": [
+    "Reader connects with `ABSTRACT-CONNECT:aigource`; the socket is actually `\\0aigource/<16 hex of sha1(root)>`, one per root.",
+    "'Serve socket not running → Neovim plugin cannot get blame info': the plugin itself starts `aigource --serve` when no server is up.",
+    "Suggests `aigource -a --dump` to dump; `-a` means all sessions / host the blame server, and dumping is `--dump` alone."
+  ],
+  "missing": [
+    "It follows agents live (`-l`/`--watch`) and attributes untracked changes to 'you'.",
+    "Run sequence: read all history before the first window, exit 1 if no sessions, background reader thread polling every 100 ms, frame loop drains the queue, Q/Esc closes.",
+    "Transcript field rename silently drops events with exit 0 and no warning.",
+    "Change-size rule (minor/notable/major thresholds) and the turn definition (subagents belong to the parent's turn).",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Missing git or tree-sitter grammars degrade output quietly (tree shrinks, function nodes go to 0)."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12347,
+      "output_tokens": 2008,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08955,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVMMbH7JncShbGoGPGe"
+    },
+    "reader_cost_usd": 0.03255,
+    "cost_usd": 0.1221
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 46
+  }
+}

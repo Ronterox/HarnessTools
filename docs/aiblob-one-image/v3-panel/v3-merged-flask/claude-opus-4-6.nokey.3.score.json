@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with register/login, own notes, public share links, token API and SQLite storage; inputs and outputs match."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three actors and both doors: browser routes and nav, plus curl with a Bearer token on /api/notes for GET/POST/DELETE."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, pip install flask pytest, pytest, then flask --app app run, which matches the tried commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible high-level flow, but it omits create_app/init_app, the cookie read, the redirect to login, logout and the teardown of the DB connection."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with roughly correct but thin roles; it misses that models.py holds all the SQL and notes.py serves the public share page."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is right; external list misses Werkzeug, the signed session cookie, secrets/OS randomness and browser SameSite trust."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets password length, unique usernames, 5 failures in 10 minutes and ownership 403/404; misses title limits, same-link sharing, reset on success and the separate keys for browser and API."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Lockout, schema change causing 500 and missing templates are right but shallow; the SECRET_KEY scenario is muddled."
+    }
+  },
+  "false_beliefs": [
+    "Reader: SECRET_KEY misconfigured means 'GET / returns 200 but redirects fail'. Fact: restarting without SECRET_KEY invalidates every cookie, so old cookies get a 302 redirect to login; notes, tokens and share links keep working."
+  ],
+  "missing": [
+    "Restarting without a fixed SECRET_KEY logs every browser out; data, API tokens and share links survive.",
+    "Logout only clears the browser's cookie copy; a resent old cookie stays logged in.",
+    "Anyone can lock out another user's login with 5 wrong guesses, and parallel guesses bypass the count.",
+    "No migrations: DB columns must exactly match dataclass fields, and after a schema change a create answers 500 yet the note is still saved.",
+    "Sharing twice keeps the same link; unsharing kills it; the login cookie does not open the API and the token does not open the browser.",
+    "Title must be 1–200 characters after trimming (checked in both browser and API); username 1–64; usernames are case-sensitive."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11734,
+      "output_tokens": 1939,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08572,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimz5akwd3QZsA1f3qjV"
+    },
+    "reader_cost_usd": 0.04616,
+    "cost_usd": 0.13188
+  }
+}

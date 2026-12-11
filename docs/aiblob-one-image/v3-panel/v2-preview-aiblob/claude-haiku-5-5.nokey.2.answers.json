@@ -1,0 +1,180 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session: it reads a session's files and tool activity (such as timeline.json, label.py, and the web/timeline.json data) and turns them into a visual map of blobs grouped into areas, with a web view at a local http server. The image shows it producing an interactive graph of code areas (route, auth, hook, tests, etc.) with stains showing changes per step.",
+    "who_uses_it": "A developer, shown labeled as 'developer' at the top of the image, who runs the aiblob commands and views the map in a browser.",
+    "how_to_start_it": "Run 'make -s timeline' to build the timeline, 'make serve' or 'make -s live NAME=demo &' to start live mode, and 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask &' to start liveserve; then 'cd web && python3 -m http.server 18790 --bind 127.0.0.1' and open http://127.0.0.1:18790/ in a browser.",
+    "how_to_interact": "In the web view the image shows: click blob to open functions, click page to open file card, space to play, left and right arrows to step, esc to go back, L for legend, A for areas (click or wheel into an area, esc for breadcrumb, backspace to go up, drag pans), F to follow each step flies to the edited blob.",
+    "what_goes_in": "Session data such as the timeline.json file, label.py labels in demo/labels.json, live status from /live/status, and the project files in the ~/.claude/projects scratchpad, read by analyze.py and lang_*.py.",
+    "what_comes_out": "A web map at http://127.0.0.1:18790/ showing blobs, areas, stains, and step playback; plus updated timeline.json, labels.json, and web/noschema.json files, and a status such as {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "make -s timeline reads the session and writes web/timeline.json",
+      "replay.py replays the session data",
+      "analyze.py and lang_*.py analyze the code",
+      "areas.py clusters the code into areas",
+      "timeline.py builds the step timeline",
+      "label.py applies labels to demo/labels.json",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/index.html displays the map in the browser",
+      "liveserve.py and livelabel.py serve live updates"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays the recorded session data"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyzes code and language features"
+      },
+      {
+        "name": "areas.py",
+        "role": "clusters code into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the step timeline"
+      },
+      {
+        "name": "label.py",
+        "role": "applies labels to blobs"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between steps"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "generates thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "main map viewer in the browser"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live status"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "live labeling of blobs"
+      },
+      {
+        "name": "web/atlas/ study_server.py",
+        "role": "serves the web atlas"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "timeline data file"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "stored labels data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live session data directory"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite runner"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "liveserve.py",
+        "livelabel.py",
+        "web/atlas/study_server.py",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/",
+        "tests/"
+      ],
+      "external": [
+        "git",
+        "llama-server",
+        "nvidia-smi",
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "Pillow",
+        "~/.claude/projects/",
+        "Python packages"
+      ]
+    },
+    "rules": [
+      "Blobs are grouped by area; area size equals lines and border equals complexity",
+      "Line width equals call count",
+      "Stains show change since the step: modified, new blob, mostly deleted, code moved in",
+      "Labels for 2 seconds show created, modified, or deleted",
+      "Satellite blobs fold into their parent; pieces cut out of a big blob are shown separately",
+      "Edits to files are recorded as steps in timeline.json"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running 'python3 -m http.server' fails or the port is not free",
+        "what_stops_working": "The web map cannot be viewed at http://127.0.0.1:18790/"
+      },
+      {
+        "what_fails": "A module such as resource_facts.py is missing (ModuleNotFoundError)",
+        "what_stops_working": "make -s timeline fails with Error 1 and the timeline is not built"
+      },
+      {
+        "what_fails": "Diffs are unavailable (404 for timeline.diffs/index.json.gz)",
+        "what_stops_working": "The diff view shows no changes"
+      },
+      {
+        "what_fails": "Live server not running or cold start not committed",
+        "what_stops_working": "Live status updates do not appear"
+      },
+      {
+        "what_fails": "Deleting a schema file with jq (del(.schema)) on timeline.json",
+        "what_stops_working": "The derived web/noschema.json output is produced without the schema"
+      }
+    ],
+    "confusing": [
+      "Whether replay.py, analyze.py and the lang_*.py files are separate scripts or one pipeline is unclear",
+      "The exact role of the web/atlas/ study_server.py is not explained",
+      "Some labels and text in the image are too small or overlapping to read",
+      "It is unclear what the external blobs (git, llama-server, nvidia-smi) are used for",
+      "The relationship between the live/NAME/ directory and demo/labels.json is not explained",
+      "The meaning of the ~/.claude/projects scratchpad path is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "low",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2048,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00156,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimKwLrGKawsAw5zojcx",
+      "structured": true
+    },
+    "cost_usd": 0.00156
+  }
+}

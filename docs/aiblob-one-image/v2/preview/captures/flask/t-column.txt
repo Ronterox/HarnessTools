@@ -1,0 +1,11 @@
+app $ curl -sI 127.0.0.1:58417/share/$S | hea
+d -1
+HTTP/1.1 200 OK
+app $ sqlite3 instance/notes.sqlite 'ALTER TA
+BLE notes ADD COLUMN pinned'
+app $ curl -sI 127.0.0.1:58417/share/$S | hea
+d -1
+HTTP/1.1 500 INTERNAL SERVER ERROR
+app $ curl -sI -H "Authorization: Bearer $TOK
+EN" 127.0.0.1:58417/api/notes | head -1
+HTTP/1.1 500 INTERNAL SERVER ERROR

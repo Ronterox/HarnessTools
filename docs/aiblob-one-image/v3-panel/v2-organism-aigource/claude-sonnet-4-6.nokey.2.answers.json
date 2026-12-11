@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live by reading Claude project transcripts from ~/.claude/projects/, analyzing AI coding sessions, and rendering a live visual replay of the edits in a stage view. It provides 'AI blame' attribution showing who (which AI turn) wrote each line of code.",
+    "who_uses_it": "Developers who use Claude Code (an AI coding assistant) and want to review or replay the AI's editing history on their codebase.",
+    "how_to_start_it": "Build and run with: make, then cd your-repo && /path/to/build/aigource. To serve for Neovim integration run: aigource --serve",
+    "how_to_interact": "User interacts via a Stage view using space, left-arrow, and right-arrow keys to navigate through the replay. A Neovim plugin connects to the serve mode for editor integration.",
+    "what_goes_in": "Claude Code project transcripts from ~/.claude/projects/ (conversation/edit history), the git repository of the project, and source code files.",
+    "what_comes_out": "A live visual replay of code edits with AI blame annotations showing which AI turn made each change, rendered via X11+OpenGL using raylib. Flags edits as minor, notable, or major changes.",
+    "run_order": [
+      "User runs make and launches aigource in their repo",
+      "aigource reads transcripts from ~/.claude/projects/ via transcript.c",
+      "transcript is parsed and analyzed by analysis.c",
+      "model.c builds the data model",
+      "context.c builds context around changes",
+      "render.c renders frames",
+      "sview.c and cview.c provide stage and context views",
+      "ui.c handles user interface",
+      "Stage is displayed via X11+OpenGL (raylib)",
+      "User navigates with space/arrow keys",
+      "AI blame panel shows per-line attribution"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses Claude project transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes the transcript/edit history"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for the editing session"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context around code changes"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual replay frames"
+      },
+      {
+        "name": "sview.c",
+        "role": "Stage view — shows the code replay stage"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view — shows surrounding context"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data to Neovim plugin"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration layer"
+      },
+      {
+        "name": "AI blame panel",
+        "role": "Shows per-line attribution of which AI turn wrote each line, with flags for suspicious changes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "context.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "serve.c",
+        "nvim.c"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Claude Code / ~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Changes are classified as minor, notable, or major",
+      "AI blame flags: 1 turn followed by a prompt that reads like a correction 'That's wrong, the greeting broke'",
+      "AI blame flags: 1 turn where you interrupted",
+      "AI blame flags: 1 change where the last build/test failed after it",
+      "AI blame flags: 1 change with no build or test after it in the turn",
+      "AI blame flags: 1 change made without reading that code first — no Read, Cat, sed or sed -n of it in the agent's context",
+      "exit 0 means bashEditDiff completed cleanly",
+      "exit 139 means a crash/segfault on DISPLAY (X11 failure)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff / transcript parsing",
+        "what_stops_working": "Edit replay fails to load; shown as exit 0 with a blocked/warning symbol suggesting no usable diff"
+      },
+      {
+        "what_fails": "X11 / DISPLAY not available",
+        "what_stops_working": "Rendering crashes with exit 139 (segfault), the Stage view does not appear"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the dashed colored flow lines (yellow, teal, blue, orange) between components is not fully labeled",
+      "The 'Structure' label with an S badge near transcript.c is unclear in its exact role",
+      "Some text in the AI blame panel detail list is too small to read fully",
+      "The distinction between sview.c and cview.c roles is partially ambiguous",
+      "Whether serve.c and nvim.c are separate files or combined is unclear from the diagram"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1160,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02843,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiieZHyVPbbXM8pBP8yx",
+      "structured": true
+    },
+    "cost_usd": 0.02843
+  }
+}

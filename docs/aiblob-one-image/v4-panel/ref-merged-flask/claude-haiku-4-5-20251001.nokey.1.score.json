@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private web notebook with sharing is right, but it omits the API-token script access and misdescribes sharing as going to other users."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The browser user flow is right; programs holding an API token and anonymous share-link holders are missed, and sharing is framed as user-to-user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "pip install -r requirements.txt and python app.py on 127.0.0.1:5000 are right; tests are said to run from tests/ when they run from the app folder."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The rough sequence is plausible, but it puts the list at /notes/new, conflates the share action with the public /share page, and omits logout."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Most components are named with roughly right reasons; api.py and requirements.txt are missing, errors.py is called 'logging', and the public share page is left out of notes.py."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "Login/register, the share page and API list/create are right; /notes/new and POST /notes/1 are misdescribed, the delete path is wrong, and /, edit, delete, share/unshare, logout and token are missing."
+    },
+    "data_model": {
+      "score": 1,
+      "reason": "It has a User and Note with some right fields, but invents a SharedNote table, uses 'content' instead of body, and omits share_token, api_token, password_hash/salt and login_attempts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are mostly right (api.py missing); external lists Flask, hashlib, Jinja and SQLite but misses Werkzeug, secrets and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Data model has a SharedNote record with token, shared_by_user_id and shared_with_user_id; in fact the share token is a column on notes and anyone holding the link can read the note, with no recipient user.",
+    "Sharing lets 'other users' access notes; in fact a share link is read-only and opens for anyone, with no account needed.",
+    "GET /notes/new 'lists user's existing notes' and is the notes list; in fact the list is GET /, and /notes/new is only the create form.",
+    "POST /notes/1 updates a note; in fact editing is GET/POST /notes/<id>/edit.",
+    "DELETE /api/notes deletes notes; in fact the route is DELETE /api/notes/<id>.",
+    "errors.py handles 'error logging'; in fact it renders one error response, as JSON or HTML depending on the client.",
+    "Tests are run with pytest from the tests/ directory; in fact they are run with python3 -m pytest from the app folder."
+  ],
+  "missing": [
+    "The API door for scripts: a personal API token sent as a Bearer or X-API-Token header, and the /auth/token page that shows and regenerates it.",
+    "GET / is the 'Your notes' list, most recently edited first.",
+    "Sharing is POST /notes/<id>/share and /unshare by the owner; this sets a share_token on the note, which anyone can open at /share/<token>.",
+    "The edit (/notes/<id>/edit), delete (/notes/<id>/delete) and logout (POST /auth/logout) routes.",
+    "The api.py component, a JSON blueprint for programs.",
+    "Real table fields: users(password_hash, salt, api_token, created_at), notes(body, share_token), and the login_attempts table."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12084,
+      "output_tokens": 1955,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08744,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisYEew8H2ewUyrMBzMN"
+    },
+    "reader_cost_usd": 0.01034,
+    "cost_usd": 0.09778,
+    "rubric": "purpose"
+  }
+}

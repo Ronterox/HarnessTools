@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application built with Flask that lets authenticated users create, read, edit, and delete personal notes. Notes can optionally be shared via a public read-only share link, and an API is available for programmatic access using Bearer tokens.",
+    "who_uses_it": "Human users (e.g. 'alice', 'bob') via a web browser, and automated/robot API clients using Bearer token authentication.",
+    "how_to_start_it": "1) cd aiblob/demo/app 2) pip3 install --user flask pytest 3) flask --app app run — the app then listens at http://127.0.0.1:5000",
+    "how_to_interact": "Browser users log in with username/password (cookie-based session) and can view notes, create new notes, edit/delete their own notes, generate share links, and log out. API clients send GET/POST/DELETE requests to /api/notes with an Authorization: Bearer <token> header. Anyone with a share link can visit /share/<token> to read a note without logging in.",
+    "what_goes_in": "Username and password credentials for login; note body text; Bearer token in Authorization header for API requests; share tokens in URL path.",
+    "what_comes_out": "HTML pages rendered via Jinja2 templates showing notes lists and individual notes; JSON responses from the API (note objects with fields: id, user_id, title, body, shared, created_at, updated_at); HTTP redirects (302); error pages (401, 403, 500).",
+    "run_order": [
+      "User sends HTTP request to Flask app",
+      "auth.py checks session cookie or API key — redirects (302) or returns 401 if invalid",
+      "For web routes, notes.py handles note CRUD logic",
+      "For API routes, api.py handles note CRUD logic",
+      "models.py defines data structures",
+      "db.py reads/writes to SQLite database (instance/notes.sqlite)",
+      "templates/ rendered via Jinja2 for HTML responses",
+      "errors.py handles error conditions (403, 500)",
+      "Response returned to client"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point; holds SECRET_KEY for session signing"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, logout, registration, session/cookie authentication, and API key validation"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles web-facing note routes (list, view, create, edit, delete, share)"
+      },
+      {
+        "name": "api.py",
+        "role": "Handles REST API routes (GET/POST/DELETE /api/notes) with Bearer token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes and users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer; reads and writes to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles HTTP error responses (403, 500, etc.)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja2 HTML templates for rendering web pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Automated test suite (429 tests, run with python3 -m pytest -q)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "SQLite",
+        "Jinja2",
+        "hashlib",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Users must be logged in (valid session cookie) to access their notes — otherwise redirected with 302",
+      "API clients must supply a valid Bearer token — otherwise 401 is returned",
+      "A user can only access their own notes — accessing another user's note returns 403 Forbidden",
+      "Notes can be shared publicly as read-only via a share token URL (/share/<token>)",
+      "Sessions are cookie-based and signed with SECRET_KEY",
+      "Passwords are hashed using hashlib",
+      "API token has a 10-minute expiry (indicated by clock icon near token area)",
+      "Unauthenticated share link access is read-only"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or invalid session cookie",
+        "what_stops_working": "User cannot access notes pages; gets 302 redirect to login"
+      },
+      {
+        "what_fails": "Invalid or expired Bearer token",
+        "what_stops_working": "API returns 401; API client cannot read or modify notes"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "Returns 403 Forbidden; note content not shown"
+      },
+      {
+        "what_fails": "Server/database error",
+        "what_stops_working": "Returns 500 Internal Server Error; page or API call fails"
+      },
+      {
+        "what_fails": "SQLite database unavailable or corrupt",
+        "what_stops_working": "All note reads and writes fail"
+      },
+      {
+        "what_fails": "SECRET_KEY missing or changed",
+        "what_stops_working": "All existing session cookies become invalid; all users are logged out"
+      }
+    ],
+    "confusing": [
+      "The '429' label near the test file — unclear if it means 429 tests or an HTTP 429 status code",
+      "The '10 min' label near a clock icon — assumed to be token expiry but not explicitly labeled",
+      "The exact flow for API token generation (the 'API token' link in the nav) is not fully shown",
+      "The robot/key icon flow in the top-right restart loop is partially ambiguous — restart condition unclear",
+      "Some JSON data in the bottom-left box was partially cut off and unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1300,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03053,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiEaqpiydQAU8ct6yAR",
+      "structured": true
+    },
+    "cost_usd": 0.03053
+  }
+}

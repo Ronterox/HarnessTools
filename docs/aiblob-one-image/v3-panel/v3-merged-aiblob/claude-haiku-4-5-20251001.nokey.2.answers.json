@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by visualizing the execution flow and data transformations through a graph of interconnected components. It analyzes code artifacts generated during the session, clusters them, labels them with metadata, and displays the relationships between processing steps through a web interface.",
+    "who_uses_it": "Developers who want to visualize and understand the structure and flow of AI coding sessions.",
+    "how_to_start_it": "Run 'make serve' from the developer interface to start the application.",
+    "how_to_interact": "Users interact with it through a web browser by navigating to web/index.html, viewing the interactive graph visualization at different steps (step=9, step=18), and examining user authentication and diff views.",
+    "what_goes_in": "Code artifacts and session data from ~/.claude/projects/ directory, processed through replay.py and various analysis modules.",
+    "what_comes_out": "An interactive web-based visualization (web/index.html) showing a graph map of the AI coding session with nodes representing components and edges showing data flow, along with JSON data (web/timeline.json), diffs, and labels.",
+    "run_order": [
+      "replay.py reads from ~/.claude/projects/",
+      "analyze.py, lang_*.py, areas.py, clusters.py process the artifacts",
+      "label.py adds metadata and relabel-at 0.2 refinement",
+      "diffs.py generates comparison data",
+      "web/index.html and live.py/liveserve.py serve the visualization"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Reads and replays session artifacts from storage"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code and artifacts"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific analysis"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies code areas or regions"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related components"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels for components"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences between versions"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data structure"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Serves the visualization in real-time"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Parses code syntax"
+      },
+      {
+        "name": "browser",
+        "role": "Renders the visualization"
+      },
+      {
+        "name": "http.server",
+        "role": "Serves web content"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "web/index.html",
+        "live.py",
+        "liveserve.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 (thresholds for code splitting)",
+      "relabel-at 0.2 (relabeling threshold)",
+      "User authentication required to view the visualization",
+      "Tag 60 is applied to live visualizations"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "Resource analysis and fact extraction fails; developer icon shows error state"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema validation fails; network icon shows error state"
+      },
+      {
+        "what_fails": "demo/labels.json unavailable",
+        "what_stops_working": "Label generation fails; network and tool icons show error states"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of 'relabel-at 0.2' is unclear",
+      "The purpose and content of 'resource_facts.py' and '.schema' are not explicitly stated",
+      "The relationship between 'live.py' and 'liveserve.py' is unclear",
+      "What specific 'rules' or 'decisions' are enforced by the app beyond code splitting thresholds"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1080,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00907,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioEV4tT1FxAU4JrFyiQ",
+      "structured": true
+    },
+    "cost_usd": 0.00907
+  }
+}

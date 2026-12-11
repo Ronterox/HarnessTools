@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Captures reviewing and steering a working Claude by compiling human docs against its activity, plus ask, hold, submit and the guard."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names the Neovim+tmux developer and the keymaps, CLI and hooks, but omits the shell-only standalone user and the worker's indirect use via /aic-prompts."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, claude in tmux, setup and :Aic, and two test commands are right; it misses the lazy.nvim dir spec, the blame tests and the cd into aic/nvim."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "A good flow from init through hook, watch, compile, ask, submit and hold; it lacks the fs_event refresh, the compile marker line and the exit (VimLeavePre SIGTERM, SessionEnd)."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Broad coverage with mostly right reasons, but the subpackage layout is invented, several reasons are thin (paths, aic-hook's light import), and templates and the skill are missing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly all CLI commands, the <leader>z keymaps and all 8 hook events with mostly right effects; only status, a few keys and some hook effects are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics are good; the worker record, state and trace event are partial; control/human logs, the receipt, prompt templates and the context file are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code is right and Claude, tmux and Neovim are named external, but git, /proc, aigource, gitsigns and the OMC cache are missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader places Python modules in subpackages (commands/cli.py, compiler/compiler.py, trace/watch.py, shared/paths.py, gate/hook.py); in fact they are flat files under aic/ (e.g. aic/cli.py, aic/hook.py)."
+  ],
+  "missing": [
+    "Business rules: the compiler is read-only (Read/Grep/Glob, AIC_ROLE=compiler) and never talks to the worker; the human's words arrive as a typed header plus a pasted body, never as hook text",
+    "The standalone `aic compile FILE` / `aic fix FILE` mode as a second purpose needing no worker, Neovim or docs (git restore -p)",
+    "External delegation to git, aigource (AI blame), Linux /proc and gitsigns",
+    "Records control.jsonl, human.jsonl, the render receipt, prompt template front matter and the ask context file",
+    "The doc marker line `<!-- aic: compile -->` that triggers compile on save, and Neovim's fs_event refresh of views",
+    "Exit path: VimLeavePre sends SIGTERM to aic watch; SessionEnd marks the worker ended"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 25004,
+      "output_tokens": 2039,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1408,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUtdtKoWbjAtqQHMDuX"
+    },
+    "reader_cost_usd": 0.1377,
+    "cost_usd": 0.2785,
+    "rubric": "purpose"
+  }
+}

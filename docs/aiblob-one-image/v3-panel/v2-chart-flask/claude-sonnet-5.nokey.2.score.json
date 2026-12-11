@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook, browser+API, read-only share link, ownership and lockout; inputs/outputs match."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Three user types and both doors plus share link correctly described."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet commands and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layered flow; misplaces error handling as a step and lacks create_app, register/login, share sequence and teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main parts right; errors.py role mischaracterized as rate limiting; tests/requirements omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files right, Flask/SQLite/Jinja/browser named; misses Werkzeug, hashlib/secrets, OS clock; DB file is data not code."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, login/token gates, failed-login limit, read-only share captured; no 5/10-minute detail, two-keys separation, input limits; misattributes rate limiting to errors.py."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Templates-missing case right; SECRET_KEY and lockout effects wrong or exaggerated; misses real breaks like logout replay, parallel guesses, schema mismatch."
+    }
+  },
+  "false_beliefs": [
+    "Reader: rate limiting is enforced via errors.py. Fact: lockout is decided in auth.py (auth.py:141-142); errors.py only renders error responses.",
+    "Reader: errors.py handles rate limiting (429). Fact: errors.py is a generic JSON/HTML error renderer for seven codes.",
+    "Reader: too many failed logins makes template rendering fail. Fact: only login for that username gets 429; open sessions, API tokens and share links keep working.",
+    "Reader: missing SECRET_KEY makes login and cookie routes fail. Fact: a random key is generated each start; only existing sessions are lost on restart, and login still works.",
+    "Reader: app.py routes requests. Fact: Flask routing via blueprints matches URLs; app.py only builds and wires the app."
+  ],
+  "missing": [
+    "Lockout specifics: 5 failures per username within 10 minutes gives 429 even with the correct password, and it can be triggered by others or bypassed with parallel guesses",
+    "Logout only clears the browser cookie; replaying the old cookie keeps you logged in",
+    "Cookie and API token are separate keys that don't open each other; regenerating the token revokes the old one",
+    "Columns must match dataclass fields exactly; there are no migrations (adding a column gives 500s)",
+    "Sharing twice keeps the same link; unshare kills it; the API cannot edit or share",
+    "Input limits (username 1–64, password ≥8, title 1–200) and the missing username length cap on login"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11694,
+      "output_tokens": 964,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06606,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijMqF4V41veh2J8vLEL"
+    },
+    "reader_cost_usd": 0.02656,
+    "cost_usd": 0.09262
+  }
+}

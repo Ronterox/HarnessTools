@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: users register and log in, then create, view and share notes stored in a SQLite database (instance/notes.sqlite). Notes can be read by the owner or shared read-only via a token link at /share/<token>, and an API at /api/notes supports programmatic access with a bearer token.",
+    "who_uses_it": "Three kinds of users are shown: a person (browser user who registers and logs in), anyone holding a share link, and a program that calls the API with an Authorization bearer token.",
+    "how_to_start_it": "Run 'cd aiblob/demo/app', then 'pip install -q flask pytest' and 'python3 -m pytest -q' to run tests, then 'flask --app app run --port 58417', which reports running on http://127.0.0.1:58417.",
+    "how_to_interact": "A person opens /auth/login?next=/ or /auth/register in a browser, logs in, creates notes at /notes/new, views notes at /notes/<id>, and shares a note to get a read-only link /share/<token>. A program sends curl requests with an Authorization: Bearer token to /api/notes.",
+    "what_goes_in": "Usernames and passwords from the login and register forms, a note title and body from the new-note form, share tokens in URLs, and bearer tokens in API request headers.",
+    "what_comes_out": "HTML pages (login, register, notes list, note view, share view), redirects, and JSON API responses such as {\"id\":1,\"title\":\"Groceries\",\"shared\":true} and error messages like Unauthorized with status 401.",
+    "run_order": [
+      "Start the Flask app with flask --app app run --port 58417",
+      "Browser request to /auth/register or /auth/login?next=/",
+      "Auth checks credentials, enforcing password and username rules and the login attempt limit",
+      "On success the user is redirected to /notes, the list of notes",
+      "User creates a note at /notes/new, which is saved to the SQLite database via db.py and models.py",
+      "User views a note at /notes/<id> or shares it, generating a token link at /share/<token>",
+      "API client sends a bearer token to /api/notes, which api.py checks before returning JSON"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask entry point that starts the application"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles register, login, password hashing and login rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note pages: list, new, view, and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes, authenticated by bearer token"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to the SQLite file"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers returning HTTP error responses such as 403, 404, 429 and 500"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite checking the app"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "instance/notes.sqlite",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique (Username is already taken)",
+      "Login is limited to MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60, returning 429 Too Many Requests when exceeded",
+      "Notes are private unless shared; shared notes are read-only via token",
+      "API requests without a valid bearer token get 401 Unauthorized",
+      "Unknown routes or notes return 404 Not Found, and forbidden access returns 403 Forbidden",
+      "SECRET_KEY is read from the environment or config and used for sessions"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or changed SECRET_KEY",
+        "what_stops_working": "Sessions and logins fail or are invalidated"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Further login attempts are blocked with 429 Too Many Requests until the window passes"
+      },
+      {
+        "what_fails": "Adding a column 'pinned' to the database without migration",
+        "what_stops_working": "Pages return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ folder deleted or missing",
+        "what_stops_working": "Pages cannot render"
+      },
+      {
+        "what_fails": "Invalid or missing bearer token on the API",
+        "what_stops_working": "API returns 401 Unauthorized and no data is returned"
+      },
+      {
+        "what_fails": "Requests to unknown note or share link",
+        "what_stops_working": "Returns 404 Not Found"
+      }
+    ],
+    "confusing": [
+      "The diagram's meaning of the 'pinned' column and the 'ADD COLUMN pinned' failure is not explained",
+      "Whether the API token is created by the app or configured externally is not shown",
+      "Whether SECRET_KEY is set via environment or config file is not shown",
+      "The exact behavior of the 'next' parameter after login is not shown",
+      "Exact contents of the test suite are not shown",
+      "The meaning of the 'shared' flag versus share token is only partly shown",
+      "Text in the terminal screenshots and some labels is too small to read reliably"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1882,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00148,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimaTxEwjEf54sA3Ua5M",
+      "structured": true
+    },
+    "cost_usd": 0.00148
+  }
+}

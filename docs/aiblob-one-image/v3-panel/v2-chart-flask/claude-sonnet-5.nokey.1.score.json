@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with browser UI, JSON API, read-only share links, and login/ownership rules."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and their doors: cookie browser, API token, and anonymous share link."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented install, test and run commands from inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Layer order is roughly right but generic; it misses the per-request cookie load, the redirect to login and close_db, and wrongly has app.py routing requests."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are right, but notes.py is really browser pages plus the share page, models.py also holds all the SQL, and tests and requirements are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is right; external list misses Werkzeug, hashlib/hmac, secrets, the OS clock and disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has the gates, ownership, lockout and read-only sharing, but no specifics (5 in 10 min, 404 vs 403, same link, token revocation, input limits) and calls the lockout general rate limiting."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The templates and DB cases are mostly right; the SECRET_KEY and lockout effects are overstated, and the concrete breaks (logout replay, parallel guesses, schema mismatch) are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Rate limiting enforced (429) to prevent excessive requests'. Fact: only failed logins per username are counted (5 in 10 min); other requests are never limited, and 20 parallel guesses all got 401 with no 429.",
+    "Reader: MAX_FAILED_LOGINS exceeded means 'browser access to notes/db fails'. Fact: only new logins for that username get 429; already-open browser sessions, API tokens and share links keep working.",
+    "Reader: a missing SECRET_KEY means 'session/cookie-based login breaks'. Fact: a random key is generated at each start, so login works; only a restart logs everyone out.",
+    "Reader: 'app.py receives and routes request'. Fact: app.py only builds and wires the app; Flask routing matches URLs to the blueprint functions."
+  ],
+  "missing": [
+    "Specific lockout rule: 5 failures in 10 minutes gives 429 even with the right password, a success resets the count, and parallel guesses bypass it",
+    "Logout only clears the browser's cookie; resending the old cookie stays logged in",
+    "Two keys, two doors: the cookie does not open the API, the API cannot edit or share, and regenerating the token revokes the old one",
+    "Ownership returns 404 if missing and 403 if not yours, enforced again in SQL",
+    "Schema must match the dataclasses exactly (no migrations); an extra column gives 500s everywhere",
+    "Share behaviour: sharing twice keeps the same link, and unsharing then resharing makes a new one"
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11755,
+      "output_tokens": 1973,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08648,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijLwnwLk7wXLnFN9i9B"
+    },
+    "reader_cost_usd": 0.02711,
+    "cost_usd": 0.11359
+  }
+}

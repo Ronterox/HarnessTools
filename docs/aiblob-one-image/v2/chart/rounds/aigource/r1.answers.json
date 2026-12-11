@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays the repo edits made by AI agents. It reads Claude session transcripts from ~/.claude/projects/, parses them into turns, analyzes edits (using git for AI blame), and either dumps a text/JSON output (--dump) or serves an interactive UI (--serve) with a Stage player, a Structure screen and a Context screen rendered via raylib.",
+    "who_uses_it": "Developers who work with AI coding agents (Claude) and want to review or replay the agent's edits in their repo. The image does not name the user explicitly.",
+    "how_to_start_it": "Build with `make` (and optionally `make test`), then run `cd your-repo && /path/to/build/aigource`. Flags: `--dump` for dump output and `--serve` for serve mode.",
+    "how_to_interact": "In the UI, the user presses keys: S, X and Q are shown as key badges. S appears near the analysis to search path, X near the model-to-render path, and Q near the screens, likely quit. The UI includes a Stage (play button), a Structure screen and a Context screen. Other controls cannot be told.",
+    "what_goes_in": "The user running the command inside a repo (with --dump or --serve flags), the Claude session transcripts in ~/.claude/projects/, and the git repository data (via git for AI blame). Keyboard input from the user.",
+    "what_comes_out": "A dump output (green stream, text lines at top right), a Stage playback view, and Structure and Context screens rendered with raylib. Serve mode can open files in Neovim, with tree-sitter used for parsing code structure.",
+    "run_order": [
+      "Build with make and run aigource from inside your repo",
+      "main.c handles the entry and flags (--dump, --serve, or interactive user)",
+      "transcript.c reads ~/.claude/projects/ session transcripts and splits them into turns",
+      "model.c builds the data model (using tree-sitter for structure)",
+      "analysis.c analyzes the turns, with git AI blame",
+      "render.c draws the output with raylib to the Stage, Structure screen (context.c) and Context screen",
+      "serve.c in serve mode can open edits in Neovim",
+      "Output goes to the dump text or to the screens"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; handles dump, user and agent inputs"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses the transcripts into turns"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the model, uses tree-sitter"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the display through raylib"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds the context view for the Structure screen"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes edits, AI blame via git"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode that connects to Neovim"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI part that connects to tree-sitter"
+      },
+      {
+        "name": "Stage",
+        "role": "Playback screen output"
+      },
+      {
+        "name": "Structure screen",
+        "role": "Output screen showing the structure"
+      },
+      {
+        "name": "Context screen",
+        "role": "Output screen showing the context"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "serve.c",
+        "ui.c",
+        "Stage / Structure screen / Context screen"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "Neovim",
+        "tree-sitter"
+      ]
+    },
+    "rules": [
+      "The bottom panels show a pipeline where each stream has lanes (dump, agent, search, play, screens) that must pass all stages",
+      "A failure at DISPLAY blocks the lane results",
+      "bashEditDiff failures partly break the streams",
+      "Streams are marked as success, failed or partial"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY (raylib window cannot open)",
+        "what_stops_working": "Screen-based lanes (search, play, screens) fail with red X, while dump and agent lanes still succeed."
+      },
+      {
+        "what_fails": "bashEditDiff (parsing bash edit diffs in transcript.c)",
+        "what_stops_working": "Most lanes become partial or half-complete; only the final lane completes."
+      },
+      {
+        "what_fails": "git (AI blame)",
+        "what_stops_working": "The search lane becomes partial; the other lanes still succeed."
+      }
+    ],
+    "confusing": [
+      "The meaning of the bottom three panels is inferred and not labelled in detail",
+      "The keys S, X and Q have no legend",
+      "The mapping of colors to lanes is not explained",
+      "The image does not say what the Context screen and Structure screen exactly show",
+      "The tiny screenshots are unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1613,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02694,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhU8QrWmYykSvhzWPEmm"
+    },
+    "cost_usd": 0.02694
+  }
+}

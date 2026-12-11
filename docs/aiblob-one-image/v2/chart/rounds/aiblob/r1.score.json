@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Transcripts to blob map with labels in a browser is right, but it misses that each blob is one feature and that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The developer running an AI session is roughly right; the interaction is vague, with no drill-down, snippets, keys or diff views."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The make timeline/serve and live/live-serve commands and the /?step=18 URL are correct (it implies port 8790 for live too, where live-serve uses 8791)."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay→analyze→areas→label→json→browser order is mostly right; it misses clusters and delta computation, and labelling actually rewrites the json after it is written."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are listed with roughly right roles; clusters, diffs, livelabel and the lang_* modules are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct but omits git, Pillow and some other dependencies."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly describes diagram notation; only --relabel-at 0.2 hints at the 20% relabel rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "All three scenarios (missing resource_facts, bad labels cache, missing schema) match in outline but lack specifics."
+    }
+  },
+  "false_beliefs": [
+    "label.py 'labels areas': labels are given per blob, not per area.",
+    "Labelling runs before the output is written: timeline.py writes timeline.json and label.py then rewrites it in place.",
+    "Implies the live page is opened at 127.0.0.1:8790: live-serve uses port 8791."
+  ],
+  "missing": [
+    "What a blob means (entry point plus code only it reaches) and that the marks show what each edit changed",
+    "Business rules: the size thresholds (fold under 20 lines, cut at 500+ lines, at most 12 areas) and the stability rules (20% relabel, live steps final after 60 s, blobs never move)",
+    "Drill-down interaction: clicking blobs and functions, diff views (Skins/Twins), keyboard controls",
+    "Deltas per step and clusters inside big blobs; the diffs sidecar",
+    "Live mode's server-sent events, the committed vs provisional tail, the warm/cold store",
+    "The resource_facts.py change not triggering a live rebuild, and the failing test that guards it"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14282,
+      "output_tokens": 2001,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09715,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhV5Q9NjENE8h8c1nJYg"
+    },
+    "reader_cost_usd": 0.02978,
+    "cost_usd": 0.12693
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 49
+  }
+}

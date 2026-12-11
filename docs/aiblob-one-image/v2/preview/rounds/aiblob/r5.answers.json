@@ -1,0 +1,172 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (the files and steps an AI coding assistant worked through) into a timeline of 'blobs' that are mapped as an interactive visual graph. It analyzes the session into areas, labels and diffs, writes web/timeline.json, and serves a web viewer where each step (e.g. step 18 of 18) can be replayed and followed.",
+    "who_uses_it": "A developer who has an AI coding session (labelled 'developer' in the image) and wants to see what the AI changed.",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json, then `cd web && python3 -m http.server 18790` and open http://127.0.0.1:18790/ (the viewer shows /?step=18). For live mode run `make -s live NAME=demo` (cold start, 18 steps committed) and `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`, which serves http://127.0.0.1:18791/ with a /live/status endpoint.",
+    "how_to_interact": "In the browser viewer, use the play/step controls and the timeline scrubber to move through steps. Keyboard: space plays, arrow keys step, esc goes back, L toggles the legend, A switches areas, F follows the edited blob. Mouse: click or wheel to zoom into an area, click a blob to open its card, drag to pan, and click outside to return to the app map. Top-bar buttons: Areas, Follow, Review, Legend. Hovering shows shared-data symbols and literal names.",
+    "what_goes_in": "The recorded Claude coding session transcript stored in ~/.claude/projects/, plus the project source files such as tests/ and the language files. In live mode, the files in the live/NAME/ folder come from a running session.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas, 40 edges, 5 errors, with data=40 and refs=17), demo/labels.json, and diffs/index.json.gz. The viewer renders a blob map showing areas, blobs sized by lines and colored by role, edges for calls, stains showing modified, new or deleted code, and a per-step view. It also reports `{ready:true, steps:18}` from the live status.",
+    "run_order": [
+      "Read the AI coding session from ~/.claude/projects/ (live.py / liveserve / livelabel watch it in live mode and write to live/NAME/)",
+      "replay.py replays the session step by step",
+      "analyze.py and lang_*.py parse the code, using tree-sitter, to find blobs and calls",
+      "areas.py and clusters.py group blobs into areas",
+      "timeline.py assembles the steps into the timeline",
+      "label.py names the blobs and areas using llama-server and writes demo/labels.json",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/timeline.json is written",
+      "web/index.html with web/atlas/ and study_server.py serves the viewer through http.server",
+      "The developer opens the viewer in a browser and steps through the session"
+    ],
+    "parts": [
+      {
+        "name": "live.py / liveserve.py / livelabel.py",
+        "role": "Capture and serve a live session into live/NAME/ and label it live"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays the session transcript step by step"
+      },
+      {
+        "name": "analyze.py + lang_*.py",
+        "role": "Analyze source code per language to find blobs and calls"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Group blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels blobs, writes demo/labels.json"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Compute diffs and thumbnails for each step"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser viewer for the blob map and timeline"
+      },
+      {
+        "name": "web/atlas/ and study_server.py",
+        "role": "Web atlas assets and a study server"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite, shown as a test blob"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Data folder for a live session"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data file that feeds the viewer"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stored labels for blobs"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/atlas/",
+        "study_server.py",
+        "tests/",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow"
+      ]
+    },
+    "rules": [
+      "Blob area is lines, border is complexity, and color is role: route, entry, error handler, tests, shared hub, hook, command, orphan (unreached), referenced file, text file",
+      "Line styles encode calls: solid is the main path, dashed red is an error branch, dotted is shared data, and a dot marks data shared by more than 3 blobs",
+      "Stains show change: modified, mostly deleted, new blob, code moved in, and for 2 s created, modified or deleted",
+      "Folds: a satellite is a small blob folded into this one, and a piece cut out of a big blob",
+      "Stain rule example: a one-liner used once, like record_failure, is folded into its caller",
+      "Labels are cached: 0 kept labels, 0 new calls, 0 stale titles",
+      "The unresolved-calls count is reported (2/148, 1.4%)",
+      "The live server is started with --no-ask"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py is missing (ModuleNotFoundError: No module named 'resource_facts'), so make timeline errors out",
+        "what_stops_working": "The timeline step fails with Makefile:15: timeline Error 1, so no new timeline.json is built"
+      },
+      {
+        "what_fails": "diffs index not available (diffs/index.json.gz returns 404)",
+        "what_stops_working": "The diffs card shows 'diffs unavailable: no timeline.diffs/index.json.gz (404)' and the diff view stops working"
+      },
+      {
+        "what_fails": "The schema is stripped with jq from timeline.json, giving noschema.json",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "Missing external tools like llama-server, tree-sitter, git or nvidia-smi",
+        "what_stops_working": "cannot tell exactly; labelling, parsing or history features would likely be affected"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots is mostly unreadable",
+      "Exact roles of external items like nvidia-smi, Pillow and browser are not stated",
+      "Which commands are required and which are optional is unclear",
+      "How study_server.py and web/atlas/ are used is unclear",
+      "The meaning of the dice and lightning icons is unclear (lightning appears to mark failure points)",
+      "Whether llama-server is used for label.py is inferred from the connecting lines"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "low",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2472,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03553,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWhe4Q56woTXJr2Pmf4"
+    },
+    "cost_usd": 0.03553
+  }
+}

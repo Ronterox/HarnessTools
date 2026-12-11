@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with sign-up, own notes, read-only share links and a token-based JSON API, all correctly stated."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names browser users and token-holding scripts, the Bearer header, and anonymous share-link viewers via /share/<token>."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install, flask --app app run on 127.0.0.1:5000, and pytest -q with 22 passing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible user-level journey; lacks the code-level path (create_app, cookie loader/login redirect, ownership gate, close_db)."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "9 of 11 components with mostly right reasons; tests/test_app.py and requirements.txt are omitted."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "Users, notes and login_attempts with exactly the right fields."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files right and main libraries named; misses Werkzeug server, browser cookie handling and OS randomness/clock."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Code-level request flow: create_app wiring, load_logged_in_user/login_required redirect to /auth/login?next=, get_owned_note gate, close_db teardown",
+    "tests/test_app.py (22 checks) and requirements.txt as components",
+    "Werkzeug dev server and the browser (signed session cookie) as external dependencies",
+    "API also accepts the X-API-Token header, and the login cookie does not open the API",
+    "Alternative start `python3 app.py`, and the server must be started from inside the app folder",
+    "Regenerating the API token via POST /auth/token revokes the old one"
+  ],
+  "total": 21,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12690,
+      "output_tokens": 1509,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08094,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivZy7hPkvRrKdCdDAUb"
+    },
+    "reader_cost_usd": 0.03282,
+    "cost_usd": 0.11376,
+    "rubric": "purpose"
+  }
+}

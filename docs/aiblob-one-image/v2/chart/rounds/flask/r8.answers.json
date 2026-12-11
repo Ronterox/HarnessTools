@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app, titled \"Private notebook on the web\", where users register and log in and then create, read and delete personal notes stored in a SQLite database. Notes can be shared read-only through a /share/<token> link. It also serves an HTML interface and a JSON API, and rate-limits failed logins with a 429 Too Many Requests page.",
+    "who_uses_it": "Three kinds of visitor are shown: an API client (the robot icon), an anonymous visitor who opens a share link (the dotted-person icon), and a logged-in browser user (the person icon, e.g. \"alice\"). The developer who runs and tests it is also shown, with a terminal.",
+    "how_to_start_it": "In a terminal: $ cd aiblob/demo/app; $ pip3 install --user flask pytest; $ python3 -m pytest -q (the tests run, shown with a dotted progress line); $ flask --app app run. Then browse to 127.0.0.1:5000/auth/register. The power button at app.py marks the start.",
+    "how_to_interact": "Browser users go to 127.0.0.1:5000/auth/register, then log in and use the pages Notes, New note, API token, Log out, Edit, Delete and Share read-only. API clients send GET /api/notes, POST /api/notes and DELETE /api/notes/<id>. Anyone with a link can open /share/<token>.",
+    "what_goes_in": "HTTP requests: registration and login form data, API requests (GET/POST /api/notes, DELETE /api/notes/<id>), and share-link requests (/share/<token>). The setup also takes a SECRET_KEY and the templates/ folder, and the failed-login limit is MAX_FAILED_LOGINS.",
+    "what_comes_out": "Notes pages in HTML (Notes list, Trip plan note, share view marked \"Shared read-only by alice\"), JSON of notes from the API (pretty-print option shown), and a 429 Too Many Requests page when the limit is exceeded. Data is written to instance/notes.sqlite.",
+    "run_order": [
+      "Developer runs the commands and starts the app with flask --app app run (app.py)",
+      "A request arrives: browser to /auth/register or login, API client to /api/notes, or a visitor to /share/<token>",
+      "Browser requests pass through auth.py, with login_required checking the login",
+      "API requests go through api.py, with token_required checking the token",
+      "Share-link requests go to notes.py without a login check (an eye icon marks them)",
+      "notes.py uses get_owned_note to check ownership",
+      "The failed-login limit and errors.py can divert a request to the 429 error page",
+      "models.py and db.py read or write instance/notes.sqlite",
+      "templates/ (Jinja) renders the HTML pages",
+      "The response returns to the client as JSON, a notes page, a shared note, or an error"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point started by flask run; sets up the app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration and login, using a lock and a cookie session"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes, protected by token_required"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages and sharing; uses login_required and get_owned_note"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling, such as the 429 Too Many Requests page"
+      },
+      {
+        "name": "models.py",
+        "role": "Note and user data models"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML page templates"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing the data"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS",
+        "role": "Failed-login rate-limit setting"
+      },
+      {
+        "name": "token_required",
+        "role": "Check on the API for a valid token"
+      },
+      {
+        "name": "login_required",
+        "role": "Check that the user is logged in"
+      },
+      {
+        "name": "get_owned_note",
+        "role": "Check that the note belongs to the user"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "api.py",
+        "notes.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "instance/notes.sqlite",
+        "MAX_FAILED_LOGINS",
+        "token_required",
+        "login_required",
+        "get_owned_note"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "API routes need a valid token (token_required)",
+      "Note pages need a logged-in user (login_required)",
+      "A user may only access notes they own (get_owned_note)",
+      "Share links (/share/<token>) give read-only access without login",
+      "Too many failed logins (MAX_FAILED_LOGINS) leads to a 429 Too Many Requests response",
+      "Sessions use a browser cookie signed with SECRET_KEY"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY is missing or wrong",
+        "what_stops_working": "Browser users cannot log in or keep a session; the API clients and share link still work"
+      },
+      {
+        "what_fails": "Failed-login limit exceeded (the tally icon)",
+        "what_stops_working": "The browser user is turned away at auth and gets the error page; API and share are fine"
+      },
+      {
+        "what_fails": "templates/ missing",
+        "what_stops_working": "HTML pages for share and browser users fail, but the JSON API still works"
+      },
+      {
+        "what_fails": "Database (SQLite file) fails",
+        "what_stops_working": "All three routes fail: API, share and browser"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots is barely readable",
+      "The four bottom failure panels have no captions, so the matching of failures to causes is inferred from icons",
+      "Exact role of the dashed blue lines to errors.py is unclear",
+      "The exact role of each icon is not labelled",
+      "Whether the dotted line means pytest runs before the server is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1991,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03072,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTchWXcJUUj43bifc2A"
+    },
+    "cost_usd": 0.03072
+  }
+}

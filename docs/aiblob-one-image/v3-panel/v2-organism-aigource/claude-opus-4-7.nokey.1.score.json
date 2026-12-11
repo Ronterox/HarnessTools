@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code edits, per-line AI blame and the flags; misses prompt-level attribution and live following, and 'stages changes for review' misreads 'stage'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the keys/mouse/Neovim are right; misses the Neovim plugin as a program client, the three screens (S/X), the dump modes and the socket."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives make and 'cd repo && build/aigource' exactly, and notes --serve for Neovim."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic, partly misordered pipeline with no reader thread, event queue or frame loop; context is wrongly put into startup; omits the exit 1 when no sessions are found."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most roles are roughly right, but main.c is mislabelled, cview.c is called a 'code view' and draft/ is just 'tests'."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right in substance; misses yyjson, and lists a transcript field (bashEditDiff) as a separate dependency."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the friction flags, the blind-edit flag, the size classes and AI blame; misses whose-change attribution, turn definition, 'you' changes and the size thresholds; adds an unsupported 'interrupted' flag."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display segfault (139) is exact; the bashEditDiff failure is overstated, since in reality only command-made edits silently vanish."
+    }
+  },
+  "false_beliefs": [
+    "main.c is 'AI blame orchestration' — main.c only parses flags and switches modes; blame is computed in analysis.c (and served by serve.c)",
+    "cview.c is a 'code view' — it is the context screen showing an agent's context window per API call",
+    "Run order parses with tree-sitter and 'gathers Context' as a normal startup step — context is loaded only when X is pressed on an agent (or --context-dump)",
+    "Losing bashEditDiff means 'replay timeline cannot be built' — the timeline still builds, exit 0, and only command-made create/edit/delete events vanish silently",
+    "'stages changes for review' — the 'stage' is the animated theatre-style screen, not a staging area for changes"
+  ],
+  "missing": [
+    "The three screens (Stage, Structure via S, Context via X) and what each shows",
+    "The Neovim plugin as a program client that starts --serve and talks NDJSON (blame, subscribe, focus…) over an abstract unix socket",
+    "The runtime pipeline: reader thread polling transcripts into a mutex event queue, drained by the frame loop; exit 1 if no sessions are found",
+    "Headless dump modes (--dump, --structure-dump, --context-dump) and --shot",
+    "Attribution rules: a turn runs from one prompt to the next, subagents belong to the parent turn, unexplained changes under --watch are 'you'",
+    "Transcript format changes fail silently (exit 0, no warning); nothing is written to disk and everything is recomputed at each start"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11446,
+      "output_tokens": 2362,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09302,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiidCvqhDa9Tvv6RLqZR"
+    },
+    "reader_cost_usd": 0.06057,
+    "cost_usd": 0.15359
+  }
+}

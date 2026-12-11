@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code work from transcripts with AI blame, but narrows it to edits and adds an invented output (tests produced)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correctly identifies the developer and the stage playback keys plus Neovim via serve. Misses the plugin as a program user, the S/X screens, the dumps and the socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd repo && build/aigource, with --serve for editors, matches the sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough linear pipeline that puts context.c in the main path. Omits the reader thread, frame loop, no-sessions exit 1, background analysis worker and Q/Esc shutdown."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "File list is right, but roles mostly restate the names; analysis.c's blame replay and context.c's per-call context rebuild are missed, as are ingest and engine."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the main externals (raylib, X11/OpenGL, git, Neovim, tree-sitter, transcripts) are right. Misses yyjson and that the grammars come from Neovim."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Names blame, blind changes, the minor/notable/major size scale and build/test friction flags. Lacks the thresholds, whose-change attribution and the turn definition."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No display giving a segfault with exit 139 is exact. The transcript failure is misdescribed (it is a silent partial loss, not total), and the Neovim case is vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Tests drafts under tests/ are also produced' as output. Fact: aigource writes nothing to disk except --shot/--metrics/stdout; tests/ and draft/ are source (draft/ is the Python prototype kept as a test oracle).",
+    "Reader: 'Edits come in as bashEditDiff entries' / transcript.c parses bashEditDiff. Fact: Edit/Write tool results are also agent changes; bashEditDiff covers only command-made changes.",
+    "Reader: run order has context.c adding context in the main pipeline. Fact: context.c is a separate transcript reader used only for the X context screen and --context-dump.",
+    "Reader: malformed transcripts mean 'no edits are replayed'. Fact: garbage or half-written lines are skipped with identical output. A renamed field silently drops only command-made changes (51 to 45 events, exit 0, no warning)."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on the file as it was then, so each line of today's code maps to the turn and prompt that wrote it.",
+    "There are three screens: Stage, Structure (S) and Context (X, the agent's exact context window per API call).",
+    "The socket protocol: an abstract unix socket with NDJSON requests (blame, subscribe, focus…), used by the Neovim plugin, which itself launches aigource --serve.",
+    "Runtime structure: a reader thread polls transcripts every 100 ms into a mutex event queue drained each frame. Analysis builds run on a worker and are swapped in.",
+    "Nothing is persisted; everything is recomputed from transcripts, the repo and git at each start, and with no sessions found window mode exits 1.",
+    "Headless modes exist: --dump, --structure-dump, --context-dump and --shot."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11552,
+      "output_tokens": 2305,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09231,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiTAVURK5W7i24XXj7N"
+    },
+    "reader_cost_usd": 0.0252,
+    "cost_usd": 0.11751
+  }
+}

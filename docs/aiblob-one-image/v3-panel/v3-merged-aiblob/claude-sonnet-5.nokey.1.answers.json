@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is a developer tool that analyzes an AI coding session's history (from Claude project logs) and builds a visual timeline/map showing code blobs, labeled clusters of changes, and an interactive atlas. It serves this visualization over HTTP and can also run in a live mode that updates as new coding steps occur.",
+    "who_uses_it": "developers (specifically those using Claude/AI coding assistants) who want to review or replay their AI coding sessions.",
+    "how_to_start_it": "Run 'make serve' to build and serve the timeline, or 'aiblob $ make -s live NAME=demo &' to start live mode which serves on 127.0.0.1 via HTTP.",
+    "how_to_interact": "Via a web browser, navigating to URLs like /?step=9 or /?step=18 to view different steps of the timeline, or /index.html?live=1 for live mode; the browser polls/reads web/atlas and web/timeline.json for updates.",
+    "what_goes_in": "Claude project session data from ~/.claude/projects/, source code blobs, and configuration like SPLIT_LINES/SPLIT_FUNCS parameters, --relabel-at and --lag flags.",
+    "what_comes_out": "web/timeline.json, web/index.html, web/atlas/ directory, diffs.py output, labeled clusters/areas, and test results in tests/.",
+    "run_order": [
+      "developer runs make serve or make -s live",
+      "timeline.py reads session data from ~/.claude/projects/",
+      "replay.py processes/replays the session",
+      "analyze.py (using lang_*.py and tree-sitter) parses code into blobs",
+      "areas.py/clusters.py group blobs using SPLIT_LINES/SPLIT_FUNCS",
+      "label.py assigns labels with --relabel-at threshold",
+      "diffs.py computes differences",
+      "output written to web/index.html and web/timeline.json",
+      "browser requests page via http.server",
+      "live.py/liveserve.py handles live updates with --lag parameter",
+      "results displayed as interactive atlas with steps and tests"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "reads Claude project logs and builds the session timeline"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays/processes session history"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "parses source code into structured blobs using tree-sitter"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "groups blobs into areas/clusters based on size thresholds"
+      },
+      {
+        "name": "label.py",
+        "role": "assigns/relabels titles to clusters"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between code versions"
+      },
+      {
+        "name": "web/index.html",
+        "role": "main visualization page served to browser"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "directory holding visual atlas assets"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file describing the timeline steps"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "serves live-updating session data"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite validating generated code/app"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/atlas/",
+        "web/timeline.json",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES and SPLIT_FUNCS = 500, 50 determine how code is split into blobs",
+      "--relabel-at 0.2 threshold controls when labels are recalculated",
+      "--lag 60 controls delay before live mode commits/serves updates",
+      "User authentication area requires route/auth/auth.login components (as shown in a locked panel)",
+      "Removing resource_facts.py breaks local replay and live mode but not web viewing (per failure matrix)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "Causes ModuleNotFoundError; breaks the developer's local replay and live satellite mode, but the web view still works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Partially breaks the web timeline and live mode (shown as half-red icons), causing a broken test-suite runner indicator while developer flow still partly works"
+      },
+      {
+        "what_fails": "demo/labels.json deletion",
+        "what_stops_working": "Partially breaks developer and web flows (half status) but live/satellite mode remains fully working"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the three colored/ringed icons (developer, globe, satellite) in the failure matrix sliders is unclear",
+      "Relationship between 'User authentication' lock icon and the rest of the pipeline is not fully explained",
+      "The exact CLI syntax and flags (e.g., full aiblob command set) are only partially visible",
+      "Purpose of the dashed lines connecting browser/http.server to specific nodes is ambiguous",
+      "Whether 'tests/' and 'web/atlas/' are generated outputs or separate modules is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1786,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02867,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinuaazmYG4b8NXGqNnx",
+      "structured": true
+    },
+    "cost_usd": 0.02867
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users register and log in (session cookie) to create, view, edit, delete and share their own notes, stored in a SQLite database. Notes can be shared read-only via a /share/<token> link, and a JSON API at /api/notes accepts GET, POST and DELETE with an 'Authorization: Bearer <token>' header. Login attempts are rate-limited (429, apparently a 10 min lockout after repeated failures), and other users' notes return 403 Forbidden.",
+    "who_uses_it": "Logged-in human users (e.g. alice, bob) in a browser, anonymous viewers who hold a share link, and scripts/bots that call the API with a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run (serves http://127.0.0.1:5000; it uses a SECRET_KEY). Tests: python3 -m pytest -q (tests/test_app.py).",
+    "how_to_interact": "Open http://127.0.0.1:5000 in a browser, register or log in with username and password, then use the nav links Notes, New note, API token and Log out. In a note you can edit it, delete it, or copy its share link. Anyone with the link can open /share/<token> to see the note read-only ('Shared read-only by alice'). Programs call GET/POST/DELETE /api/notes with 'Authorization: Bearer <token>' and get JSON back.",
+    "run_order": [
+      "Install dependencies and start with flask --app app run; app.py loads SECRET_KEY",
+      "Browser request reaches the Flask app at http://127.0.0.1:5000",
+      "auth.py handles login and sets a session cookie, redirecting with 302; repeated failures give 429 for about 10 min",
+      "notes.py handles note pages, checking ownership (403 for other users' notes) or a share token for /share/<token>",
+      "api.py checks the bearer token (401 if missing or invalid) and serves /api/notes as JSON",
+      "models.py and db.py read and write the notes and users in instance/notes.sqlite",
+      "templates/ renders the HTML pages with Jinja",
+      "errors.py renders error pages such as 403 and 500 Internal Server Error",
+      "After a restart, session cookies no longer work and users must log in again, while API tokens and share links keep working"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Entry point that creates the Flask app and uses SECRET_KEY."
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Register, login and logout with session cookies, password hashing (hashlib) and login rate limiting (429)."
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Note pages: list, create, edit, delete, plus read-only share links."
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Token-authenticated JSON API for notes, returning 401 when the token is missing or invalid."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Data access for users and notes."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "SQLite connection to instance/notes.sqlite."
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Jinja HTML templates for the pages."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Error handling and error pages (403, 500)."
+      },
+      {
+        "name": "tests/test_app.py",
+        "why_it_exists": "pytest test suite."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "Lists the token owner's notes as JSON (bearer token required)."
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Creates a note (bearer token required)."
+      },
+      {
+        "method_and_path": "DELETE /api/notes",
+        "what_it_does": "Deletes a note (bearer token required); exact path cannot tell."
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Shows a shared note read-only without logging in."
+      },
+      {
+        "method_and_path": "GET/POST login, register, logout, notes, new note, API token pages",
+        "what_it_does": "Browser pages; exact paths cannot tell."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "body",
+          "shared",
+          "created_at",
+          "updated_at",
+          "user_id"
+        ]
+      },
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)"
+        ]
+      },
+      {
+        "name": "API token",
+        "fields": [
+          "token (sent as a Bearer header)"
+        ]
+      },
+      {
+        "name": "Share token",
+        "fields": [
+          "token in /share/<token>"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite (instance/notes.sqlite)",
+        "hashlib",
+        "pytest",
+        "browser"
+      ]
+    },
+    "confusing": [
+      "Exact paths for login, register, the note pages and DELETE are not shown.",
+      "The 10 min next to 429 probably means a lockout duration, but this is not certain.",
+      "The restart panel shows the cookie user having to log in again while the token and link users continue; the reason (session invalidation, e.g. a new SECRET_KEY) is not stated.",
+      "The bottom-right panel shows a 500 error for all users, tied to a deleted or broken database; the exact cause is unclear.",
+      "Where the user record and token storage live is not shown.",
+      "The JSON sample is truncated."
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "medium",
+      "endpoints": "medium",
+      "data_model": "medium",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5376,
+      "output_tokens": 1849,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05848,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisU18EGupjpqwSfB5dV",
+      "structured": true
+    },
+    "cost_usd": 0.05848,
+    "rubric": "purpose"
+  }
+}

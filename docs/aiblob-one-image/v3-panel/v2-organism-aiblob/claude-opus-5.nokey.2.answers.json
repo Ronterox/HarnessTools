@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads AI coding-session logs (from ~/.claude/projects/) and replays them to build a timeline of how a codebase was edited step by step. It analyzes the repo into a blob/hub map with areas, diffs and labels, writing web/timeline.json, and serves an interactive web visualization (web/index.html) showing the project as evolving blobs per step.",
+    "who_uses_it": "A developer working with an AI coding assistant, using a terminal and a browser to inspect how the AI edited their project.",
+    "how_to_start_it": "From the terminal run `make timeline` to build the timeline (with a `--root` option pointing at the project), and `make serve` to serve it via `http.server 8790`; then open the page in a browser (URL supports /?step=18).",
+    "how_to_interact": "Through the browser visualization: navigate steps with playback controls (play, next/prev, speed), the URL query ?step=18, and keyboard/mouse (Space, left/right arrows); hover/click blobs for details.",
+    "what_goes_in": "Claude session logs/transcripts from ~/.claude/projects/, the project source tree given by --root, plus options like --relabel-at 0.2 and --lag 60.",
+    "what_comes_out": "web/timeline.json and a rendered web/index.html visualization served on port 8790, showing blob maps, areas, labels, diffs per step (e.g. 'Write tests/test_app.py +305 -0 turn 6 step 18/18').",
+    "run_order": [
+      "User runs `make timeline` with --root pointing at the project",
+      "replay.py replays the session logs from ~/.claude/projects/",
+      "analyze.py parses code (tree-sitter) and builds blob/hub structure",
+      "areas.py splits into areas; diffs.py computes per-step diffs; label.py names them (llama-server, --relabel-at 0.2)",
+      "timeline.py assembles web/timeline.json",
+      "`make serve` starts http.server on 8790 serving web/index.html",
+      "User steps through the timeline in the browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays AI session logs from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code into blob/hub structure using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "Cuts the map into areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes per-step diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas/blobs, using llama-server; --relabel-at 0.2"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "live.py",
+        "role": "Live mode feeding from session logs"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updating view (--lag 60)"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser visualization of the timeline"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Generated data file consumed by the web UI"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "experiments/ (resource_facts.py)",
+        "role": "Experimental, broken script outside the main flow"
+      },
+      {
+        "name": "Makefile targets",
+        "role": "make timeline / make serve entry points"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/ session logs",
+        "Python http.server"
+      ]
+    },
+    "rules": [
+      "A project root must be given via --root; otherwise the run 'has no steps'",
+      "Relabeling happens at threshold 0.2 (--relabel-at)",
+      "Live serving uses a lag of 60 (--lag 60)",
+      "Timeline state is addressable by step (/?step=18)",
+      "Blobs connect to hubs; items with no hub connection are marked 'orphan'",
+      "Served over http.server on port 8790"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Empty or wrong --root / project with no session data",
+        "what_stops_working": "Timeline has no steps, nothing to visualize"
+      },
+      {
+        "what_fails": "experiments/resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "That experimental script fails (missing dependency); main pipeline appears unaffected"
+      },
+      {
+        "what_fails": "Orphan nodes not attached to a hub",
+        "what_stops_working": "Those elements are not placed in the map"
+      },
+      {
+        "what_fails": "llama-server or tree-sitter unavailable",
+        "what_stops_working": "Labeling or code analysis cannot run (inferred from dependency arrows)"
+      }
+    ],
+    "confusing": [
+      "Exact roles of blob/hub icons and the 'orphan' marker",
+      "Whether live.py/liveserve.py is a separate mode and how it is started",
+      "Meaning and units of --lag 60 and --relabel-at 0.2",
+      "The small panel contents (tests/templates/models graph) on the right",
+      "Whether ~/.claude/projects/ is input to replay.py and live.py both"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 1781,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07154,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiuEKdPqeVYNA8hhfD3",
+      "structured": true
+    },
+    "cost_usd": 0.07154
+  }
+}

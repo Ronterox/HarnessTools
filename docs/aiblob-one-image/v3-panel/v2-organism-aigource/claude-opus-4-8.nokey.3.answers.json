@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, visualizing the history of AI-driven changes to a code repository as an animated, Gource-style graph of source files. It reads AI agent session logs and git history to attribute and animate who wrote each line (AI blame), showing turns, changes, and flags for problematic edits.",
+    "who_uses_it": "Developers using Claude Code (AI coding agents) who want to replay and review AI-made edits to their repository.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`. A serve mode is available via `aigource --serve` (e.g. for Neovim integration).",
+    "how_to_interact": "Interact via keyboard/mouse: Stage controls with `space`, `←`, `→`; toggle overlays like `S` Structure, `X` Context; view AI blame panels and a per-function detail panel showing turns, changes and flags.",
+    "what_goes_in": "A git repository, Claude Code session data from `~/.claude/projects/`, and source files (e.g. main.c, serve.c, nvim.c, ui.c). Parsed via tree-sitter.",
+    "what_comes_out": "A live animated visualization rendered via X11 + OpenGL (raylib), showing files as nodes, AI blame per line, change flags, and a detail panel (function helper, turns/changes, who wrote each line).",
+    "run_order": [
+      "Run `make` to build",
+      "Run `cd your-repo && /path/to/build/aigource` (or `aigource --serve`)",
+      "Load git history and Claude projects data from ~/.claude/projects/",
+      "Parse source files with tree-sitter",
+      "Compute AI blame / change attribution per line",
+      "Render animated graph via raylib (X11 + OpenGL)",
+      "User navigates with Stage/space/arrows; exits with exit 0 (or crash exit 139)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point / main program"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode server"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analysis of edits/structure"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Handles session transcript"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model"
+      },
+      {
+        "name": "render.c",
+        "role": "Rendering"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface"
+      },
+      {
+        "name": "context.c",
+        "role": "Context handling"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context/window view"
+      },
+      {
+        "name": "AI blame panel",
+        "role": "Shows per-line attribution and flags"
+      },
+      {
+        "name": "Stage controls",
+        "role": "Playback navigation (space/arrows)"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "Diffing of bash edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "serve.c",
+        "nvim.c",
+        "analysis.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "sview.c",
+        "ui.c",
+        "context.c",
+        "cview.c"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "~/.claude/projects/ (Claude Code data)"
+      ]
+    },
+    "rules": [
+      "Flags 1 turn followed by a prompt that reads like a correction",
+      "Flags 1 turn you interrupted",
+      "Flags 1 change where the last build/test after it failed",
+      "Flags 1 change with no build or test after it in the turn",
+      "Flags 1 change made without reading that code first (No Read/cat/sed -n of it in the agent's context)",
+      "Change magnitude classified as minor, notable, or major",
+      "Tracks who wrote each line (AI blame)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display/rendering crash (exit 139 segfault shown)",
+        "what_stops_working": "The visualization stops / app crashes"
+      },
+      {
+        "what_fails": "bashEditDiff failure path (red lightning to exit 0 timeline)",
+        "what_stops_working": "Edit diff replay may be incomplete but exits cleanly"
+      },
+      {
+        "what_fails": "Missing tests/draft (shown as tests/ draft/ checklist)",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of each lettered file node vs overlay icons",
+      "Whether exit 0 and exit 139 are two outcomes or two separate panels",
+      "The relationship between bashEditDiff and the timeline",
+      "The muted/audio icon purpose"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1571,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06629,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiZo6YxRkjdbMYCNB5v",
+      "structured": true
+    },
+    "cost_usd": 0.06629
+  }
+}

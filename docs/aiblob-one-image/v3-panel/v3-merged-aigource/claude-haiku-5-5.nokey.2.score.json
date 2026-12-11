@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of AI edits and per-line blame by turn/prompt from Claude transcripts, but misattributes transcript collection to 'aigource -a --dump' and omits live following and the film-like animation of agents."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer plus Neovim via serve is right; stage/structure/context screens and S/X/Q keys noted, but the socket request names are partly wrong."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and 'cd your-repo && aigource' are correct, and --serve is plausible; but it claims '-a --dump' dumps the transcript."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Coarse and partly wrong: it has no reading of all history before the first frame, no reader thread, no frame loop, no exit path, and treats the screens as panels drawn by render.c."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are listed with roughly right roles; it misses ingest.c, watch.c, cmdguess.c and engine's role, and calls git the source for blame."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The split matches the fact sheet: src/tests/draft are its own; raylib, yyjson, tree-sitter, git, Neovim, X11 and transcripts are external."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Blame per turn and the failing-test flag are roughly right; turn definition, size thresholds, change ownership and fix/corrected words are missing or vague; the cmd names are invented."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault 139 and no-sessions exit 1 are correct; the bashEditDiff item is wrong, and the last item is vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'aigource -a --dump' collects/dumps the transcript; in fact -a means all sessions / host the blame server, and --dump prints NDJSON events, it does not collect transcripts.",
+    "Reader says Neovim sends commands 'runs' and 'turns'; the actual requests are blame, subscribe, saved, turn_lines, detail, focus and quit.",
+    "Reader says that when bashEditDiff fails the edit fails with exit code 6 and the diff is not applied; in fact, renaming the bashEditDiff field silently drops the command-made events (exit 0, no warning).",
+    "Reader says git is the 'version control source for blame'; in fact blame comes from replaying the transcript changes, and git only lists files, ignore rules and old file versions.",
+    "Reader says render.c draws structure, blame and context as panels of the stage view; in fact they are separate screens swapped with S and X."
+  ],
+  "missing": [
+    "Live following via the reader thread polling every 100 ms (and --watch inotify), and the film-like replay of agents moving to files",
+    "Business rules: what a turn is (a prompt until the next one, subagents belong to the parent, only turns that changed a file exist), change-size thresholds of 0.15 and 1, and unaccounted changes attributed to 'you'",
+    "Run order: parse flags, resolve the root, read all history before the window, start the reader thread, frame loop, Q/Esc to exit",
+    "Silent failure when the transcript format changes (field rename), corrupt input ignored, and the effect of missing git or grammars",
+    "Socket details: abstract unix socket named from sha1(root), the window hosting it with -a, and the handover/idle exit",
+    "aigource writes nothing to disk and recomputes everything from transcripts, repo and git at each start"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12270,
+      "output_tokens": 1184,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07276,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin8MRUmm6o9LJgVJkKV"
+    },
+    "reader_cost_usd": 0.00158,
+    "cost_usd": 0.07434
+  }
+}

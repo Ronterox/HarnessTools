@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code transcripts, animated stage, AI blame and Neovim serving, but not per-line attribution to a prompt; exit 139 is a crash, not an output."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The developer user is right, but interaction stops at space, arrows and mouse; it misses the S and X screens, dumps, the socket and the Neovim plugin as a client."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd into the repo and run build/aigource, with --serve for Neovim, matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Has main.c parsing the transcript and tests running at exit; misses flag parsing, the reader thread, the frame loop and the Q/Esc exit."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Names the right files, but roles are vague or misplaced (ui.c as stage controls, context.c as a 'context view of the code')."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are essentially correct; yyjson and the filesystem/inotify are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets minor/notable/major and a hint of the untested flag; misses how AI blame replays changes, what a turn is, and whose change it is."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Spots the bashEditDiff issue and exit 139 but not their causes (silent loss after a field rename; segfault with no display)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: main.c parses the transcript. Fact: main.c parses command-line flags; transcript.c/ingest.c read transcripts.",
+    "Reader: tests/draft/ runs before the program exits. Fact: tests/ and draft/ are not shipped and not part of a run; draft is the prototype kept as a test oracle.",
+    "Reader: ui.c handles stage controls. Fact: keys are handled in render.c (handle_input); ui.c is fonts, text and code colouring."
+  ],
+  "missing": [
+    "AI blame says, for every line of today's code, which AI change and which prompt (turn) wrote it, by replaying every change.",
+    "Three screens: Stage, Structure (S) and Context (X, the agent's context window), plus headless dumps (--dump, --structure-dump, --context-dump).",
+    "--serve and -a expose an abstract unix socket (NDJSON blame/subscribe/focus); the Neovim plugin is a programmatic user that starts it.",
+    "Run flow: parse flags, resolve the root, read all history, start the reader thread, open the window, then the frame loop drains events, advances the clock and draws.",
+    "Breaks: renaming a transcript field silently drops command-made edits (exit 0, no warning); with no display it segfaults with exit 139; no sessions gives exit 1.",
+    "Needs Linux with X11/OpenGL; writes nothing to disk and recomputes everything from transcripts, repo and git at each start."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11514,
+      "output_tokens": 2056,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08718,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiRW5PPfSKMAMpahH6U"
+    },
+    "reader_cost_usd": 0.00125,
+    "cost_usd": 0.08843
+  }
+}

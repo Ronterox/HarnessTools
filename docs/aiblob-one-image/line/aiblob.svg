@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200">
+<defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 V14" stroke="#5F6A76" stroke-width="1" opacity=".16"/></pattern></defs>
+<style>text{font-family:'Fira Sans','Ubuntu','Segoe UI','Helvetica Neue','DejaVu Sans',sans-serif;fill:#F2F5F8}.title{font-family:'Fira Sans Condensed','Fira Sans','Ubuntu Condensed','Arial Narrow','DejaVu Sans Condensed',sans-serif;font-weight:800;font-size:42px}.subt{font-size:18px}.tag{font-weight:600;font-size:15px}.tag2{font-size:14px}.nick{font-weight:600;font-size:22px}.why{font-size:15px}.rule{font-weight:600;font-size:15px}.file{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.meta{font-style:italic;font-size:14px}.pill{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.brk{font-weight:600;font-size:15px}.brk2{font-size:15px}.o1{font-weight:600;font-size:16px}.o2{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.o3{font-size:14px}.th{font-weight:600;font-size:15px}.tn{font-weight:600;font-size:17px}.tc{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:14px}.tcmd{font-family:'Fira Mono','DejaVu Sans Mono','Menlo','Consolas',monospace;font-size:15px}.ts{font-size:14px}.key{font-size:14px}.gut{font-weight:600;font-size:14px}.trk{font-size:15px}.trkb{font-weight:600;font-size:15px}.tier{font-style:italic;font-size:14px}.why,.trk{fill:#B7C1CC}.rule,.trkb{fill:#FFC42E}.meta{fill:#8894A3}.subt{fill:#B7C1CC}.brk{fill:#FF5245}.brk2{fill:#FF9D93}.o1{fill:#C3CBD4}.o2,.o3{fill:#929DA9}.title{letter-spacing:.2px}</style>
+<g id="bg">
+<rect width="1920" height="1200" fill="#0A0E13"/>
+<rect width="1920" height="712" fill="#10161D"/>
+<rect y="712" width="1920" height="488" fill="url(#hatch)"/>
+</g>
+<g id="drop">
+<path d="M286,728 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="286" cy="962" r="4" fill="#5F6A76"/>
+<rect x="266" y="962" width="320" height="77" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M496,728 V836" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="496" cy="836" r="4" fill="#5F6A76"/>
+<rect x="476" y="836" width="330" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1220,728 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1220" cy="962" r="4" fill="#5F6A76"/>
+<rect x="1200" y="962" width="280" height="77" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1504,728 V836" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1504" cy="836" r="4" fill="#5F6A76"/>
+<rect x="1484" y="836" width="200" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1800,816 V962" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6" fill="none"/>
+<circle cx="1800" cy="962" r="4" fill="#5F6A76"/>
+<rect x="1640" y="962" width="250" height="57" rx="9" fill="#0A0E13" stroke="#5F6A76" stroke-width="2" stroke-dasharray="7 6"/>
+</g>
+<g id="track">
+<path d="M256,300 L1438.0,300.0 Q1464,300 1464.0,326.0 L1464.0,686.0 Q1464,712 1490.0,712.0 L1504,712" stroke="#8796A6" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+<path d="M256,494 L1700,494" stroke="#8796A6" stroke-width="5" stroke-dasharray="1 10" stroke-linecap="round" fill="none" stroke-linejoin="round"/>
+</g>
+<g id="main">
+<path d="M256,712 H1700" stroke="#E3E8EE" stroke-width="14" fill="none"/>
+<path d="M272,712 H858" stroke="#FFC42E" stroke-width="14" fill="none"/>
+</g>
+<g id="plat">
+<rect x="286" y="697.0" width="32" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="496" y="697.0" width="152.0" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="812" y="697.0" width="32" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1030" y="697.0" width="32" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1220" y="697.0" width="32" height="30" rx="15.0" fill="#FFC42E" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="1504" y="697.0" width="112.15" height="30" rx="15.0" fill="#10161D" stroke="#E3E8EE" stroke-width="4"/>
+<rect x="540" y="290.0" width="22" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+<rect x="1040" y="290.0" width="44.325" height="20" rx="10.0" fill="#10161D" stroke="#8796A6" stroke-width="3"/>
+<rect x="560" y="484" width="220" height="20" rx="10" fill="#10161D" stroke="#8796A6" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>
+</g>
+<g id="pill">
+<path d="M269,708 L274,712 L269,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M427,708 L432,712 L427,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M977,708 L982,712 L977,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1177,708 L1182,712 L1177,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1677,708 L1682,712 L1677,716" stroke="#0D1218" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="659.2" y="699" width="139.7" height="26" rx="13" fill="#0D1218" stroke="#FFC42E" stroke-width="1.6"/>
+<text x="729.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">{blobs, edges}</text>
+<rect x="1274.4" y="699" width="131.3" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="1340.0" y="717.0" class="pill" text-anchor="middle" fill="#F2F5F8">timeline.json</text>
+<rect x="851.8" y="287" width="156.5" height="26" rx="13" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/>
+<text x="930.0" y="305.0" class="pill" text-anchor="middle" fill="#F2F5F8">live/NAME/ store</text>
+</g>
+<g id="crack">
+<path d="M400,688 L411,688 L403,707 L412,715 L405,736 L394,736 L401,715 L392,707 Z" fill="#0D1218"/>
+<path d="M407,688 L397,707 L407,715 L399,736" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="302.0" y="764.0" class="brk" text-anchor="start">wrong --root, or a moved</text>
+<text x="302.0" y="783.0" class="brk2" text-anchor="start">checkout → 0 steps, exit 0:</text>
+<text x="302.0" y="802.0" class="brk2" text-anchor="start">an empty map</text>
+<path d="M572,688 L583,688 L575,707 L584,715 L577,736 L566,736 L573,715 L564,707 Z" fill="#0D1218"/>
+<path d="M579,688 L569,707 L579,715 L571,736" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="514.0" y="764.0" class="brk" text-anchor="start">delete resource_facts.py (uncommitted)</text>
+<text x="514.0" y="783.0" class="brk2" text-anchor="start">→ build, namer and live server all crash</text>
+<path d="M1436,688 L1447,688 L1439,707 L1448,715 L1441,736 L1430,736 L1437,715 L1428,707 Z" fill="#0D1218"/>
+<path d="M1443,688 L1433,707 L1443,715 L1435,736" stroke="#FF5245" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1236.0" y="764.0" class="brk" text-anchor="start">drop the “schema” field</text>
+<text x="1236.0" y="783.0" class="brk2" text-anchor="start">→ no error, but the last step</text>
+<text x="1236.0" y="802.0" class="brk2" text-anchor="start">shows 1 blob instead of 32</text>
+</g>
+<g id="text">
+<text x="40.0" y="62.0" class="title" text-anchor="start">A moving map of the app an AI is editing: see what it did without reading code</text>
+<text x="40.0" y="97.0" class="subt" text-anchor="start">Each blob is one thing the app does: an entry point plus the code only it reaches. Lines between blobs are calls and shared data. Every edit by the AI is one “step” of the map.</text>
+<text x="1890.0" y="44.0" class="tag" text-anchor="end" fill="#B7C1CC" letter-spacing="1.5">AIBLOB = AI + blob</text>
+<text x="1890.0" y="66.0" class="tag2" text-anchor="end" fill="#8894A3">name inferred · a blob is the unit drawn · a sandbox</text>
+<circle cx="1717.640625" cy="39" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="1717.640625" y="44" class="th" text-anchor="middle" fill="#B7C1CC">?</text>
+<text transform="translate(19,421.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#8894A3">ABOVE THE LINE · THIS CODEBASE'S OWN CODE</text>
+<text transform="translate(19,911.0) rotate(-90)" class="gut" text-anchor="middle" letter-spacing="2.5" fill="#929DA9">BELOW · OUTSIDE, BORROWED AND TRUSTED</text>
+<text x="40.0" y="866.0" class="tier" text-anchor="start" fill="#929DA9">libraries loaded into</text>
+<text x="40.0" y="884.0" class="tier" text-anchor="start" fill="#929DA9">our own process</text>
+<text x="40.0" y="992.0" class="tier" text-anchor="start" fill="#929DA9">other programs, files,</text>
+<text x="40.0" y="1010.0" class="tier" text-anchor="start" fill="#929DA9">the machine</text>
+<path d="M287,695 V516" stroke="#3A4654" stroke-width="1.5"/>
+<text x="298.0" y="538.0" class="nick" text-anchor="start">⏪ the replayer</text>
+<text x="298.0" y="558.0" class="why" text-anchor="start">the recording → one</text>
+<text x="298.0" y="577.0" class="why" text-anchor="start">file tree per edit</text>
+<path d="M303,586 L308,591 L303,596 L298,591 Z" fill="#FFC42E"/>
+<text x="314.0" y="596.0" class="rule" text-anchor="start">a step = one file-</text>
+<text x="314.0" y="615.0" class="rule" text-anchor="start">changing tool call</text>
+<rect x="297" y="628" width="95.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="304.0" y="644.0" class="file" text-anchor="start">replay.py</text>
+<text x="298.0" y="661.0" class="meta" text-anchor="start">1,234 lines · it replays</text>
+<text x="298.0" y="679.0" class="meta" text-anchor="start">the session</text>
+<path d="M497,695 V535" stroke="#3A4654" stroke-width="1.5"/>
+<text x="508.0" y="557.0" class="nick" text-anchor="start">🫧 the blob maker</text>
+<text x="508.0" y="577.0" class="why" text-anchor="start">file tree → blobs and the lines between</text>
+<path d="M513,586 L518,591 L513,596 L508,591 Z" fill="#FFC42E"/>
+<text x="524.0" y="596.0" class="rule" text-anchor="start">a blob = one entry point plus</text>
+<text x="524.0" y="615.0" class="rule" text-anchor="start">every function only it reaches</text>
+<rect x="507" y="628" width="212.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="514.0" y="644.0" class="file" text-anchor="start">analyze.py + lang_*.py</text>
+<text x="508.0" y="661.0" class="meta" text-anchor="start">6,080 lines · the static analyzer;</text>
+<text x="508.0" y="679.0" class="meta" text-anchor="start">lang_X = language X</text>
+<path d="M813,695 V534" stroke="#3A4654" stroke-width="1.5"/>
+<text x="824.0" y="556.0" class="nick" text-anchor="start">📏 the sizer</text>
+<text x="824.0" y="576.0" class="why" text-anchor="start">keeps blobs a readable size</text>
+<path d="M829,585 L834,590 L829,595 L824,590 Z" fill="#FFC42E"/>
+<text x="840.0" y="595.0" class="rule" text-anchor="start">fold under 20 lines,</text>
+<text x="840.0" y="614.0" class="rule" text-anchor="start">cut at 500, at most</text>
+<text x="840.0" y="633.0" class="rule" text-anchor="start">12 areas</text>
+<rect x="823" y="646" width="194.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="830.0" y="662.0" class="file" text-anchor="start">areas.py clusters.py</text>
+<text x="824.0" y="679.0" class="meta" text-anchor="start">1,081 lines · two zoom levels</text>
+<path d="M1031,695 V535" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1042.0" y="557.0" class="nick" text-anchor="start">📦 the packer</text>
+<text x="1042.0" y="577.0" class="why" text-anchor="start">runs the three before</text>
+<text x="1042.0" y="596.0" class="why" text-anchor="start">it, keeps only what</text>
+<text x="1042.0" y="615.0" class="why" text-anchor="start">changed, writes the file</text>
+<rect x="1041" y="628" width="113.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1048.0" y="644.0" class="file" text-anchor="start">timeline.py</text>
+<text x="1042.0" y="661.0" class="meta" text-anchor="start">568 lines · named for</text>
+<text x="1042.0" y="679.0" class="meta" text-anchor="start">the file it writes</text>
+<path d="M1221,695 V534" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1232.0" y="556.0" class="nick" text-anchor="start">🏷️ the namer</text>
+<text x="1232.0" y="576.0" class="why" text-anchor="start">plain names for blobs from</text>
+<text x="1232.0" y="595.0" class="why" text-anchor="start">a local model, cached</text>
+<path d="M1237,604 L1242,609 L1237,614 L1232,609 Z" fill="#FFC42E"/>
+<text x="1248.0" y="614.0" class="rule" text-anchor="start">a blob keeps its name</text>
+<text x="1248.0" y="633.0" class="rule" text-anchor="start">until 20% of it changed</text>
+<rect x="1231" y="646" width="86.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1238.0" y="662.0" class="file" text-anchor="start">label.py</text>
+<text x="1232.0" y="679.0" class="meta" text-anchor="start">837 lines · optional last pass</text>
+<path d="M1505,695 V554" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1516.0" y="576.0" class="nick" text-anchor="start">🗺️ the map page</text>
+<text x="1516.0" y="596.0" class="why" text-anchor="start">rebuilds every step,</text>
+<text x="1516.0" y="615.0" class="why" text-anchor="start">lays out, draws a canvas</text>
+<rect x="1515" y="628" width="140.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1522.0" y="644.0" class="file" text-anchor="start">web/index.html</text>
+<text x="1516.0" y="661.0" class="meta" text-anchor="start">4,486 lines · one file,</text>
+<text x="1516.0" y="679.0" class="meta" text-anchor="start">no build step</text>
+<path d="M541,288 V131" stroke="#3A4654" stroke-width="1.5"/>
+<text x="552.0" y="153.0" class="nick" text-anchor="start">📡 the live writer</text>
+<text x="552.0" y="173.0" class="why" text-anchor="start">follows the recording as it grows</text>
+<text x="552.0" y="192.0" class="why" text-anchor="start">↻ own process, looks every 0.3 s</text>
+<path d="M557,201 L562,206 L557,211 L552,206 Z" fill="#FFC42E"/>
+<text x="568.0" y="211.0" class="rule" text-anchor="start">a step is final once 60 s old,</text>
+<text x="568.0" y="230.0" class="rule" text-anchor="start">then it never changes</text>
+<rect x="551" y="243" width="77.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="558.0" y="259.0" class="file" text-anchor="start">live.py</text>
+<text x="552.0" y="276.0" class="meta" text-anchor="start">766 lines · the writer of live mode</text>
+<path d="M1041,288 V169" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1052.0" y="191.0" class="nick" text-anchor="start">📻 the live server</text>
+<text x="1052.0" y="211.0" class="why" text-anchor="start">serves the store to the page and pushes new steps</text>
+<text x="1052.0" y="230.0" class="why" text-anchor="start">↻ names new blobs as they appear</text>
+<rect x="1051" y="243" width="257.0" height="23" rx="4" fill="#1A222C" stroke="#3A4654"/>
+<text x="1058.0" y="259.0" class="file" text-anchor="start">liveserve.py · livelabel.py</text>
+<text x="1052.0" y="276.0" class="meta" text-anchor="start">1,773 lines · never writes the store’s steps</text>
+<path d="M561,482 V393" stroke="#3A4654" stroke-width="1.5"/>
+<text x="572.0" y="415.0" class="nick" text-anchor="start">🧪 the experiments</text>
+<text x="572.0" y="435.0" class="why" text-anchor="start">reviewer trials and other ways to explain an app: atlas, field guide, study, edit-trial …</text>
+<text x="572.0" y="452.0" class="meta" text-anchor="start">≈ 8,800 lines · uncommitted work of 22–28 Nov · skips the pipeline, but touches the core twice:</text>
+<text x="572.0" y="470.0" class="meta" text-anchor="start">analyze.py imports resource_facts.py, the page imports review.js on demand</text>
+<text x="280.0" y="987.0" class="o1" text-anchor="start">Claude Code’s session recordings</text>
+<text x="280.0" y="1007.0" class="o2" text-anchor="start">~/.claude/projects/*/*.jsonl</text>
+<text x="280.0" y="1026.0" class="o3" text-anchor="start">the only true source</text>
+<text x="490.0" y="861.0" class="o1" text-anchor="start">tree-sitter grammars</text>
+<text x="490.0" y="880.0" class="o3" text-anchor="start">Python, JS, TS, C, Go, Bash → syntax trees</text>
+<text x="1214.0" y="987.0" class="o1" text-anchor="start">a local model</text>
+<text x="1214.0" y="1007.0" class="o2" text-anchor="start">llama-server · Qwen 4B</text>
+<text x="1214.0" y="1026.0" class="o3" text-anchor="start">not started in this check (needs a GPU)</text>
+<circle cx="1462" cy="980" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="1462" y="985" class="th" text-anchor="middle" fill="#B7C1CC">?</text>
+<text x="1498.0" y="861.0" class="o1" text-anchor="start">Python’s http.server</text>
+<text x="1498.0" y="880.0" class="o3" text-anchor="start">serves the page, port 8790</text>
+<text x="1654.0" y="987.0" class="o1" text-anchor="start">your browser</text>
+<text x="1654.0" y="1006.0" class="o3" text-anchor="start">canvas, fetch, EventSource</text>
+<path d="M40,1114 H1880" stroke="#3A4654" stroke-width="1"/>
+<g transform="translate(40,1152)"><path d="M0,0 H46" stroke="#E3E8EE" stroke-width="12"/></g>
+<text x="96.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">one run, start → out</text>
+<g transform="translate(253.40625,1152)"><rect x="0" y="-10" width="46" height="20" rx="10" fill="#10161D" stroke="#E3E8EE" stroke-width="3"/></g>
+<text x="309.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a part (length = lines of code)</text>
+<g transform="translate(525.78125,1152)"><path d="M0,0 H46" stroke="#FFC42E" stroke-width="12"/><path d="M58,-6 l6,6 l-6,6 l-6,-6 Z" fill="#FFC42E"/></g>
+<text x="601.8" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">business rule</text>
+<g transform="translate(716.375,1152)"><path d="M0,0 H40" stroke="#8796A6" stroke-width="5"/></g>
+<text x="766.4" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">another way through · background work</text>
+<g transform="translate(1048.15625,1152)"><rect x="0" y="-11" width="42" height="22" rx="11" fill="#0D1218" stroke="#8796A6" stroke-width="1.6"/></g>
+<text x="1100.2" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">what is handed over</text>
+<g transform="translate(1259.0,1152)"><path d="M0,0 H42" stroke="#5F6A76" stroke-width="2.5" stroke-dasharray="7 6"/></g>
+<text x="1311.0" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">outside: handed off here</text>
+<g transform="translate(1497.6875,1152)"><path d="M0,3 L11,-5 L19,5 L32,-3" stroke="#FF5245" stroke-width="4.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1539.7" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">a break, and what stops</text>
+<g transform="translate(1720.53125,1152)"><circle cx="10" cy="0" r="10" fill="#0D1218" stroke="#B7C1CC" stroke-width="1.5" stroke-dasharray="3 3"/><text x="10" y="5" class="th" text-anchor="middle" fill="#B7C1CC">?</text></g>
+<text x="1750.5" y="1157.0" class="key" text-anchor="start" fill="#B7C1CC">not verified</text>
+</g>
+<g id="term">
+<rect x="30" y="194" width="226" height="622" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<path d="M48,209 l13,8 l-13,8 Z" fill="#E3E8EE"/>
+<text x="70" y="223" class="th" fill="#F2F5F8" letter-spacing="3">START</text>
+<text x="48.0" y="256.0" class="tn" text-anchor="start" fill="#F2F5F8">🔴 live, as the AI edits</text>
+<text x="48.0" y="279.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ make live NAME=x …</text>
+<text x="48.0" y="326.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ make live-serve</text>
+<text x="48.0" y="349.0" class="meta" text-anchor="start" fill="#8894A3">then open :8791</text>
+<path d="M30,396 H256" stroke="#3A4654" stroke-width="1.5"/>
+<text x="48.0" y="472.0" class="tn" text-anchor="start" fill="#F2F5F8">🧪 try an experiment</text>
+<text x="48.0" y="520.0" class="ts" text-anchor="start" fill="#B7C1CC">same server, other pages:</text>
+<text x="48.0" y="539.0" class="tc" text-anchor="start" fill="#F2F5F8">/atlas/ /fieldguide/ …</text>
+<path d="M30,560 H256" stroke="#3A4654" stroke-width="1.5"/>
+<text x="48.0" y="616.0" class="tn" text-anchor="start" fill="#F2F5F8">🎞️ after a session</text>
+<text x="48.0" y="639.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ make timeline</text>
+<text x="48.0" y="662.0" class="tcmd" text-anchor="start" fill="#F2F5F8">$ make serve</text>
+<text x="48.0" y="752.0" class="ts" text-anchor="start" fill="#B7C1CC">then open in a browser</text>
+<text x="48.0" y="771.0" class="tc" text-anchor="start" fill="#F2F5F8">:8790/?step=18</text>
+<rect x="1700" y="394" width="196" height="422" rx="16" fill="#161D26" stroke="#E3E8EE" stroke-width="3"/>
+<rect x="1718" y="410" width="14" height="14" rx="2" fill="#E3E8EE"/>
+<text x="1742" y="423" class="th" fill="#F2F5F8" letter-spacing="3">OUT</text>
+<path d="M1700,438 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1718.0" y="472.0" class="tn" text-anchor="start" fill="#F2F5F8">🧪 7 trial pages</text>
+<text x="1718.0" y="522.0" class="ts" text-anchor="start" fill="#B7C1CC">for timed reviewers</text>
+<path d="M1700,560 H1896" stroke="#3A4654" stroke-width="1.5"/>
+<text x="1718.0" y="662.0" class="tn" text-anchor="start" fill="#F2F5F8">🗺️ a moving map</text>
+<text x="1718.0" y="685.0" class="ts" text-anchor="start" fill="#B7C1CC">in your browser</text>
+<text x="1718.0" y="748.0" class="ts" text-anchor="start" fill="#B7C1CC">Space play · ←/→ step</text>
+<text x="1718.0" y="767.0" class="ts" text-anchor="start" fill="#B7C1CC">click a blob = drill down</text>
+</g>
+</svg>

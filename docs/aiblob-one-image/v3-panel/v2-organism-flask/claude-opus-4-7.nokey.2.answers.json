@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook with login, where users create, edit, delete and share notes. It also exposes a JSON API with bearer token authentication, and supports read-only shared notes via a share link.",
+    "who_uses_it": "Registered users (e.g. alice, bob) via a browser, and API clients/bots using a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000. Tests: python3 -m pytest -q.",
+    "how_to_interact": "Via browser: Register, Log in, view Notes list, create New note, Edit/Delete, Share link. Via API: GET/POST/DELETE /api/notes with header 'Authorization: Bearer <token>'. Shared notes accessed at /share/<token>.",
+    "what_goes_in": "Username and password, note title and body, API bearer token, share tokens, cookies.",
+    "what_comes_out": "HTML pages (notes list, note view, login/register, shared read-only view, 403/500 error pages), and JSON arrays of notes from the API.",
+    "run_order": [
+      "Start flask app (app.py) with SECRET_KEY",
+      "User hits http://127.0.0.1:5000",
+      "auth.py checks login/session cookie",
+      "If unauthenticated -> 302 redirect to Log in",
+      "Request routed to notes.py / api.py",
+      "models.py reads/writes via db.py",
+      "db.py queries SQLite instance/notes.sqlite",
+      "templates/ render HTML via Jinja (or api.py returns JSON)",
+      "errors.py handles 401/403/500",
+      "Response sent to user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, registration, session/cookie auth, password hashing"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web routes for notes CRUD"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API /api/notes with bearer token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers (401/403/429/500)"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "/share/<token>",
+        "role": "Public read-only shared note route"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "pytest",
+        "instance/notes.sqlite"
+      ]
+    },
+    "rules": [
+      "Must log in to access notes (otherwise 302 to login)",
+      "Passwords hashed with hashlib",
+      "Rate limiting: 429 after too many attempts (10 min window)",
+      "API requires Authorization: Bearer <token>; missing/invalid -> 401",
+      "Non-owners of a non-shared note get 403 Forbidden",
+      "Shared notes are read-only for other users",
+      "Server errors return 500 Internal Server Error",
+      "Share accessed via /share/<token>"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "User is blocked with 429 for ~10 min"
+      },
+      {
+        "what_fails": "Missing/invalid bearer token on API",
+        "what_stops_working": "API returns 401, bot cannot read notes"
+      },
+      {
+        "what_fails": "Accessing another user's private note",
+        "what_stops_working": "403 Forbidden page"
+      },
+      {
+        "what_fails": "Unhandled server/db error",
+        "what_stops_working": "500 Internal Server Error, all user/API/bot flows fail"
+      },
+      {
+        "what_fails": "App restart / SECRET_KEY change",
+        "what_stops_working": "Existing login cookies invalid, users must log in again (bot token still works, share link still works)"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the eye icon near notes.py",
+      "Whether 429 applies to login only or globally",
+      "Whether share tokens expire",
+      "Exact schema of notes/users"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1477,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06397,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiBkD4CEWMvp55DuPHt",
+      "structured": true
+    },
+    "cost_usd": 0.06397
+  }
+}

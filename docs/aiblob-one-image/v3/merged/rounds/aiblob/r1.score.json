@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→stepped map with inputs and outputs, but never says a blob is one thing the app does or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user, ?step=N and clicking to zoom are right; keyboard controls, drill-down to function snippets and diff views are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve and make live are right; it omits make live-serve, and the port and /ready probe likely come from a trial run, not the defaults."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay→analyze→areas/clusters→label→serve chain is broadly right, but timeline.py writing is misplaced after labelling, a vague 'gate' step is added, and delta compaction is missed."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with plausible roles; label.py is said to label areas, roles are vague for diffs and atlas, and livelabel is missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are mostly correct (git, transcripts, tree-sitter, llama-server, http.server); the browser, Node and Pillow are missing, and the experiments are not marked as uncommitted."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the 500/50 cut thresholds and localhost binding are right; the blob definition, step definition, 20% relabel rule and 60 s commit lag are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion, schema removal and labels cache cases broadly match; the GPU-absent case is cannot-tell and there are no details like the 0 cache hits."
+    }
+  },
+  "false_beliefs": [
+    "Reader says label.py labels areas; per the fact sheet it labels blobs (cache keyed by the blob's function hashes).",
+    "Reader orders label.py before timeline.py writes the timeline; in fact timeline.py writes timeline.json first, then label.py rewrites it in place."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans.",
+    "Marks (hairs, bites, stains) show what each edit changed, so the user can judge the AI's work without reading code.",
+    "A step is one file-changing tool call replayed onto one in-memory tree; timeline.json stores deltas from step 0.",
+    "Labels keep their name until 20% of a blob changed; live steps are final only after 60 s, and committed steps never change.",
+    "Interaction: Space/arrow keys to replay, click a blob to drill down, diff views (Skins/Twins, 7/8/9).",
+    "Live mode needs a separate make live-serve on port 8791, using server-sent events at /live/events."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14374,
+      "output_tokens": 2199,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10148,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiknfbT5RCPJWASQGQeE"
+    },
+    "reader_cost_usd": 0.03082,
+    "cost_usd": 0.1323
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 26,
+    "words": 39
+  }
+}

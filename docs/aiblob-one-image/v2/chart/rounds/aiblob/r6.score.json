@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the session-logs to map-of-AI-changes pipeline and its inputs and outputs, but never says a blob is one app feature (entry point plus the code only it reaches)."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "User role is 'cannot tell'; some keys are right, but drill-down is misdescribed."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make targets, live parameters, ports and the ?step=18 URL."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order make → timeline.py → replay → analyze → areas → timeline.json → label → page is right; misses the delta compaction, clusters, cache-based labelling and the browser rebuilding steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules have sensible roles; misses diffs.py, clusters.py, livelabel.py and tests, and resource_facts.py's role is unknown."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are correct, but git, the browser and the Python stdlib are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Names blob/hub/orphan and the 0.2 threshold without their meaning, gives no size thresholds or live finality rule, and invents a lane rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts and labels.json failures roughly match, but it misses the stale warm-start bug and silent label loss, and says 'fails' where there is no error."
+    }
+  },
+  "false_beliefs": [
+    "Reader says drill-down goes 'from the timeline view to the areas view'; in fact clicking a blob drills into its functions, and areas is a separate toggle (A key / Areas button).",
+    "Reader says 'every lane must pass through each stage, and a failure shows a red X'; no such business rule exists.",
+    "Reader says a broken demo/labels.json makes the label lane fail; in fact there is no error: 0 cache hits, the labels silently leave timeline.json and the cache is rewritten as {}."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; a hub is code shared by several entries; an orphan is unreached code.",
+    "Users are developers supervising a coding agent, seeing what the AI did without reading code.",
+    "The 20% rule: a blob keeps its label until 20% of it has changed; in live mode a step is final only after 60 s.",
+    "The size rules: fold under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "resource_facts.py is missing from live.py's CODE list, so changing it leaves a stale warm-start store; a committed test fails today.",
+    "timeline.json stores deltas per step, and an optional diffs sidecar is used for diff marks in drill-down."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14028,
+      "output_tokens": 2146,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09903,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVqEKkNPNkYgSWs1sdm"
+    },
+    "reader_cost_usd": 0.02781,
+    "cost_usd": 0.12684
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 49
+  }
+}

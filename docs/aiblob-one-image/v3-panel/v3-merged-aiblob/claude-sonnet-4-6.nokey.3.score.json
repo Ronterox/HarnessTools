@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay-to-interactive-map pipeline and its inputs and outputs, but frames it as a graph of the session rather than a map of what the app does, with no blob concept."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers watching AI sessions is right, and so are browser URLs and stepping; drill-down, keys and buttons are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make serve and make live are right; omits make timeline to build the map and make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay → analyze → areas/clusters → output → page is right, but labelling actually runs after timeline.json is written, and diffs are a timeline.py sidecar."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are listed with roughly correct roles; label.py's local model is missing, diffs.py's role is wrong, and timeline.py is vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and the main externals are correct; git, llama-server/model and Node are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The 500/50 cut, 20% relabel and 60 s lag are right, but the blob, step and line definitions are missing and some rules are misattributed."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts ModuleNotFoundError and missing schema giving wrong rendering are right; labels.json corruption effects are vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'User authentication is enforced on route /auth/auth.login' is a rule of the app. Fact: that is a route in the recorded Flask demo app, not a rule aiblob enforces.",
+    "Reader: label.py runs before web/timeline.json is written. Fact: timeline.py writes the file first; label.py then rewrites it in place.",
+    "Reader: diffs.py computes diffs between steps. Fact: diffs.py stores texts by hash; the page computes the hunks.",
+    "Reader: SPLIT_LINES/SPLIT_FUNCS control splitting into areas/clusters. Fact: they cut big blobs (500+ lines or 50+ functions); areas are capped at 12, and clusters need 12+ functions in 3+ call groups."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; hubs and orphans; lines are calls and shared data. The map shows what the app does and what each edit changed.",
+    "A step = one file-changing tool call replayed onto an in-memory file tree.",
+    "Build the map with make timeline (timeline.py, then label.py from the cache) before make serve.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached in demo/labels.json; blobs keep structural names without it.",
+    "Page interaction: click to drill down, Space/arrow keys, Areas/Follow/Legend, Skins/Twins diff views.",
+    "Live mode: steps are final only once older than now − 60 s; the writer and server are separate processes sharing the live/NAME store."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14356,
+      "output_tokens": 2394,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1053,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio72XGVpfdQhfBpu9Lc"
+    },
+    "reader_cost_usd": 0.03212,
+    "cost_usd": 0.13742
+  }
+}

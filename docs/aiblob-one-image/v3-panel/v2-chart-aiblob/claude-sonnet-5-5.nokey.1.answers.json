@@ -1,0 +1,162 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude session files read from ~/.claude/projects/) into an interactive app map. It replays the session step by step, analyzes it into blobs/hubs/orphans, folds and cuts areas, labels them using a local llama-server, and serves an index.html view in the browser.",
+    "who_uses_it": "A developer who runs AI coding sessions and uses the terminal; shown as a person icon at a terminal. Exact role is not stated.",
+    "how_to_start_it": "From the terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, `make live-serve NAME=x LABELS=…`. Then open 127.0.0.1:8790/?step=18 in a browser.",
+    "how_to_interact": "Open the page in a browser and move through steps (the URL has a ?step=N parameter). There is a Space key with a play icon, which seems to play/advance the timeline. A mouse cursor clicks between the graph view and a zoomed cluster view. The --relabel-at 0.2 option is also shown.",
+    "what_goes_in": "Claude session files from ~/.claude/projects/, the make commands with NAME, PROJECT, ROOT and LABELS arguments, and demo/labels.json labels.",
+    "what_comes_out": "web/timeline.json, live/NAME/ data, and an index.html page showing a node-link graph of the app and a zoomed-in cluster view with labels, served at 127.0.0.1:8790.",
+    "run_order": [
+      "User runs make commands in the terminal",
+      "timeline.py (play icon) builds the timeline from the session; live.py (clock icon) does the live path",
+      "replay.py reads the sessions from ~/.claude/projects/ and emits steps",
+      "analyze.py finds blobs, hubs and orphans, using tree-sitter",
+      "areas.py folds and cuts areas",
+      "label.py labels areas via llama-server, using demo/labels.json, with relabel at 0.2",
+      "Output goes to web/timeline.json (timeline path) or live/NAME/ (live path)",
+      "index.html or liveserve.py serves it",
+      "Browser shows the map at 127.0.0.1:8790/?step=18, with a zoomed cluster view"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry for the timeline (batch) path"
+      },
+      {
+        "name": "live.py",
+        "role": "Entry for the live path"
+      },
+      {
+        "name": "replay.py",
+        "role": "Reads session files and replays them step by step"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Finds blobs, hubs and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas using the LLM"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stores labels"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data for the web page"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live output data"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data"
+      },
+      {
+        "name": "index.html",
+        "role": "Front-end viewer"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Source session logs"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Code parsing for analyze"
+      },
+      {
+        "name": "llama-server",
+        "role": "LLM for labeling"
+      },
+      {
+        "name": "browser",
+        "role": "Displays the app map"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session files)",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "The relabel threshold is --relabel-at 0.2",
+      "Areas are folded and cut",
+      "Nodes are classified as blob, hub or orphan",
+      "The bottom panels show that errors in an earlier stage (resource_facts.py) propagate and fail all three paths",
+      "The labels path can fail without breaking the other paths",
+      "A schema problem yields partial results"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "All three lanes (timeline, live, label) fail downstream, shown as red X's."
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "The label lane fails; the timeline and live lanes still succeed."
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "The timeline lane ends only partially (half-filled); live and label still succeed."
+      }
+    ],
+    "confusing": [
+      "Bottom panel icons are small and their exact meaning is inferred",
+      "label.py is not clearly connected to the llama-server beyond the purple line",
+      "What the Space key does is unclear",
+      "The dotted lines to external things are not explained",
+      "resource_facts.py is not in the main map",
+      "The truncated command arguments"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1715,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02796,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik2HFog7uoRS4QgUfhm",
+      "structured": true
+    },
+    "cost_usd": 0.02796
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the replay of Claude Code sessions plus per-line AI blame from transcripts and the repo; omits live following and the windowless dump/JSON outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the Neovim plugin via --serve are right; interaction is reduced to space and arrow keys, missing the S/X screens, clicks, dumps and socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd repo && build/aigource, plus --serve, matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is a guessed list of components, not the real flow; it omits the reader thread, event queue, frame loop and exit, and puts analysis and context in the main path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "sview, cview and context are misdescribed; ingest, event, engine and metrics are missing; it lists a UI panel as if it were a code part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right for the main items; it misses yyjson and that the grammars come from Neovim's install."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes and friction flags (correction, failing or untested, blind) are right in substance, without thresholds; it misses who owns a change, what a turn is and how blame replays, and includes a false exit-code rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault (exit 139) is right; the bashEditDiff failure is described as a visible warning when it is actually silent loss of command-made changes."
+    }
+  },
+  "false_beliefs": [
+    "Reader: sview.c is the 'Stage view'. Fact: sview.c is the Structure screen (S); the stage is drawn by render.c.",
+    "Reader: context.c/cview.c build or show 'context around code changes'. Fact: they rebuild and show an agent's whole context window at one API call (X key).",
+    "Reader: 'exit 0 means bashEditDiff completed cleanly'. Fact: renaming bashEditDiff still exits 0 while silently dropping every command-made change.",
+    "Reader: the bashEditDiff failure is shown with a blocked/warning symbol. Fact: there is no warning; events just vanish.",
+    "Reader: in the run order, analysis.c parses the transcript before model.c and context.c is part of the main path. Fact: transcript.c/ingest.c feed events to the model; analysis runs on a worker for the structure screen and blame; context.c is used only for X and --context-dump."
+  ],
+  "missing": [
+    "The three screens: Stage, Structure (S) and Context (X, an agent's context window)",
+    "The real run flow: read all history first, background reader thread polling every 100 ms into a mutex event queue, frame loop drains it, Q/Esc exits; no sessions gives exit 1",
+    "Windowless modes: --dump, --structure-dump and --context-dump, and the socket protocol (blame/subscribe/focus/quit, handover)",
+    "Core rules: whose change it is (Edit/Write and bashEditDiff are the agent's, unexplained changes with --watch are 'you'), what a turn is, and blame by replaying every change",
+    "Missing parts: ingest.c/watch.c/cmdguess.c, event.h as the one contract, engine.c/metrics.c, yyjson as an external parser",
+    "Other failure modes: corrupt input silently ignored, no git shrinks the tree, no grammars removes function nodes, and nothing is ever written to disk"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11776,
+      "output_tokens": 2188,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09086,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiighG1Nkhsi3CToVFdW"
+    },
+    "reader_cost_usd": 0.02843,
+    "cost_usd": 0.11929
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, line blame, context and serving are right, but live following and the event and turn model are missing."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer users and the S/X screens are right, but Q is called 'serve' and the Neovim plugin as a program client is not made clear."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`cd repo && aigource`, `make -j8` and `--serve` are correct; the socket name is simplified and no requirements are given."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough read-parse-render sequence, with no reader thread, frame loop, no-session exit or shutdown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules have plausible roles, but ingest, metrics and pyjson are missing and draft is reduced to 'tests'."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The split between own C sources and raylib, yyjson, tree-sitter, git, Neovim, X11/OpenGL and transcripts is correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The correction flag, test/build friction and the 0.15 size threshold are right; blame by replay and the definition of a turn are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-display segfault and the no-session exit 1 are exact; the bashEditDiff case is misread as a diff mismatch instead of silent event loss."
+    }
+  },
+  "false_beliefs": [
+    "Reader says Q = serve; in the fact sheet Q quits the window.",
+    "Reader says the bashEditDiff failure is a diff that fails to apply (line counts 8 vs 6); the tested break was renaming the field, which silently drops every command-made change with exit 0."
+  ],
+  "missing": [
+    "Blame works by replaying every change on the file as it was then, so each line of today's file carries the AI turn that wrote it.",
+    "It follows sessions live: a reader thread polls transcripts every 100 ms, and `--watch` uses inotify and attributes unexplained changes to 'you'.",
+    "The run flow: history is read before the first window; no sessions gives exit 1; a frame loop drains events and draws; Q, Esc or close shuts down.",
+    "It depends on Claude Code's undocumented transcript format, and a renamed field or corrupt input fails silently with exit 0.",
+    "It writes nothing of its own to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "The Neovim plugin launches `aigource --serve` on an abstract socket named by a sha1 hash of the root, with requests blame, subscribe and focus."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11759,
+      "output_tokens": 1825,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08354,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinP4nmurDKwjFPeAMYd"
+    },
+    "reader_cost_usd": 0.06799,
+    "cost_usd": 0.15153
+  }
+}

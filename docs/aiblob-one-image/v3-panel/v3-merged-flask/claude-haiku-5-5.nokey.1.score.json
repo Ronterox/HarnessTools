@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures the private notebook, sharing, SQLite, lockout and hashing, but omits edit/delete and the API's list/add/delete role in the core purpose."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three users (browser, token program, share-link holder) and the right routes and Bearer header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, pip install flask pytest, pytest, flask --app app run matches the tried commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow is plausible, but it lacks create_app/init_db, the before-request cookie load with login_required redirect, and the share step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main files are listed with correct but shallow roles; requirements.txt is missing and models' SQL role is understated."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs borrowed is mostly right; it omits Werkzeug, secrets, the browser and the OS, and lists the runtime data file as external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets 5 failures in 10 minutes, password length, unique usernames, ownership 403/404 and read-only share; misses the separate token/cookie doors, share-link reuse and title limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Lockout, bad token, pinned column, SECRET_KEY logout and missing templates are right, but lacks nuances (note still saved, API unaffected) and the subtler breaks."
+    }
+  },
+  "false_beliefs": [
+    "'Unauthenticated requests are rejected with 401 Unauthorized': browser pages redirect (302) to /auth/login?next=...; 401 is only for the API without a valid token or a wrong login password."
+  ],
+  "missing": [
+    "Logout only clears the browser cookie; a resent old cookie still works because the server keeps no session list",
+    "Parallel wrong guesses bypass the lockout (count checked before the slow hash, recorded after)",
+    "The lockout hits the real owner even with the correct password, so a stranger can lock anyone out; a successful login wipes the count",
+    "Cookie and API token are separate keys that don't open each other's door; regenerating the token revokes the old one; the API cannot edit or share",
+    "Sharing twice keeps the same link; Stop sharing kills it and re-sharing makes a new one",
+    "There are no migrations: DB columns must exactly match the dataclass fields, and a failed create still saves the note"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12054,
+      "output_tokens": 1746,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08314,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimb9EdvZPJR8YENWz3q"
+    },
+    "reader_cost_usd": 0.00149,
+    "cost_usd": 0.08463
+  }
+}

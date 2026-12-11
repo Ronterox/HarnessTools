@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures replaying Claude Code changes with AI blame and the main inputs, but misses prompt-by-prompt replay of reads and edits and adds file 'relationships'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim link noted, plus stage keys; misses Structure/Context screens, dumps, the socket, and the plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then aigource in the repo, plus --serve, is correct; omits the X11/OpenGL and transcript prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic and partly misordered; no flag parsing, event queue, reader thread, frame loop or exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Many real files named, but roles are generic; screens are listed as parts; ingest, engine and metrics are missing; draft is misread."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split is essentially right; misses yyjson and that the grammars come from Neovim."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes, blame, correction, build/test and blind flags are present, without thresholds; misses the whose-change and what-a-turn rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Only the display crash (exit 139) is real; the second entry is not a failure."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it shows 'file relationships' / relationships between source files; dependency edges are only a roadmap item (M3), and the stage shows the folder tree and agents.",
+    "Reader treats 'tests/draft/' as just a testing directory; draft/ is the Python/HTML prototype kept as a test oracle, separate from tests/.",
+    "Reader's run order loads project structure and runs tree-sitter analysis before parsing transcripts; actually all transcript history is read into events first, and tree-sitter is optional, used only for finding functions."
+  ],
+  "missing": [
+    "The three screens (Stage, Structure via S, Context via X) and the non-window ways in: dumps, --shot and the NDJSON blame socket.",
+    "Renaming a transcript field (e.g. bashEditDiff) silently drops events with exit 0; corrupt input is silently ignored.",
+    "No display causes a segfault because the window is never checked; no sessions gives exit 1 before any window opens.",
+    "The real run order: parse flags, resolve root, read history into the event queue, start the reader thread, run the frame loop, then Q/Esc frees everything and returns 0.",
+    "Whose change it is (Edit/Write and bashEditDiff are the agent's, with --watch an unexplained change is 'you') and that a turn is a prompt that changed files.",
+    "Nothing is written to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11349,
+      "output_tokens": 2129,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08798,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiimMwoEH1QzUBqeKPN6"
+    },
+    "reader_cost_usd": 0.04006,
+    "cost_usd": 0.12804
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of AI changes plus blame attribution from transcripts, but frames it as 'code execution' and misses live follow and per-prompt attribution."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers is right, but the reader casts Neovim as the main interface and misses the stage window, keys, CLI dumps and the socket."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Build with make is right, but the command name is wrong and the reader treats --serve as the way to start it; the real use is plain `aigource` in the repo, which opens a window."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vague, partly wrong order; no flag parsing, history read, reader thread, frame loop or exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with plausible roles, but some are off: context.c as 'execution context', serve.c as the 'replay interface', transcript.c as 'records'."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are largely correct; Claude Code transcripts and the filesystem are missing on the external side."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Generic display statements; none of the real rules (who owns a change, what a turn is, replay blame, size thresholds, friction flags)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mentions bashEditDiff and segfault but misstates the effects (silent event loss, not an error; segfault caused by no display)."
+    }
+  },
+  "false_beliefs": [
+    "Says it 'replays code execution'; it replays agents' file reads and edits from transcripts, not code execution.",
+    "Says a bashEditDiff failure 'shows error state'; renaming that field silently drops command-made changes, with exit 0 and no warning.",
+    "Treats Neovim as the main interface where structure and timeline are displayed; the main UI is aigource's own raylib window, and Neovim only colours lines via the blame socket and receives jumps.",
+    "Gives serve.c the role 'serves the replay interface'; it is a blame server over a unix socket using NDJSON.",
+    "Gives context.c the role 'manages execution context'; it rebuilds an agent's exact context window per API call.",
+    "Gives transcript.c the role 'records AI edit history'; it only reads Claude Code's JSONL transcripts and turns them into events, writing nothing.",
+    "Says the tool distinguishes AI edits from manual edits as a core function; 'you' changes appear only with --watch and are never recorded."
+  ],
+  "missing": [
+    "Main use is `aigource` in a repo, which opens an animated stage window (agents, beams, timeline) with Structure (S) and Context (X) screens.",
+    "Input is Claude Code JSONL transcripts under ~/.claude/projects/<slug>; aigource writes nothing to disk and recomputes everything at each start.",
+    "Business rules: change ownership, turn definition, blame by replaying every change, change-size thresholds, friction flags.",
+    "Run order: parse flags, read all history, exit 1 if no sessions, start the reader thread, frame loop (drain, apply, layout, draw), quit on Q/Esc.",
+    "Real failure modes: no display causes a segfault; a transcript field rename silently loses events; no git shrinks the tree; no grammars removes function nodes.",
+    "Socket protocol (abstract unix socket, blame/subscribe/focus/quit requests) and the -a host/handover behaviour."
+  ],
+  "total": 11,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11499,
+      "output_tokens": 1148,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06896,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChingfQbotkx3UKViR9Zj"
+    },
+    "reader_cost_usd": 0.00902,
+    "cost_usd": 0.07798
+  }
+}

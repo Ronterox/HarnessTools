@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays and \"blames\" AI code edits by reading recorded Claude session transcripts, reconstructing the timeline of turns and file edits, and visualizing who wrote each line of code. It can dump the transcript, render an interactive structure/timeline view, show per-call context, and serve blame data.",
+    "who_uses_it": "Developers who work with AI (Claude) coding sessions and want to audit/replay the AI's edits.",
+    "how_to_start_it": "Run from inside a repo: `cd your-repo && aigource`. Variants shown: `aigource -a --dump` (dump transcript), `aigource --serve 2>/dev/null` (serve mode), and `make -j8` to build. Blame can be queried via `echo '{\"cmd\":\"blame\",\"file\":\"src/new.py\"}' | socat - ABSTRACT-CONNECT:aigource`.",
+    "how_to_interact": "Via a graphical TUI/GUI with views toggled by keys (S=structure/stage, X=context, Q=serve), navigating structure, code lines, timeline, treemap and context-at-call panels; also via CLI dump and socket/blame queries in Neovim.",
+    "what_goes_in": "Recorded Claude session transcripts (JSON from ~/.claude/projects/), the repo's source files, turns/prompts with actor info (human vs claude), and git history.",
+    "what_comes_out": "A replay/visualization: who-wrote-each-line blame, a dumped transcript of turns and edits, timeline with notable rings, context breakdown per call (tokens: system, injected, prompt, etc.), and served blame responses.",
+    "run_order": [
+      "Developer builds with make -j8",
+      "Run aigource in the repo (cd your-repo && aigource)",
+      "Read transcript JSON from ~/.claude/projects/",
+      "Parse turns/edits (transcript.c) and stage them",
+      "Render structure/code/timeline views (render.c, sview, cview)",
+      "Analyze context per call and attribute lines (analysis.c, context.c)",
+      "Optionally serve blame over socket (serve.c) or integrate with Neovim (nvim.c)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "program entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "loads/parses session transcript (turns, edits)"
+      },
+      {
+        "name": "render.c",
+        "role": "renders visual output"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and timeline (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure/treemap view"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis engine for blame/context"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "per-call context handling"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode / blame over socket"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "model.c",
+        "timeline.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "context.c",
+        "nvim.c",
+        "serve.c"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "socat"
+      ]
+    },
+    "rules": [
+      "Attributes each line/turn to an actor (human vs claude)",
+      "Flags corrections (turn followed by a prompt reading like a correction)",
+      "Flags interrupted turns",
+      "Flags changes where the last build/test failed or with no build/test in the turn",
+      "Marks timeline rings notable at 0.15f threshold"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY set when launching GUI",
+        "what_stops_working": "Segmentation fault (core dumped), exit 139"
+      },
+      {
+        "what_fails": "Run in an empty repo with no Claude sessions",
+        "what_stops_working": "'aigource: no Claude sessions found', exit 1"
+      },
+      {
+        "what_fails": "bashEditDiff / sed edit mismatch (line counts 8 vs 6)",
+        "what_stops_working": "edit diff fails to apply correctly"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of single-letter key shortcuts (S, X, Q) vs buttons",
+      "Whether it's a raylib GUI or terminal TUI",
+      "Truncated JSON transcript text",
+      "Relationship between ui.c/syntax.c and the abc node"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1639,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06799,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinMZLT8icaCb7crQJTb",
+      "structured": true
+    },
+    "cost_usd": 0.06799
+  }
+}

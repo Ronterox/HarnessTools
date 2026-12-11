@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook, read-only share links, SQLite and the JSON API are right; sign-up and the API's limits are not mentioned."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user types are named and the main browser and API actions are listed; registration, share/unshare buttons and the X-API-Token header are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented cd, pip3 install, flask run and pytest commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow from start through auth, notes/models, templates and API to errors is plausible, but it is generic: no register step, no share flow and no 302 redirect to login."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Files and roles are mostly correct; db.py's schema role is missed, hashlib is listed as a part and requirements.txt is absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are correct and the main externals (Flask, Jinja, SQLite, hashlib, browser) are listed; Werkzeug and secrets are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Ownership and read-only sharing are roughly right; the lockout is vague (no 5 failures in 10 minutes), the status codes are wrong, and the two-keys, share-link and input-limit rules are absent."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists normal error responses rather than real failure modes; none of the restart, lockout-abuse, schema-drift or logout-replay breaks."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Requests without valid access get 403 Forbidden'. Fact: a browser that is not logged in gets a 302 to login, and the API with no or a bad token gets 401; 403 is only for someone else's note.",
+    "Reader: 'Unknown or unauthorized paths return 401 or 302 redirect'. Fact: unknown paths (e.g. /notes/abc) give 404.",
+    "Reader: 'Too many login attempts or requests' are rejected with 429. Fact: only failed logins count, 5 per username within 10 minutes; general requests are not limited, and 20 simultaneous guesses all got 401.",
+    "Reader: a server error means 'no notes are saved'. Fact: after a schema change, creating a note answers 500 yet the note is saved."
+  ],
+  "missing": [
+    "Five-strikes lockout: 5 failed logins for one username within 10 minutes gives 429 even with the right password, so a stranger can lock out the owner.",
+    "The sign-up (/auth/register) flow, which also mints the API token.",
+    "Two keys, two doors: the cookie does not open the API, the token does not open the browser pages, and regenerating the token revokes the old one; the X-API-Token header also works.",
+    "Session state: without SECRET_KEY a restart logs everyone out, and logout does not invalidate the old cookie.",
+    "Columns must match dataclass fields exactly (from_row) and there are no migrations; adding a column makes every note page return 500.",
+    "Share semantics: sharing twice keeps the same link, unsharing kills it, sharing again makes a new one; the API cannot edit or share."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12241,
+      "output_tokens": 2139,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09174,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii1q1zn3bU9ea12xfD2"
+    },
+    "reader_cost_usd": 0.00156,
+    "cost_usd": 0.0933
+  }
+}

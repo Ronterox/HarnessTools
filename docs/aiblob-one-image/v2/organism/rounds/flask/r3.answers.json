@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask and SQLite. Users register and log in to create, view, edit, delete and share notes, and a JSON API with bearer tokens offers GET/POST/DELETE on /api/notes. Notes are private to their owner unless shared through a /share/<token> read-only link.",
+    "who_uses_it": "Note-taking users such as alice and bob, who use the browser pages after logging in. Scripts or clients with an API token use the API. Anonymous visitors can open shared links. A developer runs the app and its tests.",
+    "how_to_start_it": "Run `cd aiblob/demo/app`, then `pip3 install --user flask pytest`, then `flask --app app run`. Open http://127.0.0.1:5000 in a browser. To run the tests, use `python3 -m pytest -q`.",
+    "how_to_interact": "In the browser, use the Notes, New note, API token, Log in, Register and Log out links. Fill in the username and password form. Edit or delete a note, and copy its share link. Via the API, send GET, POST or DELETE to /api/notes with the header 'Authorization: Bearer <token>'. Open /share/<token> to read a shared note without logging in.",
+    "what_goes_in": "Username and password at register and login, note title and body, a session cookie, a bearer token in the Authorization header, share tokens in URLs, and a SECRET_KEY setting.",
+    "what_comes_out": "HTML pages such as the 'Your notes' list, a note page with its share link, a read-only shared view, and error pages such as 403 Forbidden. The API returns JSON note lists with body, created_at, shared, title, updated_at and user_id. Notes are stored in instance/notes.sqlite. Failures include 'Invalid username or password.', 401, 403, 429 and 500.",
+    "run_order": [
+      "Run flask --app app run, which starts app.py with SECRET_KEY",
+      "Browser opens http://127.0.0.1:5000 and shows the Log in page",
+      "Login is checked in auth.py, which sets a session cookie after a good login",
+      "Notes routes in notes.py handle the list, create, edit, delete and share actions",
+      "models.py and db.py read and write notes in instance/notes.sqlite",
+      "templates/ rendered with Jinja produce the HTML pages",
+      "Shared notes are read via /share/<token> without login",
+      "API calls to /api/notes in api.py use a bearer token and return JSON",
+      "Errors are handled in errors.py (403, 500)",
+      "pytest runs tests/test_app.py, which shows a green check"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Starts the Flask app and holds the SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login and logout, with session cookie checks; rejects bad logins and unauthorised access"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web routes for creating, viewing, editing, deleting and sharing notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines user and note data and shows how they are handled"
+      },
+      {
+        "name": "db.py",
+        "role": "Connects to the SQLite database"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes using bearer tokens"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling pages such as 403 and 500"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for the pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest tests of the app"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite file storing users and notes"
+      },
+      {
+        "name": "/share/<token>",
+        "role": "Read-only public link to a shared note"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite (data file)"
+      ],
+      "external": [
+        "Flask (Werkzeug)",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "Browser"
+      ]
+    },
+    "rules": [
+      "Login is required to see your notes (403 or 401 otherwise)",
+      "Wrong username or password gives 'Invalid username or password.'",
+      "Login attempts appear limited, with 429 and a 10 min lock/timer",
+      "A user can see only their own notes; others' notes give 403 Forbidden",
+      "The API needs a Bearer token; a missing or bad token gives 401",
+      "Shared notes are read-only via a share token link",
+      "Passwords are hashed with hashlib",
+      "Sessions use a signed cookie based on SECRET_KEY"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong credentials or too many login attempts (429)",
+        "what_stops_working": "Login is rejected, or blocked for about 10 minutes"
+      },
+      {
+        "what_fails": "Missing or invalid session cookie or API token (401)",
+        "what_stops_working": "The page or API request is refused"
+      },
+      {
+        "what_fails": "Accessing another user's note (403)",
+        "what_stops_working": "The note is not shown; a 403 Forbidden page appears"
+      },
+      {
+        "what_fails": "Database or server error (500)",
+        "what_stops_working": "Notes cannot be read or saved; a 500 error shows"
+      },
+      {
+        "what_fails": "SECRET_KEY missing or changed",
+        "what_stops_working": "Cannot tell exactly; sessions and cookies likely break"
+      },
+      {
+        "what_fails": "Tests fail",
+        "what_stops_working": "Cannot tell; the pytest run would not pass"
+      }
+    ],
+    "confusing": [
+      "Exact details of the rate limit (429) and the 10 min timer are small icons without explanation",
+      "The meaning of the red icons in the dashed ovals is not explained",
+      "The role of hashlib is only a label",
+      "The sample JSON is partly cut off",
+      "The flow arrows between the modules are hard to follow",
+      "Whether SECRET_KEY failure matters is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2005,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03086,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSe9k1tfdtvDxYAB1wg"
+    },
+    "cost_usd": 0.03086
+  }
+}

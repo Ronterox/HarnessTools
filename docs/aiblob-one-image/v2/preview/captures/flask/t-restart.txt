@@ -1,0 +1,9 @@
+app $ flask --app app run --port 58417
+ 2>&1 | grep -o 'GET /.*'
+GET /auth/login HTTP/1.1" 200 -
+GET / HTTP/1.1" 200 -
+^C
+app $ flask --app app run --port 58417
+ 2>&1 | grep -o 'GET /.*'
+GET / HTTP/1.1" 302 -
+GET /auth/login?next=/ HTTP/1.1" 200 -

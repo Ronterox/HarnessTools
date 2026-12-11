@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets logs → replay → analyze → map/timeline.json in a browser, with live mode, but not what a blob is or the edit marks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correct user (developer supervising an agent) and step/Space/arrow controls; misses drill-down by clicking, legend, areas and find."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve on 8790 and make live are right; misses make live-serve and the ?step URL detail."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order is broadly right including the live path, but diffs and labels are placed before the write and the browser's delta rebuild is missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly right but generic roles; blob/hub and diffs.py roles are off, and clusters and lang_* are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own modules and the main externals (tree-sitter, llama-server, transcripts, browser) are right; misses git, Pillow, Node and the stdlib pieces."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Hints at the 20% relabel and the 60 s lag without explaining them; port is not a rule; no blob, step or size rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "ModuleNotFoundError from resource_facts is partially right as a deletion case; other entries are 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "Reader says resource_facts.py 'fails to import' as a current state; in fact it exists and imports fine. ModuleNotFoundError happens only if it is deleted, and the real issue is that it is missing from live.py's CODE list.",
+    "Reader describes blob/hub as 'blobs related to a hub'; in fact a blob is an entry point plus the code only it reaches, and a hub is code shared by several entries, grouped per module.",
+    "Reader says diffs.py 'computes diffs'; in fact it stores texts by hash, and the page computes the hunks.",
+    "Reader puts llama-server in the normal make timeline labelling step; in fact make timeline uses only the labels cache, with no model."
+  ],
+  "missing": [
+    "What a blob is: an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code.",
+    "Edge kinds (main call, error path, shared data, file reference) and the edit marks on the map.",
+    "The stability rules: a label is kept until 20% of the blob changes; a live step is final after 60 s and committed steps never change.",
+    "Readable-size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas, and clusters.",
+    "Real break modes: a corrupt labels cache silently wipes the labels; a wrong --root gives 0 steps; a missing schema field draws the wrong map; resource_facts changes give a stale warm start in live mode.",
+    "The labels cache is the only place model output is kept, and the live store is append-only and byte-equal to a batch build."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14168,
+      "output_tokens": 2045,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09757,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVe3Uak6S5wkRw7JaLp"
+    },
+    "reader_cost_usd": 0.02846,
+    "cost_usd": 0.12603
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 41
+  }
+}

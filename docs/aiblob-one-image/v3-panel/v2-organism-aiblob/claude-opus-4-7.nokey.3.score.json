@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the AI-edit visualization from Claude transcripts to a web timeline, but misses that the map shows blobs as app features, not just code changes."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising AI edits, browser page, Space and arrows, ?step=N are right; misses click-to-drill-down, areas and other keys."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline plus make serve on port 8790 matches exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas→write→serve is roughly right, but labelling is placed before the write and the page's diff computation is misattributed."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are mostly right; there are errors on diffs.py, liveserve --lag and resource_facts' location/role, and clusters and lang_* are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is reasonable; it misses git, the browser and Pillow, and misplaces resource_facts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Hints at the 20% relabel and 60 s lag rules, but states them only as flags; claims --root is required; no blob/step/size rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Both items are garbled versions of real failures (wrong root, deleting resource_facts.py) with incorrect causes."
+    }
+  },
+  "false_beliefs": [
+    "'--root required; without it the run has no steps': root defaults to the session's own working folder; only a wrong root drops edits and gives 0 steps.",
+    "'experiments/resource_facts.py ... orphan': resource_facts.py is an untracked file at the top level that analyze.py:17 imports; there is no experiments/ folder.",
+    "'liveserve.py: Live-serving mode with --lag 60': --lag is a live.py (writer) flag; liveserve's flags are --port, --labels, etc.",
+    "'diffs.py computes diffs': diffs.py stores texts by hash; the page computes the hunks.",
+    "run_order puts label.py (with llama-server) before timeline.py writes timeline.json: label.py runs after and rewrites the file, and make timeline uses the label cache with no model.",
+    "'label.py labels steps': it labels blobs, keyed by function hashes."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; code shared by several entries is a hub, unreached code is an orphan; lines are calls, error paths, shared data and file references.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; a full snapshot is analyzed per step and stored as deltas.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas, clusters inside big blobs.",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps are committed only after 60 s and never change; blobs don't move.",
+    "Live architecture: live.py writer store plus liveserve.py SSE server, read-only on the store, with on-demand model labelling.",
+    "Failure modes like a corrupt labels cache silently wiping labels, a missing schema field drawing a wrong map, and missing diffs leaving the map working."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13557,
+      "output_tokens": 2148,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09719,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij2tdBb3VNT1gTA8cdL"
+    },
+    "reader_cost_usd": 0.05767,
+    "cost_usd": 0.15486
+  }
+}

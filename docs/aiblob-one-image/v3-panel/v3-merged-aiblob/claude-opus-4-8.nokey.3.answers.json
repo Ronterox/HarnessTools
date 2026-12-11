@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session into a navigable visual timeline. It replays a recorded session, analyzes the code by language, clusters it into areas, labels them, and produces a browsable web timeline/atlas (web/index.html, web/timeline.json) that can be served statically or streamed live.",
+    "who_uses_it": "A developer (shown with a terminal/developer icon), who views the output in a web browser; a live/satellite streaming viewer is also implied.",
+    "how_to_start_it": "Via make targets: `make serve` / `make -s timeline` to build and serve (Serving HTTP on 127.0.0.1), and `make -s live NAME=demo &` for live mode. Pages opened at /?step=9, /?step=18, /index.html?live=1.",
+    "how_to_interact": "Through a web browser viewing the timeline/atlas pages, stepping through steps (step=9, step=18) using a step scrubber, clicking nodes like 'User authentication', and using Re-layout/Areas/Follow/Revise/Legend controls; flags like --lag 60 and --relabel-at 0.2 tune behavior.",
+    "what_goes_in": "Recorded Claude session data from ~/.claude/projects/, source code (parsed via tree-sitter), tests/, and config constants (SPLIT_LINES, SPLIT_FUNCS = 500, 50).",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas), web/index.html, web/atlas/, generated diffs, and labels (e.g. demo/labels.json); served over HTTP.",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/ session",
+      "analyze.py / lang_*.py parse code via tree-sitter",
+      "areas.py / clusters.py group into areas/clusters",
+      "timeline data written to web/timeline.json",
+      "label.py labels areas (--relabel-at 0.2), diffs.py produces diffs",
+      "web/index.html / atlas rendered",
+      "timeline.py drives output; served by http.server or streamed by live.py/liveserve.py",
+      "developer views in browser at /?step=N or /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays recorded session from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes/parses source code per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Clusters code into areas"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Generated timeline data (steps, blobs, areas)"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels for areas, supports relabel threshold"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Produces diffs"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds/serves timeline output"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Rendered timeline/atlas web page"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas web assets"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Live streaming mode with lag option"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "http.server",
+        "browser",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 govern splitting",
+      "--relabel-at 0.2 controls when labels are regenerated",
+      "--lag 60 sets live streaming lag",
+      "live cold start commits 18 steps ({\"ready\":true,\"steps\":18})",
+      "Serving HTTP bound to 127.0.0.1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py -> ModuleNotFoundError: No module named",
+        "what_stops_working": "Developer and satellite/live paths fail (red X); web path still works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Web rendering partially degraded (half state), timeline page still shows"
+      },
+      {
+        "what_fails": "demo/labels.json removed/trashed",
+        "what_stops_working": "Developer and web paths degraded (half states); live path still passes"
+      }
+    ],
+    "confusing": [
+      "Small terminal/log text is largely unreadable",
+      "Exact roles of timeline.py vs live.py/liveserve.py overlap",
+      "Meaning of half-circle vs full icons in failure matrix is unclear",
+      "Node graph content (atlas) not legible"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1661,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06854,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chinxag3NVDABv9hRtdkq",
+      "structured": true
+    },
+    "cost_usd": 0.06854
+  }
+}

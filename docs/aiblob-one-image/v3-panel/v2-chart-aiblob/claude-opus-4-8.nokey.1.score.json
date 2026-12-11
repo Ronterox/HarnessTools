@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-app-map, but not that a blob is one thing the app does or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and browser with step/Space/click are right, but misses the supervising-an-agent purpose and the drill-down and diff keys."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline / serve / live / live-serve commands and URL."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay → analyze → areas → label → write → serve is roughly right; misses deltas and diffs, and labels come from the cache rather than a model."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Main modules are named but with vague roles; 'schema' is listed as a component; clusters, diffs, livelabel and lang_* are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main externals (transcripts, tree-sitter, llama-server, browser) are right; git and Pillow are omitted and 'schema' is miscounted as own."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the 0.2 relabel and blob/hub/orphan without explaining them; misses step, size and stability rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts → all three fail matches deletion; labels and schema effects are only vaguely right (silent label loss, 1 blob drawn)."
+    }
+  },
+  "false_beliefs": [
+    "Reader treats 'schema' as a component/data store; it is a version field in timeline.json whose absence makes the page draw 1 blob and 0 edges.",
+    "Reader says index.html serves the map; a static python http.server (make serve) serves index.html, which is the page itself.",
+    "Reader says label.py labels using llama-server in the normal run; make timeline labels from the cache only, with the server pointed at an unreachable address, so no model is used.",
+    "Reader calls demo/labels.json 'label definitions'; it is a cache of model output keyed by function hashes."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches (one thing the app does); hubs are shared code, orphans are unreached code.",
+    "The map shows what each AI edit changed (diff marks, deltas per step), so you can see the AI's changes without reading code.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree.",
+    "Readable-size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas, clusters; and the 20% relabel stability rule.",
+    "Live mode: steps become final after 60 s, are sent to the page as server-sent events, and the live output is byte-equal to the batch build.",
+    "Corrupting labels.json silently drops all labels and rewrites the cache as {}."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13960,
+      "output_tokens": 2124,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09832,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikC7NmGaABxmsUwqXue"
+    },
+    "reader_cost_usd": 0.06689,
+    "cost_usd": 0.16521
+  }
+}

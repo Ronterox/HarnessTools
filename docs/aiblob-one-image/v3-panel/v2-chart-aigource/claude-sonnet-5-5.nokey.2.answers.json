@@ -1,0 +1,128 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits: it reads Claude session transcripts from ~/.claude/projects/, analyzes them turn by turn (using git), and renders a visualization. The visualization is shown in a raylib window (X11/OpenGL) with a Stage view, a context view, an analysis view and an AI blame list. It can also dump output with --dump or serve data with --serve to Neovim.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to review AI edits; Neovim users via --serve. Three user lanes are shown, but their exact roles are not clearly labeled.",
+    "how_to_start_it": "In a terminal: $ make, $ make test, then $ cd your-repo && /path/to/build/aigource. Optional flags: --dump and --serve (the latter used with Neovim).",
+    "how_to_interact": "Through the graphical window: a Stage playback view, keyboard shortcuts (S, X, Q visible; Q appears to quit), and the AI blame list. Neovim connects through --serve. Exact controls beyond S, X and Q cannot be told.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, the git repository (current dir), command-line flags (--dump, --serve), and keystrokes.",
+    "what_comes_out": "Text output from --dump (green lane), a Stage playback view, a context/graph visualization, an analysis/structure view, and an AI blame list (purple lane from --serve to Neovim). Exit via Q.",
+    "run_order": [
+      "Build with make and run the aigource binary in the repo",
+      "main.c parses the flags (--dump, --serve, or default GUI)",
+      "transcript.c reads the transcripts from ~/.claude/projects/",
+      "analysis.c breaks them into turns and consults git",
+      "model.c classifies changes as minor, notable or major",
+      "render.c draws the output with raylib/X11/OpenGL",
+      "context.c, Structure and ui.c build the context, structure and UI views",
+      "serve.c supplies data to Neovim and the AI blame view",
+      "Output goes to dump text, the Stage view, the views and AI blame; press Q to quit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; handles the flags and starts the pipeline"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses the transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "model of edits, graded minor/notable/major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes turns, uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the visualization"
+      },
+      {
+        "name": "context.c / Context",
+        "role": "builds the context view"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI handling"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves data for the AI blame and Neovim"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are graded as minor, notable or major",
+      "Analysis is split per turn",
+      "Three input lanes (dump, GUI, serve) follow separate paths",
+      "Replay is checked against a display being available"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display (X11/OpenGL) unavailable",
+        "what_stops_working": "The GUI lane fails (red X) while dump and serve still succeed"
+      },
+      {
+        "what_fails": "bashEditDiff: edits made via bash cannot be diffed (shown at the transcript stage)",
+        "what_stops_working": "Lanes after transcript.c become only partial (half-filled), so the analysis and display are incomplete"
+      }
+    ],
+    "confusing": [
+      "Meaning of the three colored lanes and user icons is not labeled",
+      "Exact roles of S, X, Q keys are inferred",
+      "Screenshot contents are unreadable",
+      "Role of ui.c is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1431,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02512,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdKfGrrXuRi4ixH3An",
+      "structured": true
+    },
+    "cost_usd": 0.02512
+  }
+}

@@ -1,0 +1,262 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "A private notebook with read-only share links and a token-based JSON API on SQLite, which matches the fact sheet exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser owner, share-link holder, token script) and both auth headers, matching the fact sheet."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, install, run pytest (22 passed), and start with flask --app app run or python3 app.py on 127.0.0.1:5000; the instance DB is created on start."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "An accurate generic pipeline from create_app through gates, views, models and db to response and close_db, but not the concrete journey of register, create, share and stranger view."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "All 11 listed components are named with correct reasons for existing."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All browser, share and API endpoints are listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "users, notes and login_attempts tables have exact fields, plus the API note JSON (shared bool, no token) and the error JSON."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files are correct; external lists Flask, Werkzeug, Jinja, SQLite, the stdlib crypto modules and the browser."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "The concrete typical flow: register, then create a note, then share it, then a stranger opens /share/<token> without logging in",
+    "The login cookie does not open the API; token and cookie are separate keys, and the API cannot edit or share",
+    "The session cookie is a signed, unencrypted {user_id} stored in the browser, not on the server",
+    "Each database row maps to a dataclass via cls(**row), so columns must equal fields",
+    "External reliance on OS randomness (secrets), the OS clock and a writable disk instance/ folder"
+  ],
+  "total": 23,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13404,
+      "output_tokens": 1298,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07958,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjSPdA7uhBg7LUBmyH9i"
+    },
+    "reader_cost_usd": 0.09383,
+    "cost_usd": 0.17341,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 12,
+      "images": 12,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2240,
+            1000
+          ],
+          "px": [
+            1920,
+            857
+          ],
+          "scale": 0.8571
+        },
+        {
+          "step": 2,
+          "title": "Start up",
+          "rect": [
+            2440,
+            0,
+            2180,
+            1090
+          ],
+          "px": [
+            1920,
+            960
+          ],
+          "scale": 0.8807
+        },
+        {
+          "step": 3,
+          "title": "Server ready",
+          "rect": [
+            4440,
+            0,
+            2330,
+            1090
+          ],
+          "px": [
+            1920,
+            898
+          ],
+          "scale": 0.824
+        },
+        {
+          "step": 4,
+          "title": "Who comes in",
+          "rect": [
+            0,
+            1110,
+            1480,
+            3198
+          ],
+          "px": [
+            888,
+            1920
+          ],
+          "scale": 0.6
+        },
+        {
+          "step": 5,
+          "title": "Sign in",
+          "rect": [
+            430,
+            1180,
+            2040,
+            1560
+          ],
+          "px": [
+            1920,
+            1468
+          ],
+          "scale": 0.9412
+        },
+        {
+          "step": 6,
+          "title": "My notes",
+          "rect": [
+            2280,
+            1140,
+            2420,
+            1190
+          ],
+          "px": [
+            1920,
+            944
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 7,
+          "title": "Share a note",
+          "rect": [
+            3640,
+            1150,
+            2140,
+            1340
+          ],
+          "px": [
+            1920,
+            1202
+          ],
+          "scale": 0.8972
+        },
+        {
+          "step": 8,
+          "title": "Script key",
+          "rect": [
+            0,
+            3250,
+            2250,
+            1058
+          ],
+          "px": [
+            1920,
+            902
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 9,
+          "title": "Script calls",
+          "rect": [
+            1240,
+            3250,
+            2520,
+            1058
+          ],
+          "px": [
+            1920,
+            806
+          ],
+          "scale": 0.7619
+        },
+        {
+          "step": 10,
+          "title": "Notes stored",
+          "rect": [
+            5360,
+            2020,
+            2740,
+            1560
+          ],
+          "px": [
+            1920,
+            1093
+          ],
+          "scale": 0.7007
+        },
+        {
+          "step": 11,
+          "title": "Answer back",
+          "rect": [
+            7860,
+            1760,
+            1452,
+            2130
+          ],
+          "px": [
+            1308,
+            1920
+          ],
+          "scale": 0.9008
+        },
+        {
+          "step": 12,
+          "title": "Errors",
+          "rect": [
+            2040,
+            2380,
+            2500,
+            1060
+          ],
+          "px": [
+            1920,
+            814
+          ],
+          "scale": 0.768
+        }
+      ],
+      "visual_tokens": 30360,
+      "request_mb": 8.91
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 64,
+    "words": 113
+  }
+}

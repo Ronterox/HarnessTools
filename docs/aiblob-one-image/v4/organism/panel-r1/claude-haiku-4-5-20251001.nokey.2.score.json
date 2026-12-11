@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures the private notebook with share links and login, but omits the script/API access with a personal key."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and share links are covered; programs using an API token and anonymous share-link viewers are not named as user types."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct cd, install, flask --app app run, pytest -q and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level flow is correct (login/register, list, create, share, stranger views, logout) but has no code path such as create_app, blueprints, the login_required redirect or the owner gate."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names 8 of 11 components with mostly right reasons; puts the schema in models.py (it is in db.py), omits db.py's query helpers and notes.py's public share page, and misses templates, requirements.txt and the sqlite file."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly full coverage with correct effects; only GET /auth/token is missing, and POST /auth/token actually regenerates the token."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "User and login_attempts are exact; Note wrongly includes a 'shared' field, which exists only in the API JSON."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right but templates are omitted; external lists only Flask/SQLite/Python/pytest and misses Jinja, Werkzeug, hashlib/secrets and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader: models.py 'defines database schema'. Fact: the table definitions (SCHEMA) live in db.py; models.py holds the dataclasses and the SQL load/save functions.",
+    "Reader: Note has a 'shared' field. Fact: the notes table and dataclass have no such column; 'shared: bool' is computed only in the API JSON output.",
+    "Reader: POST /auth/token 'generates API token'. Fact: the token is minted at sign-up; GET shows it and POST regenerates it, revoking the old one."
+  ],
+  "missing": [
+    "A program can list, add and delete notes through /api/notes using a personal API token (Bearer or X-API-Token); the login cookie does not open the API.",
+    "There are three kinds of users: a browser user, a script holding an API token, and anyone with a share link, who needs no account.",
+    "Code-level path: create_app wires the config, db init and three blueprints; load_logged_in_user and login_required redirect to login; get_owned_note gates each note to its owner.",
+    "The templates/ folder (with base.html holding the nav) is a component; instance/notes.sqlite is the data file.",
+    "db.py holds the table definitions and the query/execute helpers, not just the connection.",
+    "External pieces: Jinja templates (escaping, url_for), the Werkzeug dev server, hashlib PBKDF2 / secrets for hashing and tokens, and the browser holding the signed cookie."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12090,
+      "output_tokens": 2168,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09172,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiurA3rWasE4qwDBq18p"
+    },
+    "reader_cost_usd": 0.01044,
+    "cost_usd": 0.10216,
+    "rubric": "purpose"
+  }
+}

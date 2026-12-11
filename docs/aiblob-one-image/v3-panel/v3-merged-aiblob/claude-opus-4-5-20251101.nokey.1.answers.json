@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI coding sessions, analyzing code changes across steps to create an interactive timeline visualization. It processes project data through analysis and clustering to generate a web-based map showing code evolution with labeled areas.",
+    "who_uses_it": "Developers working with AI coding assistants (like Claude), who want to visualize and understand their coding sessions.",
+    "how_to_start_it": "Run 'make serve' or 'aiblob $ make -s timeline' from the command line. The application serves HTTP on 127.0.0.1.",
+    "how_to_interact": "Access via browser at web/index.html with step parameters (?step=9, ?step=18) or live mode (/index.html?live=1). Navigate through timeline steps to see code evolution.",
+    "what_goes_in": "Project data from ~/.claude/projects/, requiring user authentication (auth.login route). Input includes code files and session data.",
+    "what_comes_out": "web/timeline.json file and an interactive web visualization (web/index.html, web/atlas/) showing clustered code areas with labels. Terminal output shows cache hits, label counts, and API calls.",
+    "run_order": [
+      "replay.py processes initial data",
+      "timeline.py coordinates the pipeline",
+      "analyze.py, lang_*.py perform code analysis",
+      "areas.py generates areas",
+      "clusters.py creates clusters (SPLIT_LINES=500, SPLIT_FUNCS=50)",
+      "label.py applies labels (--relabel-at 0.2)",
+      "diffs.py computes differences",
+      "web/timeline.json is generated",
+      "web/index.html serves the visualization",
+      "live.py and liveserve.py handle live mode (--lag 60)"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Processes and replays session data"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Main timeline generation coordinator"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Code analysis"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific analysis"
+      },
+      {
+        "name": "areas.py",
+        "role": "Generates code areas"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups code into clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters and areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences between steps"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session processing"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web visualization interface"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas visualization assets"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "timeline.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "User authentication required for certain routes",
+      "SPLIT_LINES = 500 and SPLIT_FUNCS = 50 for clustering",
+      "--relabel-at 0.2 threshold for relabeling",
+      "--lag 60 for live mode timing"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError - module not found, pipeline fails"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema-related processing breaks, some steps show warnings"
+      },
+      {
+        "what_fails": "demo/labels.json missing or corrupted",
+        "what_stops_working": "Labeling process shows warnings, visualization may be incomplete"
+      }
+    ],
+    "confusing": [
+      "Some terminal text in the developer panel is partially unreadable",
+      "The exact flow between some components (dashed vs solid lines) is ambiguous",
+      "User authentication component's exact role in the pipeline is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 968,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04308,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioBFsomAwGoBewrXdDi",
+      "structured": true
+    },
+    "cost_usd": 0.04308
+  }
+}

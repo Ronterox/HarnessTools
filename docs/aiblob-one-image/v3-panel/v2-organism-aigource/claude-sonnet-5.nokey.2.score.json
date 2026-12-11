@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code sessions, AI blame, context; but frames it as a file-edge graph and lists exit codes as output."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing AI work, space/arrows/mouse correct; misses Neovim plugin as a programmatic user and S/X screens detail."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then cd repo && aigource is right; --serve mentioned but as an alternative launch without nuance; no display/transcript prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Mixes build, --serve and window mode; build/test exit codes as runtime steps; misses reader thread, frame loop, no-sessions exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most core files named with plausible roles, but sview called 'source view' (it's structure), analysis vague, image elements listed as parts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Externals largely right (raylib, git, tree-sitter, X11, Neovim, transcripts), but 'bashEditDiff files' treated as separate files and image panels as own parts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Blame per line and minor/notable/major and friction flags hinted; exit 139 and tests rules are wrong; no size thresholds or turn definition."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "DISPLAY unset → crash 139 correct; bashEditDiff case misses silent loss of command-made changes; others are rules not failures."
+    }
+  },
+  "false_beliefs": [
+    "Graph of source files connected by edges showing edit flow — the stage is a folder tree with agents moving to files; dependency edges are an unbuilt M3 roadmap item",
+    "'Build/test results shown as exit 0 (success) or exit 139 (crash/failure)' — exit 139 is the segfault when no display is available, not a displayed test result",
+    "'Tests must pass (green check) in tests/draft folder' — draft/ is the Python prototype used as test oracle, not a rule the app enforces",
+    "Run order 'cd into repo and run aigource --serve' then render graph — --serve is headless with no window; it's for the Neovim plugin",
+    "sview.c is 'source view' — it is the structure screen",
+    "'bashEditDiff parsing fails → transcript diff display breaks' — actually command-made create/edit/delete events vanish silently with exit 0",
+    "'renders in a terminal-launched viewer' / Terminal window shows rendered app output — it opens an X11/OpenGL window"
+  ],
+  "missing": [
+    "Three screens: Stage (default), Structure (S), Context (X on an agent) and what each shows",
+    "--serve socket protocol (abstract unix socket, NDJSON blame/subscribe/focus) used by the Neovim plugin; -a hosts it in the window",
+    "Change size rule: lines ÷ max(file before, avg file), <0.15 minor, ≤1 notable, above major",
+    "Rename of bashEditDiff silently drops command-made changes with no warning; corrupt input silently ignored",
+    "Nothing is persisted; everything recomputed from transcripts + repo + git; no sessions → exit 1 before the window",
+    "Turn definition: prompt until next prompt, subagents belong to parent turn, only file-changing turns exist"
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11858,
+      "output_tokens": 1116,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06975,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiYxN8XZU868x6e3Gzs"
+    },
+    "reader_cost_usd": 0.02787,
+    "cost_usd": 0.09762
+  }
+}

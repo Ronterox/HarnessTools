@@ -1,0 +1,113 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code editing sessions live, visualizing parsed transcripts as a graph of source files (nodes) connected by edit paths, annotated with AI blame, change size (minor/notable/major), and context usage. It renders this in a GUI window (via raylib/X11/OpenGL) with a stage/timeline that can be stepped through with keyboard controls, showing per-function diffs and flags like interrupted turns or edits made without reading the file.",
+    "who_uses_it": "Developers/engineers who use Claude Code and want to review or audit AI-driven code edits, and reviewers interested in AI blame/context analysis of a codebase.",
+    "how_to_start_it": "In a terminal: run 'make' to build, then 'cd your-repo && /path/to/build/aigource' or 'aigource --serve' to launch it, reading from a git repo and Claude Code's transcript directory.",
+    "how_to_interact": "Interact via keyboard (space, left/right arrows) to step through the timeline/stage, and mouse to navigate/select nodes; a Neovim integration ('aigource --serve') may allow live interaction from an editor.",
+    "what_goes_in": "Claude Code transcript JSON/log files (from ~/.claude/projects/), git repository data, and source files (e.g. main.c, analysis.c, sview.c, model.c, render.c, ui.c, cview.c, context.c, transcript.c, serve.c, nvim.c).",
+    "what_comes_out": "A live visual graph of file relationships and edits, AI blame overlays, per-turn flags (corrections, interruptions, failed builds, missing context), function-level diffs, and a timeline/stage of replayed edits; also an exit code (0 or 139) and test results.",
+    "run_order": [
+      "Build with make",
+      "Run aigource pointing at a repo (cd your-repo && aigource) or aigource --serve for Neovim integration",
+      "Load transcript.c data from ~/.claude/projects/",
+      "Parse structure (S) via tree-sitter into file nodes (main.c, analysis.c, sview.c, model.c, render.c, ui.c, cview.c, context.c)",
+      "Compute AI blame and context usage per file",
+      "Render stage/timeline using raylib + X11/OpenGL",
+      "User steps through turns with space/arrow keys, inspecting diffs and flags",
+      "Session ends with exit 0 (success) or exit 139 (crash/segfault), optionally running tests/draft/ validation"
+    ],
+    "parts": [],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "sview.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "Stage/timeline UI",
+        "AI blame module",
+        "Structure (tree-sitter parsing) module",
+        "Context module"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11",
+        "OpenGL",
+        "raylib",
+        "~/.claude/projects/ transcript files",
+        "bashEditDiff tool"
+      ]
+    },
+    "rules": [
+      "Flags a turn if followed by a prompt that reads like a correction",
+      "Flags a turn if the user interrupted it",
+      "Flags a turn if the last build/test after it failed",
+      "Flags a turn if there was no build or test run after it",
+      "Flags a change if made without reading that code first (no Read, cat, or sed -n of it in the agent's context)",
+      "Change size is categorized as minor, notable, or major",
+      "Exit 0 indicates normal/successful completion; exit 139 indicates a crash (likely segfault)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY not set / X11 unavailable",
+        "what_stops_working": "Rendering fails, leading to exit code 139 (crash)"
+      },
+      {
+        "what_fails": "Edits made without reading file first",
+        "what_stops_working": "AI blame accuracy/context tracking becomes unreliable, flagged as risky edit"
+      },
+      {
+        "what_fails": "Build or test not run after a change",
+        "what_stops_working": "No validation of correctness for that turn, flagged in UI"
+      },
+      {
+        "what_fails": "Transcript parsing error from ~/.claude/projects/",
+        "what_stops_working": "bashEditDiff fails, shown by red zigzag/error icon, halting replay"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'S Structure' and 'X Context' icons/buttons is unclear",
+      "Relationship between 'AI blame' speech bubbles and the colored bar codes is not fully explained",
+      "Purpose and trigger of the minor/notable/major circles is ambiguous",
+      "The exact role of 'tests/ draft/' checkmark box at the bottom is unclear",
+      "Whether 'aigource --serve' is a separate mode from the main replay viewer is unclear",
+      "The small robot icon in the top right panel and its connected graph/timeline meaning is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1688,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02769,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiWi2NT1iyMUqTZ7TD3",
+      "structured": true
+    },
+    "cost_usd": 0.02769
+  }
+}

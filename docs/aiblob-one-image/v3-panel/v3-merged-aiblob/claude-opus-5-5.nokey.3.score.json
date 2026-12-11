@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the session-replay-to-map pipeline and its outputs, but not what a blob is or that edit marks show what the AI changed without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and stepping or clicking are right, but it misses the supervising-an-agent framing, drill-down, keys and diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline plus make serve and /?step=N are correct; live mode omits make live-serve on port 8791."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order is broadly correct, but it skips delta compaction and the page rebuilding steps, and says labels go on areas."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules have correct roles; livelabel and thumbs are missing and atlas is unknown."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and the transcripts, tree-sitter, browser and http.server are correct; git and the local llama-server model are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The 500/50 cut and the 20% relabel rule are read off as parameters; the blob, hub and orphan definition, step definition, folding and area limits are absent."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts and schema-removal effects match; the labels case is roughly right but loses detail."
+    }
+  },
+  "false_beliefs": [
+    "'label.py labels areas (e.g. User authentication)': labels are written per blob, keyed by the blob's sorted function hashes.",
+    "'Deleting demo/labels.json... live mode still works' (with labels implied intact): the live server blanked its 48 labels until the file came back."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code is a hub and unreached code is an orphan.",
+    "Marks on blobs (hairs, bites, stains, Skins/Twins) show what each edit changed, so the user need not read the code.",
+    "A step is one file-changing tool call replayed onto one in-memory tree.",
+    "Live mode needs a separate liveserve process (make live-serve, port 8791) streaming steps over server-sent events; a step is final once older than now − 60 s, and committed steps never change.",
+    "Labels come from a local llama-server Qwen model, cached in demo/labels.json; without it, blobs keep structural names.",
+    "Size rules: fold blobs under 20 lines, at most 12 areas, clusters for 12+ functions; the step map is stored as deltas from step 0."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14185,
+      "output_tokens": 2013,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.097,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinqCsfzbcKX6vmEe2Zt"
+    },
+    "reader_cost_usd": 0.05846,
+    "cost_usd": 0.15546
+  }
+}

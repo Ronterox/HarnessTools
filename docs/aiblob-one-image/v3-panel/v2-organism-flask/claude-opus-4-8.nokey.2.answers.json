@@ -1,0 +1,147 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook (Flask app) where users register, log in, and create/read/update/delete personal notes. Notes can be shared via a read-only share link, and there is a token-based REST API for notes. Authentication uses passwords (hashed) and session cookies, with per-user access control.",
+    "who_uses_it": "Registered human users (e.g. alice, bob) who keep private notes through a web browser, plus API clients/bots using bearer tokens.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; then flask --app app run. Tests run with python3 -m pytest -q. App serves at http://127.0.0.1:5000.",
+    "how_to_interact": "Through a web browser at http://127.0.0.1:5000 using pages for Log in, Register, Notes, New note, with forms (Username/Password), Edit/Delete/Share link buttons. Also via REST API: GET/POST/DELETE /api/notes with an Authorization: Bearer <token> header, and shared notes via /share/<token>.",
+    "what_goes_in": "Username and password credentials, note content (title, body), API tokens / bearer tokens, session cookies, and share tokens.",
+    "what_comes_out": "Rendered HTML note pages, JSON note data (e.g. [{\"body\":...,\"title\":\"Trip plan\",\"shared\":true,...}]), redirects (302), and error pages (401, 403 Forbidden, 429, 500 Internal Server Error).",
+    "run_order": [
+      "Install dependencies and run flask --app app run",
+      "app.py starts the Flask server with SECRET_KEY",
+      "Request hits Flask, routed through auth.py for login/session/token checks",
+      "auth.py verifies password (hashlib) and permissions",
+      "notes.py handles note logic, api.py handles /api/notes",
+      "models.py and db.py read/write SQLite instance/notes.sqlite",
+      "templates/ render HTML via Jinja; errors.py handles error responses",
+      "Response (HTML/JSON/redirect/error) returned to user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication, login, sessions, tokens, access control"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note creation/reading/editing logic"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints for /api/notes with bearer tokens"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (401/403/429/500)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib",
+        "pytest",
+        "SQLite (instance/notes.sqlite)"
+      ]
+    },
+    "rules": [
+      "Users must log in; unauthenticated requests redirect (302) or get 401",
+      "Passwords are hashed (hashlib)",
+      "API requires Authorization: Bearer <token>",
+      "Shared notes are read-only (shared by alice)",
+      "Accessing notes you don't own returns 403 Forbidden",
+      "Share links accessed via /share/<token>",
+      "Rate limiting / lockout (429, 10 min timer)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Login fails / invalid credentials",
+        "what_stops_working": "User cannot log in, access denied"
+      },
+      {
+        "what_fails": "Too many attempts (429, 10 min)",
+        "what_stops_working": "User temporarily locked out"
+      },
+      {
+        "what_fails": "Accessing another user's note (403)",
+        "what_stops_working": "Note cannot be read or edited"
+      },
+      {
+        "what_fails": "Missing/invalid API token (401)",
+        "what_stops_working": "API requests rejected"
+      },
+      {
+        "what_fails": "Database/server error (500)",
+        "what_stops_working": "App returns Internal Server Error, data unavailable"
+      },
+      {
+        "what_fails": "App restart / crash",
+        "what_stops_working": "All sessions and service interrupted"
+      }
+    ],
+    "confusing": [
+      "Exact distinction between API token and session cookie flows",
+      "Meaning of the bunting/X flags and eye icon",
+      "Precise role of the 429 and 10 min lockout mechanism",
+      "Whether share tokens and API tokens are the same system"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1616,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06742,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii95wsPhyvrePGpNGCQ",
+      "structured": true
+    },
+    "cost_usd": 0.06742
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook on the web: a Flask app (aiblob/demo/app) where users register, log in, and create, view, edit, delete and share notes. Notes are stored in a SQLite file (instance/notes.sqlite), pages are rendered from templates, and a token-protected JSON API at /api/notes lets programs read and create notes.",
+    "who_uses_it": "Three kinds of client: a person using a browser (register, log in, notes), anyone holding a share link (/share/<token>, read-only), and a program (curl with a bearer token). Developers also run it and its pytest tests.",
+    "how_to_start_it": "From the aiblob/demo directory, run 'flask --app app run --port 58417' (plain 'flask --app app run' from the wrong directory fails with 'Failed to find Flask application'). Then open http://127.0.0.1:58417. Install with 'pip install -q flask pytest' and test with 'python3 -m pytest -q'. A SECRET_KEY is mentioned, but how it is set is cannot tell.",
+    "how_to_interact": "In a browser: Register at /auth/register, log in, view 'Your notes' at /, open a note at /notes/1, create a new note, edit or delete it, share or stop sharing it, and use the 'API token' page and Log out. Programs call /api/notes with 'Authorization: Bearer $TOKEN' using curl (GET, POST JSON, DELETE). Anyone can open a share link.",
+    "what_goes_in": "Username and password at registration and login, note titles and bodies, share/stop-share and delete actions, API bearer tokens, JSON bodies posted to the API, and the SECRET_KEY configuration.",
+    "what_comes_out": "HTML pages (register, login, notes list, note detail with share link, shared read-only note), JSON from the API (id, title, shared), HTTP status codes (200, 204, 401, 403, 404, 429, 500) with error pages or JSON errors, and the notes stored in instance/notes.sqlite.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417 from aiblob/demo (app.py)",
+      "Request arrives from the browser, a share link, or a program",
+      "auth.py (login_required) checks the session or token; unauthenticated requests get 401 or a redirect to log in",
+      "Routes in notes.py / api.py / templates handle the request using models.py",
+      "models.py reads or writes through db.py to instance/notes.sqlite",
+      "Response is rendered from templates/ as HTML or returned as JSON",
+      "errors.py turns failures into 403, 404, 429, 500 pages or JSON errors"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates and runs the Flask app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, logout, login_required, password hashing, rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, view, create, edit, delete, share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes with token_required"
+      },
+      {
+        "name": "models.py",
+        "role": "Data access for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Opens the SQLite database"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handlers for 403, 404, 429, 500 and JSON errors"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for pages"
+      },
+      {
+        "name": "tests/",
+        "role": "pytest tests (22 passed)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing data"
+      },
+      {
+        "name": "Werkzeug, Flask, hashlib, Jinja, SQLite, secrets, a clock/time module",
+        "role": "Libraries and tools the app relies on"
+      },
+      {
+        "name": "browser",
+        "role": "Client used by people"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Werkzeug",
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "secrets",
+        "time/clock module",
+        "browser",
+        "pytest",
+        "curl"
+      ]
+    },
+    "rules": [
+      "Passwords must be at least 8 characters",
+      "Usernames must be unique ('Username is already taken')",
+      "Invalid username or password gives an error and 401",
+      "Too many attempts gives 429 Too Many Requests",
+      "login_required protects the note pages",
+      "token_required protects API calls; a missing token gives 401 Unauthorized",
+      "Users cannot access others' notes (403 Forbidden); missing notes give 404",
+      "Shared notes are read-only via /share/<token>; stop sharing removes access",
+      "Unexpected errors give 500 with a generic message",
+      "Passwords are hashed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running flask from the wrong directory or without a findable app",
+        "what_stops_working": "The app does not start ('Failed to find Flask application')"
+      },
+      {
+        "what_fails": "SECRET_KEY is missing or changes (restart shown with SECRET_KEY)",
+        "what_stops_working": "Sessions and logins, so users are sent back to Log in"
+      },
+      {
+        "what_fails": "Too many login attempts",
+        "what_stops_working": "Login is blocked with 429 until retried later"
+      },
+      {
+        "what_fails": "Database schema out of date (ALTER TABLE notes ADD COLUMN pinned) while code is not updated",
+        "what_stops_working": "Share link and /api/notes return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "API calls return 401 'token required'"
+      },
+      {
+        "what_fails": "Accessing a note without permission or one that does not exist",
+        "what_stops_working": "A 403 or 404 page is shown instead of the note"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the red lightning bolts and dotted red lines is inferred as failure scenarios",
+      "The relationship of the time/clock and secrets parts is not explicit",
+      "Small text in the screenshots is partly unreadable",
+      "How tokens are issued beyond the 'API token' page is unclear",
+      "The cause of the 500 errors is only hinted by the ALTER TABLE command"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2106,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03187,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUDQ9UWQoF8zrpyUrbU"
+    },
+    "cost_usd": 0.03187
+  }
+}

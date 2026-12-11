@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→app map with transcripts in and timeline.json/browser map out, but never says what a blob is or why (see what the AI changed without reading code)."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users unknown; interaction limited to opening the URL and guessing that Space plays the steps."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Correct make timeline/serve/live/live-serve commands and the step=18 URL, but no prerequisites such as the recorded transcript."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas→write→page is right, but labelling is put in areas.py, the delta and label.py steps are missing, and the live server's port is wrong."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are roughly right, but label.py is missing, resource_facts.py and schema are misread as checks, and areas.py is said to fold the session."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, llama-server and the browser are correctly external; git is missing and 'schema' is listed as an own part."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The 0.2 relabel threshold and the blob/hub/orphan split are named without meaning; the 'checks pass/fail' rule is invented."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Spots resource_facts.py, labels.json and schema as failure points but gives no effects."
+    }
+  },
+  "false_beliefs": [
+    "Reader: liveserve.py serves the live view at 127.0.0.1:8790/?step=18. Fact: 8790 is the static make serve; the live server uses port 8791.",
+    "Reader: areas.py uses llama-server for labelling. Fact: labelling is done by label.py or the live worker (livelabel.py), using the cache.",
+    "Reader: tree-sitter is used at the areas.py step. Fact: tree-sitter parsing happens in analyze.py and the lang_*.py files.",
+    "Reader: areas.py folds and cuts the session into areas. Fact: it folds small blobs, cuts big ones, and groups blobs into areas.",
+    "Reader: the bottom panels are pass/fail checks, and resource_facts.py is 'checked resource facts'. Fact: those panels are break scenarios, and resource_facts.py is an experiment module about Flask context fields that analyze.py imports."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code; each step is one file-changing edit.",
+    "Users: a developer supervising an AI coding agent, with labels written for a non-programmer.",
+    "Break effects: changing resource_facts.py leaves a stale live store ('warm start'); deleting it crashes with ModuleNotFoundError; a corrupt labels.json silently drops all labels; removing schema shows 1 blob and 0 edges.",
+    "Label rule: names come from a local model and are cached in demo/labels.json; a blob keeps its name until 20% of it changes.",
+    "Live mode: a step is final only once older than 60 s, and committed steps never change; blobs never move as steps arrive.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines, at most 12 areas; the label.py pass and the delta compaction steps are also missing."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14030,
+      "output_tokens": 2326,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10264,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik2tZ5c9y6GxdjUWYer"
+    },
+    "reader_cost_usd": 0.00137,
+    "cost_usd": 0.10401
+  }
+}

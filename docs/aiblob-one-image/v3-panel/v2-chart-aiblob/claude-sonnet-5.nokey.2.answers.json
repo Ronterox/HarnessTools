@@ -1,0 +1,141 @@
+{
+  "answers": {
+    "what_it_does": "aiblob converts an AI (Claude) coding session into a visual app map/timeline. It extracts resource facts from session data, analyzes and folds/cuts them into areas, labels them, and serves an interactive browsable visualization in a browser with a timeline scrubber.",
+    "who_uses_it": "Developers who use Claude AI coding sessions and want to visualize/replay the structure and timeline of their session as an app map.",
+    "how_to_start_it": "Run `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir...\" ROOT=...`, or `make live-serve NAME=x LABELS=...` from a terminal, then open 127.0.0.1:8790/?step=18 in a browser.",
+    "how_to_interact": "Interact via terminal make commands to generate/serve data, then use the browser UI (press Space to play, scrub through steps) to explore the generated visualization/timeline.",
+    "what_goes_in": "Claude session project data from ~/.claude/projects/, plus parameters like NAME, PROJECT, ROOT, LABELS, and a --relabel-at threshold.",
+    "what_comes_out": "A served web visualization (index.html) showing an interactive timeline/graph of the session, viewable at a local address with step navigation.",
+    "run_order": [
+      "timeline.py reads session data",
+      "replay.py replays/steps through session",
+      "analyze.py (blob hub orphan) processes step data using tree-sitter",
+      "areas.py folds/cuts into areas",
+      "web/timeline.json produced",
+      "label.py applies labels (demo/labels.json) using llama-server",
+      "index.html generated/served",
+      "browser displays visualization at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds initial timeline from session data"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session steps"
+      },
+      {
+        "name": "live.py",
+        "role": "handles live mode processing"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes step data, detects blob/hub/orphan structures using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "folds and cuts data into areas"
+      },
+      {
+        "name": "label.py",
+        "role": "applies labels to data, relabeling at a threshold, using llama-server"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves live data combining live/NAME and labels into index.html"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "intermediate timeline data store"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "labels data store"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live session data store"
+      },
+      {
+        "name": "index.html",
+        "role": "final served visualization page"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/",
+        "index.html"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Relabeling occurs at a configurable threshold (--relabel-at 0.2)",
+      "Data flows through fold/cut/area rules before labeling",
+      "Labels require schema validation before serving succeeds"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "When this step fails, the entire pipeline halts, breaking timeline.json, live/NAME, and labels.json, and subsequently index.html fails for all three paths"
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "Labeling fails, causing index.html to fail only on the label-path while timeline/live paths succeed"
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "Schema validation issue causes a partial/warning state (half-filled icon) on the labeled path, though index.html still reports success on others"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'blob hub orphan' labels on analyze.py node is unclear",
+      "Relationship between the three bottom red-bordered failure diagrams and the main flow is not fully explained",
+      "Purpose of the clock icon on live.py and tag icon on label.py not explicitly defined",
+      "Unclear what triggers the schema failure vs demo/labels.json failure exactly",
+      "The exact icons next to browser screenshots (colored shapes) are unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1516,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02597,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik8WeP2xSDn8mTA3CBt",
+      "structured": true
+    },
+    "cost_usd": 0.02597
+  }
+}

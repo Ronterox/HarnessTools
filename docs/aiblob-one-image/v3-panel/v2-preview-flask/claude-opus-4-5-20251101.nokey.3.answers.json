@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application that allows users to register, log in, create and manage personal notes, and share notes with others via shareable links. Notes can be edited, deleted, and shared with read-only access to other users.",
+    "who_uses_it": "Authenticated users (persons like 'alice' and 'bob') via web browser, and programmatic access via API tokens for external programs.",
+    "how_to_start_it": "Run 'flask --app app run --port 58417' from the demo directory. Requires SECRET_KEY environment variable. Access at http://127.0.0.1:58417",
+    "how_to_interact": "Via web browser: register/login through /auth/register, view notes at /notes/1, share via links. Via API: use curl with Bearer token authorization header to access /api/notes endpoints.",
+    "what_goes_in": "User registration data (username, password with 8+ character minimum), note titles and content, API tokens for programmatic access, share tokens for shared links.",
+    "what_comes_out": "HTML pages for web users (notes list, individual notes, login/register forms), JSON responses for API (note data with id, title, shared status), shareable links, error messages (401, 403, 404, 429, 500).",
+    "run_order": [
+      "User accesses web interface or API endpoint",
+      "auth.py handles login_required decorator for authentication",
+      "notes.py processes note operations",
+      "models.py defines data structures",
+      "db.py interacts with SQLite database",
+      "templates/ renders HTML responses",
+      "api.py returns JSON for programmatic access",
+      "errors.py handles error responses"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles authentication, login_required decorator"
+      },
+      {
+        "name": "notes.py",
+        "role": "Manages note CRUD operations and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints with token_required decorator"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model definitions"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and operations"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 404, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for web interface"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (pytest)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "hashlib",
+        "Jinja",
+        "secrets",
+        "SQLite",
+        "browser",
+        "clock"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique (already taken validation)",
+      "Login required to access notes",
+      "API access requires Bearer token authorization",
+      "Rate limiting enforced (429 Too Many Requests after multiple 401s)",
+      "Shared notes are read-only for non-owners",
+      "403 Forbidden for unauthorized resource access"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Invalid username or password",
+        "what_stops_working": "Login fails with error message"
+      },
+      {
+        "what_fails": "Username already taken",
+        "what_stops_working": "Registration fails"
+      },
+      {
+        "what_fails": "Too many failed requests (rate limiting)",
+        "what_stops_working": "429 Too Many Requests - user must try again later"
+      },
+      {
+        "what_fails": "Unauthorized API access",
+        "what_stops_working": "401 Unauthorized response"
+      },
+      {
+        "what_fails": "Access to forbidden resource",
+        "what_stops_working": "403 Forbidden"
+      },
+      {
+        "what_fails": "Resource not found",
+        "what_stops_working": "404 Not Found"
+      },
+      {
+        "what_fails": "Database schema mismatch (e.g., ALTER TABLE notes ADD COLUMN pinned)",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing Flask app factory",
+        "what_stops_working": "Failed to find Flask application error on startup"
+      }
+    ],
+    "confusing": [
+      "Some terminal text is small and partially cut off",
+      "The exact relationship between all colored connection lines is not fully clear",
+      "Some icon meanings in the diagram are ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1014,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04423,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikmFWKt2kNQQ6ye7vNr",
+      "structured": true
+    },
+    "cost_usd": 0.04423
+  }
+}

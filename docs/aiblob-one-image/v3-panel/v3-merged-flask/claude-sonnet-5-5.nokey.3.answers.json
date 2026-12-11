@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: users register and log in, then create and view notes (e.g. 'Groceries') in a browser. A note can be shared read-only through a /share/<token> link, and a JSON API at /api/notes (GET, POST, DELETE) is available to programs using a bearer token. Notes are stored in a SQLite database at instance/notes.sqlite.",
+    "who_uses_it": "Three kinds of user: a person (logged in via a cookie session), anyone holding a share link, and a program (a script using an API token).",
+    "how_to_start_it": "From the app directory (cd aiblob/demo/app): pip install -q flask pytest, then run tests with python3 -m pytest -q (22 passed), then start with flask --app app run --port 58417. It prints 'Running on http://127.0.0.1:58417'.",
+    "how_to_interact": "A person uses the browser pages /auth/register, /auth/login?next=/, / (Your notes, with links New note, API token, Log out), /notes/new and /notes/1. Anyone opens /share/<token> to view a note read-only. A program calls /api/notes with curl and an Authorization: Bearer token header.",
+    "what_goes_in": "Registration and login forms (username, password), note title and body, a session cookie, a share token in the URL, and a bearer token with API requests (GET/POST/DELETE).",
+    "what_comes_out": "HTML pages (login, register, notes list, note view, shared read-only view), redirects (302 to /auth/login?next=/ when not logged in), JSON note lists such as [{id:1,title:Groceries,shared:true},...], a 204 on delete, JSON errors with 401 'Unauthorized', and error pages 403, 404, 429 and 500.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417 (app.py)",
+      "Visitor requests a page; not logged in gets a 302 to /auth/login?next=/",
+      "Register at /auth/register (password at least 8 chars, unique username)",
+      "Log in at /auth/login (auth.py checks hashed password, limits failed attempts)",
+      "See Your notes at / and create notes at /notes/new",
+      "View a note at /notes/1, or share it via /share/<token>",
+      "Programs use /api/notes with a bearer token (api.py)",
+      "notes.py and api.py read and write through models.py and db.py to instance/notes.sqlite",
+      "Pages are rendered with templates/ (Jinja); errors handled by errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that starts the Flask app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login, password hashing and failed-login limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web note pages: list, new, view, share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs at /api/notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered by Jinja"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error responses such as 403, 404, 429, 500"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 passed)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Stored data file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Not logged in leads to a redirect to /auth/login?next=/",
+      "Password must be at least 8 characters",
+      "Username must be unique ('Username is already taken')",
+      "MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10*60, then 429 Too Many Requests",
+      "Another user's note gives 403 Forbidden; a missing note gives 404 Not Found",
+      "Shared links are read-only",
+      "API requires a bearer token, else 401 Unauthorized 'credentials required'"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY changes",
+        "what_stops_working": "Logged-in people are logged out (session cookies invalid); share links and API tokens keep working"
+      },
+      {
+        "what_fails": "Five failed logins (attacker or user)",
+        "what_stops_working": "Login returns 429 Too Many Requests; people are blocked, link and program access are unaffected"
+      },
+      {
+        "what_fails": "Database column 'pinned' added without migration (ADD COLUMN pinned)",
+        "what_stops_working": "All three access types (person, link, program) get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ folder deleted",
+        "what_stops_working": "Person and link pages break; the JSON API for programs still works"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the cookie and token details is small text",
+      "Much small text in terminal snippets is hard to read",
+      "Whether SECRET_KEY change also affects API tokens is inferred from icons",
+      "Dice icons appear to be step numbers"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1793,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02874,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimcWkUe9684kzsKeqwR",
+      "structured": true
+    },
+    "cost_usd": 0.02874
+  }
+}

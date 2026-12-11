@@ -1,0 +1,136 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C program that reads Claude Code session transcripts from ~/.claude/projects/ and replays AI edits as an animated, Gource-like visualization of a repository. It can also analyze turns and code structure/context, dump a text report, serve data to an editor (Neovim), and produce an 'AI blame' view attributing code to AI edits.",
+    "who_uses_it": "Developers working in a repo with AI coding sessions (Claude Code), including Neovim users; shown as a human user at a terminal plus an editor-integration consumer.",
+    "how_to_start_it": "Build and run from a terminal: `make`, `make test`, then `cd your-repo && /path/to/build/aigource`. Flags shown: `--dump` (text output) and `--serve` (serve to Neovim).",
+    "how_to_interact": "Via the graphical replay window (raylib/X11/OpenGL): a play/stage animated view with keyboard keys shown — X toggles the Context panel, S toggles the Structure panel, Q quits/exits. Non-graphical use is through --dump output and the --serve mode consumed by Neovim.",
+    "what_goes_in": "Claude Code transcript files from ~/.claude/projects/, the current git repository, and command-line flags (--dump, --serve).",
+    "what_comes_out": "An animated replay/stage window with context and structure panels, a text dump report, a served stream for Neovim, and an AI blame listing.",
+    "run_order": [
+      "User runs aigource in a repo (optionally with --dump or --serve)",
+      "main.c parses flags and starts up",
+      "transcript.c reads session transcripts from ~/.claude/projects/",
+      "model.c builds the model, classifying edits as minor / notable / major",
+      "analysis.c analyzes turns and uses git",
+      "render.c drives the animated replay (stage) via raylib/X11/OpenGL",
+      "context.c and ui.c draw the Context (X) and Structure (S) panels",
+      "serve.c serves data to Neovim; dump path writes a text report; AI blame output produced",
+      "User quits with Q / exit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, flag handling (--dump, --serve), startup"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads/parses Claude session transcripts from ~/.claude/projects/"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the edit model, classifying edits minor/notable/major"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the animated replay / stage"
+      },
+      {
+        "name": "context.c",
+        "role": "Context panel data/view (toggled with X)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns, uses git for history"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI drawing/interaction elements"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serve mode providing data to Neovim"
+      },
+      {
+        "name": "Context",
+        "role": "Context panel shown in the UI"
+      },
+      {
+        "name": "Structure",
+        "role": "Code structure panel (toggled with S)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "ui.c",
+        "serve.c",
+        "Context panel",
+        "Structure panel"
+      ],
+      "external": [
+        "~/.claude/projects/ transcript store",
+        "git",
+        "raylib / X11 / OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, major",
+      "Analysis is organized by conversation turns",
+      "X toggles Context, S toggles Structure, Q quits",
+      "--dump produces text output instead of the graphical replay",
+      "--serve exposes data to Neovim",
+      "Must be run from inside a repository (cd your-repo)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY available (X11 display missing)",
+        "what_stops_working": "Graphical render/stage path fails; user and render output stop (dump/blame paths shown succeeding)"
+      },
+      {
+        "what_fails": "Transcript store problem / unsupported entry such as bashEditDiff",
+        "what_stops_working": "Transcript parsing degrades — downstream analysis and views become partial/degraded"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the Q and exit icons versus a separate quit action",
+      "Whether --dump and --serve are mutually exclusive",
+      "The role of ui.c versus render.c",
+      "How 'AI blame' is invoked (which flag produces it)",
+      "Exact failure semantics in the two red scenario panels (partial vs full failure)"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 1559,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06599,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijhsGfLqgsh2eXNzkhX",
+      "structured": true
+    },
+    "cost_usd": 0.06599
+  }
+}

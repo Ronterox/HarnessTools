@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI edits in a codebase. It processes source code through multiple analysis stages (transcript, model, rendering, context, structure) and produces interactive visualizations showing code flow and AI-generated changes.",
+    "who_uses_it": "Developers who want to understand and track AI-generated code modifications in their projects.",
+    "how_to_start_it": "Run 'make' followed by 'make test', then execute 'cd your-repo && /path/to/build/aigource'. Can be served with '--serve' flag and accessed via Neovin.",
+    "how_to_interact": "Users interact through a web-based Stage interface showing code visualization, context windows, structure diagrams, and an AI blame panel. Users can click on elements to explore code flow and AI edit attribution.",
+    "what_goes_in": "Source code files from a git repository and AI edit metadata.",
+    "what_comes_out": "Interactive visualizations including Stage view, Context view, Structure diagram, and AI blame attribution panel.",
+    "run_order": [
+      "User/Neovin initiates request",
+      "Main.c and transcript.c process input",
+      "Model.c analyzes code structure",
+      "Analysis.c performs detailed examination",
+      "Context.c and Structure determine relationships",
+      "Render.c generates visualization",
+      "UI.c formats display output",
+      "AI blame panel attributes changes",
+      "Results displayed in Stage, Context, and Structure views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and command handling"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Records and manages code transcript data"
+      },
+      {
+        "name": "model.c",
+        "role": "Core analysis and code modeling"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Performs detailed code analysis"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages code context and relationships"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visualizations to display"
+      },
+      {
+        "name": "structure",
+        "role": "Defines and displays code structure"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles user interface rendering"
+      },
+      {
+        "name": "AI blame",
+        "role": "Attributes and tracks AI-generated edits"
+      },
+      {
+        "name": "Stage",
+        "role": "Main visualization display interface"
+      },
+      {
+        "name": "Context view",
+        "role": "Shows code context windows"
+      },
+      {
+        "name": "Structure diagram",
+        "role": "Visualizes code organization"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "render.c",
+        "structure",
+        "ui.c",
+        "AI blame",
+        "Stage",
+        "Context view",
+        "Structure diagram"
+      ],
+      "external": [
+        "~/.claude/projects/ (file storage)",
+        "git (version control)",
+        "raylib X11 OpenGL (graphics library)",
+        "Neovin (access interface)"
+      ]
+    },
+    "rules": [
+      "Code must be tracked through git",
+      "AI edits must be attributed and blamed",
+      "Analysis flows through transcript → model → analysis → context/structure → render pipeline",
+      "Display failures stop at render stage",
+      "bashEditDiff failures affect diff processing stage"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY rendering stage",
+        "what_stops_working": "Visualization output and all downstream views (Stage, Context, Structure)"
+      },
+      {
+        "what_fails": "bashEditDiff processing",
+        "what_stops_working": "Diff comparison and edit attribution in AI blame panel"
+      }
+    ],
+    "confusing": [
+      "The exact nature of turn-marked elements in analysis.c is unclear",
+      "The specific interaction between X connector and Context is ambiguous",
+      "Whether Neovin is a separate tool or integrated component is not explicit",
+      "The minor/notable/major classification in model.c is not explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 972,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00853,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijxsXhxry1uPZZHhxC6",
+      "structured": true
+    },
+    "cost_usd": 0.00853
+  }
+}

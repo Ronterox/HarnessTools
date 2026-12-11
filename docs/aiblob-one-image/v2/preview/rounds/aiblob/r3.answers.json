@@ -1,0 +1,182 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (read from ~/.claude/projects/ transcripts) into an interactive visual map of blobs, one per code file or area, with steps, labels, diffs and stains showing how the code changed turn by task. It builds web/timeline.json (e.g. 18 steps, 32 blobs, 5 areas), labels it, and serves it through a local web page with a step-by-step replay.",
+    "who_uses_it": "A developer who works with an AI coding assistant and wants to see or review what happened in the session. The image labels the person 'developer'.",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json. Then `cd web && python3 -m http.server 18790 --bind 127.0.0.1` and open http://127.0.0.1:18790/ (page URL shown as /?step=18). For live mode: `make -s live NAME=demo &`, then `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask &`, serving http://127.0.0.1:18791/ and checking /live/status with curl.",
+    "how_to_interact": "In the browser page: play, step and scrub through the timeline with a step bar. Keys and mouse: space play, arrows step, esc back, L legend. Click an area to zoom in, wheel to zoom, backspace up, drag to pan, F follow so each step flies to the edited blob. Top buttons are Areas, Follow, Review and Legend. Hovering shows shared data and callouts; clicking a blob shows its function card and opens its file.",
+    "what_goes_in": "Claude coding session transcripts from ~/.claude/projects/, the project's source files (read via tree-sitter, lang_*.py parsers), git history, and for live mode a NAME for the session. Optional LLM labels come from llama-server (with nvidia-smi checking GPU).",
+    "what_comes_out": "web/timeline.json (blobs, steps, labels, diffs), demo/labels.json (cached labels), the web/index.html interactive map, and live session data with a ready/steps status. The map shows blobs with size, border, line and stain encodings.",
+    "run_order": [
+      "Read the session transcript from ~/.claude/projects/",
+      "replay.py replays the session step by step",
+      "analyze.py and lang_*.py parse the code (tree-sitter), with git for diffs",
+      "areas.py and clusters.py group blobs into areas",
+      "timeline.py builds the steps and writes web/timeline.json",
+      "label.py adds titles using cached demo/labels.json (and llama-server)",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/index.html displays the timeline in a browser via http.server",
+      "user steps through the map",
+      "for live mode, live.py and liveserve.py/livelabel.py stream a live session under live/NAME/"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the session transcript into steps"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Groups blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels blobs with titles, using demo/labels.json cache"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Creates diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser UI for the map and replay"
+      },
+      {
+        "name": "web/atlas/ / study_server.py",
+        "role": "Atlas pages and a study server; exact role not clear"
+      },
+      {
+        "name": "live.py",
+        "role": "Live mode, cold start and committing steps into live/NAME/"
+      },
+      {
+        "name": "liveserve.py / livelabel.py",
+        "role": "Serve and label live sessions"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite runner"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Main data file"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label cache"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live session data store"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/atlas/",
+        "study_server.py",
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "tests/",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow"
+      ]
+    },
+    "rules": [
+      "Blob area shows lines; border shows complexity",
+      "Border color shows kind: route, entry, error handler, tests, shared hub, hook, command, orphan, referenced file, text file",
+      "Line styles: solid is main call path, dashed red is error branch, dotted is shared data, dot is data shared by >3 blobs, code names a file, dash-dot is a callback",
+      "Stains show change: modified, mostly deleted, new blob, code moved in",
+      "Settle over 6 steps; a stain fades",
+      "Folds: a satellite is a small blob folded into one; a cut piece is out of a big blob",
+      "Pure additions leave no stain",
+      "Labels are cached; the cache is updated with 0 new calls",
+      "Unresolved calls are tracked, e.g. 2/148 (1.4%)",
+      "Live mode uses no-ask"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "A missing module (resource_facts after rm) causes ModuleNotFoundError and make timeline Error 1",
+        "what_stops_working": "The timeline build fails so no timeline.json is made"
+      },
+      {
+        "what_fails": "The diffs file diffs/index.json.gz is missing (404)",
+        "what_stops_working": "The diffs are unavailable in the page for that blob"
+      },
+      {
+        "what_fails": "Unresolved calls (2/148)",
+        "what_stops_working": "A few call lines are missing from the map"
+      },
+      {
+        "what_fails": "Schema removed via jq into noschema.json",
+        "what_stops_working": "cannot tell"
+      },
+      {
+        "what_fails": "Cold start of live mode",
+        "what_stops_working": "Live page not ready until steps are committed"
+      }
+    ],
+    "confusing": [
+      "Small text throughout is hard to read",
+      "Roles of study_server.py and web/atlas/ are unclear",
+      "Meaning of the dice icons and lightning bolts is unclear",
+      "How the jq noschema command fits in is unclear",
+      "The exact data flow arrows are tangled",
+      "Whether the LLM labeler is used is not clearly shown"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2285,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03366,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWNJJjBfiUy1LYT693R"
+    },
+    "cost_usd": 0.03366
+  }
+}

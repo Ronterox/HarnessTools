@@ -1,0 +1,420 @@
+{
+  "answers": {
+    "what_it_does": "A Flask web app that works as a private notebook: users register and log in, then create, edit, delete and view their own notes. A note can be shared read-only through a secret share link (/share/<token>), and a JSON API at /api/notes can be used with a per-user API token. Data is stored in a SQLite file (instance/notes.sqlite).",
+    "who_uses_it": "Registered users who write private notes in a browser, anonymous people who open a read-only share link, and scripts or bots that call the JSON API with an API token. Developers also run it locally.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install -r requirements.txt (contains flask and pytest); run tests with python3 -m pytest -q (shows 22 passed, test_app.py in tests/); start with flask --app app run or python3 app.py. The dev server serves on http://127.0.0.1:5000 (the port is only shown in the browser address in frame 4). Starting creates instance/notes.sqlite.",
+    "how_to_interact": "In a browser at http://127.0.0.1:5000: register at /auth/register, log in at /auth/login, then use the notes pages (list, new, view, edit, delete, share, unshare). Visiting / while logged out redirects to /auth/login?next=/. Scripts get a token at /auth/token and send it as 'Authorization: Bearer <token>' or 'X-API-Token' to /api/notes. Anyone with a share link can open /share/<token> read-only.",
+    "run_order": [
+      "Run commands: cd aiblob/demo/app, pip3 install -r requirements.txt, python3 -m pytest -q (22 passed), flask --app app run (or python3 app.py)",
+      "Start up: create_app in app.py sets SECRET_KEY, creates instance/ folder, calls db.init_app, then register_blueprint for auth.bp, notes.bp, api.bp, and errors.register",
+      "Server ready: dev server on http://127.0.0.1 logs requests (Flask, Werkzeug)",
+      "Browser request arrives at 127.0.0.1:5000 carrying a signed session cookie; load_logged_in_user identifies the user",
+      "login_required guards pages; if not logged in, 302 redirect to /auth/login?next=...",
+      "Sign up/log in in auth.py: register creates a user, login sets the session cookie (HttpOnly, SameSite=Lax); failed logins are limited (MAX_FAILED_LOGINS=5 within a window, 429 when exceeded)",
+      "Notes handled in notes.py; get_owned_note checks ownership (403/404)",
+      "models.py functions (get_note, list_notes, get_note_by_share_token) call db.py query/execute against SQLite instance/notes.sqlite",
+      "Response is rendered with render_template (Jinja, templates/) and close_db runs at the end",
+      "Share: POST /notes/<id>/share creates a token; a visitor opens GET /share/<token> read-only",
+      "Script: API token from /auth/token, token_required guards api.py; 401 if missing; JSON responses from /api/notes",
+      "Errors: errors.py returns JSON for /api/ or JSON-preferring clients, otherwise error.html"
+    ],
+    "components": [
+      {
+        "name": "app.py (create_app)",
+        "why_it_exists": "Application factory: sets SECRET_KEY, creates instance folder, initializes db, registers blueprints and error handlers"
+      },
+      {
+        "name": "auth.py (auth.bp)",
+        "why_it_exists": "Registration, login/logout, session cookie, login throttling, API token page; provides load_logged_in_user and login_required"
+      },
+      {
+        "name": "notes.py (notes.bp)",
+        "why_it_exists": "Browser pages for creating, viewing, editing, deleting, sharing and unsharing notes; get_owned_note enforces ownership"
+      },
+      {
+        "name": "api.py (api.bp)",
+        "why_it_exists": "JSON API for scripts, guarded by token_required (Bearer or X-API-Token)"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Central error handling: JSON for API/JSON clients, HTML error page otherwise"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Note and User records and functions (create_user, get_note, list_notes, get_note_by_share_token)"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "SQLite access: init_app, query, execute, close_db, schema creation"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "HTML pages: base, error, login, notes (form, index, view), register, share, token"
+      },
+      {
+        "name": "tests/test_app.py",
+        "why_it_exists": "pytest test suite (22 tests pass)"
+      },
+      {
+        "name": "requirements.txt",
+        "why_it_exists": "Lists dependencies flask and pytest"
+      },
+      {
+        "name": "hashlib, hmac, secrets",
+        "why_it_exists": "Password hashing, comparison and token generation in auth"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Lists the logged-in user's notes (Your notes); redirects to login if not logged in"
+      },
+      {
+        "method_and_path": "GET, POST /auth/register",
+        "what_it_does": "Show the register form and create a user account"
+      },
+      {
+        "method_and_path": "GET, POST /auth/login",
+        "what_it_does": "Show the login form and log in; returns 401 for bad credentials and 429 for too many failed attempts"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs out the user and redirects to the login page"
+      },
+      {
+        "method_and_path": "GET, POST /auth/token",
+        "what_it_does": "Shows the user's API token and allows regenerating it"
+      },
+      {
+        "method_and_path": "GET, POST /notes/new",
+        "what_it_does": "Form and creation of a new note"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "View one's own note; 403 or 404 if not allowed or missing"
+      },
+      {
+        "method_and_path": "GET, POST /notes/<id>/edit",
+        "what_it_does": "Edit a note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Delete a note (shows 'Note deleted.')"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Create a share link for a note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Remove the share link"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Public read-only view of a shared note ('Shared read-only by alice')"
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "JSON list/read of the token owner's notes (200)"
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Create a note via JSON (201)"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Delete a note via API (204, or 403/404)"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token",
+          "created_at"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "share_token",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      },
+      {
+        "name": "API note JSON",
+        "fields": [
+          "body",
+          "created_at",
+          "id",
+          "shared",
+          "title",
+          "updated_at",
+          "user_id"
+        ]
+      },
+      {
+        "name": "API error JSON",
+        "fields": [
+          "error",
+          "message",
+          "status"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite data file"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug (dev server)",
+        "Jinja",
+        "SQLite",
+        "pytest",
+        "Python standard library hashlib, hmac, secrets"
+      ]
+    },
+    "confusing": [
+      "Port 5000 only shown in frame 4 address, truncated in the log",
+      "Many log lines, code and JSON snippets are elided with ellipses",
+      "The password hashing scheme and how the window for login attempts is applied are not fully visible (LOGIN_WINDOW_SECONDS = 10 * 60 faint)",
+      "Exact API paths beyond notes are not shown; the POST /api/notes request body is cut off",
+      "The first frame's python3 app.py command links offscreen and its relation to flask run is unclear",
+      "Some text is faded or cropped (e.g. 403 page, jsonify path in frame 7)",
+      "Which routes /auth/register creates and whether the token endpoint is browser-only is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 29436,
+      "output_tokens": 2892,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08779,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjTmwA5D3x2jrpLCHXKj"
+    },
+    "cost_usd": 0.08779,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 11,
+      "images": 11,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2240,
+            1000
+          ],
+          "px": [
+            1920,
+            857
+          ],
+          "scale": 0.8571
+        },
+        {
+          "step": 2,
+          "title": "Start up",
+          "rect": [
+            2440,
+            250,
+            2180,
+            840
+          ],
+          "px": [
+            1920,
+            739
+          ],
+          "scale": 0.8807
+        },
+        {
+          "step": 3,
+          "title": "Server ready",
+          "rect": [
+            4440,
+            0,
+            2330,
+            1090
+          ],
+          "px": [
+            1920,
+            898
+          ],
+          "scale": 0.824
+        },
+        {
+          "step": 4,
+          "title": "Sign up",
+          "rect": [
+            20,
+            1180,
+            2420,
+            1500
+          ],
+          "px": [
+            1920,
+            1190
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 5,
+          "title": "Write a note",
+          "rect": [
+            2280,
+            1140,
+            2420,
+            1190
+          ],
+          "px": [
+            1920,
+            944
+          ],
+          "scale": 0.7934
+        },
+        {
+          "step": 6,
+          "title": "Notes stored",
+          "rect": [
+            5360,
+            2020,
+            2740,
+            1560
+          ],
+          "px": [
+            1920,
+            1093
+          ],
+          "scale": 0.7007
+        },
+        {
+          "step": 7,
+          "title": "Answer back",
+          "rect": [
+            7860,
+            1760,
+            1452,
+            2130
+          ],
+          "px": [
+            1308,
+            1920
+          ],
+          "scale": 0.9008
+        },
+        {
+          "step": 8,
+          "title": "Share a note",
+          "rect": [
+            3640,
+            900,
+            2140,
+            1360
+          ],
+          "px": [
+            1920,
+            1220
+          ],
+          "scale": 0.8972
+        },
+        {
+          "step": 9,
+          "title": "Script key",
+          "rect": [
+            0,
+            3250,
+            2250,
+            1058
+          ],
+          "px": [
+            1920,
+            902
+          ],
+          "scale": 0.8533
+        },
+        {
+          "step": 10,
+          "title": "Script calls",
+          "rect": [
+            1240,
+            3250,
+            2520,
+            1058
+          ],
+          "px": [
+            1920,
+            806
+          ],
+          "scale": 0.7619
+        },
+        {
+          "step": 11,
+          "title": "Errors",
+          "rect": [
+            2040,
+            2380,
+            2500,
+            1060
+          ],
+          "px": [
+            1920,
+            814
+          ],
+          "scale": 0.768
+        }
+      ],
+      "visual_tokens": 26979,
+      "request_mb": 7.5
+    }
+  }
+}

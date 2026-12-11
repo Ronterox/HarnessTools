@@ -1,0 +1,616 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application built with Flask that allows users to create, read, update, and delete personal notes with user authentication and the ability to generate share links for read-only access to individual notes. The application stores notes in a SQLite database and provides both web UI and API endpoints for interaction.",
+    "who_uses_it": "Individual users who want to maintain private notes with optional sharing capabilities.",
+    "how_to_start_it": "Navigate to the aiblob/demo/app directory, run 'pip3 install -r requirements.txt' (which installs Flask and pytest), run 'python3 -m pytest -q' to execute tests, and then start the application with 'flask --app app run'.",
+    "how_to_interact": "Users interact via a web browser at http://127.0.0.1:5000. They can register and log in with username/password, view their notes list on the homepage, create new notes via GET/POST /notes/new, view individual notes at /notes/<id>, edit notes at GET/POST /notes/<id>/edit, delete notes at POST /notes/<id>/delete, share notes via POST /notes/<id>/share to generate a token, access shared read-only notes at GET /share/<token>, and unshare via POST /notes/<id>/unshare. API access is available via GET /auth/token (for API token generation) and API endpoints at /api/notes that accept Authorization: Bearer <token> headers.",
+    "run_order": [
+      "User accesses http://127.0.0.1:5000",
+      "Load Flask app via create_app()",
+      "Check session for logged-in user via load_logged_in_user()",
+      "User registers or logs in via GET/POST /auth/login and /auth/register",
+      "Login attempts tracked with max failures and time window",
+      "User views notes list at GET /",
+      "User creates/edits/deletes notes via /notes/new, /notes/<id>/edit, /notes/<id>/delete",
+      "User shares notes via POST /notes/<id>/share to generate share token",
+      "Shared user accesses read-only note at GET /share/<token>",
+      "User logs out via POST /auth/logout",
+      "Database operations executed via db.query() and db.execute()",
+      "Response rendered via Jinja2 templates or returned as JSON",
+      "Connection closed via close_db()"
+    ],
+    "components": [
+      {
+        "name": "Flask application (create_app)",
+        "why_it_exists": "Initializes and configures the Flask web application, sets SECRET_KEY from environment, configures SQLite database path, registers blueprints for auth/notes/api endpoints, initializes the database, and registers error handlers."
+      },
+      {
+        "name": "auth.py blueprint",
+        "why_it_exists": "Handles user authentication including registration, login with rate limiting (max 5 attempts per 10*60 seconds), logout, and session management via load_logged_in_user() decorator."
+      },
+      {
+        "name": "notes.py blueprint",
+        "why_it_exists": "Implements note CRUD operations and sharing functionality including list all user notes, view individual note with ownership check, create/edit/delete notes, and generate/access/revoke share tokens."
+      },
+      {
+        "name": "api.py blueprint",
+        "why_it_exists": "Provides programmatic access to notes via JSON API endpoints requiring API token authentication via Bearer token or X-API-Token header."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines User and Note database models with fields like id, username, password_hash, salt, api_token, and note fields like id, user_id, title, body, share_token, created_at, updated_at."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Handles SQLite database connection management including init_app() for schema creation, query() for SELECT operations, execute() for INSERT/UPDATE/DELETE, and close_db() for connection cleanup."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Registers error handlers for HTTP status codes (401 Unauthorized, 403 Forbidden, 404 Not Found) with JSON/HTML response formatting based on request type."
+      },
+      {
+        "name": "Jinja2 templates directory",
+        "why_it_exists": "Renders HTML UI for all web pages including base.html, error.html, login.html, register.html, notes list (index.html), note view/edit forms, and share page."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Display logged-in user's list of notes with titles; redirects to login if not authenticated."
+      },
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Display login form (GET) or authenticate user via username/password, validate against login attempt rate limit, set session cookie, and redirect to notes list (POST)."
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Display registration form (GET) or create new user with hashed password and salt, check for duplicate username, and redirect to login (POST)."
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Clear session cookie and redirect to login page."
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Display new note form (GET) or create note with title/body, associate with current user, and redirect to view (POST)."
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Display note details if owner, return 404 if not found, 403 if not owner."
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Display edit form pre-populated with note data (GET) or update note title/body if owner (POST)."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Delete note if owner, redirect to notes list, return 404/403 if not found/not owner."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Generate unique share token for note if owner, return share link URL with token, return 404/403 if not found/not owner."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Revoke share token by clearing it, return 404/403 if not found/not owner."
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Display read-only note by share token, show note details and owner username, allow unshared access via link."
+      },
+      {
+        "method_and_path": "GET POST /auth/token",
+        "what_it_does": "Display API token (GET) or regenerate new API token for current user (POST) for Bearer token auth."
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "List all notes for authenticated user (via Bearer token), return JSON array with note data, return 401 if no token, 200 if successful."
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Create note for authenticated user via JSON body with title/body, return 201 with created note, return 401 if no token."
+      },
+      {
+        "method_and_path": "GET /api/notes/<id>",
+        "what_it_does": "Retrieve single note by id if owner, return JSON, return 404/403/401 if not found/not owner/not authenticated."
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "Delete note if owner, return 204 on success, return 404/403/401 if not found/not owner/not authenticated."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id (INTEGER PRIMARY KEY AUTOINCREMENT)",
+          "username (TEXT NOT NULL UNIQUE)",
+          "password_hash (TEXT NOT NULL)",
+          "salt (TEXT NOT NULL)",
+          "api_token (TEXT NOT NULL UNIQUE)",
+          "created_at (REAL NOT NULL)"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id (INTEGER PRIMARY KEY AUTOINCREMENT)",
+          "user_id (INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE)",
+          "title (TEXT NOT NULL)",
+          "body (TEXT NOT NULL DEFAULT '')",
+          "share_token (TEXT UNIQUE)",
+          "created_at (REAL NOT NULL)",
+          "updated_at (REAL NOT NULL)"
+        ]
+      },
+      {
+        "name": "login_attempts",
+        "fields": [
+          "id (INTEGER PRIMARY KEY AUTOINCREMENT)",
+          "username (TEXT NOT NULL)",
+          "attempted_at (REAL NOT NULL)"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "Flask web framework and routing",
+        "auth.py authentication blueprint",
+        "notes.py note operations blueprint",
+        "api.py API endpoints blueprint",
+        "models.py database models",
+        "db.py database connection and queries",
+        "errors.py error handlers",
+        "Jinja2 templates (HTML rendering)",
+        "SQLite database file (instance/notes.sqlite)"
+      ],
+      "external": [
+        "Python standard library (hashlib, hmac, secrets for cryptography)",
+        "Flask (web framework)",
+        "Jinja2 (templating engine)",
+        "SQLite (database engine)",
+        "Browser (client-side rendering)"
+      ]
+    },
+    "confusing": [
+      "The exact structure of create_app() parameters is partially obscured but appears to accept test_config parameter",
+      "Some template file names are abbreviated in diagram (form.html, view.html, index.html) - full naming convention unclear",
+      "The database initialization logic and schema creation details are not fully visible",
+      "The wants_json() function logic for content-type negotiation is shown but its exact implementation details are small",
+      "The relationship between close_db() and app lifecycle is shown but teardown hooks not fully visible"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "high",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "high",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 66769,
+      "output_tokens": 2225,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07789,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjGcUC4qU31PdRr3d55R",
+      "structured": true
+    },
+    "cost_usd": 0.07789,
+    "rubric": "purpose",
+    "view": {
+      "view": "tiles",
+      "tier": "standard",
+      "image_px": [
+        9312,
+        4308
+      ],
+      "overview_px": [
+        1568,
+        725
+      ],
+      "tile_px": [
+        1120,
+        698
+      ],
+      "tile_overlap_px": 96,
+      "tile_scale": 1.0,
+      "grid": [
+        7,
+        9
+      ],
+      "tiles": 63,
+      "images": 64,
+      "tile_boxes": [
+        [
+          0,
+          0,
+          1120,
+          698
+        ],
+        [
+          1024,
+          0,
+          2144,
+          698
+        ],
+        [
+          2048,
+          0,
+          3168,
+          698
+        ],
+        [
+          3072,
+          0,
+          4192,
+          698
+        ],
+        [
+          4096,
+          0,
+          5216,
+          698
+        ],
+        [
+          5120,
+          0,
+          6240,
+          698
+        ],
+        [
+          6144,
+          0,
+          7264,
+          698
+        ],
+        [
+          7168,
+          0,
+          8288,
+          698
+        ],
+        [
+          8192,
+          0,
+          9312,
+          698
+        ],
+        [
+          0,
+          602,
+          1120,
+          1300
+        ],
+        [
+          1024,
+          602,
+          2144,
+          1300
+        ],
+        [
+          2048,
+          602,
+          3168,
+          1300
+        ],
+        [
+          3072,
+          602,
+          4192,
+          1300
+        ],
+        [
+          4096,
+          602,
+          5216,
+          1300
+        ],
+        [
+          5120,
+          602,
+          6240,
+          1300
+        ],
+        [
+          6144,
+          602,
+          7264,
+          1300
+        ],
+        [
+          7168,
+          602,
+          8288,
+          1300
+        ],
+        [
+          8192,
+          602,
+          9312,
+          1300
+        ],
+        [
+          0,
+          1204,
+          1120,
+          1902
+        ],
+        [
+          1024,
+          1204,
+          2144,
+          1902
+        ],
+        [
+          2048,
+          1204,
+          3168,
+          1902
+        ],
+        [
+          3072,
+          1204,
+          4192,
+          1902
+        ],
+        [
+          4096,
+          1204,
+          5216,
+          1902
+        ],
+        [
+          5120,
+          1204,
+          6240,
+          1902
+        ],
+        [
+          6144,
+          1204,
+          7264,
+          1902
+        ],
+        [
+          7168,
+          1204,
+          8288,
+          1902
+        ],
+        [
+          8192,
+          1204,
+          9312,
+          1902
+        ],
+        [
+          0,
+          1806,
+          1120,
+          2504
+        ],
+        [
+          1024,
+          1806,
+          2144,
+          2504
+        ],
+        [
+          2048,
+          1806,
+          3168,
+          2504
+        ],
+        [
+          3072,
+          1806,
+          4192,
+          2504
+        ],
+        [
+          4096,
+          1806,
+          5216,
+          2504
+        ],
+        [
+          5120,
+          1806,
+          6240,
+          2504
+        ],
+        [
+          6144,
+          1806,
+          7264,
+          2504
+        ],
+        [
+          7168,
+          1806,
+          8288,
+          2504
+        ],
+        [
+          8192,
+          1806,
+          9312,
+          2504
+        ],
+        [
+          0,
+          2408,
+          1120,
+          3106
+        ],
+        [
+          1024,
+          2408,
+          2144,
+          3106
+        ],
+        [
+          2048,
+          2408,
+          3168,
+          3106
+        ],
+        [
+          3072,
+          2408,
+          4192,
+          3106
+        ],
+        [
+          4096,
+          2408,
+          5216,
+          3106
+        ],
+        [
+          5120,
+          2408,
+          6240,
+          3106
+        ],
+        [
+          6144,
+          2408,
+          7264,
+          3106
+        ],
+        [
+          7168,
+          2408,
+          8288,
+          3106
+        ],
+        [
+          8192,
+          2408,
+          9312,
+          3106
+        ],
+        [
+          0,
+          3010,
+          1120,
+          3708
+        ],
+        [
+          1024,
+          3010,
+          2144,
+          3708
+        ],
+        [
+          2048,
+          3010,
+          3168,
+          3708
+        ],
+        [
+          3072,
+          3010,
+          4192,
+          3708
+        ],
+        [
+          4096,
+          3010,
+          5216,
+          3708
+        ],
+        [
+          5120,
+          3010,
+          6240,
+          3708
+        ],
+        [
+          6144,
+          3010,
+          7264,
+          3708
+        ],
+        [
+          7168,
+          3010,
+          8288,
+          3708
+        ],
+        [
+          8192,
+          3010,
+          9312,
+          3708
+        ],
+        [
+          0,
+          3610,
+          1120,
+          4308
+        ],
+        [
+          1024,
+          3610,
+          2144,
+          4308
+        ],
+        [
+          2048,
+          3610,
+          3168,
+          4308
+        ],
+        [
+          3072,
+          3610,
+          4192,
+          4308
+        ],
+        [
+          4096,
+          3610,
+          5216,
+          4308
+        ],
+        [
+          5120,
+          3610,
+          6240,
+          4308
+        ],
+        [
+          6144,
+          3610,
+          7264,
+          4308
+        ],
+        [
+          7168,
+          3610,
+          8288,
+          4308
+        ],
+        [
+          8192,
+          3610,
+          9312,
+          4308
+        ]
+      ],
+      "visual_tokens": 64456,
+      "request_mb": 12.65
+    }
+  }
+}

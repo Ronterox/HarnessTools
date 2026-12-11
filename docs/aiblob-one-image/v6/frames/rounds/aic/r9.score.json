@@ -1,0 +1,326 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Accurately describes reviewing a Claude worker live from Neovim with a read-only compiler Claude, docs vs activity, ask, and steering by submit, hold and continue."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "The Neovim/tmux developer and the CLI and keymaps are right; the worker as an indirect user (hooks, /aic-prompts) is missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Covers stdlib-only Python, init, claude in tmux, setup() and :Aic, and the main test commands; only the blame tests are missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The order from init through worker, watch, compile, ask, submit and hold is correct; the exit (VimLeavePre stopping the watcher, SessionEnd) and attach selection are missing."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Most modules are named in groups with roughly right reasons, but the reasons are thin, the hook.py path is wrong, and templates and the skill are omitted."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly the full CLI table, most keymaps and all 8 hook events are given with correct effects; status, usage/unseen keys, blame subkeys and follow are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics, worker record, state.json and the hook answer are mostly right; the trace event is thin, touched/control are 'cannot tell', and receipt, templates and human.jsonl are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Core own vs external split is right; aigource, /proc, the OMC HUD cache and gitsigns are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader says `aic fix --doc` proposes doc edits that are 'never applied'; in fact they come back as data that Neovim applies (fix float <CR> applies the picked edits).",
+    "Reader names the hook as 'gate/hook.py'; it is aic/hook.py ('gate' is only a conceptual name)."
+  ],
+  "missing": [
+    "The exit path: VimLeavePre stops the watcher with SIGTERM, and SessionEnd sets the worker state to ended.",
+    "The worker is itself an indirect user: its hooks call aic-hook, and the /aic-prompts skill runs `aic history`.",
+    "A doc compiles on :w only if its first line is the `<!-- aic: compile -->` marker.",
+    "AI blame via the sibling app aigource (`aigource --serve`) and other externals such as /proc and the OMC usage cache.",
+    "The trace event shape: kinds (prompt, tool, text, human, submit, hold, ...) and tool fields (file, hunks, why).",
+    "Prompt template format (front matter, {{var}} placeholders, lookup order) and the render receipt."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 24050,
+      "output_tokens": 2012,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13644,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUP7dbGZecNTxnJjAFv"
+    },
+    "reader_cost_usd": 0.13007,
+    "cost_usd": 0.26651,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 16,
+      "images": 16,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2460,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 3,
+          "title": "Backend parts",
+          "rect": [
+            4920,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 4,
+          "title": "Editor parts",
+          "rect": [
+            0,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 5,
+          "title": "Worker works",
+          "rect": [
+            2460,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 6,
+          "title": "Watch it",
+          "rect": [
+            4920,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 7,
+          "title": "Write a doc",
+          "rect": [
+            0,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 8,
+          "title": "Ask it",
+          "rect": [
+            2460,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 9,
+          "title": "Steer it",
+          "rect": [
+            4920,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 10,
+          "title": "Hold it",
+          "rect": [
+            0,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 11,
+          "title": "Docs guard",
+          "rect": [
+            2460,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 12,
+          "title": "Files kept",
+          "rect": [
+            4920,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 13,
+          "title": "Records",
+          "rect": [
+            0,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 14,
+          "title": "At once",
+          "rect": [
+            2460,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 15,
+          "title": "One file",
+          "rect": [
+            4920,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 16,
+          "title": "Ways in",
+          "rect": [
+            0,
+            6800,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        }
+      ],
+      "visual_tokens": 41952,
+      "request_mb": 7.53
+    }
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 163,
+    "words": 331
+  }
+}

@@ -1,0 +1,7 @@
+demo $ flask --app app run
+Usage: flask run [OPTIONS]
+Try 'flask run --help' for help.
+
+Error: Failed to find Flask applicatio
+n or factory in module 'app'. Use 'app
+:name' to specify one.

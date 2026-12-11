@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly captures replaying Claude Code sessions, AI blame per turn, the structure and context views, and the inputs and outputs; only live following is not stressed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Covers developers, the S/X/Q keys, Neovim and the socket server; misses the Neovim plugin as a programmatic client, the dump modes and click interactions, and calls it a TUI."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives `make -j8`, `cd repo && aigource`, `--serve` and a dump example, matching the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough main→read→model→render→Q skeleton, but it is mostly a component list; it omits the event queue, reader thread, frame loop and the no-sessions exit, and lists parallel workers as sequential steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most major files are named with plausible but shallow roles; it misses ingest/event/metrics/cmdguess and misplaces the 0.15 threshold in timeline.c."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and the external raylib, yyjson, tree-sitter, git, Neovim, X11/OpenGL and transcripts are all correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the friction flags (correction, failing/untested) and the 0.15 threshold, but misreads the threshold's meaning and lacks the turn definition and blame-by-replay."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The no-DISPLAY segfault and the no-sessions exit 1 are correct; the bashEditDiff case is garbled and misses that command-made edits vanish silently."
+    }
+  },
+  "false_beliefs": [
+    "Reader puts the RING_NOTABLE_AT 0.15 threshold in timeline.c as a timeline-event threshold. Fact: it is the change-size ratio in model.c/model.h that separates minor from notable changes.",
+    "Reader describes the bashEditDiff case as 'patched via sed… 8 broken → 6 after fix'. Fact: renaming the field silently drops all command-made create/edit/delete events (51→45), with exit 0 and no warning.",
+    "Reader calls it a 'TUI/GUI'. Fact: it is a raylib/OpenGL X11 window, not a terminal UI.",
+    "Reader says it 'must be run inside a repo'. Fact: the root can be given with -r, or transcript paths passed as arguments."
+  ],
+  "missing": [
+    "Runtime flow: a reader thread pushes Events into a mutex queue that the frame loop drains each frame, then applies to the scene, lays out and draws.",
+    "Renaming a transcript field like bashEditDiff silently loses command-made changes, with exit 0 and no warning.",
+    "AI blame works by replaying every change on the file as it was at the time, and a turn is a prompt until the next one, with subagents folded into the parent's turn.",
+    "The Neovim plugin is itself a user: it launches `--serve` and talks to it over an abstract unix socket using NDJSON requests (blame, subscribe, focus, quit…).",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "Headless dump modes (`--dump`, `--structure-dump`, `--context-dump`) and the `--shot` screenshot mode."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11958,
+      "output_tokens": 2305,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09393,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinSTBFdsBTMSNTwsQxQ"
+    },
+    "reader_cost_usd": 0.07194,
+    "cost_usd": 0.16587
+  }
+}

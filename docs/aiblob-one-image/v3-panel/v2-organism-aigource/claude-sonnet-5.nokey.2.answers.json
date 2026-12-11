@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code editing sessions live, visualizing parsed transcripts as a graph of source files (nodes) connected by edges showing edit flow, AI blame per line, context usage, and build/test results. It renders this using raylib/OpenGL in a terminal-launched viewer that steps through turns of an AI coding session.",
+    "who_uses_it": "Developers reviewing or auditing AI-assisted coding sessions (Claude Code users).",
+    "how_to_start_it": "Run 'make' to build, then 'cd your-repo && /path/to/build/aigource' or 'aigource --serve' to launch it, optionally alongside Neovim.",
+    "how_to_interact": "Use spacebar and arrow keys to step through stages/turns, use mouse to inspect nodes, and view code/diff panels and session graph that update as you navigate.",
+    "what_goes_in": "Claude Code session transcripts (JSON files from ~/.claude/projects/), git repo state, and bash edit diffs.",
+    "what_comes_out": "A visual replay graph showing file relationships, AI blame per line, context usage flags, build/test pass-fail status, and exit codes (0 or 139).",
+    "run_order": [
+      "Start terminal, run make to build",
+      "cd into repo and run aigource --serve",
+      "Load transcript files from ~/.claude/projects/",
+      "Parse bashEditDiff entries",
+      "Render graph of files (main.c, transcript.c, model.c, etc.) with AI blame",
+      "Step through turns via space/arrow keys",
+      "Display code diffs and flags per turn",
+      "Show build/test result (exit 0 or exit 139)",
+      "Optionally output tests/draft files with checkmark"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / orchestrator node in graph"
+      },
+      {
+        "name": "transcript.c",
+        "role": "parses Claude Code transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model for session state"
+      },
+      {
+        "name": "render.c",
+        "role": "handles rendering/animation refresh"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface rendering"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes code/session data"
+      },
+      {
+        "name": "sview.c",
+        "role": "source view rendering (map-like icon)"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view rendering"
+      },
+      {
+        "name": "context.c",
+        "role": "tracks context usage (brain icon)"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve/live connection logic"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Stage panel",
+        "role": "shows per-turn flags, code lines, blame info"
+      },
+      {
+        "name": "Graph view",
+        "role": "top-right panel showing node graph and progress bar"
+      },
+      {
+        "name": "Terminal window",
+        "role": "shows rendered app output (bottom right)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "analysis.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "Stage panel",
+        "Graph view"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11 + OpenGL",
+        "raylib",
+        "~/.claude/projects/ transcripts",
+        "bashEditDiff files"
+      ]
+    },
+    "rules": [
+      "AI blame tracked per line of code",
+      "Turns flagged for corrections, interruptions, failed builds/tests, or missing context reads",
+      "Severity levels: minor, notable, major",
+      "Build/test results shown as exit 0 (success) or exit 139 (crash/failure)",
+      "Context usage displayed via context.c node",
+      "Tests must pass (green check) in tests/draft folder"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY not set / X11 connection fails",
+        "what_stops_working": "Rendering window cannot launch, shown by crossed-out DISPLAY and exit 139 crash icon"
+      },
+      {
+        "what_fails": "bashEditDiff parsing fails",
+        "what_stops_working": "Transcript diff display breaks, shown by red zigzag arrow into exit 0 panel with no-entry symbol"
+      },
+      {
+        "what_fails": "Turn with no build/test after change",
+        "what_stops_working": "No verification occurs, flagged in Stage panel"
+      },
+      {
+        "what_fails": "Change made without reading code first",
+        "what_stops_working": "Context integrity broken, flagged with pink dot warning"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of colored shapes (orange plug, pink wrench icons) on nodes like serve.c/nvim.c is unclear",
+      "Relationship between 'Structure' (S) and 'Context' (X) toggle icons is not fully explained",
+      "Purpose of three scroll icons connected to ~/.claude/projects/ box is ambiguous",
+      "Meaning of minor/notable/major circles not tied to specific example",
+      "How 'AI blame' speech bubbles relate numerically to colored bar charts next to main.c is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1706,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02787,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiXXDGYUKuGheyc1CGL",
+      "structured": true
+    },
+    "cost_usd": 0.02787
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "answers": {
+    "what_it_does": "A private note-taking web application that lets registered users log in, create and view personal notes, and share individual notes via a read-only link. It also exposes a programmatic API (with bearer token auth) for managing notes.",
+    "who_uses_it": "A human 'person' who registers/logs in to manage their own notes, 'anyone' who accesses a shared read-only note link, and a 'program' that interacts with the API using a bearer token.",
+    "how_to_start_it": "cd aiblob/demo/app; run 'pip install -q flask pytest' to install dependencies; run 'python3 -m pytest -q' to run tests (shows '22 passed in 13.66s'); run 'flask --app app run --port 58417' to start the server, which becomes available at http://127.0.0.1:58417.",
+    "how_to_interact": "Users interact through a web browser via HTML pages: /auth/login, /auth/register, /notes/new, /notes/<id>, and /share/<token>, using forms (username/password, note title/body) and links. Programs interact via HTTP requests (GET/POST/DELETE) to /api/notes using a Bearer token for authorization, with JSON responses.",
+    "run_order": [
+      "User runs 'cd aiblob/demo/app'",
+      "Installs dependencies with pip",
+      "Runs tests with pytest",
+      "Starts server with flask run",
+      "User visits /auth/register to create an account",
+      "User visits /auth/login to log in",
+      "User is redirected to the main notes page (Your notes)",
+      "User can create a new note via /notes/new",
+      "User can view a note at /notes/<id>",
+      "User can share a note generating a /share/<token> link",
+      "Anyone with the share link can view the shared note read-only",
+      "A program can call /api/notes with a Bearer token to GET/POST/DELETE notes"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "why_it_exists": "Main entry point that starts the Flask application server"
+      },
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication: login, registration, rate limiting of failed logins"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Handles note creation, viewing, editing, and sharing logic"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides a programmatic JSON API for managing notes via bearer token authentication"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines data models and interacts with the database layer"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages database connections and queries to the SQLite database"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Centralized error handling for the application (e.g. 401, 403, 404 responses)"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Holds Jinja2 HTML templates for rendering pages like login, register, notes list"
+      },
+      {
+        "name": "tests/",
+        "why_it_exists": "Contains automated tests verifying app behavior (pytest suite)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "why_it_exists": "SQLite database file storing persistent note and user data"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET/POST /auth/login?next=/",
+        "what_it_does": "Displays login form and authenticates user, with rate limiting after repeated failures (429 after MAX_FAILED_LOGINS)"
+      },
+      {
+        "method_and_path": "GET/POST /auth/register",
+        "what_it_does": "Displays registration form and creates a new user account; validates password length and username uniqueness"
+      },
+      {
+        "method_and_path": "GET /notes/new",
+        "what_it_does": "Displays form to create a new note with a title"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Displays a specific note; returns 403 Forbidden or 404 Not Found if unauthorized or missing"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Displays a shared note in read-only mode for anyone with the token link"
+      },
+      {
+        "method_and_path": "GET /api/notes",
+        "what_it_does": "Returns JSON list of notes for the authenticated program/user"
+      },
+      {
+        "method_and_path": "POST /api/notes",
+        "what_it_does": "Creates a new note via API, returns 204 on success"
+      },
+      {
+        "method_and_path": "DELETE /api/notes",
+        "what_it_does": "Deletes a note via API"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "username",
+          "password (hashed)",
+          "failed_login_count"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "title",
+          "body",
+          "shared (boolean)",
+          "owner"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "confusing": [
+      "Exact relationship/difference between 'notes.py' and 'models.py' responsibilities is not fully clear",
+      "The exact API authentication token source/management is not shown",
+      "The precise meaning of each bottom panel (SECRET_KEY, failed logins, ADD COLUMN pinned, templates/) and their check/x icons is unclear",
+      "Whether 'pinned' column feature is implemented or just tested is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "medium",
+      "data_model": "low",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5374,
+      "output_tokens": 1776,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02851,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisXA4aezs5Ldvf3kMCt",
+      "structured": true
+    },
+    "cost_usd": 0.02851,
+    "rubric": "purpose"
+  }
+}

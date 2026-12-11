@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay plus live following is right and blame strips are mentioned, but per-line AI blame by prompt is not framed as a core goal and the socket input is muddled."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the S/X/Q/space/L/search keys are right; the Neovim plugin as a program user is missed and part of the key list is garbled."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, ./build/aigource and running inside the repo are right, but --serve is mislabeled as live mode with events piped in."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Coarse ingest→model→render→quit order; misses read-before-window, the exit-1 branch, the reader thread and the frame loop, and wrongly treats views as later stages."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are mapped plausibly; analysis's blame replay is missed, serve is called streaming, and draft is not identified as the test oracle."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, git, X11/GL, Neovim and transcripts is correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (correction, failing/untested, blind) and line attribution are right; change-size thresholds, the 'you' attribution and the turn definition are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit and no-display segfault are correct; the bashEditDiff case is garbled instead of 'renamed field silently drops events'."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Live mode: aigource --serve' with a Neovim plugin piping JSON events into it. Fact: live following is -l/--watch; --serve is a headless blame server that answers requests (blame, subscribe, etc.).",
+    "Reader: serve.c is a 'live socket server for streaming events'. Fact: it is the AI-blame server and the wire protocol for editors; it only pushes changed/handover.",
+    "Reader: socket address is 'aigource.$ID'. Fact: it is the abstract socket \\0aigource/<16 hex of sha1(root)>."
+  ],
+  "missing": [
+    "Core purpose: AI blame — every line of today's code is traced to the AI change and prompt that wrote it, by replaying every change.",
+    "The Neovim plugin is a program user that starts --serve to colour lines by AI turn, and clicking a code line opens it in Neovim.",
+    "Run order: history is read fully before the window opens, a reader thread polls every 100 ms, a per-frame drain/apply/draw loop runs, and the app exits 1 before any window when no sessions are found.",
+    "Headless dump modes (--dump, --structure-dump, --context-dump) and live/watch flags (-l, -w).",
+    "Transcript-format fragility: renaming a field like bashEditDiff silently drops command-made edits with exit 0.",
+    "draft/ is the Python/HTML prototype kept as a test oracle (parity tests)."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11962,
+      "output_tokens": 2343,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09471,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim7D2KAYoKR3trtPckL"
+    },
+    "reader_cost_usd": 0.07265,
+    "cost_usd": 0.16736
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C program that reads AI coding-session transcripts from ~/.claude/projects/, analyses them, and shows the AI's edits in a raylib/OpenGL window. Its titled purpose is to replay, follow and blame AI edits: a Stage view, a context view, an analysis view with turns, and an AI blame list. It can also dump output (--dump) or follow a Neovim session (--serve).",
+    "who_uses_it": "Developers who work with AI coding assistants (Claude transcripts) and want to review AI edits; Neovim users are shown as one input source. Exact audience is not stated.",
+    "how_to_start_it": "In a terminal: `make`, `make test`, then `cd your-repo && /path/to/build/aigource`. Optional flags shown: `--dump` and `--serve` (serve is linked to Neovim).",
+    "how_to_interact": "Keyboard-driven in the window: keys labelled X, S and Q appear on the diagram (Q seems to quit, shown with an exit arrow; the meaning of X and S is not stated). Users watch the Stage playback, context view, analysis/turn view and AI blame list. Neovim can connect via --serve.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, the current git repo (via git), command-line flags (--dump, --serve), and Neovim input via serve.c. Keyboard input also goes in.",
+    "what_comes_out": "A rendered window (raylib, X11, OpenGL) showing the Stage replay, the context view, the analysis view and the AI blame list. A text dump is produced with --dump; --serve sends results to Neovim. The arrows with check marks and half circles are shown for three lanes.",
+    "run_order": [
+      "Build with make and run aigource from inside the repo",
+      "main.c starts and takes the flags (--dump, --serve) as entry",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the model of edits, classified as minor, notable or major, and uses git",
+      "analysis.c processes the turns and uses git",
+      "render.c draws the output, which feeds context.c, Context and Stage",
+      "Structure and ui.c handle layout and UI, with keys S, X and Q",
+      "serve.c serves the AI blame list, tied to Neovim",
+      "Output goes to the windows (Stage, context view, analysis view, AI blame) or to the dump"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; takes flags and starts the pipeline"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the edit model and rates edits as minor, notable or major"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses turns of the session"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the Stage playback"
+      },
+      {
+        "name": "context.c",
+        "role": "Produces the context view"
+      },
+      {
+        "name": "Context",
+        "role": "The context view/module toggled with X"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure view, toggled with S"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI code"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the AI blame output, linked to Neovim"
+      },
+      {
+        "name": "Neovim",
+        "role": "External editor that talks to --serve"
+      },
+      {
+        "name": "bashEditDiff",
+        "role": "Handler for edits made via bash, shown in the failure diagram"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Context",
+        "Structure",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major",
+      "Analysis is divided into turns",
+      "Three lanes (user, Neovim, and the first) are tracked through the pipeline and must all pass a check",
+      "Output is only shown if the display is available (DISPLAY)",
+      "Edits made via bash need a diff (bashEditDiff)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is missing (no X11 display)",
+        "what_stops_working": "The rendering lane fails with a red X, so the window and the visual output do not appear."
+      },
+      {
+        "what_fails": "Edits made through bash (bashEditDiff) cannot be tracked",
+        "what_stops_working": "The three lanes end only half-complete, so the blame and replay are partial."
+      },
+      {
+        "what_fails": "~/.claude/projects/ is unavailable",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "What the keys X, S, Q do is not stated",
+      "Exact meaning of the three coloured lanes and the half circles is not explained",
+      "Screenshot text is too small to read",
+      "Which lane maps to which output is unclear",
+      "Role of ui.c is only hinted at by its icon"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1691,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02772,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chid8GBuv4QsNDVFYVc3i"
+    },
+    "cost_usd": 0.02772
+  }
+}

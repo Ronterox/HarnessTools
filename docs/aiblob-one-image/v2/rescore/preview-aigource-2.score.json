@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code transcripts, views, per-line authorship and the serve backend, but misses live following and frames context as 'why' edits were decided."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin are right; the key list is garbled and misses S/X screen switching and click-to-detail."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, run from the repo, --serve, --shot and the display need are correct; Linux/X11/OpenGL, make test and the transcript location as a precondition are missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists modules rather than the flow: no full history read before the first frame, no reader thread, frame loop, exit-1 branch or shutdown; analysis is misordered after render."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main groups are correct, but roles are vague (analysis/engine, context.c) and metrics, pyjson, cmdguess, watch, layout/search and clay are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list is good (raylib, yyjson, tree-sitter, git, X11/GL, transcripts, Neovim), but the Neovim plugin is wrongly claimed as own."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The exit-1 rule and friction flags are partly right; AI blame replay, turn definition, change-size thresholds and 'you' changes are missing; one rule is wrong."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions → exit 1 and no display → segfault 139 are exact; the transcript format change is roughly right but misses that it is silent; missing libs is vague."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Only edit/create/delete tool calls are counted from transcripts' — fact: reads are events too, and Bash command changes (bashEditDiff) plus guessed files from failed commands also count.",
+    "Reader lists the 'Neovim plugin' as aigource's own code — fact: the plugin lives outside, in ../aic/nvim/lua/aic/blame.lua, and is a client of aigource.",
+    "Reader says context.c covers 'why edits were made' — fact: it rebuilds an agent's exact context window at each API call."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on the file as it was, so each line of today's code maps to a change and turn; a turn is a prompt until the next one, and only file-changing turns count.",
+    "Live following: a reader thread polls transcripts every 100 ms, and --watch uses inotify to attribute unaccounted changes to 'you'.",
+    "Real run flow: read all history before the first frame, exit 1 if there are no sessions, start the reader thread, frame loop (drain/apply/layout/draw), then Q/Esc to close and stop the reader.",
+    "Socket protocol: a Linux abstract unix socket named by sha1 of the root, with NDJSON requests blame/subscribe/focus/quit and a handover between server and window (-a).",
+    "Renaming a transcript field such as bashEditDiff silently drops command-made changes with exit 0 and no warning; corrupt input is silently ignored.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12240,
+      "output_tokens": 2299,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09494,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidTrVgoVh9mhgSBYhEF"
+    },
+    "reader_cost_usd": 0.03157,
+    "cost_usd": 0.12651
+  }
+}

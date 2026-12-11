@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session as a visual graph of 'blobs' (code units like routes, entries, tests, hooks, commands) grouped into areas, with each blob showing complexity, lines, calls, and change history. It replays a session step-by-step (e.g. step 18/18), letting you follow which files were edited and view diffs/stains per step.",
+    "who_uses_it": "A developer (shown by the 'developer' avatar at the top).",
+    "how_to_start_it": "Via make targets and a terminal: 'make -s timeline' builds web/timeline.json; 'cd web && python3 -m http.server 18790 --bind 127.0.0.1' serves it at http://127.0.0.1:18790/. Also 'make -s live NAME=demo &' and 'make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask &' start a live server at http://127.0.0.1:18791/. Status via 'curl 127.0.0.1:18791/live/status | jq'.",
+    "how_to_interact": "Through a browser UI: click a blob for its snippet, click page/step through timeline (space play, arrow keys step, esc back, L legend). Areas: click/wheel into an area, esc, breadcrumb/backspace up, drag pans. Follow (F): each step flies to the edited blob. Hover reveals symbols/literals. URL takes ?step=18.",
+    "what_goes_in": "Claude coding session data (~/.claude/projects/), source files being analyzed (app code, routes, tests), and parameters like NAME, LIVE_PORT. Code parsed via tree-sitter.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, areas), rendered interactive graph/timeline in the browser, diffs/stains per step, labels (demo/labels.json), and live status JSON {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "Run 'make -s timeline' to analyze session and write web/timeline.json",
+      "analyze.py / lang_*.py parse code (tree-sitter) into blobs",
+      "label.py generates labels, clusters.py/areas.py group into areas",
+      "timeline.py builds the step timeline",
+      "Serve web/ via python http.server on port 18790",
+      "Open web/index.html in browser; load timeline.json",
+      "Developer replays steps, follows edits, views diffs/stains"
+    ],
+    "parts": [
+      {
+        "name": "make serve / Makefile",
+        "role": "Build targets to generate timeline and serve"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Parse and analyze source code into blobs"
+      },
+      {
+        "name": "label.py / livelabel.py",
+        "role": "Generate labels for blobs (cache hits, titles)"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Group blobs into areas/clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Build step-by-step timeline"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Produce diffs and thumbnails per step"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replay the session steps"
+      },
+      {
+        "name": "liveserve.py / study_server.py",
+        "role": "Serve live session and study data"
+      },
+      {
+        "name": "web/index.html / web/atlas/",
+        "role": "Browser frontend rendering graph and timeline"
+      },
+      {
+        "name": "web/timeline.json / demo/labels.json",
+        "role": "Data outputs consumed by frontend"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "analyze.py",
+        "lang_*.py",
+        "label.py",
+        "livelabel.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "diffs.py",
+        "thumbs.py",
+        "replay.py",
+        "liveserve.py",
+        "study_server.py",
+        "web/index.html",
+        "web/atlas/",
+        "web/timeline.json",
+        "demo/labels.json"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "browser",
+        "Pillow",
+        "git",
+        "nvidia-smi",
+        "http.server",
+        "~/.claude/projects/",
+        "Python packages"
+      ]
+    },
+    "rules": [
+      "Pure additions leave no stain: the blob grows instead",
+      "A one-time-used item (e.g. record_failure) is folded into login ('fold it into login')",
+      "Blob area = lines; border = complexity",
+      "Line width = call count; solid = main path, dashed = error branch, dotted = shared data",
+      "Stains size = change amount and settle over 6 steps",
+      "Orphan = unreached blob",
+      "Labels cached (40 cache hits, kept at 0.2)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing module: 'ModuleNotFoundError: No module named resource_facts' after rm resource_facts.py",
+        "what_stops_working": "make timeline fails (Makefile:15 Error 1), no timeline built"
+      },
+      {
+        "what_fails": "diffs unavailable: timeline.diffs/index.json.gz 404",
+        "what_stops_working": "Diffs cannot be shown for steps"
+      },
+      {
+        "what_fails": "Unresolved calls at end: 2/148 (1.4%)",
+        "what_stops_working": "Some call edges unresolved in the graph"
+      },
+      {
+        "what_fails": "Removing schema via jq 'del(.schema)' > noschema.json",
+        "what_stops_working": "Schema-dependent rendering/validation may break"
+      }
+    ],
+    "confusing": [
+      "Small terminal text is partly unreadable (port/hash values)",
+      "Exact difference between live, live-serve and study_server roles",
+      "Whether llama-server/nvidia-smi are required or optional dependencies"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1902,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07457,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimVmHeHP9UyNRPoLYRc",
+      "structured": true
+    },
+    "cost_usd": 0.07457
+  }
+}

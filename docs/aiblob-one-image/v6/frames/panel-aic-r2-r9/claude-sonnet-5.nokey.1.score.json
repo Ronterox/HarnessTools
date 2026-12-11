@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Core idea of reviewing and steering a working Claude through a read-only compiler is right, but the name is misread and the standalone `compile FILE` mode is left out of the purpose."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim+tmux developer, keymaps and CLI are right; the shell-only standalone use and the worker's indirect use via hooks and /aic-prompts are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, starting claude, setup and :Aic plus the Python and smoke tests are right; lazy.nvim spec details and the blame tests are missing, and the smoke command lacks cd and -u NONE."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Init, hook, watch, compile, ask, submit and hold are in a good order; the activation and attach logic and the exit (VimLeavePre stopping the watcher, SessionEnd) are missing."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Nearly all Python and Lua modules are named with plausible but shallow reasons; template files, the skill, plugin/aic.lua and the tests are missing."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Broad CLI, hook and keymap coverage; `status` and several keymaps (z, u, U, g, blame keys) are missing, the non-PreToolUse hook effects are unknown, and the fix --doc effect is misstated."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state, diagnostics and trace event are present but with partial fields; doc marker, prompt template, receipt, control/human logs and context file are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code and the main externals (Claude Code, claude -p, tmux, Neovim) are right; git, /proc, aigource, gitsigns and the OMC usage cache are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader expands aic as 'AI Companion/Controller'; it is the 'AI compiler' (a compiler of ideas).",
+    "Reader says `.aic/` holds the worker hooks; the hooks are installed in `.claude/settings.local.json`.",
+    "Reader says `aic fix --doc` proposes doc edits that are 'never applied'; Neovim's fix float applies the picked fixes."
+  ],
+  "missing": [
+    "Meaning of 'compiler': it reports diagnostics (mismatch/incoherent/model/unspecified) on the human's spec as a compiler reports errors on code.",
+    "The doc marker line `<!-- aic: compile -->` is what makes `:w` trigger a compile.",
+    "git (anchors, `git restore -p` hunk picker) and aigource (AI blame) as external dependencies.",
+    "Exit path: VimLeavePre stops the watcher with SIGTERM, and SessionEnd marks the worker ended.",
+    "Worker auto-attach order (pinned, then last-prompted live worker, then newest transcript) and `aic status --json` at activation.",
+    "Prompt template format (front matter and {{var}} body, project/user/built-in lookup order) and the render receipt."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 25039,
+      "output_tokens": 2395,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.14806,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUagNPg1rU8eS2W6ypV"
+    },
+    "reader_cost_usd": 0.13876,
+    "cost_usd": 0.28682,
+    "rubric": "purpose"
+  }
+}

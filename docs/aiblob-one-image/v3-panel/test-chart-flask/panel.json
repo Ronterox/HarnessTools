@@ -1,0 +1,729 @@
+{
+  "image": "v2/chart/flask.png",
+  "facts": "facts/flask.md",
+  "key": "v2/chart/KEY.md",
+  "grader": "claude-opus-5-5",
+  "reader_effort": "medium",
+  "repeats": 1,
+  "conditions": [
+    "nokey",
+    "key"
+  ],
+  "created": "2026-12-05 15:05",
+  "models": [
+    {
+      "id": "claude-haiku-5-5",
+      "display_name": "Claude Haiku 5.5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "display_name": "Claude Sonnet 5.5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "display_name": "Claude Opus 5.5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-opus-5",
+      "display_name": "Claude Opus 5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "display_name": "Claude Sonnet 5",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "strong"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "display_name": "Claude Opus 4.8",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "display_name": "Claude Opus 4.7",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "display_name": "Claude Sonnet 4.6",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "display_name": "Claude Opus 4.6",
+      "max_tokens": 128000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-opus-4-5-20251101",
+      "display_name": "Claude Opus 4.5",
+      "max_tokens": 64000,
+      "image_input": true,
+      "structured": true,
+      "effort": "medium",
+      "group": "weaker"
+    },
+    {
+      "id": "claude-haiku-4-5-20251001",
+      "display_name": "Claude Haiku 4.5",
+      "max_tokens": 64000,
+      "image_input": true,
+      "structured": true,
+      "effort": null,
+      "group": "weaker"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "claude-fable-5-2",
+      "why": "Fable/Mythos family (excluded by request)"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "why": "Fable/Mythos family (excluded by request)"
+    },
+    {
+      "id": "claude-fable-5",
+      "why": "Fable/Mythos family (excluded by request)"
+    }
+  ],
+  "runs": [
+    {
+      "model": "claude-haiku-5-5",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 16,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.08822,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1768
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 16,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.08599,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1743
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 19,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.11018,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1715
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "group": "strong",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 2,
+      "cost_usd": 0.11645,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1668
+    },
+    {
+      "model": "claude-opus-5-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 19,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 2,
+      "cost_usd": 0.13933,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1753
+    },
+    {
+      "model": "claude-opus-5-5",
+      "group": "strong",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 19,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.13909,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1742
+    },
+    {
+      "model": "claude-opus-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 2,
+      "cost_usd": 0.14601,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1709
+    },
+    {
+      "model": "claude-opus-5",
+      "group": "strong",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 20,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 3,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 2,
+      "cost_usd": 0.15687,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1759
+    },
+    {
+      "model": "claude-sonnet-5",
+      "group": "strong",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 18,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.10969,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1618
+    },
+    {
+      "model": "claude-sonnet-5",
+      "group": "strong",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 4,
+      "cost_usd": 0.1176,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1532
+    },
+    {
+      "model": "claude-opus-4-8",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.15197,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1593
+    },
+    {
+      "model": "claude-opus-4-8",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.15361,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1457
+    },
+    {
+      "model": "claude-opus-4-7",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 4,
+      "cost_usd": 0.14114,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1411
+    },
+    {
+      "model": "claude-opus-4-7",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 2
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.14682,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1388
+    },
+    {
+      "model": "claude-sonnet-4-6",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 16,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 4,
+      "cost_usd": 0.11959,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1176
+    },
+    {
+      "model": "claude-sonnet-4-6",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 16,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 3,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 6,
+      "cost_usd": 0.11471,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1364
+    },
+    {
+      "model": "claude-opus-4-6",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 2,
+      "cost_usd": 0.12853,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1039
+    },
+    {
+      "model": "claude-opus-4-6",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.13485,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1143
+    },
+    {
+      "model": "claude-opus-4-5-20251101",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 17,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 2,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 1,
+      "cost_usd": 0.11969,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 862
+    },
+    {
+      "model": "claude-opus-4-5-20251101",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 16,
+      "scores": {
+        "purpose": 3,
+        "users_and_interaction": 2,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 2,
+        "breaks": 1
+      },
+      "false_beliefs": 3,
+      "cost_usd": 0.12842,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 962
+    },
+    {
+      "model": "claude-haiku-4-5-20251001",
+      "group": "weaker",
+      "condition": "nokey",
+      "n": 1,
+      "status": "ok",
+      "total": 13,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 1,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 2,
+        "own_vs_external": 2,
+        "rules": 1,
+        "breaks": 1
+      },
+      "false_beliefs": 7,
+      "cost_usd": 0.07755,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1087
+    },
+    {
+      "model": "claude-haiku-4-5-20251001",
+      "group": "weaker",
+      "condition": "key",
+      "n": 1,
+      "status": "ok",
+      "total": 12,
+      "scores": {
+        "purpose": 2,
+        "users_and_interaction": 1,
+        "how_to_run": 3,
+        "entry_to_exit": 1,
+        "parts_and_roles": 1,
+        "own_vs_external": 2,
+        "rules": 1,
+        "breaks": 1
+      },
+      "false_beliefs": 8,
+      "cost_usd": 0.07628,
+      "structured": true,
+      "fallback_reason": null,
+      "reader_output_tokens": 1014
+    }
+  ],
+  "cost_usd": 2.7026,
+  "aggregate": {
+    "all.nokey": {
+      "n": 11,
+      "total": 17.0,
+      "false_beliefs": 2.727272727272727,
+      "criteria": {
+        "purpose": 2.5454545454545454,
+        "users_and_interaction": 2.5454545454545454,
+        "how_to_run": 3.0,
+        "entry_to_exit": 1.6363636363636365,
+        "parts_and_roles": 2.0,
+        "own_vs_external": 2.0,
+        "rules": 1.9090909090909092,
+        "breaks": 1.3636363636363635
+      }
+    },
+    "all.key": {
+      "n": 11,
+      "total": 16.818181818181817,
+      "false_beliefs": 3.272727272727273,
+      "criteria": {
+        "purpose": 2.4545454545454546,
+        "users_and_interaction": 2.3636363636363638,
+        "how_to_run": 3.0,
+        "entry_to_exit": 1.6363636363636365,
+        "parts_and_roles": 2.0,
+        "own_vs_external": 2.0,
+        "rules": 1.9090909090909092,
+        "breaks": 1.4545454545454546
+      }
+    },
+    "strong.nokey": {
+      "n": 4,
+      "total": 18.5,
+      "false_beliefs": 1.5,
+      "criteria": {
+        "purpose": 2.75,
+        "users_and_interaction": 3.0,
+        "how_to_run": 3.0,
+        "entry_to_exit": 2.0,
+        "parts_and_roles": 2.0,
+        "own_vs_external": 2.0,
+        "rules": 2.0,
+        "breaks": 1.75
+      }
+    },
+    "strong.key": {
+      "n": 4,
+      "total": 18.5,
+      "false_beliefs": 2.25,
+      "criteria": {
+        "purpose": 2.75,
+        "users_and_interaction": 2.5,
+        "how_to_run": 3.0,
+        "entry_to_exit": 2.0,
+        "parts_and_roles": 2.25,
+        "own_vs_external": 2.0,
+        "rules": 2.0,
+        "breaks": 2.0
+      }
+    },
+    "weaker.nokey": {
+      "n": 7,
+      "total": 16.142857142857142,
+      "false_beliefs": 3.4285714285714284,
+      "criteria": {
+        "purpose": 2.4285714285714284,
+        "users_and_interaction": 2.2857142857142856,
+        "how_to_run": 3.0,
+        "entry_to_exit": 1.4285714285714286,
+        "parts_and_roles": 2.0,
+        "own_vs_external": 2.0,
+        "rules": 1.8571428571428572,
+        "breaks": 1.1428571428571428
+      }
+    },
+    "weaker.key": {
+      "n": 7,
+      "total": 15.857142857142858,
+      "false_beliefs": 3.857142857142857,
+      "criteria": {
+        "purpose": 2.2857142857142856,
+        "users_and_interaction": 2.2857142857142856,
+        "how_to_run": 3.0,
+        "entry_to_exit": 1.4285714285714286,
+        "parts_and_roles": 1.8571428571428572,
+        "own_vs_external": 2.0,
+        "rules": 1.8571428571428572,
+        "breaks": 1.1428571428571428
+      }
+    }
+  }
+}

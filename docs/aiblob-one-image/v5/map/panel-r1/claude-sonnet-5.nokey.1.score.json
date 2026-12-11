@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private web notebook with read-only share links and a token-based JSON API."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and both interaction doors, including both API header forms."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the install, pytest (22 passed) and both start commands at 127.0.0.1:5000, run from inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Startup wiring is accurate, but the request flow is generic. It lacks the concrete register, create, share and stranger-views journey, plus the per-request cookie load and connection close."
+    },
+    "component_reasons": {
+      "score": 3,
+      "reason": "10 of 11 components are named with accurate reasons; only requirements.txt is omitted."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All 15 endpoints are listed with correct methods, paths and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "The users, notes and login_attempts tables are given with exactly correct fields."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the major external libraries (Flask, Werkzeug, Jinja, SQLite, hashlib, hmac, secrets) are correctly separated."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "The concrete user journey: sign up (hash password, create user and API token, set session), list, create, view through the ownership gate, share, then a stranger opens /share/<token>.",
+    "Per-request hooks: load_logged_in_user reads the cookie before each request, and close_db runs after each one.",
+    "The API note JSON shape {id, user_id, title, body, created_at, updated_at, shared: bool}; the share token is never sent.",
+    "Two keys, two doors: the login cookie does not open the API, and the API token is not usable in the browser.",
+    "requirements.txt as the install list (flask, pytest).",
+    "The browser, OS clock and disk as external dependencies the app trusts (cookie handling, timestamps, a writable instance/ folder)."
+  ],
+  "total": 23,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12850,
+      "output_tokens": 1323,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07786,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjGg5ZPgLsXVviQ1QHDF"
+    },
+    "reader_cost_usd": 0.15943,
+    "cost_usd": 0.23729,
+    "rubric": "purpose"
+  }
+}

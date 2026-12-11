@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with CRUD, token API and SQLite is right, but it omits the secret read-only share links and oddly calls it 'shared'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and the three API endpoints are right; script/token users and anonymous share-link viewers are not named as users."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented install, test and run commands exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layer list with a wrong auth step (passwords are not checked against tokens); misses session loading, redirect to login, create/view/share flow and teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are named with roughly correct roles, but api.py and tests are missing and models covers only notes (it also covers users and all SQL)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Flask, SQLite, Jinja and the browser are correctly external; api.py is absent from own code, and Werkzeug, hashlib and secrets are not mentioned."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, the login limit and the API token gate are present; it gives no numbers, conflates the token with browser access, and misses the share and input-limit rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic 'X fails so X stops' items, and the 429 is misattributed to API rate limiting; none of the real behaviours (restart logout, stale cookie, lockout of the victim, race) appear."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Authentication via auth.py validates credentials against stored tokens'. Fact: login checks the password against a PBKDF2 hash with salt; tokens are only for the API.",
+    "Reader: 'User must register and obtain a token before accessing notes'. Fact: the browser uses a signed session cookie; the API token is needed only for /api, and neither key opens the other door.",
+    "Reader: 'API request rate limiting returns 429 Too Many Requests'. Fact: there is no API rate limiting; 429 comes only from the login lockout (5 failed logins per username within 10 minutes)."
+  ],
+  "missing": [
+    "Owners can share any note via a secret read-only /share/<token> link that needs no login; stop sharing revokes it, and sharing twice keeps the same link.",
+    "api.py is its own JSON blueprint accepting Bearer or X-API-Token; the login cookie does not open it, and regenerating the token revokes the old one.",
+    "Lockout specifics: 5 failures in 10 minutes give 429 even with the right password, so anyone can lock out another user; concurrent guesses bypass the count.",
+    "SECRET_KEY is random on each start, so a restart logs everyone out; logout only clears the browser copy, so a resent old cookie still works.",
+    "Input limits: username 1–64 and unique, password at least 8, title 1–200 characters; login has no length cap.",
+    "Rows map to dataclasses via cls(**row) with no migrations, so adding a column breaks every note page."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11544,
+      "output_tokens": 1804,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08226,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijaMtPQZdavcLsF1ioD"
+    },
+    "reader_cost_usd": 0.00903,
+    "cost_usd": 0.09129
+  }
+}

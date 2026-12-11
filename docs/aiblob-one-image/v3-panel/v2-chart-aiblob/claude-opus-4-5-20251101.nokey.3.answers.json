@@ -1,0 +1,141 @@
+{
+  "answers": {
+    "what_it_does": "aiblob transforms AI session data into an interactive app map visualization. It processes timeline data from Claude AI projects, analyzes blobs/hubs/orphans to identify code areas, and serves an interactive web visualization showing the structure and relationships within AI coding sessions.",
+    "who_uses_it": "Developers working with AI coding assistants (specifically Claude), who want to visualize and understand the structure of their AI session interactions and code changes.",
+    "how_to_start_it": "Via make commands: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir...\" ROOT=...`, `make live-serve NAME=x LABELS=...`",
+    "how_to_interact": "Through a web browser at 127.0.0.1:8790/?step=N, viewing an interactive visualization where Space key controls playback, and users can navigate through steps.",
+    "what_goes_in": "AI session data from ~/.claude/projects/, project configuration (NAME, PROJECT, ROOT, LABELS parameters), and label configuration files like demo/labels.json.",
+    "what_comes_out": "web/timeline.json data file and index.html interactive visualization showing app maps with blobs, hubs, orphans, and fold/cut areas.",
+    "run_order": [
+      "User runs make command (timeline, serve, live, or live-serve)",
+      "timeline.py or live.py processes Claude project data from ~/.claude/projects/",
+      "replay.py steps through the session data",
+      "analyze.py identifies blob, hub, and orphan structures",
+      "areas.py determines fold and cut areas",
+      "label.py applies labels (with --relabel-at threshold)",
+      "Output written to web/timeline.json and live/NAME/",
+      "liveserve.py serves index.html",
+      "Browser displays interactive visualization at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Generates timeline from AI session data"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session processing"
+      },
+      {
+        "name": "replay.py",
+        "role": "Steps through session replay"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis of blobs, hubs, and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies fold and cut areas in the code structure"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to identified structures"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the web visualization"
+      },
+      {
+        "name": "index.html",
+        "role": "Frontend visualization interface"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Output data file for visualization"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label configuration data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Storage for live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold for relabeling",
+      "Schema validation for data structures",
+      "Identification of blob, hub, and orphan node types",
+      "Fold and cut area determination"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "All three processing paths fail (replay, live, label pipelines all show failures)"
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "Label pipeline fails while replay and live paths succeed"
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "Analysis/processing succeeds but output validation fails"
+      }
+    ],
+    "confusing": [
+      "The exact distinction between blob, hub, and orphan types",
+      "What tree-sitter and llama-server specifically contribute to the processing",
+      "The meaning of fold vs cut areas"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 946,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04254,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikLT78t1t7CvYGb5mH4",
+      "structured": true
+    },
+    "cost_usd": 0.04254
+  }
+}

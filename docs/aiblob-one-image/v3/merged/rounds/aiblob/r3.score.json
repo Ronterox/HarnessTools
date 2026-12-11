@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-replayable-map with steps, blobs, areas and labels, but not that a blob is an entry point plus the code only it reaches, nor the edit marks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing an AI session, stepping through and zooming into areas is right; drill-down, keys, follow and diffs views are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve is right; live mode omits make live-serve and the port."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas/clusters→write→label→serve→page is correct; it misses applying edits to a file tree and delta compaction."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules named with roughly correct roles; diffs.py is unclear, livelabel is missing, and label.py is said to label clusters."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Core own/external split is right; git, the local llama-server model and Pillow are missing from external."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500-line/50-function split limits and a vague 0.2 relabel threshold; misses the blob, hub/orphan, step and edge definitions and the 60 s commit rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Deleting resource_facts → ModuleNotFoundError, schema removal degrades the map, labels damage drops labels; the effects are only roughly described."
+    }
+  },
+  "false_beliefs": [
+    "label.py 'labels clusters': it labels blobs (cache keyed by a blob's function hashes)"
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; shared code becomes hubs, unreached code becomes orphans",
+    "A step is one file-changing tool call replayed onto an in-memory file tree",
+    "The 0.2 rule means a blob keeps its name until 20% of it changed; live steps commit after 60 s and never change",
+    "Labels come from a local llama-server model (Qwen 4B), cached in demo/labels.json",
+    "Live mode needs make live-serve (port 8791) with server-sent events; the writer and server are separate processes",
+    "Edge types: main call, error path, shared data, file reference; diffs sidecar marks what each edit changed"
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14179,
+      "output_tokens": 1720,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09112,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim7WQLFMoXh9LPXWfjn"
+    },
+    "reader_cost_usd": 0.02911,
+    "cost_usd": 0.12023
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 28,
+    "words": 42
+  }
+}

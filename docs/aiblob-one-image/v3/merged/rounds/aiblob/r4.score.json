@@ -1,0 +1,73 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→map via replay, analysis, labels and live mode, but misses that each blob is one thing the app does and that the goal is seeing AI changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewer plus URL step, arrows, clicks and live buttons are right; drill-down, diff keys and the other shortcuts are missing."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Wrongly says make serve builds timeline.json and that make live serves the page; omits make timeline, make live-serve and the ports."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas/clusters→timeline.json→label→serve is mostly right, but the delta computation and the page rebuilding steps are missing, and diffs are misplaced."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules named with roughly correct roles; label.py and diffs.py roles are slightly off, and livelabel and thumbs are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list fine and external has transcripts, tree-sitter, browser and http.server; misses the llama-server model, git and Pillow."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "20% relabel, 500/50 cut and 60 s lag are correct; misses the blob/hub/orphan definition, step definition, fold <20 and max 12 areas; one invented rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Removing resource_facts.py and dropping schema are right; the labels case misstates the effect on the live server."
+    }
+  },
+  "false_beliefs": [
+    "Reader: `make serve` builds web/timeline.json. Fact: `make timeline` builds it; `make serve` only runs http.server in web/.",
+    "Reader: `make live` serves the page with ?live=1. Fact: `make live` runs the writer; `make live-serve` (port 8791) serves the page.",
+    "Reader: with demo/labels.json damaged the live-server remains fine. Fact: the live server blanked its 48 labels until the file came back.",
+    "Reader: diffs.py computes diffs. Fact: diffs.py stores texts by hash; the page computes the hunks.",
+    "Reader: dependencies are checked across developer, browser and live-server roles. Fact: no such rule exists."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans.",
+    "`make timeline` is the build command; serving is on port 8790 (static) or 8791 (live).",
+    "Labels come from a local llama-server (Qwen 4B) and are cached in demo/labels.json; without the model, blobs keep structural names.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas between steps.",
+    "Live mode is two processes (writer live.py and server liveserve.py) that hand off through files in live/NAME/; committed steps never change.",
+    "resource_facts.py is missing from live.py CODE, so changing it gives a stale warm start (a failing test guards this)."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14205,
+      "output_tokens": 1980,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09642,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimG48HCnCFDm61JHh54"
+    },
+    "reader_cost_usd": 0.02922,
+    "cost_usd": 0.12564
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 28,
+    "words": 42
+  }
+}

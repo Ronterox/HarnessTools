@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and line attribution are right, but blame is misplaced in the context view and the per-prompt blame purpose is underplayed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer users and several GUI keys are right; the Neovim program user, CLI flags, dump modes and socket protocol are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, ./build/aigource, cd repo and --serve are correct; prerequisites (X11/OpenGL, transcripts under ~/.claude/projects) are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A module list rather than a flow; it misses the read-all-history-first step, reader thread, frame loop, no-sessions exit and shutdown."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Most files are named with vague roles; the stage is confused with the structure view and context view is described wrongly."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and externals (raylib, yyjson, tree-sitter, X11/GL, git, Neovim, Claude transcripts) all match."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the friction flags are captured (corrections, untested/failing, blind); it misses change attribution, turn definition, AI blame replay and change size."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault and no-sessions error are correct; it misses the silent data loss when a transcript field is renamed, and the other failure cases."
+    }
+  },
+  "false_beliefs": [
+    "'stage (structure view)' / 'stage view shows structure': the stage is the animated agent/folder screen; structure is a separate screen opened with S.",
+    "'context view with line-by-line attribution': the context screen shows an agent's context window per API call; per-line blame is in the structure screen's inspector.",
+    "'center with /': / is search in the structure screen."
+  ],
+  "missing": [
+    "AI blame: every change is replayed so each line of today's code maps to the AI change and prompt that wrote it",
+    "--serve socket blame server used by the Neovim plugin (NDJSON requests, abstract unix socket)",
+    "A Claude Code transcript format change (e.g. renaming bashEditDiff) silently drops events with exit 0",
+    "Run flow: read all history before the first frame, reader thread polling, per-frame drain/apply/draw, exit 1 when there are no sessions",
+    "What a turn is (a prompt until the next one; subagents belong to the parent; only file-changing turns) and who owns a change (agent vs 'you' with --watch)",
+    "Headless dump modes (--dump, --structure-dump, --context-dump), and the app writes nothing to disk, recomputing everything at each start"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11593,
+      "output_tokens": 1910,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08457,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimFHtjKs4yJUQKMJ8oH"
+    },
+    "reader_cost_usd": 0.04453,
+    "cost_usd": 0.1291
+  }
+}

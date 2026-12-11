@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with sharing links and a token API, plus correct inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user types and the main routes are right. It misses edit/delete/unshare, the /auth/token page and the X-API-Token header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, pip install flask pytest, flask --app app run, and pytest: all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layered list. It misses the create_app setup, the cookie loader, the login_required redirect, the ownership gate and close_db; Flask, not app.py, does the routing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The right files with mostly right roles. It wrongly calls models.py an ORM and gives errors.py's JSON/HTML switch no mention."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own files are correct. The external list leaves out Werkzeug, secrets/hmac, the browser and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "It has the lockout, password length, unique username, ownership and token rules. It misses that the lockout refuses even the correct password, the two-keys separation, same-link-on-reshare and the title limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "SECRET_KEY logs users out, and the lockout, column-mismatch 500s and missing templates are right. It wrongly says tokens may break and overstates the whole app failing."
+    }
+  },
+  "false_beliefs": [
+    "models.py 'defines data models for the ORM': there is no ORM; models.py uses dataclasses with raw sqlite3 SQL.",
+    "Without SECRET_KEY 'share/API tokens may be invalid': API tokens and share links keep working after a restart; only the browser login cookie is lost.",
+    "A schema with an extra column makes the 'entire app' break: login, token pages and an empty list still work, and creating a note returns 500 but the note is still saved.",
+    "'app.py receives the request and routes it': app.py only builds and wires the app; Flask's routing dispatches each request to a blueprint."
+  ],
+  "missing": [
+    "The login cookie does not open the API, and the API token does not open the browser; regenerating the token revokes the old one.",
+    "Five wrong passwords lock out the real owner even with the correct password, so anyone can lock someone else's account; parallel guesses bypass the counter.",
+    "Logout only clears the browser's cookie; a resent old cookie stays logged in, because the server keeps no session list.",
+    "There are no migrations: table columns must match the dataclass fields exactly (from_row uses cls(**row)).",
+    "Errors come back as JSON under /api/ or with Accept: application/json, and as HTML otherwise.",
+    "The app must be started from inside the app folder; the instance/notes.sqlite database is created at start."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11890,
+      "output_tokens": 1813,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08382,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chimvjp3JeUMEFNyzN48z"
+    },
+    "reader_cost_usd": 0.02954,
+    "cost_usd": 0.11336
+  }
+}

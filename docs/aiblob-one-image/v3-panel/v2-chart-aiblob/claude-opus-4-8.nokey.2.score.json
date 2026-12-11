@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the session-to-replayable-map idea, but not that blobs are app features or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, browser, ?step and Space are right; misses supervising an agent, drill-down and diffs, and wrongly counts a CLI flag as interaction."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make targets for build, serve and live, plus the right URL and port."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order is mostly right (read, replay, analyze, areas, label, write, serve); it omits clusters and deltas and puts labelling before the file write."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with plausible roles, but analyze/areas roles are loose and clusters, diffs and livelabel are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split is mostly right; git, Pillow and Node are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Names blob/hub/orphan, fold/cut and the 0.2 relabel threshold without their meaning or numbers; no step definition or live 60 s rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Deleting resource_facts and the schema degradation are roughly right; the label case is described as a failure when it is a silent wipe, and the stale warm start is missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader says analyze.py analyzes the session into blobs; it actually analyzes the replayed source file tree (snapshot) at each step.",
+    "Reader says areas.py 'folds/cuts areas'; it folds small blobs, cuts big blobs and groups blobs into areas.",
+    "Reader says label.py runs before data is written to web/timeline.json; timeline.py writes the file first and label.py rewrites it in place.",
+    "Reader says a broken demo/labels.json makes the label pipeline fail; there is no error: labels silently drop to 0 cache hits, the cache is rewritten as {}, and the live server restores labels when the file returns."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code.",
+    "A step is one file-changing tool call replayed onto one in-memory tree, and marks show what each edit changed (diffs, stains, hairs, bites).",
+    "Changing resource_facts.py gives a stale warm start in live mode because it is missing from CODE (the committed test fails today).",
+    "Live mode: a step is final only after 60 s, committed steps never change, and the writer and server are separate processes linked by the store.",
+    "Size rules: fold under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "Drill-down into blobs with diffs (Skins/Twins, since-step/session views) and labels written for non-programmers by a local Qwen model."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13874,
+      "output_tokens": 2135,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0982,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikC4gnZczVVZwNTDXh2"
+    },
+    "reader_cost_usd": 0.06489,
+    "cost_usd": 0.16309
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "answers": {
+    "what_it_does": "AIGource replays AI agents' repository edits by animating Claude Code sessions in a visual timeline format. It records and plays back changes made to code files as if they were being edited live, allowing developers to see the progression of edits with context about what the AI agent did at each step.",
+    "who_uses_it": "Developers who want to understand and visualize how AI agents (specifically Claude) made changes to a codebase.",
+    "how_to_start_it": "Run 'aigource --serve' command with a path to build aigource, or use 'aigource -a --dump' to generate output. The application can be accessed through a Neovim plugin or served locally.",
+    "how_to_interact": "Users interact with a visual interface showing a timeline/stage view of edits, context windows displaying code changes, and a structure view. They can click through the replay, examine specific edits, see the context at each step, and navigate between different files and changes.",
+    "what_goes_in": "Git repository with AI agent edits, Claude Code session data, and file change history from a transcribed session.",
+    "what_comes_out": "Animated replay visualization showing sequential code edits with context, structured display of files modified, and analysis of the editing sequence.",
+    "run_order": [
+      "Parse git repository and session data",
+      "Analyze code changes and AI agent actions",
+      "Generate timeline structure of edits",
+      "Render visual stage with animation",
+      "Display context windows and file changes",
+      "Show final result with all modifications"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and command-line interface handler"
+      },
+      {
+        "name": "stage",
+        "role": "Animation and timeline playback controller"
+      },
+      {
+        "name": "render.c",
+        "role": "Visual rendering of the replay interface"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parsing and processing of session transcripts"
+      },
+      {
+        "name": "ingest.c",
+        "role": "Data ingestion from various sources"
+      },
+      {
+        "name": "model.c",
+        "role": "Data modeling of edits and changes"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline construction and sequencing"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view display"
+      },
+      {
+        "name": "sinsp.c",
+        "role": "Session inspection utilities"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface rendering"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting for code display"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view display"
+      },
+      {
+        "name": "cwin.c",
+        "role": "Context window management"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analysis of changes and patterns"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core replay engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management and tracking"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Web server for the replay interface"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "stage",
+        "render.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "sview.c",
+        "sinsp.c",
+        "ui.c",
+        "syntax.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c"
+      ],
+      "external": [
+        "git",
+        "yyjson",
+        "raylib",
+        "tree-sitter",
+        "X11 OpenGL",
+        "Claude"
+      ]
+    },
+    "rules": [
+      "Animate Claude Code sessions as a replay sequence",
+      "Display context at each editing step",
+      "Show which files were modified in what order",
+      "Track and display AI agent decision points",
+      "Maintain referential integrity between edits",
+      "Preserve original session data for inspection"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude session found",
+        "what_stops_working": "Application cannot parse or load session data, fails at ingest step"
+      },
+      {
+        "what_fails": "GLFW initialization fails",
+        "what_stops_working": "Visual rendering cannot occur, cannot display the replay interface"
+      },
+      {
+        "what_fails": "Corrupted git history",
+        "what_stops_working": "Timeline construction fails, cannot sequence edits properly"
+      },
+      {
+        "what_fails": "Missing syntax definitions",
+        "what_stops_working": "Syntax highlighting fails but replay may continue"
+      }
+    ],
+    "confusing": [
+      "The exact command-line interface options are partially obscured",
+      "The specific format of transcript.json input is not fully detailed",
+      "How errors in .claude/projects are handled is unclear",
+      "The precise interaction between Neovim plugin and serve.c is ambiguous",
+      "Some file connections in the diagram are difficult to trace"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1207,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00971,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimH122cT3BknbsW7Lzc",
+      "structured": true
+    },
+    "cost_usd": 0.00971
+  }
+}

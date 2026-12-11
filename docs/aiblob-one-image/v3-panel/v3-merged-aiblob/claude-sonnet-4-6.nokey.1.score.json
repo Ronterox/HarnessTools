@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay into a step-by-step map of code, but misses that blobs are app features (entry point plus reached code) and the reason: seeing what the AI did without reading code."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users are roughly right, but interaction is reduced to ?step=N, ignores keys, drill-down and buttons, and invents an auth route."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Mentions make serve and make live, but omits make timeline (needed to build the map) and live-serve; the ?step and live URLs are right."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Order is partly right, but diffs are placed after labelling, label.py is placed before timeline.json is written, and there is no delta/compaction step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with roughly correct roles; atlas is mislabelled as map assets, and the roles of timeline and label are shallow."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are reasonably split, but git, the llama-server model, Node and Pillow are missing, and data files are listed as own code."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "500/50 cut thresholds and the 0.2 relabel are present but loosely explained; the auth rule is false; the blob definition, step definition and folding rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Three real break scenarios, with ModuleNotFoundError correct, but the effects of schema deletion and labels corruption are vague or wrong in detail."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'User authentication is handled via route /auth/auth.login' and is required. Fact: aiblob has no authentication; that is a route inside the demo Flask app being mapped.",
+    "Reader: web/atlas/ holds 'map assets for the visualization'. Fact: it is an EXPERIMENT concept-demo page ('Project explorer') of a fixture app.",
+    "Reader: label.py runs before diffs are computed and before timeline.json is written. Fact: timeline.py writes timeline.json (with diffs via --diffs), then label.py rewrites it with cached labels.",
+    "Reader: corrupted labels gives a 'degraded/half-working' browser. Fact: there is no error at all; labels silently vanish and the cache is rewritten as {}.",
+    "Reader: --lag 60 'delays live mode by 60 seconds'. Fact: steps become final (committed) only once older than 60 s; the page still shows a provisional tail."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs, unreached code becomes orphans.",
+    "make timeline builds web/timeline.json from the recorded transcript before make serve.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas per step.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached by function hashes; blobs keep structural names without the model.",
+    "Page interaction: keys (Space, arrows, drill-down by click, L/A/F), diff views (Skins/Twins), and live updates over server-sent events.",
+    "Live mode architecture: the writer process appends to the live/NAME store, a read-only server pushes steps, and committed steps never change."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14171,
+      "output_tokens": 1112,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07892,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio6QnSsP2qrygcrqWiV"
+    },
+    "reader_cost_usd": 0.03006,
+    "cost_usd": 0.10898
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows, and blames AI edits: it reads Claude transcripts from ~/.claude/projects/, models them (classifying changes as minor/notable/major), analyzes them into turns, and renders a visual 'Stage' with Context and Structure views via raylib/X11/OpenGL. It can also dump a text output (--dump) or serve 'AI blame' data to Neovim (--serve).",
+    "who_uses_it": "Developers working in a git repo with an AI coding assistant (Claude) who want to see or attribute AI-made edits, including Neovim users via --serve.",
+    "how_to_start_it": "Build with `$ make` (test with `$ make test`), then `$ cd your-repo && /path/to/build/aigource`. Optional flags: `--dump` for text output, `--serve` for Neovim integration.",
+    "how_to_interact": "In the graphical view, press X to switch to the Context view, S for the Structure view, Q to quit. From Neovim, use the --serve mode to get AI blame annotations. With --dump, read the printed output.",
+    "what_goes_in": "Claude transcript files in ~/.claude/projects/, git repository data, and user flags/keystrokes (--dump, --serve, X, S, Q); requests from Neovim.",
+    "what_comes_out": "A text dump (--dump), an animated Stage visualization, Context and Structure views, and AI blame information delivered to Neovim.",
+    "run_order": [
+      "User runs aigource in a repo (optionally with --dump or --serve)",
+      "main.c starts and dispatches by mode",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the edit model, classifying edits as minor/notable/major",
+      "For --dump: output text is written",
+      "For GUI: render.c draws the Stage via raylib/X11/OpenGL; context.c drives the Context view (X); analysis.c uses git and splits into turns for the Structure view (S); ui.c handles UI",
+      "For --serve: analysis.c feeds serve.c, which delivers AI blame to Neovim",
+      "User presses Q to exit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; parses mode/flags and starts the pipeline"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads Claude transcripts from ~/.claude/projects/"
+      },
+      {
+        "name": "model.c",
+        "role": "builds the edit model, grading edits minor/notable/major"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the Stage replay visualization"
+      },
+      {
+        "name": "context.c",
+        "role": "produces the Context view (key X)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits into turns using git; feeds Structure view and serve"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view (key S)"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface handling"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves AI blame data to Neovim (--serve)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "ui.c",
+        "serve.c"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "--dump produces text output instead of the GUI",
+      "--serve provides AI blame to Neovim",
+      "Edits are classified as minor, notable, or major",
+      "Edits are grouped into turns",
+      "Key X opens Context, S opens Structure, Q quits"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No display (DISPLAY unavailable) for raylib/X11/OpenGL",
+        "what_stops_working": "The graphical Stage view fails; --dump and --serve paths still succeed"
+      },
+      {
+        "what_fails": "Transcript store / bashEditDiff parsing problem at transcript stage",
+        "what_stops_working": "All three outputs (dump, serve/blame, stage) are degraded (shown as partial results)"
+      }
+    ],
+    "confusing": [
+      "Meaning of half-filled circles in the second failure panel (likely partial/degraded output)",
+      "Exactly what bashEditDiff refers to",
+      "Whether ui.c is connected to any flow; it has no visible arrows",
+      "Which outputs correspond to which upper-right panels for X and S views is inferred"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1502,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05166,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijfLtk2zd5DiF8RSdKQ",
+      "structured": true
+    },
+    "cost_usd": 0.05166
+  }
+}

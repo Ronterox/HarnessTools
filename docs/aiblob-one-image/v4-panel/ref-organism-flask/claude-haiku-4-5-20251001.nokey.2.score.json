@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private web notebook with login, SQLite and share links is right, but the scripted API-token access is left out of the purpose."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and share links are covered, but program/API-token users are missing and the notes are wrongly described as organized in 'sections'."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, start and test commands match the fact sheet exactly."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "A plausible user-level flow, but it skips sign-up, the stranger opening a share link, and all internal steps."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names 9 of the 11 components with mostly right reasons; notes.py is wrongly given storage duties and its public share page is missed."
+    },
+    "endpoints": {
+      "score": 1,
+      "reason": "Only a few routes, with wrong paths (no /auth prefix, DELETE without an id, GET logout); note CRUD, share and token routes are missing."
+    },
+    "data_model": {
+      "score": 1,
+      "reason": "Note fields are mostly right, but User is incomplete, an invented 'Trip Plan' entity is added, and login_attempts is missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files and the main externals (Flask, SQLite, Jinja) are right; Werkzeug, hashlib/secrets and the browser are missed."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists a 'Trip Plan' data model (location, dates, notes); the only tables are users, notes and login_attempts.",
+    "Reader says notes are organized in sections like 'Your notes', 'Trip plan'; 'Your notes' is simply the list page, and notes have no sections.",
+    "Reader gives 'GET /log out'; logout is POST /auth/logout, and GET returns 405.",
+    "Reader gives POST /login and GET /register; the real paths are /auth/login and /auth/register.",
+    "Reader puts DELETE on /api/notes; delete is DELETE /api/notes/<id>.",
+    "Reader says notes.py handles note storage; storage SQL lives in models.py, and notes.py holds the browser pages."
+  ],
+  "missing": [
+    "A program/script can list, add and delete notes using a personal API token (Bearer or X-API-Token header), shown on /auth/token.",
+    "The browser note routes: /notes/new, /notes/<id>, /notes/<id>/edit, /notes/<id>/delete, and /notes/<id>/share and /unshare.",
+    "The public read-only page GET /share/<token>, which anyone with the link can open without an account.",
+    "Data fields: users.api_token and salt, notes.share_token, and the login_attempts table.",
+    "Sign-up (register) as the first step of the flow, before writing notes.",
+    "Components instance/notes.sqlite (the data file) and requirements.txt."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11706,
+      "output_tokens": 1770,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08222,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisUzMdMq2qU8TURqxN6"
+    },
+    "reader_cost_usd": 0.00904,
+    "cost_usd": 0.09126,
+    "rubric": "purpose"
+  }
+}

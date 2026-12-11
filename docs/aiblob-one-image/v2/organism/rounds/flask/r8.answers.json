@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask and a lock: users log in and create, view, edit and delete notes, which are stored in a SQLite file. Notes can be shared read-only through a /share/<token> link, and a separate JSON API at /api/notes works with a bearer token.",
+    "who_uses_it": "Human users in a browser (logged-in users such as alice and bob, and anonymous visitors opening a share link), API clients (robot icon with a key), and a developer who installs, tests and runs it. A rate-limited attacker figure is also shown.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app, then pip3 install --user flask pytest, then flask --app app run. Open http://127.0.0.1:5000 in a browser. Tests are run with python3 -m pytest -q. Setting SECRET_KEY is shown at app.py. Restart after changes (restart icon).",
+    "how_to_interact": "In the browser, use the Log in / Register pages and the nav links (Notes, New note, API token, Log out). On a note, use Edit, Delete and the Share link. API clients send GET, POST or DELETE to /api/notes with the header Authorization: Bearer <token>. Visitors open /share/<token>.",
+    "what_goes_in": "Username and password from the login form, the session cookie, API requests carrying a bearer token, share-link tokens, and note content (title, body, shared flag).",
+    "what_comes_out": "HTML pages (login, Your notes list, note page with Trip plan, read-only shared page, 403 Forbidden page), a JSON list of notes from the API (body, created_at, shared, title, updated_at, id, user_id), redirects (302), and error responses (401, 429, 403, 500).",
+    "run_order": [
+      "Developer cd into aiblob/demo/app and pip3 installs flask and pytest",
+      "Optionally runs python3 -m pytest -q (tests/test_app.py, about a green check)",
+      "Starts the server with flask --app app run; app.py uses SECRET_KEY",
+      "Request arrives: browser at http://127.0.0.1:5000, /share/<token>, or API /api/notes with bearer token",
+      "Flask routes it; auth.py checks login (cookie) and redirects with 302 if needed, with rate limiting on failed logins (429)",
+      "notes.py or api.py handles the request",
+      "models.py and db.py read/write instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML page, or JSON is returned by the API",
+      "Response goes back as a page, JSON, or an error (403/401/500)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point started by flask --app app run; uses SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login and session cookie handling, redirect (302), blocks failed logins, rate limit (429 after 5 failures, 10 min lockout)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Browser note routes (list, view, edit, delete, share)"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes with bearer-token authentication (401 if missing or wrong)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403 Forbidden, 500 Internal Server Error pages)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest tests"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Stores the data"
+      },
+      {
+        "name": "/share/<token>",
+        "role": "Read-only public link to a shared note without login"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite (data file)"
+      ],
+      "external": [
+        "Flask",
+        "pytest",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "Terminal/browser"
+      ]
+    },
+    "rules": [
+      "Browser pages require login; a visitor without a valid cookie is redirected to Log in (302)",
+      "API requires Authorization: Bearer <token>; missing or bad token gives 401",
+      "Share link /share/<token> gives read-only access to a note marked shared without login",
+      "Too many failed logins gives 429 and a 10 minute lockout (5 attempts shown)",
+      "A user cannot open another user's note: 403 Forbidden (bob viewing alice's note)",
+      "Passwords are hashed (hashlib)",
+      "Session is signed with SECRET_KEY",
+      "Unhandled errors give 500 Internal Server Error and do not leak details"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No valid cookie/login",
+        "what_stops_working": "Browser pages are blocked and the user is sent to Log in"
+      },
+      {
+        "what_fails": "Missing or wrong API token",
+        "what_stops_working": "API calls are rejected with 401"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked for 10 minutes (429)"
+      },
+      {
+        "what_fails": "Access to someone else's note",
+        "what_stops_working": "Request is refused with 403 Forbidden"
+      },
+      {
+        "what_fails": "Unhandled error or database problem (SQLite)",
+        "what_stops_working": "Request returns 500 Internal Server Error for browser and API"
+      },
+      {
+        "what_fails": "Server restart or code change",
+        "what_stops_working": "Server must be restarted (restart icon); cookie behavior around SECRET_KEY cannot be confirmed"
+      }
+    ],
+    "confusing": [
+      "Exact attempt count and lockout details of the rate limit are small and partly inferred from icons",
+      "Meaning of the red zigzag arrow near app.py and the dashed cookie/key/link legend is not fully explained",
+      "Whether the SECRET_KEY is an environment variable or in code is unclear",
+      "Several small texts in the JSON box and the Share link area are cut off",
+      "Purpose of the ninja figure and the sword-like shape near auth.py is inferred"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2095,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03176,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTQG7yLYvWvkhWSxnvx"
+    },
+    "cost_usd": 0.03176
+  }
+}

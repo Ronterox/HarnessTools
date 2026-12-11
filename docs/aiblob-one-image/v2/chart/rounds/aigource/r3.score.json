@@ -1,0 +1,73 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of agent edits from Claude transcripts and the views, but misses live following and per-line AI blame by prompt as the core output."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim users plus S/X/Q keys are right; click interactions, the socket requests and the other dumps are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then run aigource inside the repo, plus --dump and --serve, all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "This is mostly a component list; it lacks the event queue, reader thread, frame loop and the read-all-history-first step, and puts the minor/notable/major classification in transcript.c."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main files and roles are mostly right, but the size classification is misplaced and Structure is tied to tree-sitter rather than sview."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are correct, but yyjson and X11/OpenGL are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Change-size classes are named without thresholds; the turn definition and change attribution are missing, and an invented blocking rule is added."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Only the DISPLAY case is roughly right; the others misattribute bashEditDiff to git and wrongly predict hard failures where the app actually degrades silently."
+    }
+  },
+  "false_beliefs": [
+    "Reader: transcript.c splits transcripts into turns classified minor/notable/major. Fact: the minor/notable/major size of a change is computed in model.c from lines over file size, and it applies to changes, not turns.",
+    "Reader: a git failure is the bashEditDiff scenario. Fact: bashEditDiff is a Claude transcript field; renaming it silently drops command-made edits. Without git the tree just shrinks to history-touched files.",
+    "Reader: if tree-sitter is missing, the Structure view fails. Fact: with no grammars, only function nodes and the 'changed unread' count drop to 0; files, turns and blame stay.",
+    "Reader: a transcript parsing failure blocks everything downstream with red X marks. Fact: corrupt lines are silently ignored, exit 0, with identical or zero output.",
+    "Reader: as a rule, a stage failure blocks downstream stages. Fact: the app has no such pipeline-blocking rule; failures degrade silently or crash (segfault without a display)."
+  ],
+  "missing": [
+    "Per-line AI blame of today's code, tied to the AI change and prompt that wrote it, and serving it to Neovim over a unix socket",
+    "Live following via a reader thread polling every 100 ms, the event queue and the per-frame loop",
+    "Business rules: whose change it is (Edit/Write and bashEditDiff are the agent's; untracked changes are 'you' under --watch), and that a turn is a prompt until the next one, with subagents in the parent's turn",
+    "Change-size thresholds: lines ÷ max(file before, average file), under 0.15 minor, up to 1 notable, above that major",
+    "Needs an X11/OpenGL display; without one the app segfaults (exit 139), while --dump and --serve still work",
+    "Transcript format changes fail silently: events vanish with exit 0 and no warning"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11733,
+      "output_tokens": 2124,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08941,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUUhebwiRnKKaMmaefc"
+    },
+    "reader_cost_usd": 0.02722,
+    "cost_usd": 0.11663
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 41
+  }
+}

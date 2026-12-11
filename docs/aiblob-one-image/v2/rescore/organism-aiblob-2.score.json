@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets transcript replay into a steppable map of the edited app, but misses that each blob is one thing the app does (entry point plus the code only it reaches) and that marks show each edit's changes."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer supervising an AI agent, plus step URL, Space and arrow keys, and clicking nodes, is right; drill-down, the snippet/diff views and the other keys are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline, then make serve on port 8790 and open /?step=N is the exact core path; only the live-mode commands are missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Roughly correct stage order, but it misplaces llama-server in analysis, misattributes the entry point and diff computation, and omits delta compaction and the page rebuilding steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with shallow roles; several roles are wrong (replay.py as entry point, the hub/orphan meaning, which tool takes --lag)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is mostly right; git, the Claude Code format dependency and Pillow are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Flags are listed without their meaning; the blob definition, size thresholds, step definition and committed-vs-provisional rule are absent, and the --root claim is wrong."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The wrong-root 'no steps' case is right; the resource_facts consequence is understated, and the third case is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "'replay.py ... the entry point of the batch pipeline': timeline.py, launched by make timeline, is the entry point; replay.py is a module it calls.",
+    "'analyze.py ... using tree-sitter and possibly llama-server': llama-server is used only for labelling (label.py and the live worker), not for analysis.",
+    "'blobs connect to a hub, and orphans are left unattached': a hub is code reached from several entry points (one per module); an orphan is code that no entry point reaches.",
+    "'omitting --root results in has no steps': the default root is the session's own working folder; it is a wrong root that drops the edits and gives 0 steps.",
+    "'resource_facts.py ModuleNotFoundError: the experiments path crashes and its output does not reach the pipeline': analyze.py imports it, so the core timeline.py, label.py and liveserve.py all die if it is missing.",
+    "'liveserve.py ... with a --lag 60 setting': --lag is a live.py flag; liveserve has --quiet, --cap and others.",
+    "'diffs.py computes the diffs': diffs.py stores texts by hash; the page computes the hunks."
+  ],
+  "missing": [
+    "A blob is an entry point (route, CLI main, test module) plus the code only it reaches; hubs hold shared code, orphans hold unreached code.",
+    "A step is one file-changing tool call replayed onto an in-memory tree; timeline.json stores deltas between steps (schema 6).",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "Labels come from a local Qwen model through llama-server and are cached by content hash; a name is kept until 20% of the blob changes.",
+    "Live mode: live.py writes a store, liveserve.py serves it over server-sent events; a step is committed only once older than 60 s, and committed steps never change.",
+    "Failure cases: a corrupt labels cache silently wipes all labels; a missing schema field shows 1 blob; a missing .diffs folder still allows drill-down; resource_facts.py missing from CODE gives a stale warm start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14505,
+      "output_tokens": 2469,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1074,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chid1Ypamg1BrW6uiaBSD"
+    },
+    "reader_cost_usd": 0.03168,
+    "cost_usd": 0.13908
+  }
+}

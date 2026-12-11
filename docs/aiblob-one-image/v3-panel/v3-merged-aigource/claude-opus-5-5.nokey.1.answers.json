@@ -1,0 +1,170 @@
+{
+  "answers": {
+    "what_it_does": "aigource reads Claude Code session transcripts (~/.claude/projects/) for the current repo, turns the turns and tool calls (read/edit) into a timeline, and replays them as an animated visualization (stage) rendered with raylib. It also \"blames\" AI edits: a structure view shows who wrote each code line (which prompt/turn), flags issues like corrections, interruptions and unverified changes, a context view breaks down context usage, and a --serve mode answers JSON blame queries from Neovim.",
+    "who_uses_it": "A developer who uses an AI coding agent (Claude) in their repo and also uses Neovim.",
+    "how_to_start_it": "Build with `make -j8` (produces a ~2.2M build/aigource binary), then `cd your-repo && aigource`. `aigource -a --dump` dumps the parsed turns/actions as text/JSON lines; `aigource --serve 2>/dev/null` starts a server for Neovim queries (e.g. via socat over ABSTRACT-CONNECT:aigource/$ROOT_SHA1).",
+    "how_to_interact": "Watch the replay on the stage; press S to open the structure view (icicle/treemap, code lines with who wrote each line, flagged turns), X for the context view (context at each call: system, injected, text, action, tools, prompt, thinking, result), Q apparently to quit/exit. From Neovim, send JSON commands like {\"cmd\":\"blame\",\"file\":\"src/new.py\"} to the server and get runs and turn prompts back.",
+    "what_goes_in": "Claude Code session transcripts (JSONL with ts, kind, actor, name, text, prompt fields) from ~/.claude/projects/, the repo's source files and git history, and JSON blame requests from Neovim.",
+    "what_comes_out": "An animated visual replay window, structure/blame and context views with flagged findings, a text dump of turns/actions (-a --dump), and JSON blame answers (line ranges like [[1,2],[1,6]] and prompts like \"Add a greeting fallback\").",
+    "run_order": [
+      "Developer builds aigource with make (main.c entry).",
+      "Developer runs aigource in the repo directory.",
+      "transcript.c reads Claude session JSONL from ~/.claude/projects/ (parsed with yyjson).",
+      "model.c / timeline.c build the model and timeline of turns and edits (notable events at RING_NOTABLE_AT 0.15f).",
+      "render.c draws the stage via raylib/X11 OpenGL, with ui.c and syntax.c (tree-sitter) for text.",
+      "User presses S for sview.c structure/blame view, using analysis.c/engine.c (with git) to attribute lines and flag issues.",
+      "User presses X for cview.c context view backed by context.c.",
+      "Optionally serve.c answers Neovim blame queries; nvim.c integrates with Neovim.",
+      "Q exits."
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "data model of sessions/turns/edits"
+      },
+      {
+        "name": "timeline.c",
+        "role": "replay timeline, notable-event threshold RING_NOTABLE_AT 0.15f"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage animation"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI drawing"
+      },
+      {
+        "name": "syntax.c",
+        "role": "syntax highlighting (tree-sitter)"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view: icicle/treemap and per-line authorship"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analysis of turns (corrections, interruptions, unverified changes)"
+      },
+      {
+        "name": "engine.c",
+        "role": "blame engine, uses git"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "computes context breakdown per call"
+      },
+      {
+        "name": "serve.c",
+        "role": "server answering blame requests from Neovim"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests (dashed, possibly draft)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Only sessions for the current repo are used; if none, it reports 'no Claude sessions found' and exits 1.",
+      "Flags a turn followed by a correction-like prompt.",
+      "Flags turns the user interrupted.",
+      "Flags changes made where the last build/test failed.",
+      "Flags changes with no build or test afterward in the turn.",
+      "Timeline marks notable events at threshold 0.15.",
+      "Server is addressed by an abstract socket named after the repo root SHA1."
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: edits done via bash (e.g. sed -i) instead of edit tool",
+        "what_stops_working": "Stage, dump and Neovim blame are partially affected (half status) — such edits are not fully attributed."
+      },
+      {
+        "what_fails": "DISPLAY not set",
+        "what_stops_working": "GUI segfaults (exit 139); dump and serve still work."
+      },
+      {
+        "what_fails": "No Claude sessions for the repo",
+        "what_stops_working": "GUI and dump fail with 'aigource: no Claude sessions found' exit 1; serve still works."
+      }
+    ],
+    "confusing": [
+      "Meaning of the emoji status icons (half circle) is inferred.",
+      "Q key meaning (quit?) not stated.",
+      "tests/ draft/ dashed outline meaning unclear.",
+      "Some truncated terminal text."
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2070,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06302,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinBzz1zNVt447nkPmaE",
+      "structured": true
+    },
+    "cost_usd": 0.06302
+  }
+}

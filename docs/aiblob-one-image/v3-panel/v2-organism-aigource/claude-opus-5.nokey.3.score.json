@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of AI agent edits, AI blame, transcripts and git as inputs are right; it misses live following, per-prompt (turn) attribution, and the no-window dump outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, stage keys, the S and X screens and Neovim are right; it misses the dump modes, the socket protocol, the CLI flags and that the Neovim plugin is itself a program client."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd into the repo and run build/aigource, plus --serve, matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic pipeline only; it misses flag parsing, root resolution, reading all history before the first frame, exit 1 on no sessions, the reader thread, the per-frame drain/apply/draw loop and Q/Esc exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are mostly right but some are vague (context.c, analysis.c); ingest, engine, metrics and the other grouped files are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src and the major externals (raylib, git, tree-sitter, Neovim, X11/GL, transcripts) are right; it misses yyjson and filesystem/inotify, and doesn't note vendoring."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes, test/build flags, blind changes and AI blame match; it misses thresholds, who owns a change (cmdguess, 'you'), what a turn is, and correction detection by prompt words."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display segfault with exit 139 is exact; the transcript failure is vague and misses that a renamed field silently drops command-made changes with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader says aigource must be run from inside the target repo; the -r flag lets you set the root explicitly.",
+    "Reader implies a missing bashEditDiff breaks the replay input; in fact only command-made create/edit/delete events vanish silently (exit 0, no warning), while reads and Edit/Write events stay.",
+    "Run order places context.c analysis in the main startup flow; context.c is a separate transcript reader loaded only on X or --context-dump."
+  ],
+  "missing": [
+    "Transcript format changes fail silently: a renamed field drops events with exit 0 and no warning, and corrupt input gives empty output.",
+    "Entry flow: all history is read before the first frame, no sessions means exit 1, and a reader thread polls every 100 ms while the frame loop drains a mutex queue.",
+    "The --serve socket is a Linux abstract unix socket speaking NDJSON (blame, subscribe, focus, quit, etc.), not HTTP; -a hosts it from the window.",
+    "Business rules on whose change it is (Edit/Write results and bashEditDiff, cmdguess for failed commands, unexplained changes are 'you' under --watch) and what a turn is.",
+    "No-window dump modes: --dump NDJSON, --structure-dump and --context-dump JSON.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11800,
+      "output_tokens": 2174,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09068,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiXGoLsmZUG3BYpBjDg"
+    },
+    "reader_cost_usd": 0.06911,
+    "cost_usd": 0.15979
+  }
+}

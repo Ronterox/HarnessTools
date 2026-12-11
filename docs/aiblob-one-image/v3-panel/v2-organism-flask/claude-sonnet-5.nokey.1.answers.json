@@ -1,0 +1,149 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application where users log in, create and edit notes, and optionally share notes read-only via a token link. It includes authentication, a REST API for notes, and server-rendered templates.",
+    "who_uses_it": "Registered users (e.g., alice, bob) who log in to create/manage personal notes, plus anonymous viewers accessing shared read-only note links; an API/bot client using token-based auth is also shown.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; run tests with python3 -m pytest -q; start the server with 'flask --app app run'; then access it at http://127.0.0.1:5000.",
+    "how_to_interact": "Via a web browser: log in or register, view 'Your notes' list, create a new note, edit or delete existing notes, and generate/share a read-only link (/share/<token>). Also via HTTP API calls (GET/POST/DELETE /api/notes) using an Authorization: Bearer <token> header.",
+    "what_goes_in": "Username/password for login, note content (title and body text), API tokens for authentication, and share tokens for read-only access.",
+    "what_comes_out": "Rendered HTML pages (login, notes list, note detail, shared note, error pages), JSON note data from the API, and error responses (401, 403, 429, 500).",
+    "run_order": [
+      "User sends request via browser or API client",
+      "Flask app.py routes the request",
+      "auth.py checks login/session or token (may return 401/302 redirect)",
+      "notes.py or api.py handles note creation/editing/listing",
+      "models.py defines note data structure",
+      "db.py reads/writes to SQLite database (instance/notes.sqlite)",
+      "templates/ renders HTML via Jinja for browser responses",
+      "errors.py handles error conditions (403, 500, etc.)",
+      "Response returned to user (HTML page or JSON)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY, starts server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, registration, session/password hashing and rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation/editing logic for web UI"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints for notes with token auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages SQLite database connections and queries"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses like 403 and 500"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Automated tests for the application"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes and user data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask framework",
+        "Jinja templating engine",
+        "SQLite database engine",
+        "hashlib (password hashing)",
+        "pytest (testing tool)"
+      ]
+    },
+    "rules": [
+      "Users must log in to view or create notes",
+      "Shared notes are read-only via a token link",
+      "API requests require a Bearer token in Authorization header",
+      "Login attempts are rate-limited (e.g., 429 after repeated failures within 10 min)",
+      "Passwords are hashed (not stored in plaintext) using hashlib",
+      "Access to protected or unreadable resources returns 403 Forbidden",
+      "Invalid or missing auth returns 401 Unauthorized"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many failed login attempts (429 rate limit)",
+        "what_stops_working": "User is temporarily locked out of login for 10 minutes"
+      },
+      {
+        "what_fails": "Invalid or missing API token",
+        "what_stops_working": "API requests return 401 Unauthorized and are rejected"
+      },
+      {
+        "what_fails": "Accessing a resource without permission",
+        "what_stops_working": "Returns 403 Forbidden, resource not shown"
+      },
+      {
+        "what_fails": "Database or internal error",
+        "what_stops_working": "Returns 500 Internal Server Error, request fails entirely"
+      },
+      {
+        "what_fails": "Session/cookie invalid or expired",
+        "what_stops_working": "User redirected to login (302) instead of accessing notes"
+      }
+    ],
+    "confusing": [
+      "Exact relationship between notes.py and api.py (overlap in functionality) is unclear",
+      "Meaning of some icons (ninja figure, eye icon, ✗ marks near padlocks) is not explained",
+      "The restart loop icon and its exact trigger condition are unclear",
+      "Specific rate-limiting rule (429 trigger threshold) not explicitly stated beyond '10 min' and 'X marks'",
+      "Purpose of the small diamond and hash symbols near hashlib/auth.py unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1710,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02791,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii7jYkcSDH1Zfkqkwqj",
+      "structured": true
+    },
+    "cost_usd": 0.02791
+  }
+}

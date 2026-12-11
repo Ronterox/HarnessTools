@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C program that animates what Claude Code (AI agent) sessions did to a repo: it reads session transcript JSONL files from ~/.claude/projects/ and replays the agent's reads/edits/creates, then follows the session live. It renders views (stage, structure, context) showing which turn wrote each line, flags (corrections, interruptions, failed builds, untested changes, edits without reading), and the context at each call with a 'why it decided' explanation; it can also dump turns as text, serve queries (e.g. blame) to a Neovim plugin, and save screenshots.",
+    "who_uses_it": "A developer working with AI coding agents (Claude Code) on a repo, optionally via a Neovim plugin.",
+    "how_to_start_it": "Build: `make -j8` (binary in build/aigource). Then `cd your-repo && /path/to/build/aigource` (usage: aigource [options] [transcript.jsonl ...]). Options shown: `--help`, `-a --dump` (text dump of turns), `--serve` (server for editor, e.g. `aigource --serve 2>/dev/null &`), `--shot x.png` (screenshot).",
+    "how_to_interact": "In the GUI: hover to inspect/partners, wheel to scroll panel or zoom, click to open, center/path, Esc back, / search/filter, 1 2 3 switch views (stage, structure, context), [ ] turns, ← → or space for calls/play, L follow the stage, f fit, X/Esc back, drag background to pan, drag title to move window, corner to resize, chip opens. Q quits. In serve mode, send JSON commands over a socket, e.g. {\"cmd\":\"blame\",\"file\":\"src/new.py\"} via socat ABSTRACT-CONNECT:aigource, receiving line ranges and the prompts that wrote them; Neovim plugin (nvim.c) uses this.",
+    "what_goes_in": "Claude Code session transcript JSONL files (from ~/.claude/projects/ or given paths), the current repo (your-repo, git), command-line options, JSON commands over the serve socket, and user keyboard/mouse input.",
+    "what_comes_out": "An animated OpenGL window (via raylib/X11) with stage, structure and context views; text dumps of turns (e.g. 'turn Add a greeting fallback / read src/app.py / edit src/app.py'); JSON responses to blame queries (line ranges and prompts); PNG screenshots; error messages and exit codes.",
+    "run_order": [
+      "main.c parses options",
+      "transcript.c / ingest.c read Claude session JSONL from ~/.claude/projects/ (or given files)",
+      "model.c / timeline.c build the model of turns and file edits, using the repo/git",
+      "analysis.c / engine.c compute flags and attribution; context.c computes context per call",
+      "Either dump as text (--dump), serve queries (serve.c, --serve), or render (render.c, ui.c, syntax.c, sview.c, sinsp.c, cview.c, cwin.c) via raylib/OpenGL",
+      "Replay the sessions, then follow live",
+      "Exit on Q or after dump/shot"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, option parsing"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and ingest Claude Code transcript JSONL"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "data model and replay timeline of turns"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering of the stage animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting (tree-sitter)"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and inspector"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis: who wrote each line, flags"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view and windows"
+      },
+      {
+        "name": "context.c",
+        "role": "context at each call and 'why it decided'"
+      },
+      {
+        "name": "serve.c",
+        "role": "socket server answering JSON commands like blame"
+      },
+      {
+        "name": "nvim.c / Neovim plugin",
+        "role": "editor integration querying the server"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "analysis.c",
+        "engine.c",
+        "cview.c",
+        "cwin.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "~/.claude/projects/ transcripts",
+        "your-repo",
+        "git",
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11 OpenGL",
+        "Neovim",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Replay sessions first, then follow live",
+      "Only edit/create/delete tool calls in transcripts count as changes (grep -c shows only recognized ones; renaming bashEditDiff to bashEditDiffX reduced count from 8 to 6)",
+      "Flags: a turn followed by a correction-like prompt; an interrupted turn; a change after the last build/test failed; a change with no build or test after it in the turn; a change made without reading the code first",
+      "Each line is attributed to the turn/prompt that wrote it",
+      "Exit with code 1 and message when no Claude sessions found for the directory"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions exist for the current directory",
+        "what_stops_working": "aigource prints 'no Claude sessions found for /tmp/...' and exits with 1"
+      },
+      {
+        "what_fails": "Transcript format changes (e.g. unknown tool name like bashEditDiffX)",
+        "what_stops_working": "those edits are not recognized, so fewer changes are replayed/dumped"
+      },
+      {
+        "what_fails": "No display (X11/GLFW fails to open) e.g. with --shot",
+        "what_stops_working": "GLFW init fails and the program segfaults (exit 139); no window or screenshot"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the dice and pin icons",
+      "Role of 'draft/' next to tests",
+      "Small screenshot text within views is unreadable",
+      "Exact boundaries between paired files (e.g. sview.c vs sinsp.c) are inferred"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2190,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06542,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiku8NvwSxDMrtJqy8At",
+      "structured": true
+    },
+    "cost_usd": 0.06542
+  }
+}

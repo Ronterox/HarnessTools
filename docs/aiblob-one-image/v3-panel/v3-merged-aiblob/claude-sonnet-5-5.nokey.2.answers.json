@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (read from ~/.claude/projects/) into a replayable, clustered map of the session. It replays the session into a timeline of steps and blobs, analyzes and clusters the code into areas, labels them, and serves a web page (web/index.html) to step through the session. A live mode (live.py liveserve.py) updates the map as the session proceeds.",
+    "who_uses_it": "A developer who wants to visualize and replay an AI coding session; the image labels the actor as \"developer\".",
+    "how_to_start_it": "Run `make serve` (the output shows \"Serving HTTP on 127.0.0.1\"), then open /?step=N in a browser. `make -s timeline` builds the timeline. For live mode run `make -s live NAME=demo &` and open /index.html?live=1. Port number is cannot tell.",
+    "how_to_interact": "In the browser, open the map page and step through it with a step slider/timeline and arrows, using URLs like /?step=9 and /?step=18. Click nodes to see details such as the \"User authentication\" card, and zoom into the map. In live mode the page follows the session and updates itself.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/ (replayed by replay.py), source code parsed with tree-sitter, and settings such as SPLIT_LINES, SPLIT_FUNCS = 500, 50, --relabel-at 0.2 and --lag 60.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas), labeled areas and clusters, and an interactive map page at web/index.html served over HTTP. Live mode shows a status like {\"ready\":true,\"steps\":18}. diffs.py also produces diffs (details cannot tell).",
+    "run_order": [
+      "make -s timeline: timeline.py runs replay.py over ~/.claude/projects/ sessions",
+      "analyze.py and lang_*.py parse code using tree-sitter",
+      "areas.py and clusters.py group code into areas",
+      "a cache step with an 0.2 relabel threshold gates label.py (40 cache hits, 0 kept labels)",
+      "label.py names the clusters, with diffs.py handling diffs",
+      "web/timeline.json is written (18 steps, 32 blobs)",
+      "make serve serves web/index.html on 127.0.0.1",
+      "the developer opens /?step=N in the browser and steps through",
+      "optionally live mode: live.py liveserve.py re-runs with --lag 60 and serves /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline from the session"
+      },
+      {
+        "name": "replay.py",
+        "role": "reads and replays session logs from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyze code per language using tree-sitter"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "group code into areas and clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "labels clusters, relabeling at threshold 0.2"
+      },
+      {
+        "name": "diffs.py",
+        "role": "handles diffs (inferred)"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data store for steps and blobs"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser map viewer"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "live mode server that updates as the session goes"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "experimental or atlas-related web assets (unclear)"
+      },
+      {
+        "name": "make serve",
+        "role": "starts the HTTP server"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "live.py",
+        "liveserve.py",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Split files: SPLIT_LINES = 500 and SPLIT_FUNCS = 50",
+      "Relabel only at --relabel-at 0.2 threshold; cached labels are reused",
+      "Live mode uses --lag 60",
+      "Labels are cached; 0 stale titles reported",
+      "Failures are checked: removing a file or key shows which parts break"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (ModuleNotFoundError: No module named...)",
+        "what_stops_working": "The developer-side run and the live path fail, but the browser view still works"
+      },
+      {
+        "what_fails": "del(.schema) in the data",
+        "what_stops_working": "Developer and live still work, the browser view only partly works"
+      },
+      {
+        "what_fails": "demo/labels.json removed",
+        "what_stops_working": "Developer and browser views degrade partly, live still works"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of the half-filled circles and the star icons in the failure panels",
+      "What diffs.py does",
+      "What web/atlas/ is for",
+      "The port number",
+      "Small text in screenshots is unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1775,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02856,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinmQKt6NsZL5zouXnpX",
+      "structured": true
+    },
+    "cost_usd": 0.02856
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'map of an AI coding session' but misses blobs as entry points+reachable code, per-edit steps, and showing what each edit changed; input wrongly framed as Python source files."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Browser with ?step= is right, but the user is the developer supervising an agent, not visualizing 'their projects', and the authentication claim is invented."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "make serve only serves the page; misses make timeline to build the map first."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Has timeline.py → analyze/areas/clusters → timeline.json → label → page, but starts with make serve, puts replay after analysis, and adds authentication and atlas steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Major modules are listed with roughly right roles; replay's role (transcript → file tree per edit) and atlas (an experiment) are wrong or vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are broadly right (tree-sitter, browser, http.server, transcripts); misses git, llama-server model, and Pillow."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the 500/50 cut thresholds; relabel 0.2 and the live 60 s lag are misread, authentication is invented, and the blob definition is missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Identifies the right three breaks but misstates their effects: ModuleNotFoundError crash, last step showing 1 blob, labels silently dropped and cache wiped."
+    }
+  },
+  "false_beliefs": [
+    "'User authentication is required to access visualizations': there is no authentication; the live server only restricts to 127.0.0.1.",
+    "'Run make serve to start the application' as the entry: make serve only serves the page; make timeline builds the map.",
+    "'web/timeline.json must have relabel-at 0.2 version': 0.2 is the label-stability rule (rename only after 20% of a blob changed).",
+    "'Live tag 60 controls update frequency': --lag 60 means a step becomes final only when older than 60 s; polling is every 0.3 s.",
+    "'web/atlas/ contains web resources and assets': atlas is an uncommitted experiment concept-demo page.",
+    "'Input is Python source code files from ~/.claude/projects/': those are Claude Code transcript files, replayed into file trees.",
+    "'del(.schema) stops schema validation': the page treats the file as all-full steps and shows 1 blob and 0 edges at the last step."
+  ],
+  "missing": [
+    "A blob = one entry point plus the code only it reaches; hubs and orphans; lines = calls/shared data.",
+    "Each step is one file-changing edit replayed from the transcript, and marks show what each edit changed.",
+    "make timeline builds the map before make serve.",
+    "Labels come from a local llama-server model (Qwen 4B), are cached, and are optional.",
+    "Live mode: a writer process and a server using server-sent events; steps are final after 60 s.",
+    "Fold blobs under 20 lines, at most 12 areas, and the 20% relabel stability rule."
+  ],
+  "total": 10,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13635,
+      "output_tokens": 1045,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07544,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioEh7S6QZ1ejrDNVHSr"
+    },
+    "reader_cost_usd": 0.00876,
+    "cost_usd": 0.0842
+  }
+}

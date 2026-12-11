@@ -1,0 +1,162 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask that is protected by a login. Users register and log in through a browser to create, view, edit and delete notes. Notes can also be reached through a JSON API using a bearer token, and shared notes can be read-only via a /share/<token> link. Data is stored in a SQLite file.",
+    "who_uses_it": "A human user in a browser (e.g. alice, bob) and API clients or scripts (a robot icon) that use a token. An anonymous visitor can open a shared link. A developer starts and tests it.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app, then pip3 install --user flask pytest, then python3 -m pytest -q to run the tests, then flask --app app run. Open http://127.0.0.1:5000 in a browser. SECRET_KEY is shown as a setting, and a restart is indicated.",
+    "how_to_interact": "In the browser: Log in or Register with a username and password, then use the Notes list, New note, API token, Log out, Edit, Delete and Share link. Shared notes are opened at /share/<token>. API: GET, POST and DELETE on /api/notes with the header Authorization: Bearer <token>.",
+    "what_goes_in": "Username and password from the login form, with a session cookie afterwards. Note content (title, body) from new and edit forms, and delete requests. API requests carrying a bearer token. Share-link tokens in the URL. Configuration: SECRET_KEY and MAX_FAILED_LOGINS.",
+    "what_comes_out": "Rendered HTML pages (Log in, Your notes, Trip plan, shared read-only note) through Jinja templates. A 302 redirect after login. JSON note lists from the API (body, created_at, shared, title, updated_at, id, user_id). Error pages: 403 Forbidden, 401, 429 and 500 Internal Server Error. Notes are saved in instance/notes.sqlite.",
+    "run_order": [
+      "Developer runs cd aiblob/demo/app, installs flask and pytest, and runs pytest -q (tests/test_app.py)",
+      "flask --app app run starts app.py, which loads SECRET_KEY",
+      "The browser opens http://127.0.0.1:5000 and sends the login form",
+      "auth.py checks the credentials (hashlib hashing), sets a session cookie, and answers with a 302 redirect",
+      "notes.py handles note pages, using models.py and db.py to read and write SQLite instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML page back to the user",
+      "API path: a client sends a bearer token to api.py, which returns JSON or 401",
+      "Shared path: /share/<token> shows a read-only note without login",
+      "On errors, errors.py returns an error page such as 403 or 500"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates and starts the Flask app; holds SECRET_KEY and the restart point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, registration, session cookies, failed-login limit, redirects"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages for list, create, edit, delete and share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes using bearer token authentication"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to the SQLite file"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and error pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest tests run before starting"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS",
+        "role": "Setting for the limit on failed login attempts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "tests/test_app.py",
+        "instance/notes.sqlite",
+        "MAX_FAILED_LOGINS",
+        "SECRET_KEY"
+      ],
+      "external": [
+        "Flask",
+        "pytest",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "Web browser",
+        "pip3"
+      ]
+    },
+    "rules": [
+      "Login is required to view notes; unauthenticated users go to the Log in page",
+      "After 5 failed logins (MAX_FAILED_LOGINS) the user is locked out with 429 for about 10 minutes",
+      "A successful login sets a cookie and redirects (302)",
+      "API requests need a valid bearer token, otherwise 401",
+      "Users can only access their own notes; accessing others' notes gives 403 Forbidden",
+      "A shared note can be viewed read-only via /share/<token>",
+      "Passwords are hashed (hashlib)",
+      "Unexpected errors give 500 Internal Server Error"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked with 429 for about 10 minutes"
+      },
+      {
+        "what_fails": "Missing, invalid or bad token or cookie",
+        "what_stops_working": "API returns 401 and pages redirect to login; no access to notes"
+      },
+      {
+        "what_fails": "Accessing a note without permission",
+        "what_stops_working": "403 Forbidden page instead of the note"
+      },
+      {
+        "what_fails": "Database (SQLite file) problem",
+        "what_stops_working": "Notes cannot be read or saved; 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Tests fail",
+        "what_stops_working": "cannot tell exactly; the pytest step precedes starting the app"
+      },
+      {
+        "what_fails": "SECRET_KEY changed or app restarted",
+        "what_stops_working": "cannot tell; the image shows a restart and SECRET_KEY but not the effect"
+      }
+    ],
+    "confusing": [
+      "Small text in the JSON sample and some page text is hard to read",
+      "The exact lockout numbers (5 crosses, 10 min) are inferred from icons",
+      "Whether tests are required before running the app is unclear",
+      "Meaning of some icons (red lightning, trash can, hash symbol) is not explained",
+      "Whether the share token is the same as the API token is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2117,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03198,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhT8zp3r5st4Da6apEXL"
+    },
+    "cost_usd": 0.03198
+  }
+}

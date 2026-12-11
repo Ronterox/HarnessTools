@@ -1,0 +1,170 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays and blames AI edits in code repositories. It tracks AI-generated code changes, analyzes conversation transcripts between developers and AI assistants (like Claude), and provides visualizations showing who wrote each line of code and when AI interventions occurred.",
+    "who_uses_it": "Developers working with AI coding assistants who need to track, replay, and understand AI-generated code changes in their repositories.",
+    "how_to_start_it": "Run 'cd your-repo && aigource' from the command line, or use flags like 'aigource -a --dump' or 'aigource --serve 2>/dev/null'",
+    "how_to_interact": "Through multiple interfaces: command line for dumps and queries, a GUI with structure/icicle/treemap views, integration with Neovim for in-editor context viewing, and a stage view for reviewing changes.",
+    "what_goes_in": "Git repository data, AI conversation transcripts (JSON format with actor, text, prompt fields), source code files, and Claude session data from ~/.claude/projects/",
+    "what_comes_out": "Visualizations showing code authorship (who wrote each line), timeline of changes, context analysis with token counts (system, injected, prompt, text, thinking, result), and blame information for AI edits.",
+    "run_order": [
+      "main.c entry point",
+      "model.c loads data",
+      "transcript.c parses AI conversation transcripts",
+      "timeline.c builds change timeline",
+      "render.c generates visualizations",
+      "ui.c handles user interface",
+      "syntax.c provides syntax highlighting",
+      "analysis.c/engine.c analyze code changes",
+      "sview.c/cview.c provide different views",
+      "serve.c serves output (optional)",
+      "context.c manages context information",
+      "nvim.c integrates with Neovim"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model handling"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Builds timeline of changes (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders visualizations"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface handling"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Code analysis"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core analysis engine"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view component"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view component"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management"
+      },
+      {
+        "name": "serve.c",
+        "role": "Server functionality"
+      },
+      {
+        "name": "stage",
+        "role": "Change staging/review interface"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "sview.c",
+        "cview.c",
+        "nvim.c",
+        "context.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Tracks AI actor types (claude-311, human) in transcripts",
+      "Notable changes marked at RING_NOTABLE_AT 0.15f threshold",
+      "Detects corrections ('That's wrong, the greeting broke')",
+      "Tracks interruptions and build/test failures",
+      "Requires DISPLAY environment variable for GUI mode",
+      "Requires Claude sessions to exist for analysis"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing DISPLAY environment variable",
+        "what_stops_working": "Causes segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "No Claude sessions found",
+        "what_stops_working": "Reports 'aigource: no Claude sessions found' and exits"
+      },
+      {
+        "what_fails": "bashEditDiff issues",
+        "what_stops_working": "Sed command operations fail during diff processing"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is small and partially readable",
+      "The exact flow between all components is not fully explicit",
+      "The meaning of some icons in the component diagram"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 1043,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04496,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chincagj4eiimMmqmeuBy",
+      "structured": true
+    },
+    "cost_usd": 0.04496
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by tracking developer interactions and code changes in real-time. It visualizes the relationships between code files, timelines, and system components as a developer works through an AI-assisted coding task. The system logs and displays the structure of modifications, dependencies, and the execution flow of the development process.",
+    "who_uses_it": "Developers using AI-assisted coding sessions.",
+    "how_to_start_it": "Run 'aiblob $ make -s timeline' to initialize timeline tracking, then 'aiblob $ make -s live serve NAME=demo' to start the live serve with NAME-demo configuration, followed by 'aiblob $ jq' to view data. Access via browser at http://localhost:5173 or the displayed serving address.",
+    "how_to_interact": "Users interact through a web browser interface (web/index.html) viewing an interactive map diagram showing file dependencies, execution timeline, and system components. Users can click on nodes, review the timeline visualization at the bottom, and examine detailed view panels showing user authentication flows and code modifications.",
+    "what_goes_in": "Live coding session data from a developer's work including file modifications, function calls, state changes, error events, and AI interactions. The system ingests timeline data, code diffs, labels, and metadata about the development process.",
+    "what_comes_out": "An interactive visual map showing interconnected components (files, functions, external services), a timeline visualization with execution steps, detailed panels displaying user authentication logic and code structure, and comprehensive dependency graphs showing relationships between all system parts.",
+    "run_order": [
+      "Start aiblob timeline tracking with 'make -s timeline'",
+      "Initialize live serve with 'make -s live serve NAME=demo'",
+      "Load data via jq queries",
+      "Execute resource-facts.py and populate timeline data",
+      "Process web/timeline.js with live updates",
+      "Analyze code with analyze.py and lang_py.py",
+      "Generate diffs and thumbnails with diffs.py and thumbs.py",
+      "Query label.py for file and function labels",
+      "Build web/index.html visualization",
+      "Display interactive map in browser with llama-server and http.server backends"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Records and manages coding session timeline data"
+      },
+      {
+        "name": "live.py",
+        "role": "Serves live updates to the web interface"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code structure and dependencies"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Generates code diffs between versions"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Creates thumbnail representations of code"
+      },
+      {
+        "name": "label.py",
+        "role": "Manages labeling of files and functions"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main interactive visualization interface"
+      },
+      {
+        "name": "web/timeline.js",
+        "role": "Timeline visualization component"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related components"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Parses code structure"
+      },
+      {
+        "name": "llama-server",
+        "role": "Provides AI inference backend"
+      },
+      {
+        "name": "http.server",
+        "role": "Serves web content"
+      },
+      {
+        "name": "Pillow",
+        "role": "Image processing library"
+      },
+      {
+        "name": "nvidia-smi",
+        "role": "GPU monitoring"
+      },
+      {
+        "name": "git",
+        "role": "Version control integration"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "aiblob",
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "diffs.py",
+        "thumbs.py",
+        "label.py",
+        "clusters.py",
+        "web/index.html",
+        "web/timeline.js",
+        "liveserve.py",
+        "livelabel.py",
+        "resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "Pillow",
+        "nvidia-smi",
+        "git",
+        "browser",
+        "NAME/demo configuration"
+      ]
+    },
+    "rules": [
+      "Timeline must record all state changes and function calls during session",
+      "Live serve updates must reflect changes in real-time",
+      "Diffs must be generated for all code modifications",
+      "Labels must be applied to all significant code entities",
+      "User authentication flow must be tracked and displayed",
+      "Dependencies between files must be mapped and visualized",
+      "External service calls must be monitored and shown in graph"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py module loading",
+        "what_stops_working": "Timeline initialization and data population stops, error 'ModuleNotFoundError: No module named resource_facts'"
+      },
+      {
+        "what_fails": "Live serve connection",
+        "what_stops_working": "Real-time updates to browser visualization cease, no new data displayed"
+      },
+      {
+        "what_fails": "llama-server backend",
+        "what_stops_working": "AI inference features unavailable, code analysis and suggestions fail"
+      },
+      {
+        "what_fails": "web/index.html or web/timeline.js loading",
+        "what_stops_working": "Browser visualization does not render, interactive map not displayed"
+      },
+      {
+        "what_fails": "File system or git repository access",
+        "what_stops_working": "Diffs cannot be generated, file tracking fails"
+      }
+    ],
+    "confusing": [
+      "The exact entry point and command sequence is somewhat unclear from the image alone",
+      "The relationship between NAME=demo and live.NAME configuration could be clearer",
+      "The specific data format flowing between components is not fully visible",
+      "Cannot determine if live.py and liveserve.py are the same or different components"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1310,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01022,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimkfUZnxTj6FGKgBjbT",
+      "structured": true
+    },
+    "cost_usd": 0.01022
+  }
+}

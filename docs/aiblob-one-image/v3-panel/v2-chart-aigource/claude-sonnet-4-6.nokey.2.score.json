@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, AI blame per turn and Claude transcripts as input, but wrongly ties serve to a visual UI and barely covers live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers and the stage, structure, context screens, Q and Neovim are named; misses the Neovim plugin as a program client, the socket protocol, dumps and keys."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and running from the repo are right; '--serve' is wrongly described as serving a UI, and the X11/OpenGL requirement is missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vague module chain with wrong links (render to context.c, serve feeding the stage); no reader thread, event queue, frame loop or exit-1 path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Main files are named, but serve.c and context.c roles are wrong, and the minor/notable/major classification is put in analysis.c instead of model.c."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own C files plus raylib, X11, OpenGL, git, Neovim and transcripts are correct; misses yyjson and tree-sitter grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the minor/notable/major and per-turn ideas without thresholds or attribution rules; the serve-mode rule is wrong."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Picks the right two cases but misdescribes both: no display segfaults, and the bashEditDiff rename silently drops command edits rather than breaking rendering."
+    }
+  },
+  "false_beliefs": [
+    "'--serve flag for serving a UI' / '--serve mode activates the visual stage': --serve is headless, a blame server on a unix socket for editors.",
+    "serve.c 'serves the UI, handles display and interaction': it is the NDJSON socket blame server; render.c owns the window.",
+    "analysis.c 'classifies edits (minor/notable/major)': change size is classified in model.c; analysis.c replays changes for line blame.",
+    "'render.c outputs to context.c': context.c is a separate transcript reader that rebuilds agent context; the context screen is drawn by cview.c.",
+    "bashEditDiff failure 'causing downstream rendering to fail': renaming the field silently drops only command-made changes, exit 0, while everything else keeps working."
+  ],
+  "missing": [
+    "--serve is a headless socket server (abstract unix socket, NDJSON blame/subscribe/focus requests) used by the Neovim plugin; -a lets the window host it",
+    "Run flow: a reader thread tails transcripts into a mutex event queue drained each frame; with no sessions the app exits 1 before opening any window",
+    "Rules: size thresholds (lines ÷ max(file before, average), under 0.15 minor, above 1 major), a turn is a prompt until the next one in that session, and failed commands' files are guessed from the command text",
+    "No display causes a segfault (exit 139) because the window is never checked",
+    "Headless dump modes (--dump, --structure-dump, --context-dump) and --shot; S/X switch to the structure and context screens",
+    "Vendored yyjson and tree-sitter, which uses Neovim's installed grammars; it needs an X11 display with OpenGL; it writes nothing to disk"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11926,
+      "output_tokens": 2021,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08812,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijtGDpJqkwnLkTttBGc"
+    },
+    "reader_cost_usd": 0.02975,
+    "cost_usd": 0.11787
+  }
+}

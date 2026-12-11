@@ -1,0 +1,143 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps/visualizes AI edits made to an app by analyzing Claude project session logs, producing a timeline of code changes that can be browsed in a web viewer.",
+    "who_uses_it": "A developer (shown at a terminal) reviewing AI-assisted edits to their codebase.",
+    "how_to_start_it": "Run `make timeline` to build the timeline and `make serve` to serve it; served via http.server on port 8790.",
+    "how_to_interact": "Through a web browser at the served page (web/index.html), navigating steps with Space and arrow keys, mouse, or a ?step=18 URL parameter.",
+    "what_goes_in": "Claude project session data from ~/.claude/projects/ and the target code repo (passed via --root).",
+    "what_comes_out": "A web timeline (web/timeline.json + web/index.html) visualizing edits step-by-step, including diffs and labels.",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/ sessions",
+      "analyze.py analyzes edits (using tree-sitter)",
+      "areas.py and diffs.py compute areas and diffs",
+      "label.py labels steps (with llama-server, --relabel-at 0.2)",
+      "timeline.py writes web/timeline.json",
+      "http.server 8790 serves web/index.html to the browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays Claude project sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code edits"
+      },
+      {
+        "name": "areas.py",
+        "role": "Computes code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels steps using LLM"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline.json"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Live-serving mode with --lag 60"
+      },
+      {
+        "name": "live.py",
+        "role": "Live edit watcher"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Front-end viewer"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite verifying app"
+      },
+      {
+        "name": "experiments/resource_facts.py",
+        "role": "Experimental script (orphan)"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Internal data concepts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "liveserve.py",
+        "live.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/resource_facts.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "--root required; without it the run has no steps",
+      "--relabel-at 0.2 threshold for relabeling",
+      "--lag 60 for live serving delay",
+      "experiments/ is excluded and imports fail with ModuleNotFoundError"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing --root argument",
+        "what_stops_working": "Run produces no steps (empty timeline)"
+      },
+      {
+        "what_fails": "resource_facts.py in experiments/",
+        "what_stops_working": "ModuleNotFoundError, experimental code not usable"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of blob and hub icons",
+      "What 'orphan' marker near analyze.py denotes",
+      "Whether live.py and liveserve.py are alternative entrypoints or combined"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1225,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05767,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij1fA2pbyGvKjdCe232",
+      "structured": true
+    },
+    "cost_usd": 0.05767
+  }
+}

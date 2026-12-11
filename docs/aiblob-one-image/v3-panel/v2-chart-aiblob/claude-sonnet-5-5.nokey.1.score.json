@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→interactive map with replay, blobs and labels, but not that a blob is an entry point plus code only it reaches, nor the goal of seeing each edit's change without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer running AI sessions, ?step=N, Space to play and click to zoom are right; misses the supervising and non-programmer framing and most keys."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make timeline, make serve, the live make commands and opening :8790/?step=18 all match."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas→label→timeline.json→browser is broadly right; it misses clusters and deltas, and treats index.html as a server."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules and roles are right; label.py 'labels areas' (it labels blobs); clusters, diffs, livelabel and lang_* are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct for listed items; git, Pillow, stdlib and filesystem are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Names the 0.2 threshold and blob/hub/orphan without their meanings; no size thresholds or live finality rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts, labels.json and schema cases roughly match outcomes; misses the stale warm-start from resource_facts missing in CODE and the silent cache wipe."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'index.html or liveserve.py serves it'. Fact: index.html is the page; make serve (python http.server) serves it.",
+    "Reader: label.py 'labels areas'. Fact: label.py names blobs, keyed by their function hashes."
+  ],
+  "missing": [
+    "A blob is an entry point plus the functions only it reaches; hubs are shared, orphans are unreached.",
+    "Purpose: marks show what each edit changed, so the supervisor sees what the AI did without reading code.",
+    "The 20% rule: a blob keeps its label until 20% of it changes.",
+    "Live mode: steps become final after 60 s, committed steps never change, and blobs never move.",
+    "resource_facts.py is missing from live.py CODE, so changing it gives a stale warm start (and a test fails).",
+    "Size rules: fold under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14097,
+      "output_tokens": 1778,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09195,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik39cSz6S4LkS49Rtki"
+    },
+    "reader_cost_usd": 0.02796,
+    "cost_usd": 0.11991
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notes with an HTML UI, a JSON API, read-only share links and a login limit are all right, but MAX_FAILED_LOGINS is wrongly listed as configuration."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names the three user types (browser, API token holder, share-link holder) and their routes correctly."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the exact cd, pip, pytest and flask run commands and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The overall path from gates to models/db to templates/JSON to errors is right, but it is generic and omits load_logged_in_user and the redirect to login."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules and their roles are correct; tests and requirements.txt are missing and some roles are thin."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right, but the external list leaves out Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers ownership, the two gates, read-only sharing and lockout, but lacks the 5-in-10-minutes detail, reset on success, input limits and the fact that cookie and token do not open each other's door."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The SECRET_KEY, lockout, templates and DB failures roughly match, but it misses the subtler breaks: logout replay, parallel guessing and schema mismatch."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists MAX_FAILED_LOGINS as configuration input alongside SECRET_KEY; it is a fixed constant in auth.py, and the only settings read from the environment are SECRET_KEY, SESSION_COOKIE_SECURE and FLASK_DEBUG."
+  ],
+  "missing": [
+    "Lockout is 5 failed logins per username within 10 minutes and returns 429 even with the right password, so anyone can lock out another user.",
+    "SECRET_KEY is random on each start unless set, so a restart logs every browser out.",
+    "Logout only clears the browser's copy; resending the old cookie still works.",
+    "The API accepts Bearer/X-API-Token only, the login cookie does not open it, and regenerating the token revokes the old one.",
+    "Input limits: username 1-64 and unique, password at least 8, title 1-200.",
+    "There are no migrations; table columns must match the dataclass fields exactly or note pages give 500."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11817,
+      "output_tokens": 1761,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08249,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijEfoqMcCj5WT4STYTb"
+    },
+    "reader_cost_usd": 0.02779,
+    "cost_usd": 0.11028
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits. It parses AI coding session transcripts (from Claude and similar agents), tracks which lines of code were edited by AI, and provides visual views (structure, icicle, treemap) showing code authorship/blame at each point in a timeline. It can serve this information to Neovim or display it in its own UI.",
+    "who_uses_it": "Developers who use AI coding agents (like Claude) and want to understand which code changes were made by AI versus humans.",
+    "how_to_start_it": "Run 'cd your-repo && aigource' from the command line. It can also be built with 'make -j8'. For Neovim integration, run 'aigource --serve 2>/dev/null'. For dumping transcript data, use 'aigource -a --dump'.",
+    "how_to_interact": "The user interacts via a GUI with multiple views: structure, icicle, and treemap views. There is a timeline showing turns/edits, a stage area, and context views. It also integrates with Neovim via a serve mode, and data can be queried via socat to an abstract socket.",
+    "what_goes_in": "AI coding session transcripts (JSON with timestamps, actor, turn kind, name, text, prompt fields), source code files from the repository, git history, and ~/.claude/projects/ session data.",
+    "what_comes_out": "Visual blame/authorship views (structure, icicle, treemap), code annotation showing who wrote each line (AI vs human), context information per call, and Neovim integration showing blame annotations like 'Add a greeting fallback' and 'carry on with the helper'.",
+    "run_order": [
+      "main.c entry point",
+      "Load transcript data via transcript.c",
+      "Build model via model.c and timeline.c",
+      "Analyze code with analysis.c and engine.c using tree-sitter",
+      "Parse syntax via syntax.c",
+      "Build context via context.c",
+      "Render views via render.c",
+      "Display structure view (sview.c), context view (cview.c), or general UI (ui.c)",
+      "Optionally serve to Neovim via serve.c and nvim.c",
+      "Run tests from tests/draft/"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point for the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses AI session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for representing edits and blame"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Timeline of turns/edits with RING_NOTABLE_AT 0.15f threshold"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual output"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view display"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view display"
+      },
+      {
+        "name": "ui.c",
+        "role": "General UI components"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Syntax highlighting/parsing"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Code analysis"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core analysis engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context information per call"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data over abstract socket for external tools"
+      },
+      {
+        "name": "stage",
+        "role": "Staging area for processing edits"
+      },
+      {
+        "name": "tests/draft/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "syntax.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "stage",
+        "tests/draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Detects turns followed by prompts that read like corrections (e.g. 'That's wrong, the greeting broke')",
+      "Flags turns where the user was interrupted",
+      "Flags changes where the last build/test failed after it failed",
+      "Flags changes with no build or test after it in the turn",
+      "RING_NOTABLE_AT threshold of 0.15f for timeline significance",
+      "Options to 'Carry on with the helper' or 'Add a greeting fallback' as correction choices"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing DISPLAY environment variable",
+        "what_stops_working": "Segmentation fault (core dumped) with exit code 139"
+      },
+      {
+        "what_fails": "No Claude sessions found in repo",
+        "what_stops_working": "Application exits with code 1 and message 'aigource: no Claude sessions found'"
+      },
+      {
+        "what_fails": "bashEditDiff - sed editing of bash scripts",
+        "what_stops_working": "Build/test pipeline fails (shown with error indicators)"
+      }
+    ],
+    "confusing": [
+      "The exact data flow between analysis.c, engine.c, and context.c is hard to read",
+      "The JSON structure in the transcript node is partially obscured",
+      "The bashEditDiff failure scenario details are small and hard to read",
+      "The relationship between stage and the other components is unclear",
+      "The socat command for Neovim integration is partially cut off"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1274,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05023,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinYKzpSffRnbPScJDk6",
+      "structured": true
+    },
+    "cost_usd": 0.05023
+  }
+}

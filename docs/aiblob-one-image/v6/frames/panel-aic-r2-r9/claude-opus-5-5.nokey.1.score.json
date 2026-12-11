@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Accurately captures live review of a Claude worker via a read-only compiler Claude checking docs, plus steering (submit, hold) and the docs guard."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Neovim+tmux developer and keymaps/CLI are right; misses the shell-only compile/fix FILE use and the worker's indirect use via hooks and /aic-prompts."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Init, claude in tmux, setup and :Aic are correct; the test list omits blame.lua/blame_e2e.lua and the cd/-u NONE details."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main flow (init, hooks, watch, compile, ask, submit, hold) is right; misses the exit step (VimLeavePre SIGTERM, SessionEnd) and activation details, and places trace at the .aic root."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Covers nearly all Python and Lua modules with correct but terse reasons; omits templates, the skill, plugin/aic.lua and the tests."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "Nearly the full CLI table, most keymaps and all 8 hook events, with correct effects; only status, toggle, usage and next-unseen keys and buffer-local keys are missing."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state.json, diagnostics and trace fields are partly right but placed at the .aic root; misses receipt, prompt template, context file and human.jsonl."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Main externals are right (Claude Code, claude -p, tmux, Neovim, git); misses aigource, /proc, gitsigns and the OMC HUD cache."
+    }
+  },
+  "false_beliefs": [
+    "Reader places trace.jsonl, state.json and diagnostics.spec.json directly under .aic/; they live under .aic/sessions/<sid>/."
+  ],
+  "missing": [
+    "Standalone mode: aic compile FILE / aic fix FILE used from a shell with no worker, Neovim or docs",
+    "Session directory structure: per-worker sessions/<sid>/ holding trace, chat, diagnostics, state",
+    "Exit step: VimLeavePre stops aic watch via SIGTERM; SessionEnd marks the worker ended",
+    "aigource --serve as the external source for AI blame (plus /proc for pane safety)",
+    "Data records: receipt, prompt template front matter, ask context file, human.jsonl",
+    "aic status --json and the worker auto-attach order (pinned, last prompted, newest transcript)"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 24250,
+      "output_tokens": 1848,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.13396,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUZrGvgmzhGh4mGWTxR"
+    },
+    "reader_cost_usd": 0.26159,
+    "cost_usd": 0.39555,
+    "rubric": "purpose"
+  }
+}

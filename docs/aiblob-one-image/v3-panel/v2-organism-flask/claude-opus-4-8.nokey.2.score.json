@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notebook with sign-up, own notes, read-only share links and a token API, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users, API clients with Bearer tokens and pages are right, but anonymous share-link holders are not named as users, and the X-API-Token header and the API's lack of edit/share are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's commands, test command and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layered flow (request → auth → notes/api → models/db → templates) with no create_app/init, cookie loading, register→create→share journey or teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All the main files are listed with roughly correct roles; the roles are shallow and ownership checks are put in auth.py rather than notes.py/api.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own-code list is right; the external list names the main libraries but omits Werkzeug, secrets/hmac, the browser's cookie and SameSite duties, and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers login required, hashing, token API, read-only shares, 403 ownership and the 10-minute lockout, but not the 5-failure count, input limits, share-link reuse, or that the two keys never open each other's door."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists ordinary error responses; only the restart item loosely matches a real break (sessions lost without SECRET_KEY), and it misses that data survives."
+    }
+  },
+  "false_beliefs": [
+    "Reader says requests are 'routed through auth.py for login/session/token checks' and that auth.py does 'access control'; in fact API token checking is api.py's token_required, and note ownership checks are notes.py get_owned_note and api.py (plus SQL)."
+  ],
+  "missing": [
+    "Lockout details: 5 failed logins for one username within 10 minutes gives 429 even with the right password, so anyone can lock out another user; parallel guesses bypass the count.",
+    "Restarting without SECRET_KEY logs every browser out, while notes, tokens, share links and lockouts persist; logout does not invalidate the old cookie.",
+    "The cookie and the API token are separate keys that do not open each other's door; the API can only list, create and delete, not edit or share; regenerating the token revokes the old one.",
+    "There are no migrations: database columns must exactly match the dataclass fields, or every note page and the API answer 500.",
+    "Input limits: username 1–64 characters, unique and case-sensitive; password at least 8 characters; title 1–200 characters; login itself has no username length cap.",
+    "Share behaviour: sharing twice keeps the same link, unsharing kills it, and sharing again makes a new link; the share token is never sent in API JSON."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11760,
+      "output_tokens": 2189,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09082,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiAcJmPSmHF9Enh8VCj"
+    },
+    "reader_cost_usd": 0.06742,
+    "cost_usd": 0.15824
+  }
+}

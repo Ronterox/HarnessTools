@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits. It reads Claude session transcripts (JSONL under ~/.claude/projects/), builds a timeline of edits per turn, and shows them in a raylib/OpenGL visualisation (structure treemap, context view) with per-line blame of which prompt wrote each line. It can also serve blame lookups via --serve.",
+    "who_uses_it": "A developer who uses AI (Claude) to edit code in a repo and wants to see or audit which AI turn or prompt wrote which lines.",
+    "how_to_start_it": "cd your-repo && aigource (build with make -j8). Dump transcript with aigource -a --dump. Run Neovim integration with aigource --serve 2>/dev/null.",
+    "how_to_interact": "In the GUI window, press S for the structure view, X for the context view, and Q for the Neovim query/serve mode. Neovim sends a JSON cmd 'blame' with a file and line over a socket to get the prompt. The treemap view shows blame per line and context at a call.",
+    "what_goes_in": "The current repo directory, Claude session transcript files from ~/.claude/projects/, source file reads and edits, and Neovim blame requests with file and line.",
+    "what_comes_out": "A stage window with the replay animation, a structure view showing who wrote each line, a context view with token breakdown by category, a dump of turns, and blame answers (line ranges plus prompt text) returned to Neovim.",
+    "run_order": [
+      "Developer builds with make -j8 (2.2M build/aigource)",
+      "main.c starts the program",
+      "transcript.c reads and parses the Claude session transcript (JSONL) from ~/.claude/projects/",
+      "model.c timeline.c builds the edit timeline from turns, with RING_NOTABLE_AT 0.15f",
+      "render.c draws the stage",
+      "sview.c shows the structure view (S) and cview.c shows the context view (X)",
+      "analysis.c engine.c, ui.c syntax.c and nvim.c support these views",
+      "serve.c answers Neovim blame queries (Q) and returns line ranges and prompts"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses the Claude transcript"
+      },
+      {
+        "name": "model.c timeline.c",
+        "role": "builds the edit timeline model"
+      },
+      {
+        "name": "render.c",
+        "role": "renders the stage"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure/treemap view with blame per line"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "context.c",
+        "role": "context token accounting"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "analysis of turns and notable events"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for Neovim blame queries"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c timeline.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "context.c",
+        "analysis.c engine.c",
+        "ui.c syntax.c",
+        "nvim.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Turns where a prompt reads like a correction are flagged",
+      "Turns where the user interrupted are flagged",
+      "A change where the last build/test failed is flagged",
+      "A change with no build or test after it in the turn is flagged",
+      "Notable events use a ring threshold of 0.15",
+      "Blame maps each line to the turn and prompt that wrote it"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: edits made through bash sed -i are not seen as edits",
+        "what_stops_working": "Those edits are missed or only partly attributed in the transcript, so blame is incomplete"
+      },
+      {
+        "what_fails": "DISPLAY= set empty (no display)",
+        "what_stops_working": "The GUI segfaults (core dumped, exit 139), so the stage and views are unavailable, though transcript parsing works"
+      },
+      {
+        "what_fails": "No Claude sessions found",
+        "what_stops_working": "aigource prints 'no Claude sessions found' and exits 1; no replay or blame"
+      }
+    ],
+    "confusing": [
+      "Dice and icon meanings are unclear",
+      "Exact keys and some tiny text are hard to read",
+      "The bottom panel marks (half circle, cross, tick) per layer are not explained",
+      "Exact JSON protocol is partly unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1644,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02725,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin9cCGC1FKUmTrwGiK7",
+      "structured": true
+    },
+    "cost_usd": 0.02725
+  }
+}

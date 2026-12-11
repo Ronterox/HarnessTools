@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, per-line AI blame, the three screens, socket serve and inputs/outputs; misses live following and the film-like replay of reads/edits/creates/deletes per prompt."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim are correct, as are the S/X keys and the socket JSON; the Q key is misread, and clicks, the editor jump and --shot hooks are not mentioned."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make -j8 producing build/aigource of about 2.2 MB, then cd repo && aigource, plus the --dump and --serve variants."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists modules rather than the run flow. It misses reading all history before the first frame, the reader thread, exit 1 when there are no sessions, the frame loop and exit on Q/Esc."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules have reasonable roles; ingest.c, metrics and the slayout/ssearch/clay files are missing, context.c is reduced to token accounting, and tests/draft is vague."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, git, Neovim, X11/OpenGL and the transcripts are all correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets AI blame and the friction flags, and the 0.15 threshold without its meaning; misses whose change it is, what a turn is, and the change-size classes."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault and the no-sessions exit 1 are correct; the bashEditDiff rename is vague and does not say that command-made edits silently vanish."
+    }
+  },
+  "false_beliefs": [
+    "Q opens a query/serve-related panel; per the fact sheet, Q quits the app (along with Esc)."
+  ],
+  "missing": [
+    "Run flow: all history is read before the first frame, a reader thread polls every 100 ms, then the frame loop drains events, applies them to the scene and draws, and Q/Esc closes the window.",
+    "Renaming bashEditDiff silently drops every command-made create/edit/delete, with exit 0 and no warning.",
+    "Business rules for whose change it is (the --watch 'you' attribution, guessing files from command text) and for what a turn is (only turns that changed a file exist; subagents belong to the parent's turn).",
+    "Change-size classes: lines ÷ max(file before, average file), with minor below 0.15, notable up to 1, major above.",
+    "It also follows agents live (-l / --watch with inotify) and keeps nothing on disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "ingest.c finds the sessions and tails the JSONL files; -a also hosts the blame server inside the window."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12244,
+      "output_tokens": 1657,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08212,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinHUMSwT8swhPLxYwrZ"
+    },
+    "reader_cost_usd": 0.07991,
+    "cost_usd": 0.16203
+  }
+}

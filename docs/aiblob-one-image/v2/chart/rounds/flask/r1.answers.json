@@ -1,0 +1,133 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app (Flask) where logged-in users keep notes stored in a SQLite database and rendered through Jinja templates. Notes can also be reached through a JSON API using an API token, or shared read-only through a /share/<token> link. Login attempts are rate limited (MAX_FAILED_LOGINS) and errors such as 429 Too Many Requests show an error page.",
+    "who_uses_it": "Three kinds of visitors are shown: a browser user at 127.0.0.1:5000 (blue person icon), an API client or bot sending an X-API-Token (orange robot), and a person opening a shared link /share/<token> (green figure). The note owner is 'alice' in the example page; the developer runs the app and tests.",
+    "how_to_start_it": "In a terminal: $ pip3 install --user flask pytest; $ python3 -m pytest -q (run tests); $ flask --app app run. Then open 127.0.0.1:5000 in a browser.",
+    "how_to_interact": "Browser users go to 127.0.0.1:5000, register and log in, then use the Notes page with links such as New note, API token, Log out and the list of notes (Trip plan (shared), Door code, Groceries). API clients call /api/notes with an X-API-Token header. Others open /share/<token> to view a note read-only.",
+    "what_goes_in": "Browser requests to 127.0.0.1:5000 with login credentials (shown as masked password xxxxx) and a session cookie; API requests to /api/notes with header X-API-Token: <token>; share-link requests to /share/<token>; the SECRET_KEY setting; the instance/notes.sqlite database file.",
+    "what_comes_out": "JSON list of notes from the API (fields like body, created_at, id, shared, title, updated_at, user_id); HTML pages: Your notes list, a shared note page (Trip plan, read-only by alice), and a 429 Too Many Requests error page.",
+    "run_order": [
+      "Request arrives: browser at 127.0.0.1:5000, API client at /api/notes with X-API-Token, or share link /share/<token>",
+      "Browser path: auth.py handles login (checked against MAX_FAILED_LOGINS) and sets a session cookie",
+      "login_required guards pages in notes.py; get_owned_note checks the note belongs to the user",
+      "API path: api.py checks token_required",
+      "Share path: token checked (eye icon) and notes.py serves the shared note read-only",
+      "models.py and db.py read/write instance/notes.sqlite",
+      "Too many failed attempts: errors.py returns 429 page",
+      "HTML routes render through templates/ (Jinja); API returns JSON",
+      "Response goes back to the user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point started with flask --app app run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, session cookie, failed login limit"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages, login_required, get_owned_note, shared note view"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for /api/notes with token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling such as 429 page"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model access for notes/users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML page templates"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "instance/notes.sqlite (SQLite database)",
+        "Jinja",
+        "SECRET_KEY (config)"
+      ]
+    },
+    "rules": [
+      "Login limited by MAX_FAILED_LOGINS; exceeding it gives 429 Too Many Requests",
+      "login_required for notes pages",
+      "get_owned_note: users only access their own notes",
+      "token_required for API with X-API-Token",
+      "Shared notes are read-only through /share/<token>",
+      "Notes have a shared flag"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY",
+        "what_stops_working": "Session/login cookies; the browser login path is cut off, API and share paths still pass"
+      },
+      {
+        "what_fails": "instance/notes.sqlite",
+        "what_stops_working": "Database-backed paths: notes lookups and listing fail; API and note pages show errors"
+      },
+      {
+        "what_fails": "notes.py",
+        "what_stops_working": "Browser notes pages and share route fail; API request also broken in the diagram"
+      },
+      {
+        "what_fails": "api.py",
+        "what_stops_working": "The /api/notes JSON API fails; browser and share paths still work"
+      }
+    ],
+    "confusing": [
+      "Which failure highlights map exactly to which routes is only approximate from the small pictures",
+      "The icons for Flask, cookie and Jinja are not described in text",
+      "The meaning of the clock icon next to xxxxx is inferred as a rate limit",
+      "Exact route list beyond /api/notes and /share/<token> is not shown"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1737,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02818,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSRxuKYBb9wa9M6QFzB"
+    },
+    "cost_usd": 0.02818
+  }
+}

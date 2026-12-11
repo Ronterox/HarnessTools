@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow and per-turn AI blame of Claude Code work are right, but the reader lists aigource's own C files as inputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Users, the Neovim plugin and the stage are right, but the reader misreads minor/notable/major as turn types and misses the S/X screens, dumps and socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then aigource run in the repo, plus --dump and --serve are correct; the X11 display need and the transcript location are not tied to starting it."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is muddled: the typical run is shown as --serve/--dump, and it omits the reader thread, the frame loop and the exit path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "main, transcript, render and model are roughly right, but analysis.c, serve.c and ui.c get wrong roles."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The external list is mostly right but leaves out yyjson and tree-sitter with Neovim's grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly lists flags and keys; the change-size rule is misattributed to turns, and whose-change, what-a-turn-is and blame-by-replay are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The display failure is roughly right (it actually segfaults); the bashEditDiff case is wrong, since it silently drops events with exit 0."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the codebase files (main.c, model.c, render.c…) are primary inputs. Fact: those are aigource's own source; the inputs are transcripts plus the target repo's files.",
+    "Reader: analysis.c classifies turns as minor/notable/major. Fact: minor/notable/major is a per-change size class computed in model.c; analysis.c replays changes to produce line blame.",
+    "Reader: serve.c serves the UI to Neovim or a standalone viewer. Fact: it is a headless blame server answering NDJSON requests over an abstract unix socket.",
+    "Reader: a bashEditDiff failure breaks and stops the analysis/serve pipeline. Fact: renaming the field silently drops command-made changes, with exit 0 and no warning.",
+    "Reader: ui.c handles user interaction (quit, play/pause). Fact: input is handled in render.c (handle_input); ui.c does fonts, text and code colouring."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on each file so every line of today's code maps to an AI change and prompt.",
+    "The socket protocol: an abstract unix socket carrying NDJSON requests (blame, subscribe, focus…), and -a hosting the server from the window.",
+    "The Context screen reconstructs an agent's exact context window at each API call, opened with X on an agent.",
+    "Business rules: whose change it is (Edit/Write and bashEditDiff are the agent's; untracked changes are 'you' with --watch) and that a turn is a prompt that changed files.",
+    "Failures are silent: corrupt or missing transcripts and a missing git still exit 0 with reduced output.",
+    "Nothing is persisted; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11782,
+      "output_tokens": 2100,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08913,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijtZriWrKcDd4rDnEHs"
+    },
+    "reader_cost_usd": 0.02858,
+    "cost_usd": 0.11771
+  }
+}

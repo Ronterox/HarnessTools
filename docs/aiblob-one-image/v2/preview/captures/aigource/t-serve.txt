@@ -1,0 +1,8 @@
+your-repo $ aigource --serve 2>/dev/null &
+[1] 3040460
+your-repo $ echo '{"cmd":"blame","file":"src/
+new.py"}' | socat - ABSTRACT-CONNECT:aigource
+/$ROOT_SHA1 | jq -c '.runs, .turns[].prompt'
+[[1,2],[1,6]]
+"Add a greeting fallback"
+"Carry on with the helper"

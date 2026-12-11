@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (transcripts from ~/.claude/projects/ plus git history) into a step-by-step interactive map in which code areas appear as 'blobs' sized by lines and bordered by complexity, with links for calls, error branches, shared data and callbacks. The map is written as web/timeline.json and viewed in web/index.html, where the user can scrub through the steps (e.g. /?step=18). It can also follow a live session through liveserve.py.",
+    "who_uses_it": "A developer who works with an AI coding assistant and wants to see how the session changed the code.",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json. Then serve it with `cd web && python3 -m http.server 18790 --bind 127.0.0.1` and open http://127.0.0.1:18790/. For live mode, run `make -s live NAME=demo` or `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`. The live status can be checked with `curl -s 127.0.0.1:18791/live/status`.",
+    "how_to_interact": "In the browser: click a function to see its snippet, and click outside to go back to the app map. Click a file card. Space plays the steps, the left/right arrows step through them, Esc goes back, and L shows the legend. On areas: click or use the wheel to zoom in, and Backspace goes back up. Use the breadcrumb to navigate. Drag pans the view. F turns on follow, which jumps each step to the edited blob. The top bar has Areas, Follow, Review and Legend buttons, and there is a timeline scrubber.",
+    "what_goes_in": "Claude session transcripts in ~/.claude/projects/, the project's git repository, a source tree parsed with tree-sitter, labels from llama-server (cached in demo/labels.json), and live session data under live/NAME/.",
+    "what_comes_out": "web/timeline.json (for example 18 steps, 32 blobs and 5 areas), the edges (main/error/data), and the label cache. Optionally it also produces timeline.diffs/index.json.gz and thumbnails. The result is rendered as an interactive HTML map, and in live mode there is a /live/status JSON endpoint.",
+    "run_order": [
+      "replay.py reads the session from ~/.claude/projects/ and git",
+      "analyze.py and lang_*.py parse the code into blobs and edges using tree-sitter",
+      "areas.py and clusters.py group the blobs into areas",
+      "timeline.py assembles the steps",
+      "label.py labels areas and functions via llama-server, using a demo/labels.json cache",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/timeline.json is written",
+      "web/index.html is served by http.server and rendered in the browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the session steps from the transcripts and git"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyze the code into blobs and edges, per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Group the blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels with the LLM and caches them"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Produce diffs and thumbnails"
+      },
+      {
+        "name": "liveserve.py / livelabel.py",
+        "role": "Live session serving and labeling"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Interactive map viewer"
+      },
+      {
+        "name": "web/atlas/, study_server.py",
+        "role": "cannot tell (shown dashed, possibly unused or auxiliary)"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "liveserve.py",
+        "livelabel.py",
+        "web/index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow"
+      ]
+    },
+    "rules": [
+      "Blob area is set by lines and the border by complexity",
+      "Link line styles: solid for the main call path, dashed red for error branches, dotted for shared data, and dash-dot for callbacks",
+      "Data shared by more than 3 blobs is drawn as spokes",
+      "Stains (whose size reflects the amount of change) settle over 6 steps, while pure additions leave no stain and the blob grows instead",
+      "Small blobs are folded as satellites into a larger one",
+      "A label cache is reused, e.g. 40 cache hits and 0 new calls",
+      "Labels whose relative change is ≤0.2 are kept (--rel 0.2), and stale titles are redone",
+      "Orphan blobs are drawn as unreached"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py is missing",
+        "what_stops_working": "make timeline fails with ModuleNotFoundError, so no timeline is built"
+      },
+      {
+        "what_fails": "timeline.diffs/index.json.gz returns 404",
+        "what_stops_working": "Diffs are unavailable in the detail panel"
+      },
+      {
+        "what_fails": "timeline.json has its schema removed (noschema.json)",
+        "what_stops_working": "The map renders wrongly or empty (the image shows an almost blank view)"
+      },
+      {
+        "what_fails": "Calls are unresolved (2/148)",
+        "what_stops_working": "Some edges are missing"
+      }
+    ],
+    "confusing": [
+      "The roles of web/atlas/ and study_server.py, which are shown dashed",
+      "The exact meaning of the dice icons on the arrows",
+      "The exact role of nvidia-smi",
+      "Some small screenshot text is unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2050,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06262,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimNUmGiHzsGaQjyWR2s",
+      "structured": true
+    },
+    "cost_usd": 0.06262
+  }
+}

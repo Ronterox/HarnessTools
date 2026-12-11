@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of AI agents' edits, transcripts in, visualization/dump/serve out is right; misses live following and per-line attribution to prompt/turn."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing agent work plus Neovim client is right, and S/X/Q guesses are roughly correct; clicks, CLI flags and the socket protocol are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test, then run in the repo is correct; misses the Linux/X11/OpenGL requirement and the transcript location requirement."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "main → transcript reading → model → render is the right gist; misses the reader thread/event queue, the analysis worker, the no-sessions exit and the quit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core files have plausible roles; ingest, engine, sview/cview, nvim.c and event.h are absent, and context.c is reduced to 'view logic'."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own C files and the externals git, raylib, tree-sitter, Neovim and transcripts are correct; misses yyjson, X11/OpenGL and the undocumented transcript format dependency."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only operational constraints are listed; none of the business rules (attribution, turn definition, blame replay, change size, friction flags)."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Display and bashEditDiff failures are about right; the git failure effect is wrong and silent exit-0 behaviour is not noted."
+    }
+  },
+  "false_beliefs": [
+    "Reader: if git fails, 'the analysis/blame output stops working'. Fact: without git it exits 0, the tree shrinks to files the history touched, and line blame is unchanged.",
+    "Reader: 'AI blame' is a separate output view. Fact: blame is shown in the structure screen's inspector and served over the socket, not as its own screen (minor)."
+  ],
+  "missing": [
+    "Business rules: whose change it is (Edit/Write/bashEditDiff, guessed commands, 'you' with --watch), what a turn is, and blame by replaying every change.",
+    "Live following via the reader thread polling transcripts and the event queue drained each frame; analysis runs on a background worker.",
+    "Requirements: Linux with an X11 display and OpenGL; with no display it segfaults (exit 139).",
+    "The socket protocol (abstract unix socket, NDJSON blame/subscribe/focus/quit) and -a hosting the server; Neovim click-through both ways.",
+    "Failures are silent: a renamed transcript field drops events with exit 0 and no warning; no sessions gives exit 1 in window mode.",
+    "Nothing is persisted: everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11848,
+      "output_tokens": 2299,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09337,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhULDs3LfbF56aQn5tWM"
+    },
+    "reader_cost_usd": 0.02816,
+    "cost_usd": 0.12153
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 39
+  }
+}

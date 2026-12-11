@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets sessions → step-by-step app map with blobs/hubs/orphans/areas, but never says what a blob is or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers using Claude and browser stepping with Space are right; misses the supervising-an-agent framing, drill-down, arrow keys and other controls."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline/serve/live/live-serve commands, port 8790 and ?step=N."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay → analyze → areas → label → page order is roughly right; misses delta compaction and clusters, and timeline.json is written before label.py rewrites it."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are identified with plausible roles; labels.json is misdescribed, label.py's model role is missed, and diffs, clusters, lang_* and tests are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, llama-server and the browser are correctly external; git, Pillow, nvidia-smi and http.server are missed."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the 0.2 relabel threshold and blob/hub/orphan without defining them; fold/cut thresholds, edge types, step definition and the live 60 s finality rule are absent."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "resource_facts deletion killing tools is roughly right; the labels.json and schema outcomes are wrong (no error, silent label loss; page shows 1 blob)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: demo/labels.json holds 'label definitions for categorizing elements'. Fact: it is a cache of model-generated names keyed by function hashes.",
+    "Reader: areas.py 'folds and cuts areas'. Fact: it folds small blobs and cuts big blobs, then groups the blobs into areas.",
+    "Reader: corrupting demo/labels.json makes the labeling pipeline fail. Fact: there is no error; 0 cache hits, all labels drop out of timeline.json and the cache is rewritten as {}.",
+    "Reader: removing schema makes the replay pipeline fail at the areas stage. Fact: the page treats the file as all-full steps and silently shows 1 blob and 0 edges at the last step, with no error.",
+    "Reader: 'liveserve.py or index.html serves the visualization'. Fact: index.html is the page; make serve uses python http.server."
+  ],
+  "missing": [
+    "What a blob is: an entry point plus the code only it reaches; hubs are shared code, orphans are unreached code.",
+    "The map shows what each AI edit changed (diff marks, hairs/bites, stains), so you can supervise the agent without reading code.",
+    "Labels come from a local llama-server Qwen model, are cached, and a blob keeps its name until 20% of it changes.",
+    "timeline.json stores deltas per step (schema 6), and the page rebuilds every step from them.",
+    "Live mode rules: a step is final only once older than 60 s, committed steps never change, and the writer and server run as separate processes.",
+    "Changing resource_facts.py gives a warm start because it is missing from CODE in live.py; a committed test fails for this today."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13919,
+      "output_tokens": 2307,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10182,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikJfJ4T8viZxqEFuUnB"
+    },
+    "reader_cost_usd": 0.04646,
+    "cost_usd": 0.14828
+  }
+}

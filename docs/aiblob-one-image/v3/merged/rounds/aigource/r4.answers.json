@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits: it reads Claude session transcripts (JSONL under ~/.claude/projects/) of AI coding turns, rebuilds a timeline of file edits, and shows them in a graphical (raylib/OpenGL) viewer. It offers a structure/treemap view (sview) with per-line blame of which prompt/turn wrote each line, and a context view (cview) of what was in the agent's context at a call. It can also dump transcripts, and serve blame answers to Neovim.",
+    "who_uses_it": "A developer working in a repo with AI coding agent (Claude) sessions who wants to see and blame AI edits.",
+    "how_to_start_it": "From inside the repo run: cd your-repo && aigource. Other forms shown: aigource -a --dump (dump transcript turns), aigource --serve 2>/dev/null (serve mode for Neovim). Build with make -j8 (about 2.2M build/aigource).",
+    "how_to_interact": "In the GUI window, press keys: S switches to the structure/treemap view, X switches to the context view, Q quits. Neovim can query it in serve mode by piping JSON like {\"cmd\":\"blame\",\"file\":\"src/new.py\"} via socat to an abstract socket (ABSTRACT-CONNECT:aigource), getting back the blamed prompt per line range.",
+    "what_goes_in": "Claude session transcript files (JSONL events with ts, kind, actor, text, prompt) from ~/.claude/projects/, the repo's working files, command-line flags, keyboard keys, and JSON blame requests from Neovim.",
+    "what_comes_out": "A rendered window with a replay stage, the structure view showing which turn/prompt wrote each line, and the context view with token counts by category (system, injected, text, action, tools, prompt, thinking, result). Also a transcript dump to stdout, JSON blame replies (line ranges like [1,2] and prompt text such as 'Add a greeting fallback', 'Carry on with the helper'), and error messages.",
+    "run_order": [
+      "Build with make -j8 (main.c entry)",
+      "Developer runs cd your-repo && aigource (main.c)",
+      "transcript.c reads Claude transcripts from ~/.claude/projects/ (parsed with yyjson) into turns, read/edit events",
+      "model.c / timeline.c builds the edit timeline (RING_NOTABLE_AT 0.15f)",
+      "render.c draws the stage in a raylib/X11 OpenGL window to replay edits",
+      "Press S: sview.c shows structure/treemap with blame per line and notable turns",
+      "Press X: cview.c shows the context at a call with analysis.c/engine.c",
+      "ui.c / syntax.c render UI and highlighting (tree-sitter)",
+      "nvim.c / serve.c answer Neovim blame requests in --serve mode",
+      "Press Q to quit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point; starts the app and hands off to transcript loading"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude session transcripts into turns and edit events"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "builds the edit model and timeline; flags notable turns (RING_NOTABLE_AT 0.15f)"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the stage and replay"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI widgets and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure/treemap view with per-line blame"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analyzes turns and edits (e.g. flags corrections, interruptions, failed builds)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view of what the agent had in context"
+      },
+      {
+        "name": "context.c",
+        "role": "computes context breakdown by category"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode answering JSON blame requests for Neovim"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and draft area inside the app"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects/",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Notable turns are flagged when a turn followed a prompt that reads like a correction, a turn the user interrupted, a change where the last build/test failed, or a change with no build or test after it",
+      "Notable ring threshold RING_NOTABLE_AT 0.15f",
+      "Blame attributes each code line to the turn/prompt that wrote it",
+      "Requires Claude sessions to exist for the repo; otherwise it prints an error",
+      "Needs a display (DISPLAY) for GUI mode",
+      "Serve mode keeps stderr quiet (2>/dev/null) and outputs JSON only"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: edits made through bash sed -i (e.g. s/bashEditDiff/...) are not seen as edits",
+        "what_stops_working": "The transcript, timeline and Neovim paths only partly capture them (half marks), so blame for those edits is incomplete"
+      },
+      {
+        "what_fails": "DISPLAY= empty (no display)",
+        "what_stops_working": "The GUI crashes with Segmentation fault (core dumped), exit 139; the transcript and Neovim paths still work"
+      },
+      {
+        "what_fails": "No Claude sessions found in ~/.claude/projects/",
+        "what_stops_working": "Prints 'aigource: no Claude sessions found' and exits with 1; the GUI and transcript paths fail, while the Neovim serve path still works"
+      }
+    ],
+    "confusing": [
+      "Small text, icons and the exact meaning of the half/full/cross markers are hard to read",
+      "File-to-role mapping (analysis.c engine.c, nvim.c, ui.c syntax.c) is inferred from labels and lines",
+      "Which libraries each module uses is shown only by dashed lines, hard to trace",
+      "The third failure panel's icon is unreadable",
+      "Exact meaning of the 'tests/ draft/' dashed area is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2222,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03303,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikESML8nHf3nmFtHYKA"
+    },
+    "cost_usd": 0.03303
+  }
+}

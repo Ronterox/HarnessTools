@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→interactive replayable map with tree-sitter, clustering and labels, but misses the blob concept and the goal of seeing what the AI changed without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers supervising AI sessions in a browser, stepping via ?step=; misses drill-down, keys and diff marks, and wrongly adds viewing test results."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Names make timeline, make live and http.server on 127.0.0.1, but muddles make serve as a generator and omits live-serve and port 8790."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough replay→analyze→areas→label order, but it starts with make serve, omits timeline.py's delta step, has label.py producing diffs and timeline.json, and live feeding atlas."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules mostly correctly described; web/atlas and tests/ roles are wrong, and live writer and server are conflated."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Correctly lists tree-sitter, browser, http.server and the transcripts as external; misses the local model server, git and Pillow."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Finds the 500/50 cut, the 0.2 relabel threshold, lag 60 and localhost-only, but misreads the cut as parsing and lag as delay, and misses the blob/hub/orphan definition."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "ModuleNotFoundError on removing resource_facts.py is right; the schema and labels cases describe icon states, not the real effects (1 blob/0 edges; labels lost and cache emptied)."
+    }
+  },
+  "false_beliefs": [
+    "'label.py produces diffs.py and web/timeline.json': timeline.py writes timeline.json and the diffs sidecar; label.py only rewrites labels into it.",
+    "'live.py/liveserve.py stream live session updates to web/atlas/': live mode feeds index.html?live=1; atlas is a separate hand-authored experiment page.",
+    "'web/atlas/ — visualization output directory': it is an uncommitted experiment concept demo, not generated output.",
+    "'tests/ holds test results/status': tests/ holds test code (504 tests), not results.",
+    "'run make serve ... to generate the timeline': make serve only starts a static http.server; make timeline builds the map.",
+    "'SPLIT_LINES, SPLIT_FUNCS determine how code is split for parsing': they cut big blobs (500+ lines or 50+ functions) for readable map sizes.",
+    "Input described as 'source code blobs from ~/.claude/projects/': those are Claude Code transcripts whose file-writing tool calls are replayed onto a file tree."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code becomes orphans; lines are calls and shared data.",
+    "Each step is one file-changing tool call replayed onto an in-memory tree; timeline.py stores deltas between steps (schema 6).",
+    "Labels come from a local llama-server (Qwen 4B), are cached in demo/labels.json, and a blob is renamed only after 20% of it changes.",
+    "Live mode: steps become final (committed) only after the 60 s lag; the writer and server are separate processes sharing files.",
+    "Real break effects: corrupt labels.json silently drops all labels and empties the cache; a missing schema field draws 1 blob and 0 edges; a wrong --root gives 0 steps.",
+    "The page supports drill-down into blobs with diff marks (Skins/Twins), playback keys and areas."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14190,
+      "output_tokens": 2397,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1047,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinwCfSGa3sfDzUGdGgE"
+    },
+    "reader_cost_usd": 0.02895,
+    "cost_usd": 0.13365
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits: it reads Claude session transcripts (JSONL under ~/.claude/projects) and builds a timeline of the file edits the AI made. It shows a visual replay (stage), a structure view with per-line blame of which prompt/turn wrote each line, a context view of token usage per call, and a Neovim-driven blame query mode (--serve).",
+    "who_uses_it": "A developer working in a git repo who uses Claude (an AI coding assistant) and wants to review which AI turns changed their code.",
+    "how_to_start_it": "cd your-repo && aigource (opens the stage window); aigource -a --dump prints the transcript dump; aigource --serve 2>/dev/null runs the Neovim-facing mode, with input piped from echo/socat; make -j8 builds it.",
+    "how_to_interact": "In the graphical window, press S for the structure view (Icicle/Treemap), X for the context view, and Q for the Neovim query/serve mode. From Neovim, send a JSON {\"cmd\":\"blame\",\"file\":...} request to the serve socket and read back the answer.",
+    "what_goes_in": "The developer's repo directory, Claude session transcripts in ~/.claude/projects (JSON lines with ts, kind, turn, text, actor, prompt), the file edits and reads (read/edit src/...), and a Neovim blame request with file and line.",
+    "what_comes_out": "A replay stage of edits, a structure view showing the turn that wrote each line plus notable flags (turn followed by a correction prompt, interrupted turns, changes where the build/test failed after, changes with no build/test after), a context view with token categories (system, injected, text, action, tools, prompt, thinking, result), and blame JSON such as ranges [[1,2],[1,6]] with prompt text (e.g. 'Add a greeting fallback').",
+    "run_order": [
+      "Build with make -j8 (about 2.2M of build/aigource)",
+      "main.c starts the program",
+      "transcript.c reads Claude transcripts from ~/.claude/projects (via yyjson) and extracts turns and edits",
+      "model.c / timeline.c builds the timeline and flags notable turns (RING_NOTABLE_AT 0.15f)",
+      "render.c draws the stage (raylib, X11, OpenGL)",
+      "sview.c shows the structure view (S) with per-line blame",
+      "analysis.c / engine.c compute the analysis behind the views",
+      "cview.c shows the context view (X), with context.c",
+      "serve.c answers Neovim blame queries (Q) with JSON on stdout"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "timeline data model; notable-turn flagging"
+      },
+      {
+        "name": "render.c",
+        "role": "stage replay rendering"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view with blame lines"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of edits"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "cview.c / context.c",
+        "role": "context-usage view"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode for Neovim blame queries"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and draft area (dashed, unclear)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "nvim.c",
+        "cview.c",
+        "context.c",
+        "serve.c",
+        "tests/"
+      ],
+      "external": [
+        "yyjson",
+        "~/.claude/projects",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Flag a turn followed by a prompt that reads like a correction",
+      "Flag a turn the user interrupted",
+      "Flag a change where the last build/test failed",
+      "Flag a change with no build/test after it in the turn",
+      "Notable threshold RING_NOTABLE_AT 0.15f",
+      "Blame shows which prompt wrote each line"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff: edits made via bash sed -i are not seen",
+        "what_stops_working": "Those edits are missed or only partly attributed (half-state marks) in the stage, transcript, and Neovim views"
+      },
+      {
+        "what_fails": "Running with DISPLAY= (no display)",
+        "what_stops_working": "The graphical window segfaults (exit 139); the transcript and Neovim modes still work"
+      },
+      {
+        "what_fails": "No Claude sessions found",
+        "what_stops_working": "It prints 'aigource: no Claude sessions found' and exits with code 1; the stage and transcript fail, Neovim mode is OK"
+      }
+    ],
+    "confusing": [
+      "The dice and emoji icons are unexplained",
+      "Several file labels are tiny",
+      "The grouping of nvim.c is unclear",
+      "The meaning of the half-filled circles is unclear",
+      "The dashed lines to external libraries are unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1809,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0289,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin9nj2ENNS8GgrBLRwm",
+      "structured": true
+    },
+    "cost_usd": 0.0289
+  }
+}

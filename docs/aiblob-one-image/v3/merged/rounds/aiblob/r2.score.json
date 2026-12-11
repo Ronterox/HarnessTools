@@ -1,0 +1,73 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets the step-by-step map of an AI session and its inputs and outputs, but does not define a blob (an entry point plus the code only it reaches) or the edit marks."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correctly names the developer reviewing an AI session and the main buttons and clicks, but misses the keyboard controls and the drill-down/diff views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve is right, but the port given is the trial port, and the live steps omit make live-serve."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay→analyze→areas→write→label→serve order is roughly right, but it misses delta compaction and wrongly has the model called during the build."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules are listed with mostly correct roles; diffs.py and atlas are vague, and label.py is said to label areas."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are split sensibly; the browser, Pillow and Node are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 and 0.2 thresholds but misattributes them, and misses the blob, step and edge definitions and the stability rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts, schema and labels cases roughly match; the external-dependency case is unknown."
+    }
+  },
+  "false_beliefs": [
+    "'label.py names areas' / 'Areas are relabeled at 0.2': labels belong to blobs, and a blob keeps its name until 20% of it has changed.",
+    "'Files are split at SPLIT_LINES=500 and SPLIT_FUNCS=50': it is blobs of 500+ lines or 50+ functions that get cut, not files.",
+    "'make serve ... serving on 127.0.0.1 port 18790': the Makefile serves on port 8790; 18790 was only the trial port.",
+    "The run order has label.py asking llama-server during make timeline: make timeline labels from the cache with an unreachable server and no model.",
+    "'replay.py replays the session from git': git is used only with --seed-git, --git-reconcile or --diffs; the transcripts are the source."
+  ],
+  "missing": [
+    "What a blob is: an entry point plus the code only it reaches, with hubs and orphans.",
+    "Marks on the map show what each edit changed (diffs, hairs, bites, stains), so you can see what the AI did without reading code.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree, and only the deltas are stored.",
+    "The stability rules: a live step becomes final after 60 s, committed steps never change, and blobs never move.",
+    "Live mode is two processes (live.py writer and liveserve.py on port 8791) talking through the live/NAME store and server-sent events.",
+    "The four edge types (main call, error path, shared data, file reference) and the keyboard controls."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14363,
+      "output_tokens": 2071,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09887,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikxUFqxyp3vhmAsCe96"
+    },
+    "reader_cost_usd": 0.03089,
+    "cost_usd": 0.12976
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 29,
+    "words": 43
+  }
+}

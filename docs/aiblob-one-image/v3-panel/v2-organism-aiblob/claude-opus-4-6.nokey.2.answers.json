@@ -1,0 +1,159 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps the app that an AI edits. It analyzes AI coding session data (from ~/.claude/projects/), builds a timeline of changes, identifies code areas/diffs, labels them, and serves an interactive web visualization showing the structure and evolution of AI-edited applications.",
+    "who_uses_it": "Developers or researchers who use AI coding assistants (like Claude) and want to visualize/understand what the AI changed in their app.",
+    "how_to_start_it": "Run 'make timeline' to generate the timeline data, then 'make serve' to start an HTTP server on port 8790. A --root flag points to the project root.",
+    "how_to_interact": "Via a web browser at localhost:8790 serving web/index.html. The UI shows an interactive visualization with step navigation (/?step=18), Space and arrow keys for navigation, and a timeline player with playback controls.",
+    "what_goes_in": "AI coding session data from ~/.claude/projects/ directory, plus the project source code pointed to by --root.",
+    "what_comes_out": "A web visualization (web/index.html) backed by web/timeline.json, showing a map of the app structure, areas, diffs, labels, and how the AI edited the code over time.",
+    "run_order": [
+      "Read session data from ~/.claude/projects/ using replay.py",
+      "Parse code using blob and hub components (with tree-sitter and llama-server)",
+      "analyze.py processes the code structure",
+      "areas.py identifies code areas",
+      "diffs.py computes differences between steps",
+      "timeline.py builds the timeline",
+      "label.py labels changes (with --relabel-at 0.2 threshold)",
+      "Output web/timeline.json",
+      "Serve via http.server on port 8790",
+      "Display interactive visualization in web/index.html"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays AI coding sessions from stored project data"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis engine that processes code structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies distinct areas/regions in the codebase"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes differences between code states"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline of changes"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels/categorizes changes with a relabeling threshold"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live monitoring of changes"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates with a --lag 60 parameter"
+      },
+      {
+        "name": "blob",
+        "role": "Binary large object storage for code snapshots"
+      },
+      {
+        "name": "hub",
+        "role": "Central connector between blob storage and analysis"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Extracts facts about resources (in experiments area)"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend web visualization"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "JSON data file consumed by the web frontend"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite for the application"
+      },
+      {
+        "name": "orphan",
+        "role": "Handles orphaned/unconnected code elements"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "timeline.py",
+        "label.py",
+        "live.py",
+        "liveserve.py",
+        "blob",
+        "hub",
+        "orphan",
+        "resource_facts.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold controls when labels are recomputed",
+      "--lag 60 sets delay for live serving",
+      "--root flag must point to a valid project root",
+      "Projects with no steps are rejected (has no steps error)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing dependencies for experiments/resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError occurs, experiments fail"
+      },
+      {
+        "what_fails": "Project root has no steps",
+        "what_stops_working": "Analysis cannot proceed, shown as 'has no steps' error"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between blob, hub, and orphan components is unclear",
+      "The role of llama-server vs tree-sitter in the pipeline is ambiguous",
+      "The experiments section with resource_facts.py and its relationship to the main pipeline is unclear",
+      "Some icons and small text in the web UI screenshots are not fully readable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1079,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04535,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij5qbCgGqwCYTXzbPbB",
+      "structured": true
+    },
+    "cost_usd": 0.04535
+  }
+}

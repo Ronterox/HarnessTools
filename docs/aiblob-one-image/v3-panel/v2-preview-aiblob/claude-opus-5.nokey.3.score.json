@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Correct overall idea (session logs to a replayable map of blobs, lines and change marks), but it misses that a blob is one thing the app does: an entry point plus the code only it reaches."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user is right and the page interaction (keys, drill-down, areas, follow) matches; the supervising-an-agent framing, the CLI tools and the live API are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, http.server and make live / live-serve are right; make serve on 8790 and how to run the tests are not named."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad pipeline order is right, but label.py is placed before timeline.py and diffs are treated as a separate later stage; per-edit snapshots and deltas are absent."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules and their roles are mostly accurate; study_server and atlas are left unexplained, and the experiment vs core split is missed."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own/external split matches the fact sheet well (tree-sitter, llama-server, git, Pillow, browser, transcripts); only Node is missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Visual encodings and fold/cut are right, but the core rules are missing: the blob definition, step = one tool call, the size thresholds, and the 20% and live 60 s stability rules."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and missing-diffs failures are accurate; unresolved calls is not really a failure, and the live-store and labels-cache cases are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader puts label.py before timeline.py assembling timeline.json; in fact timeline.py writes timeline.json first, then label.py rewrites it in place with cached labels.",
+    "Reader says label.py in the build uses llama-server; in fact the demo build uses only the cache (server pointed at a dead port, no model)."
+  ],
+  "missing": [
+    "A blob = an entry point plus every function only it reaches; shared code is a hub and unreached code is an orphan.",
+    "A step = one file-changing tool call replayed onto an in-memory file tree; timeline.json stores deltas between steps.",
+    "Stability rules: a label is kept until 20% of the blob changed; live steps become final after 60 s and never change.",
+    "study_server, atlas and the other trial pages are uncommitted EXPERIMENT work for reviewer trials.",
+    "resource_facts.py is missing from live.py CODE, so changing it gives a stale warm start, and the guarding test fails.",
+    "Model labelling is optional and needs a GPU; without it the map never waits and blobs keep structural names."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14950,
+      "output_tokens": 2217,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10414,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimTimnLHdHuevQxXvdG"
+    },
+    "reader_cost_usd": 0.09114,
+    "cost_usd": 0.19528
+  }
+}

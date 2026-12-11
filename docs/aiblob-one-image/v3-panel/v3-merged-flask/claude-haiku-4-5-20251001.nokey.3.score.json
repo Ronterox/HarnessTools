@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private web notebook with sharing and SQLite captured; misses read-only share link nuance and API token for scripts as a purpose."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Names individual users only; misses API-token programs and anonymous share-link holders; routes partly wrong (/notes list, /share used to share)."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Run app.py roughly right, but wrong port 5817 (actual 5000), garbled install command, no tests or flask --app run."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough sequence register→create→view→share, but treats files as places to navigate, sharing via /share, no request gate/close_db detail."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most parts named with plausible roles, but api.py missing, db.py called an ORM, errors.py mislabeled as exception definitions."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files and key externals right; omits Werkzeug, secrets, browser cookie trust, and api.py."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Five-strike/10-min lockout, password length, uniqueness, owner-only captured; misses 403 vs 404, share-same-link, two keys, title limits; 'consecutive' slightly off."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Pinned-column 500 and lockout partially right; SECRET_KEY and unauthenticated-403 claims are wrong; misses logout-cookie replay, parallel guesses, etc."
+    }
+  },
+  "false_beliefs": [
+    "'Access at http://127.0.0.1:5817' — app.py runs on 127.0.0.1:5000.",
+    "'SECRET_KEY missing: application cannot start securely' — the app starts fine with a random key; only logins are lost on restart.",
+    "'Not authenticated: /notes and /notes/1 returns 403' — unauthenticated users get a 302 redirect to /auth/login?next=...; 403 is for someone else's note.",
+    "'Share note via /share/<token>' — sharing is POST /notes/<id>/share; /share/<token> is the public read-only view.",
+    "'navigate to /notes to view their notes list' — the list is at /.",
+    "'db.py: Database interface and ORM layer' — no ORM; raw sqlite3 query/execute helpers.",
+    "'errors.py: exception definitions' — it defines error handlers rendering JSON or HTML, not exceptions.",
+    "'Database file missing: notes cannot be persisted' — SQLite silently recreates an empty file and data pages give 500 'no such table'; restart recreates tables."
+  ],
+  "missing": [
+    "API door with Bearer/X-API-Token, separate from the cookie, plus api.py as a component",
+    "Three user types: browser user, script with API token, anonymous share-link holder",
+    "Owner rule details: 404 missing vs 403 not yours, enforced again in SQL",
+    "Logout only clears the browser cookie; old cookie still works; restart without SECRET_KEY logs everyone out",
+    "Lockout race: parallel guesses bypass the 5-strike check; lockout can be triggered against another user",
+    "Share link is read-only and stable; unshare revokes; regenerating API token revokes the old one"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11594,
+      "output_tokens": 1085,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06808,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin5RH4jsuJYUFqkvqwn"
+    },
+    "reader_cost_usd": 0.00928,
+    "cost_usd": 0.07736
+  }
+}

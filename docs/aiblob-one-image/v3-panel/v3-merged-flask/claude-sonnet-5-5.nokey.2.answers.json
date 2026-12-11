@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask where users register and log in, then create and view notes (e.g. 'Groceries'), and optionally share a note read-only via a token link. It also has a JSON API at /api/notes (GET POST DELETE) used with a bearer token, storing data in a SQLite file instance/notes.sqlite.",
+    "who_uses_it": "Three kinds of users: a person (logged in with a session cookie in a browser), anyone (with a share link, read-only), and a program (calling the API with an Authorization Bearer token).",
+    "how_to_start_it": "cd aiblob-demo/app; pip install -q flask pytest; run tests with python3 -m pytest -q (22 passed); then flask --app app run --port 58417, which prints 'Running on http://127.0.0.1:58417'.",
+    "how_to_interact": "A person uses the browser pages /auth/login?next=, /auth/register, the notes list (Notes, New note, API token, Log out), /notes/new and /notes/1. Anyone opens /share/<token> to read a shared note. A program uses curl against http://127.0.0.1:58417/api/notes with a Bearer token and jq.",
+    "what_goes_in": "Username and password on register/login form, note title and body on the New note form, a session cookie, a share token in the URL, and an Authorization Bearer token for API calls.",
+    "what_comes_out": "HTML pages (login, register, Your notes list, note view, shared read-only note), redirects (302 to /auth/login?next=/), JSON from the API (list of notes with id, title, shared; error JSON with 401 'Unauthorized' and 'credentials required.'; 204 on delete), and error pages 403, 404, 429.",
+    "run_order": [
+      "Start the app with flask --app app run --port 58417 (app.py)",
+      "Person registers at /auth/register or logs in at /auth/login?next=/ (auth.py)",
+      "Redirect to Your notes list; unauthenticated visits get 302 to /auth/login?next=/",
+      "Create a note at /notes/new and view it at /notes/1 (notes.py, models.py, db.py)",
+      "Data is saved in instance/notes.sqlite via SQLite",
+      "Optionally share a note at /share/<token> for read-only anyone access",
+      "Program calls /api/notes with Bearer token (api.py) and gets JSON; failures return 401 JSON",
+      "Pages are rendered through templates/ with Jinja"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that starts the Flask app"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login, login rate limiting, password hashing"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, new, view, share"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs at /api/notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to the SQLite file"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML pages rendered with Jinja"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (e.g. 403, 404, 429, 500 responses)"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite, 22 passed"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60, then 429 Too Many Requests",
+      "Password must be at least 8 characters",
+      "Username is already taken is rejected",
+      "Unauthenticated page access redirects to /auth/login?next=/",
+      "Notes of other users give 403 Forbidden; missing notes give 404 Not Found",
+      "Shared notes are read-only",
+      "API requires credentials, otherwise 401 Unauthorized",
+      "Delete returns 204"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY changes",
+        "what_stops_working": "Person's session breaks (logged out); share links and API token still work; GET / shows 200 then 302"
+      },
+      {
+        "what_fails": "Five failed logins (429)",
+        "what_stops_working": "Person's login is blocked with 429 Too Many Requests; share links and program still work"
+      },
+      {
+        "what_fails": "Database column 'pinned' added (ADD COLUMN pinned) without matching schema",
+        "what_stops_working": "Person, anyone and program all fail with 500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ deleted",
+        "what_stops_working": "Person and anyone (HTML pages) fail; program API still works"
+      }
+    ],
+    "confusing": [
+      "Small text in the terminal and form screenshots is hard to read",
+      "Exact route-to-file mapping is inferred from lines",
+      "Role of errors.py and exact models are not explained in text",
+      "Whether the dashed lines to Flask etc. mean 'depends on' is inferred"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1790,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02871,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimcTQotW5vGBVcfTSK8",
+      "structured": true
+    },
+    "cost_usd": 0.02871
+  }
+}

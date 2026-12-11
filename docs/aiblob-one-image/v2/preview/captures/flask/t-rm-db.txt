@@ -1,0 +1,7 @@
+app $ rm instance/notes.sqlite
+app $ curl -sI 127.0.0.1:58417/share/$S | hea
+d -1
+HTTP/1.1 500 INTERNAL SERVER ERROR
+app $ curl -sI 127.0.0.1:58417/auth/login | h
+ead -1
+HTTP/1.1 200 OK

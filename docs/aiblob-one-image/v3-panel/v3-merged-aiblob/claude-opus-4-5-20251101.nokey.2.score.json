@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→interactive map with steps, areas, clusters, diffs; misses that a blob = entry point + code only it reaches and the 'see what the AI did without reading code' aim."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users roughly right; interaction lists URL params, but the claim that user authentication is required is false, and keys, drill-down and the live server are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Names make timeline, make serve, make live, but implies serve alone suffices; omits port 8790, live-serve, and that the build comes first."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Pipeline order mostly right (replay→analyze→areas/clusters→label→json→page); diffs placed oddly and the delta/compaction step is missing."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists real modules with shallow roles; 'User authentication' is invented and atlas is not marked as an experiment."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list mostly right except auth; external has transcripts, tree-sitter, browser, http.server but misses llama-server, git and Pillow."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 cut and 0.2 relabel thresholds as bare numbers, plus a false auth rule; misses the blob definition, step definition, the fold/areas limits and stability."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "rm resource_facts is right; schema removal and corrupt labels are described wrongly (they fail silently, not with warnings)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'User authentication is required' / auth part. Fact: no auth exists; auth.login is a route of the demo Flask app being mapped; the live server only restricts to 127.0.0.1 hosts.",
+    "Reader: deleting schema 'causes partial failures (yellow warnings shown)'. Fact: there are 0 errors; the page silently treats every step as full and shows 1 blob, 0 edges at the last step.",
+    "Reader: corrupt labels.json makes 'labeling process fail (yellow warnings)'. Fact: there is no error; it gets 0 cache hits, the labels vanish and the cache is rewritten as {}.",
+    "Reader: clusters.py 'groups related changes'. Fact: clusters are call communities inside one big blob, not groups of changes."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; hubs and orphans; lines are calls and shared data.",
+    "Purpose: let a developer supervising an agent see what the AI changed without reading the code.",
+    "The label model is a local llama-server (Qwen 4B) on a GPU; labels are cached in demo/labels.json.",
+    "Live mode: live.py writer and liveserve.py server on port 8791 using server-sent events; a step is committed once older than 60 s.",
+    "timeline.json stores deltas (schema 6), and the page rebuilds every step from them.",
+    "Page interaction: keys (Space, arrows), click to drill down, Skins/Twins diff views."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13775,
+      "output_tokens": 1037,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07584,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioD5gSUBhiq4a1jXSKd"
+    },
+    "reader_cost_usd": 0.04338,
+    "cost_usd": 0.11922
+  }
+}

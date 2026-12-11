@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly states private web notebook with per-user notes, read-only share links and a token-protected JSON API, with sensible inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Identifies browser users, share-link holders and token-holding programs, and lists the main routes and Bearer-token API calls."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Install, test and flask run commands are right, but the start directory is wrong and how to set SECRET_KEY is unknown."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Generic layered flow is right, but it omits the before-request cookie loader, the close_db teardown and the specific functions, and it puts the token check in auth.py."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are right, but db.py is undersold (schema plus query helpers) and requirements.txt is missing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own modules versus Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, the clock and the browser are split correctly."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers ownership 403/404, the 8-character password, unique usernames, lockout 429 and read-only sharing, but has no 5-failures/10-minute specifics, title limits, two-key separation or same-link-on-reshare rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets the wrong-directory, SECRET_KEY restart and schema-column 500 failures, but misses logout cookie replay, locking out other users, the parallel-guess bypass and weakened rules still passing tests."
+    }
+  },
+  "false_beliefs": [
+    "Reader says to start from the aiblob/demo directory; it must be started from inside aiblob/demo/app (from the parent it fails with 'Failed to find Flask application').",
+    "Reader says auth.py (login_required) checks the session or token; API tokens are checked by token_required in api.py, and the login cookie does not open the API."
+  ],
+  "missing": [
+    "Lockout rule: 5 failed logins for one username within 10 minutes gives 429 even with the correct password, so anyone can lock out another user.",
+    "SECRET_KEY is random on each start unless set in the environment, so a restart logs everyone out; setting it keeps sessions.",
+    "Logout only clears the browser cookie; resending the old cookie still logs you in (no server-side sessions).",
+    "20 parallel wrong guesses all get 401 and none get 429, because the count is checked before the slow hash and recorded after it.",
+    "Input limits: username 1–64 characters, title 1–200 after trimming; the login form has no username length cap, so huge usernames bloat the database.",
+    "No migrations: dataclass fields must exactly match table columns; also the API accepts an X-API-Token header and cannot edit or share notes."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12303,
+      "output_tokens": 1977,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08875,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUEYpeMVtjMvz183HsD"
+    },
+    "reader_cost_usd": 0.03187,
+    "cost_usd": 0.12062
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 34
+  }
+}

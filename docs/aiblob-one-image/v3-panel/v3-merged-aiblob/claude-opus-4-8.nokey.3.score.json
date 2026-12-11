@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay → analyzed, clustered, labelled map in a browser, but misses that blobs are app features (entry point + reachable code) and that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer in a browser stepping, clicking blobs, using Areas/Follow/Legend/Re-layout is right; misses keyboard controls and drill-down diffs, and invents a 'satellite' viewer."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve and make live are right, with correct URLs; omits make live-serve (port 8791) and the setup needs."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay → analyze → areas/clusters → write JSON → label → page is right, but timeline.py is placed at the end instead of as the driver, and diffs come after labels."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with broadly right roles; timeline.py is said to serve, live.py and liveserve.py are not told apart, and data files are mixed in with code."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is fine and tree-sitter, http.server, browser and transcripts are rightly external; misses git, the local llama-server model and Node."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 cut thresholds, the 0.2 relabel threshold and the 60 s lag, but none of the core rules: what a blob, hub, orphan or step is, folding under 20 lines, at most 12 areas, committed steps never change."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "rm resource_facts.py → ModuleNotFoundError is right, and the schema removal is roughly right (it is really 1 blob, 0 edges); the labels case is misread for live mode."
+    }
+  },
+  "false_beliefs": [
+    "'a live/satellite streaming viewer is also implied': satellites are folded small blobs drawn around their host, not a viewer.",
+    "'timeline.py builds/serves timeline output': timeline.py only builds the file; serving is http.server via make serve, or liveserve.py.",
+    "'label.py labels areas': labels go on blobs, cached by the blob's function hashes.",
+    "'demo/labels.json trashed … live path still passes': the live server blanked all 48 labels until the file came back."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; shared code becomes hubs and unreached code orphans.",
+    "Each step is one file-changing tool call, and the map's marks (hairs, bites, stains, diffs in drill-down) show what that edit changed.",
+    "Live mode is two processes: live.py writes the store, and liveserve.py serves it over server-sent events (started with make live-serve); committed steps never change.",
+    "Labels come from a local llama-server model (Qwen 4B) and are kept in a cache; a blob is renamed only once 20% of it changed.",
+    "Size rules: fold blobs under 20 lines, at most 12 areas, clusters inside big blobs.",
+    "External dependencies besides tree-sitter: git (for --seed-git and diffs), the model server, and Node for tests."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14005,
+      "output_tokens": 2026,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09654,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chinz69c5gt1sfKDDBCiv"
+    },
+    "reader_cost_usd": 0.06854,
+    "cost_usd": 0.16508
+  }
+}

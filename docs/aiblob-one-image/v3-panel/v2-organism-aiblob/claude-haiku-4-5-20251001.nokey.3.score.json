@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'maps AI edits' and timeline.json/transcripts input, but misses blobs as features (entry point + reachable code), steps per edit, and seeing changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users are 'cannot tell'. Interaction is a vague mention of the web page on port 8790 with step controls; no keys, drill-down or URL params."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve is correct, but it omits opening /?step=18 and the transcript prerequisite."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The order is muddled: no replay step, live mode is put inside the batch flow, diffs is treated as an analysis stage, and it ends with an invented 'verification security check'."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several parts are named, but roles are wrong (diffs.py relabel, areas = 'affected areas', a 'verification security layer'). replay.py is missing and label.py is misnamed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs external is mostly right (tree-sitter, llama-server, http.server external). It misses Claude transcripts, git and the browser, and lists data files as own code."
+    },
+    "rules": {
+      "score": 0,
+      "reason": "The rules are garbled flag attributions; none of the real rules on blobs, steps, size thresholds or the 20%/60 s stability rules appear."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "It touches on the resource_facts import and --root, but the effects are wrong or vague. Llama and tree-sitter failures are misdescribed: the map still works with structural names and text blobs."
+    }
+  },
+  "false_beliefs": [
+    "'--relabel-at 0.2 applies to diffs.py' / diffs.py 'computes differences with relabel-at 0.2': --relabel-at is a label.py flag (20% rule); diffs.py stores texts by hash.",
+    "'--lag 60 applies to liveserve.py': --lag is a live.py flag.",
+    "'Verification app security check/layer': there is no security verification component; live.py verify only compares live output with the batch build.",
+    "Run order puts live.py/liveserve.py after labels in the batch flow: live mode is a separate path in its own processes.",
+    "Llama-server unavailable stops 'AI model-based analysis and edit generation': the model only produces labels, and blobs keep structural names.",
+    "tree-sitter unavailable stops 'code parsing and area analysis': grammars are optional, and the affected files become text/file blobs.",
+    "areas.py 'analyzes affected areas in edits': it folds, cuts and groups blobs into areas for readability.",
+    "'labels.py': the module is label.py.",
+    "resource_facts.py is 'experiment resource tracking': it is about Flask context fields, not resources.",
+    "Input is 'projects' in ~/.claude/projects: the input is Claude Code session transcripts (.jsonl)."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs and orphans; lines are calls and shared data.",
+    "replay.py replays the transcript's file-writing tool calls into one file-tree snapshot per edit (step).",
+    "Users are developers supervising an AI coding agent; labels are written for non-programmers.",
+    "Size rules: fold under 20 lines, cut at 500+ lines, at most 12 areas; plus the 20% relabel and 60 s live-finality stability rules.",
+    "label.py names blobs with a local Qwen model via llama-server, with a content-keyed cache.",
+    "Page interaction: Space/arrow keys to step, click to drill down, diff marks (Skins/Twins), live mode over SSE."
+  ],
+  "total": 9,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13730,
+      "output_tokens": 1234,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0796,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijBEdvr6eBTTj7BwTRH"
+    },
+    "reader_cost_usd": 0.00867,
+    "cost_usd": 0.08827
+  }
+}

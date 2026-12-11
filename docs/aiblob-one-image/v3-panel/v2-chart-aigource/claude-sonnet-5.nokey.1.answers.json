@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that replays, follows, and blames AI-driven code edits by parsing Claude Code transcripts and session data. It reconstructs the sequence of edits (turns) into structured analysis, context, and structure views, and can stage or serve these as a visual/interactive timeline, including AI blame annotations on code.",
+    "who_uses_it": "Developers using Claude Code or Neovim who want to review, replay, or audit AI-generated code changes.",
+    "how_to_start_it": "Build and run via command line: `make`, `make test`, then `cd your-repo && /path/to/build/aigource`. Can also be invoked with flags like --dump or --serve, and integrated with Neovim.",
+    "how_to_interact": "Users interact through a terminal/CLI (flags like --dump, --serve), a staged playback interface with a play button, a rendered UI (ui.c) showing visualizations, and keyboard shortcuts like Q to quit or exit icon to leave; also via Neovim integration and an 'AI blame' panel.",
+    "what_goes_in": "Claude Code transcript/session data from ~/.claude/projects/, git repository data, and user commands/flags (--dump, --serve).",
+    "what_comes_out": "A staged replay/visualization of AI edits, structured context and analysis output, an AI blame view annotating code changes, and rendered UI windows showing diffs or edit history.",
+    "run_order": [
+      "User runs aigource via CLI (main.c) with --dump or --serve, or via Neovim",
+      "main.c reads transcript.c data from ~/.claude/projects/",
+      "transcript.c parses turns into analysis.c (minor/notable/major) and model.c",
+      "model.c builds Context and Structure using context.c and analysis.c",
+      "render.c uses raylib/X11/OpenGL to render via ui.c",
+      "serve.c handles serving output, interfacing with git",
+      "Output sent to Stage, AI blame, or terminal windows for the user"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point handling CLI flags (--dump, --serve) and power/start logic"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses and stores the transcript/session log of AI edits"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns and classifies edits as minor, notable, or major"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds a data model from transcript and analysis data"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds Context structure from model data"
+      },
+      {
+        "name": "render.c",
+        "role": "Handles rendering of visual output using raylib/X11/OpenGL"
+      },
+      {
+        "name": "ui.c",
+        "role": "Builds UI elements used by render.c"
+      },
+      {
+        "name": "serve.c",
+        "role": "Handles serving data, possibly networked or git-integrated"
+      },
+      {
+        "name": "Context (purple icon)",
+        "role": "Represents contextual data structure derived from context.c"
+      },
+      {
+        "name": "Structure (purple icon)",
+        "role": "Represents structural data derived from analysis.c"
+      },
+      {
+        "name": "Stage",
+        "role": "UI feature to stage/play back edits"
+      },
+      {
+        "name": "AI blame",
+        "role": "Feature showing AI-attributed changes in code, like git blame"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "context.c",
+        "render.c",
+        "ui.c",
+        "serve.c",
+        "Context",
+        "Structure",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, or major categories",
+      "Context and Structure are derived separately from the same transcript data",
+      "Render step depends on successful context/structure build (X icon shows failure path)",
+      "Only staged edits are played back via Stage",
+      "Serving depends on git integration",
+      "Sessions are read-only sourced from ~/.claude/projects/"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY not available",
+        "what_stops_working": "Render output fails, shown by red fault icon leading to failed computer screen and X mark, stopping visualization pipeline for the user"
+      },
+      {
+        "what_fails": "bashEditDiff fails / database access issue",
+        "what_stops_working": "Analysis step fails when retrieving transcript data, halting structure/context computation downstream for that pipeline (shown with half-filled icons indicating partial failure)"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of 'minor notable major' labels and how they relate to analysis.c vs model.c is unclear",
+      "The relationship between the two bottom red-bordered diagrams and the main diagram is not explicitly labeled",
+      "It's unclear what 'S' and 'X' labeled icons specifically represent in context",
+      "The exact protocol or format of --serve vs --dump outputs is not specified",
+      "The bottom right diagram's meaning of half-colored circles and 'bashEditDiff' error is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1706,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02787,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijjZzeqW3w7yqnyV3eL",
+      "structured": true
+    },
+    "cost_usd": 0.02787
+  }
+}

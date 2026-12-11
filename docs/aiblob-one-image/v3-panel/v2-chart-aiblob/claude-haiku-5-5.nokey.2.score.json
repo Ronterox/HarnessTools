@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→app map with inputs and outputs, but not what a blob means or that the goal is seeing the AI's changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users unknown; interaction limited to make commands, the URL step and Space for play."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make timeline/serve/live/live-serve commands and the ?step=18 URL on port 8790."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas→label→page order is broadly right, but deltas and browser rebuild are missing, label placement is off, and liveserve is put on 8790."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with plausible roles, but thinly; resource_facts.py is misread, and clusters and diffs are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Split is correct for the parts listed, but git, Pillow, the stdlib http.server and nvidia-smi are missed."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gives only the 0.2 relabel number, without the 20% stability meaning; misses the blob, step, size and live-commit rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Loosely links resource_facts and labels.json to failures, but gets the stale warm start, silent label loss and the schema→1 blob effect wrong or not at all."
+    }
+  },
+  "false_beliefs": [
+    "Reader: liveserve.py serves live data at 127.0.0.1:8790. Fact: 8790 is the static server from make serve; liveserve runs on port 8791.",
+    "Reader: resource_facts.py is a test/check panel item. Fact: it is an uncommitted analyzer module about Flask context fields that analyze.py imports.",
+    "Reader: a corrupt labels.json makes labelling stop with an error. Fact: there is no error; you get 0 cache hits, labels vanish from timeline.json and the cache is rewritten as {}.",
+    "Reader: label.py runs before the results are written to web/timeline.json. Fact: timeline.py writes the file first, then label.py rewrites it in place."
+  ],
+  "missing": [
+    "Users: a developer supervising an AI coding agent; labels are written for non-programmers.",
+    "Blob = entry point plus code only it reaches; hub = shared code, orphan = unreached code; lines = calls and shared data.",
+    "Step = one file-changing tool call replayed onto one in-memory tree; timeline.json stores deltas.",
+    "The 0.2 relabel threshold is a stability rule: a blob keeps its name until 20% of it changes. In live mode, steps become final only after 60 s.",
+    "resource_facts.py is missing from live.py CODE, so changing it gives a stale warm start; deleting it gives ModuleNotFoundError.",
+    "Removing schema from timeline.json silently shows 1 blob and 0 edges; a wrong --root gives 0 steps with exit 0."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14153,
+      "output_tokens": 1899,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09459,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik2y5SHKGyNq6EmHjr9"
+    },
+    "reader_cost_usd": 0.00142,
+    "cost_usd": 0.09601
+  }
+}

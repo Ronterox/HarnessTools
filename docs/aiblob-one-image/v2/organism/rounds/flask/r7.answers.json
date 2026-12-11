@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users log in (or register) in a browser, then see, create, edit and delete their own notes, with notes stored in a SQLite file. Notes can be shared read-only through a /share/<token> link, and a JSON API at /api/notes accepts a Bearer token. Access is protected by a login lock after MAX_FAILED_LOGINS failed attempts, and by 401/403/500 error handling.",
+    "who_uses_it": "Human users in a browser (e.g. 'alice', 'bob'), anonymous visitors holding a share link, and API clients/scripts with a bearer token. A developer runs and tests it.",
+    "how_to_start_it": "In a terminal: cd aiblob/demo/app; pip3 install --user flask pytest; then flask --app app run, and open http://127.0.0.1:5000. Tests are run with python3 -m pytest -q. The 'restart' box suggests that after a restart, login sessions, tokens and share links are checked again.",
+    "how_to_interact": "Browser: open the Log in page, enter Username and Password (or Register), then use the nav links Notes, New note, API token, Log out; open a note, Edit, Delete, and see a Share link. A visitor opens /share/<token> to read a shared note. API: send GET, POST, DELETE to /api/notes with the header Authorization: Bearer <token>.",
+    "what_goes_in": "Username and password from the login form (and registration), session cookie, note content (title, body) from forms, share tokens in URLs, bearer tokens in API requests, and the config values SECRET_KEY and MAX_FAILED_LOGINS.",
+    "what_comes_out": "HTML pages (Log in, Your notes, Trip plan, read-only shared note), 302 redirects after login, JSON note lists from the API (body, created_at, shared, title, updated_at, id, user_id), error responses (401, 403 Forbidden, 429, 500 Internal Server Error), and the data stored in instance/notes.sqlite.",
+    "run_order": [
+      "Developer runs cd aiblob/demo/app and pip3 install --user flask pytest",
+      "Optionally run python3 -m pytest -q (test_app.py gives a green check)",
+      "Start the server with flask --app app run; app.py is loaded with SECRET_KEY",
+      "Browser opens http://127.0.0.1:5000 and shows Log in page",
+      "Login goes through auth.py: checks credentials and failed-login count, sets a session cookie, 302 redirect",
+      "notes.py serves the notes pages; models.py and db.py read/write instance/notes.sqlite",
+      "templates/ rendered by Jinja produce the HTML pages (Your notes, Trip plan)",
+      "Share link /share/<token> goes to notes.py and shows a read-only note without login",
+      "API requests with a Bearer token go through api.py (401 if missing/invalid) and return JSON",
+      "Errors are handled by errors.py (403, 500 pages)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point/setup with SECRET_KEY; started by flask --app app run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login/register/logout, session cookie, failed-login limit, redirects (302)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, create, edit, delete, share; handles share links"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API /api/notes with Bearer token auth; returns 401 when unauthorised"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and pages (403, 500)"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered through Jinja"
+      },
+      {
+        "name": "test_app.py",
+        "role": "Pytest tests of the app"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite file storing data"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS",
+        "role": "Config limit for failed logins; further attempts get 429 with a time-out (10 min)"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Config secret for signing sessions"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "test_app.py",
+        "MAX_FAILED_LOGINS and SECRET_KEY settings"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "hashlib (password hashing)",
+        "SQLite / instance/notes.sqlite",
+        "pytest",
+        "pip3",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Must log in to see notes; unauthenticated requests are sent to the log in page",
+      "After MAX_FAILED_LOGINS failed logins the account/user is locked, returns 429, with a 10 min wait",
+      "Successful login sets a cookie and redirects (302)",
+      "Passwords are hashed (hashlib)",
+      "API requires Authorization: Bearer <token>; missing or bad token gives 401",
+      "Users see only their own notes; accessing another user's resource gives 403 Forbidden",
+      "Shared notes via /share/<token> are read-only ('Shared read-only by alice')",
+      "Unexpected errors show 500 Internal Server Error"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Too many wrong passwords",
+        "what_stops_working": "Login is blocked with 429 for about 10 minutes"
+      },
+      {
+        "what_fails": "Missing or invalid bearer token",
+        "what_stops_working": "API calls return 401 and no notes are returned"
+      },
+      {
+        "what_fails": "Accessing another user's note (e.g. bob opens alice's note)",
+        "what_stops_working": "Request denied with 403 Forbidden"
+      },
+      {
+        "what_fails": "Unhandled error or the SQLite database is unavailable",
+        "what_stops_working": "Page returns 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Invalid or removed share token or cookie",
+        "what_stops_working": "Share link or session no longer works (cannot tell exact response)"
+      },
+      {
+        "what_fails": "Server restart",
+        "what_stops_working": "Sessions/tokens may need re-checking; exact effect cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 'restart' panel icons (cookie, key, link with checks and skulls)",
+      "Which route returns 302 versus 401 exactly",
+      "Whether the 429 lock is per user or per IP",
+      "Small text in the JSON box is cut off",
+      "Purpose of the diamond, pinwheel and torii icons",
+      "Whether registration exists beyond the Register link"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2264,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03345,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTFtyGTUPLfNyFNuucX"
+    },
+    "cost_usd": 0.03345
+  }
+}

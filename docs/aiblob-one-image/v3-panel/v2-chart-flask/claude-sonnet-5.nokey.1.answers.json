@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "A Flask-based web notebook application where users can register, log in, and manage private notes via a web UI (templates/) and a JSON API (api.py). Notes can be shared read-only via a token link, and the app enforces login, ownership, and rate-limit rules.",
+    "who_uses_it": "A regular human user (browser, with login and cookie), an API client/bot (using an API token), and anonymous visitors who receive a shared read-only link.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; python3 -m pytest -q (run tests); flask --app app run (start server); then visit 127.0.0.1:5000/auth/register.",
+    "how_to_interact": "Via a web browser UI (register, log in, view/add/edit/delete notes, share notes, log out) using session cookies, or via HTTP API calls (GET/POST/DELETE /api/notes) authenticated with an API token, or via a shared read-only link (/share/<token>).",
+    "what_goes_in": "Registration/login credentials, note content (title, body), API tokens, HTTP requests (GET/POST/DELETE), share token requests.",
+    "what_comes_out": "Rendered HTML pages (notes list, note detail, login/register forms), JSON note data, error responses (e.g. 429 Too Many Requests), shared read-only note pages.",
+    "run_order": [
+      "Client sends request (browser UI or API or share link)",
+      "app.py receives and routes request",
+      "auth.py handles login/registration and session/cookie creation (login_required check)",
+      "api.py handles API requests with token_required check",
+      "notes.py processes note actions (get_owned_note, etc.)",
+      "models.py defines/manipulates note and user data",
+      "db.py interacts with SQLite database",
+      "templates/ renders HTML via Jinja for browser responses",
+      "errors.py handles exceptions (e.g., rate limit, unauthorized)",
+      "Response returned to client (HTML, JSON, or error)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, starts the server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration, login, and session/cookie-based authentication"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints secured by token authentication"
+      },
+      {
+        "name": "notes.py",
+        "role": "Core logic for note operations, ownership checks"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes and users"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer interfacing with SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles and formats error responses (e.g., rate limiting, unauthorized access)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates rendering the web UI"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes and users"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "api.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "login_required: certain routes require an authenticated session",
+      "token_required: API routes require a valid API token",
+      "get_owned_note: users can only access notes they own",
+      "MAX_FAILED_LOGINS: limits number of failed login attempts",
+      "Rate limiting enforced (429 Too Many Requests) to prevent excessive requests",
+      "Shared notes are read-only via token link"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY misconfigured or missing",
+        "what_stops_working": "Session/cookie-based login breaks; browser user authentication fails (shown in bottom-left diagram with red X on auth/db)"
+      },
+      {
+        "what_fails": "MAX_FAILED_LOGINS exceeded",
+        "what_stops_working": "User login locked out; browser access to notes/db fails"
+      },
+      {
+        "what_fails": "templates/ rendering fails",
+        "what_stops_working": "Web UI pages fail to render for both bot and browser users; API still works"
+      },
+      {
+        "what_fails": "Database (SQLite) failure",
+        "what_stops_working": "All data access fails across API, browser, and shared note paths; everything downstream breaks"
+      }
+    ],
+    "confusing": [
+      "Exact relationship between 'get_owned_note' icon and notes.py/models.py flow is unclear",
+      "The bottom four diagrams’ exact failure scenarios are inferred from icons, not explicitly labeled",
+      "Role of 'eye' icon near /share/<token> is ambiguous (preview or visibility toggle?)",
+      "Exact meaning of dashed lines between errors.py and other components not explicit"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1630,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02711,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijKdnvnpZf5fcCYGUCF",
+      "structured": true
+    },
+    "cost_usd": 0.02711
+  }
+}

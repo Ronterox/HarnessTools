@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-user notes, read-only share links and token API; inputs and outputs match."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Identifies browser user, share-link holder and API program with Bearer token, but lacks detail such as X-API-Token, the API's limits, and that the cookie doesn't open the API."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Install, test and run commands are right, but the reader misses that the server must be started from inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a feature-level user story, not the request flow (create_app, cookie load, login_required, models/db, teardown), and wrongly says the API does CRUD."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with mostly right roles; app.py is said to run tests, and models.py's role as the home of all SQL is omitted."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the external dependencies (Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock, browser) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets unique username, 8-char password, rate limit, owner-only 403/404 and read-only share; misses the 5-in-10-minutes specifics, title limits, the same-link rule and two keys for two doors."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly lists normal error responses; only the wrong-folder start error and the ALTER TABLE 500 match real breaks; misses the SECRET_KEY logout, logout replay, lockout abuse and the parallel-guess gap."
+    }
+  },
+  "false_beliefs": [
+    "Reader says external programs use the API for CRUD operations; the API can only list, create and delete, not edit or share.",
+    "Reader says app.py 'runs tests'; tests are run by pytest from tests/test_app.py, and app.py only builds and starts the app.",
+    "Reader says that without SECRET_KEY the server must be manually restarted; the real effect is that each restart picks a new random key and logs every browser out, while data survives."
+  ],
+  "missing": [
+    "Restarting without a fixed SECRET_KEY logs out every browser; notes, tokens and share links survive.",
+    "Logout only clears the browser's cookie copy; a replayed old cookie still works.",
+    "Lockout is 5 failed logins per username in 10 minutes, so anyone can lock out another user; parallel guesses bypass the count.",
+    "The app must be started from inside the app folder (cd aiblob/demo/app).",
+    "Two separate keys: the cookie does not open the API, and regenerating the API token revokes the old one; sharing twice keeps the same link.",
+    "Adding a column breaks every page that loads a note because rows map exactly to dataclasses with no migrations; note creation answers 500 yet still saves."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11958,
+      "output_tokens": 1801,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08385,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikaTa4XKdMonQVFvDkv"
+    },
+    "reader_cost_usd": 0.02854,
+    "cost_usd": 0.11239
+  }
+}

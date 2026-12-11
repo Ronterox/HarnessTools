@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private per-user notebook with read-only share links, auth and token API inputs/outputs correctly described."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and Bearer-token API correct; anonymous share-link holders not named as users, X-API-Token and cookie/token separation missed."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented commands and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic layer list with muddled order; misses create_app, before-request cookie loading, login redirect, sign-up and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All main parts are listed with roughly right roles; models' SQL role, errors' JSON/HTML choice and requirements.txt are missed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files right; external list misses Werkzeug, secrets/hmac, the browser's role and the OS."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership 403, lockout with 429 over 10 min, read-only sharing and token API; misses '5', input limits, same-link rule and token revocation."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists only ordinary error statuses, none of the real fragilities (restart logout, cookie replay, lockout abuse, schema mismatch, race)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Invalid or missing credentials redirect (302) to login'. Fact: a wrong password gets 401 and a missing or bad API token gets 401 JSON; only browser pages visited while not logged in redirect with 302."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs every browser out, and logout does not invalidate a copied cookie.",
+    "Anyone can lock out another user's username with 5 wrong guesses, and simultaneous guesses bypass the lockout.",
+    "There are no migrations: table columns must exactly match the dataclass fields, or every note page returns 500.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; login has no length cap.",
+    "The login cookie does not open the API, and the API cannot edit or share; tokens also work via X-API-Token, and regenerating one revokes the old.",
+    "Share-link holders use the app without any account; sharing twice keeps the same link, and unsharing kills it."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11785,
+      "output_tokens": 1887,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08488,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii9jgzo1CaqGa1GecmH"
+    },
+    "reader_cost_usd": 0.02714,
+    "cost_usd": 0.11202
+  }
+}

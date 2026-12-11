@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private web notebook with read-only share links and a token-protected JSON API, plus the right inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and both doors (browser pages and API via Bearer token); only misses the X-API-Token alternative and that the cookie does not open the API."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Install, test and start commands are right, but it omits running from inside the app folder and misreads the startup failure."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The broad flow is correct (boot, register/login, notes, share, API, errors) but lacks the per-request cookie load, login redirect, and connection teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and their roles are right but shallow; SECRET_KEY is listed as a part, requirements.txt is missing, and the share page in notes.py is not noted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is broadly right with a good external list; OS randomness and disk are missing, and the runtime data file and secret are counted as own code."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets ownership 403, read-only sharing, password length and unique usernames; lockout is misframed as generic rate limiting, and the two-key separation and share-link reuse rules are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly lists normal error responses; only the added-column 500 and the wrong-folder start are real breaks, and it misses restart logout, logout replay, lockout abuse and parallel guessing."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Exceeding request limit -> 429 Too Many Requests' (rate limiting). Fact: there is no request-rate limit; 429 comes only after 5 failed logins for one username within 10 minutes, even with the correct password.",
+    "Reader: 'running flask --app app run without specifying app fails if no app module found'. Fact: the command fails with 'Failed to find Flask application' only when started outside the app folder."
+  ],
+  "missing": [
+    "Lockout rule: 5 failed logins per username within 10 minutes locks out even the real owner; a success resets the count; simultaneous guesses bypass it.",
+    "SECRET_KEY is random on each start unless set, so a restart logs everyone out; logout does not invalidate the cookie on the server.",
+    "Two separate keys: the browser cookie does not open the API, the API token does not open the browser pages, and regenerating the token revokes the old one.",
+    "The app must be started from inside the app folder; the default python3 app.py address is 127.0.0.1:5000.",
+    "Sharing twice keeps the same link; 'Stop sharing' kills it and sharing again makes a new link.",
+    "There are no migrations: database columns must exactly match dataclass fields, or note pages return 500 (while a created note is still saved)."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12096,
+      "output_tokens": 1860,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08558,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikdUZAyfLbPeWKcMiiM"
+    },
+    "reader_cost_usd": 0.07424,
+    "cost_usd": 0.15982
+  }
+}

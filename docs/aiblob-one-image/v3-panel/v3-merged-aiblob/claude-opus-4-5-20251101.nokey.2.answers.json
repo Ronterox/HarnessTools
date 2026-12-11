@@ -1,0 +1,156 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI coding sessions, analyzing code changes across steps to create an interactive timeline visualization showing clusters, areas, and diffs of code evolution. It processes session data through analysis pipelines and serves an interactive web interface to explore the coding session.",
+    "who_uses_it": "Developers working with AI coding assistants (like Claude, shown via ~/.claude/projects/)",
+    "how_to_start_it": "Run 'make serve' which starts an HTTP server at 127.0.0.1. Can also run 'make -s timeline' or 'make -s live NAME=demo' commands.",
+    "how_to_interact": "Through a browser accessing web/index.html with URL parameters like /?step=9, /?step=18, or /index.html?live=1. User authentication is required. Live mode supports --lag 60 parameter.",
+    "what_goes_in": "AI coding session data from ~/.claude/projects/, processed through timeline.py and replay.py",
+    "what_comes_out": "web/timeline.json file and an interactive web visualization showing code clusters, areas, and step-by-step evolution maps in web/index.html and web/atlas/",
+    "run_order": [
+      "replay.py processes session data",
+      "analyze.py, lang_*.py perform analysis",
+      "areas.py identifies code areas",
+      "clusters.py groups related changes",
+      "label.py applies labels (--relabel-at 0.2)",
+      "diffs.py generates diffs",
+      "web/timeline.json is produced",
+      "web/index.html serves the visualization",
+      "live.py and liveserve.py handle live mode"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Processes session timeline data"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays/processes coding session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code changes"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific parsing/analysis"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies code areas/regions"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups related code changes"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels clusters/areas with relabeling threshold"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Generates code diffs"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web visualization interface"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas visualization assets"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session processing"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live session updates"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "User authentication",
+        "role": "Authentication for web access (route: auth -> auth.login)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/atlas/",
+        "tests/",
+        "User authentication"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES = 500, SPLIT_FUNCS = 50 for splitting thresholds",
+      "--relabel-at 0.2 threshold for relabeling",
+      "--lag 60 for live mode delay",
+      "User authentication required for access"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError - module not found, breaks pipeline"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema deletion causes partial failures (yellow warnings shown)"
+      },
+      {
+        "what_fails": "demo/labels.json missing or corrupted",
+        "what_stops_working": "Labeling process fails (yellow warnings shown)"
+      }
+    ],
+    "confusing": [
+      "Some terminal output text is too small to read clearly",
+      "The exact flow between analyze.py and areas.py is shown with icons but specific connections unclear",
+      "auth.login route details are partially visible"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 980,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04338,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioBaTkZ32Ku2aJqeKrC",
+      "structured": true
+    },
+    "cost_usd": 0.04338
+  }
+}

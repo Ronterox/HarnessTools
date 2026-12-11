@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay, live follow and AI blame from Claude transcripts with stage/dump/serve outputs, but is vague that blame ties each current line to the change and prompt that wrote it."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers using Claude plus Neovim via serve, and the S/X/Q keys, are right; clicks, timeline, socket requests and editor jump are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, make test and running aigource in the repo are correct; omits the Linux/X11/OpenGL requirement and the need for existing transcripts."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough order only; misses ingest and the reader thread, the event queue, the per-frame loop, exit 1 with no sessions, and that serve binds the socket before reading."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules have mostly right roles, but ui.c is vague and ingest, engine, sview, nvim.c and event.h are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is right and the external list is reasonable; misses yyjson, tree-sitter and Neovim grammars, and the undocumented transcript format as a dependency."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions minor/notable/major and turns without thresholds; misses blame replay, the change-ownership rule, the turn definition and friction flags; the rest are UI behaviours."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display case (GUI fails, dump/serve fine) is right but misses the segfault; the bashEditDiff case is overstated, since command-made changes vanish silently while Edit/Write events stay."
+    }
+  },
+  "false_beliefs": [
+    "Reader: a bashEditDiff problem degrades all outputs. Fact: only command-made create/edit/delete events vanish, silently with exit 0; reads and Edit/Write events stay intact.",
+    "Reader: transcript.c reads transcripts from ~/.claude/projects/. Fact: ingest.c finds and tails the files; transcript.c turns records into events."
+  ],
+  "missing": [
+    "AI blame replays every change so each line of today's file carries the AI change and prompt (turn) that wrote it",
+    "Reader thread polls transcripts into a mutex event queue, which the frame loop drains each frame; no sessions means exit 1 before any window",
+    "Missing display causes a segfault (exit 139) because the window is never checked",
+    "Rules: who owns a change (Edit/Write and bashEditDiff are the agent's, unexplained watched changes are 'you'), the turn definition, size thresholds 0.15/1, friction flags",
+    "Socket protocol: abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…); -a hosts the server; clicking code opens Neovim",
+    "Other external dependencies: yyjson, tree-sitter with Neovim's grammars; nothing is written to disk and everything is recomputed at each start"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11564,
+      "output_tokens": 2101,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08828,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijgP12RyK9oJTnQxLMZ"
+    },
+    "reader_cost_usd": 0.05166,
+    "cost_usd": 0.13994
+  }
+}

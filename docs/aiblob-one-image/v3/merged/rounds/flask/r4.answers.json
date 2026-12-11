@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask: people register and log in, then create and view notes (e.g. a 'Groceries' note), and can share a note read-only through a /share/<token> link. A token-protected JSON API at /api/notes lets programs list notes. Notes are stored in a SQLite file (instance/notes.sqlite).",
+    "who_uses_it": "Three kinds of users: a person (logged in with a session cookie), anyone holding a share link (read-only), and a program (a script using an API bearer token). A developer also runs and tests it.",
+    "how_to_start_it": "cd aiblab/demo/app, then pip install -q flask pytest and run tests with python3 -m pytest -q (22 passed). Start the server with flask --app app run --port 58417; it prints 'Running on http://127.0.0.1:58417'.",
+    "how_to_interact": "A person uses a browser at http://127.0.0.1:58417: pages /auth/register, /auth/login?next=/, the notes list, /notes/new and /notes/1, with a Log out link and an API token link. Anyone opens a /share/<token> URL. A program calls the API with curl, e.g. curl -s -H 'Authorization: Bearer $TOKEN' 127.0.0.1:58417/api/notes | jq.",
+    "what_goes_in": "Username and password at registration and login (password at least 8 characters), note title and body (e.g. 'Trip ideas'), a share token in the URL, and a Bearer API token in the Authorization header.",
+    "what_comes_out": "HTML pages (login, register, notes list, new note, note view, shared read-only note) and JSON from /api/notes such as [{id:1,title:'Groceries',shared:true},...]. Error responses: 401 with an error JSON message, 403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error. Redirects (302) go to the login page when not logged in.",
+    "run_order": [
+      "Developer starts the Flask app on 127.0.0.1:58417 (app.py)",
+      "Person registers at /auth/register or logs in at /auth/login?next=/ (auth.py)",
+      "Rate limiting is checked on login; after too many failures the response is 429",
+      "Logged-in person sees the notes list and creates notes at /notes/new or opens /notes/1 (notes.py, templates/)",
+      "A note owned by someone else gives 403; a missing note gives 404",
+      "Notes are saved through models.py and db.py into SQLite instance/notes.sqlite",
+      "A note can be shared via /share/<token> for anyone to read",
+      "A program calls /api/notes with a Bearer token and gets JSON (api.py); bad credentials give 401"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates and runs the Flask app and wires the modules together"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles register, login, and login rate-limiting"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses (403, 404, 429, 500 and similar)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages: list, new, view, and share view"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered with Jinja"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs at /api/notes using a bearer token"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 passed)"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "errors.py",
+        "notes.py",
+        "templates/",
+        "models.py",
+        "db.py",
+        "api.py",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "instance/notes.sqlite (database file)"
+      ]
+    },
+    "rules": [
+      "Registration password must be at least 8 characters",
+      "Usernames must be unique ('Username is already taken')",
+      "Login is limited: MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60; further attempts get 429",
+      "Unauthenticated access to notes redirects (302) to /auth/login?next=/",
+      "Users cannot open other users' notes (403 Forbidden); missing notes give 404",
+      "Shared links are read-only",
+      "The API needs a valid Bearer token, otherwise 401 Unauthorized",
+      "Passwords are hashed (hashlib)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY changes",
+        "what_stops_working": "Person sessions fail (logged out, shown as failing), while share links and the API still work"
+      },
+      {
+        "what_fails": "Too many failed logins (5 wrong in 10 minutes)",
+        "what_stops_working": "The person is blocked from logging in with 429 Too Many Requests; share links and API continue"
+      },
+      {
+        "what_fails": "Database column 'pinned' is added without migration (ADD COLUMN pinned)",
+        "what_stops_working": "Person pages, share links and the API all fail with 500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ folder is deleted",
+        "what_stops_working": "Person pages and share pages (HTML) fail; the JSON API still works"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the failure icons and sliders is inferred",
+      "Small text in terminal and browser mockups is hard to read",
+      "Exact URL of the API token page and exact model fields are not shown",
+      "Whether the 302 redirects in the SECRET_KEY panel are the 'before' responses is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1921,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03002,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiis9R9YMH4qDQXEFoCw"
+    },
+    "cost_usd": 0.03002
+  }
+}

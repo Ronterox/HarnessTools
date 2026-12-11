@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live by monitoring bashEditDiff changes and processing them through a pipeline of C modules (analysis, transcription, model, rendering, context) to display interactive visualizations of code modifications. It integrates with git, build systems, and multiple visualization tools (Neovm, tree-sitter, raylib, XI, OpenGL) to show the structure and flow of code edits in real-time.",
+    "who_uses_it": "Developers who want to visualize how Claude generates and modifies code edits.",
+    "how_to_start_it": "Run 'make' followed by 'cd your-repo && /path/to/build/aigource' and then execute 'aigource --serve'.",
+    "how_to_interact": "Users interact through a visual interface showing code structure and edit flow, with controls visible in the Stage panel and graph visualization (space to advance, navigation through the dependency graph).",
+    "what_goes_in": "Claude Code edits captured via bashEditDiff from a git repository.",
+    "what_comes_out": "Visual representations of code edits displayed through Neovm, XI+OpenGL rendering, and interactive graph visualizations showing code structure and blame information.",
+    "run_order": [
+      "bashEditDiff monitors file changes",
+      "git repository data is read",
+      "analysis.c processes the structure",
+      "transcript.c handles transcription",
+      "context.c manages context state",
+      "model.c processes transformations",
+      "render.c and sview.c handle visualization",
+      "nvim.c coordinates with editor",
+      "cview.c displays results",
+      "Display output via XI/OpenGL/raylib"
+    ],
+    "parts": [
+      {
+        "name": "bashEditDiff",
+        "role": "Monitors and captures code edit differences from the filesystem"
+      },
+      {
+        "name": "main.c",
+        "role": "Entry point and coordination hub with AI blame visualization"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes code structure and dependencies"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Handles transcription of edits"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context state with minor/notable/major change tracking"
+      },
+      {
+        "name": "model.c",
+        "role": "Processes code transformations and models"
+      },
+      {
+        "name": "render.c",
+        "role": "Coordinates rendering pipeline"
+      },
+      {
+        "name": "sview.c",
+        "role": "Renders structured views of code"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Integration with Neovim editor"
+      },
+      {
+        "name": "cview.c",
+        "role": "Displays context-aware visualizations"
+      },
+      {
+        "name": "Neovm",
+        "role": "External visualization component"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "External syntax tree parsing"
+      },
+      {
+        "name": "raylib",
+        "role": "External graphics rendering library"
+      },
+      {
+        "name": "XI/OpenGL",
+        "role": "External rendering backend"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "bashEditDiff",
+        "main.c",
+        "analysis.c",
+        "transcript.c",
+        "context.c",
+        "model.c",
+        "render.c",
+        "sview.c",
+        "nvim.c",
+        "cview.c"
+      ],
+      "external": [
+        "git",
+        "Neovm",
+        "tree-sitter",
+        "raylib",
+        "XI",
+        "OpenGL",
+        "Claude Code"
+      ]
+    },
+    "rules": [
+      "Changes are categorized as minor, notable, or major",
+      "Blame attribution tracks AI-generated changes",
+      "Structure analysis precedes transcription",
+      "Context determines rendering priority",
+      "Visualization integrates multiple backends"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff detection",
+        "what_stops_working": "Edit capture and monitoring ceases"
+      },
+      {
+        "what_fails": "git integration",
+        "what_stops_working": "Repository data cannot be accessed"
+      },
+      {
+        "what_fails": "analysis.c or transcript.c",
+        "what_stops_working": "Code structure analysis and processing halts"
+      },
+      {
+        "what_fails": "render.c or visualization backends",
+        "what_stops_working": "Visual output cannot be displayed"
+      },
+      {
+        "what_fails": "nvim.c integration",
+        "what_stops_working": "Editor synchronization fails"
+      }
+    ],
+    "confusing": [
+      "The exact interaction model between modules is not fully clear from the diagram",
+      "How 'AI blame' specifically works is not detailed",
+      "The distinction between Stage controls and graph interaction is unclear",
+      "Whether this is a live viewer or recording/replay tool is ambiguous from the diagram alone"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1130,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00932,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiinJe96Q4Krot3LiMCF",
+      "structured": true
+    },
+    "cost_usd": 0.00932
+  }
+}

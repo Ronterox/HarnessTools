@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures the AI-blame, turns, inputs and outputs, but barely conveys the film-like animated replay of agents on the file tree or live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, the S/X/Q keys, Neovim and the socket are right; it misses the default stage screen, clicks, dumps, CLI flags and the plugin as a programmatic client."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The real-use command and serve/socket usage are right; it omits building with make and the X11/OpenGL needs, and the `-a --dump` gloss is loose."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough main→transcript→model→render→quit shape with an invented 'staging step'; no history load before the first frame, reader thread, frame loop or no-sessions exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most files are named with plausible roles but they are thin; it misattributes RING_NOTABLE_AT to timeline.c, calls draft/ merely tests, and analysis.c's blame replay is not stated."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and Claude transcripts is correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, the blame rule and the 0.15 threshold (roughly) are caught; it misses whose change counts, what a turn is, and the meaning of the change-size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault and no-sessions exit 1 are correct; it misreads the bashEditDiff case as a diff-application failure rather than silently dropped events."
+    }
+  },
+  "false_beliefs": [
+    "'bashEditDiff issue ... Edits/diff application fails' — fact: renaming the transcript field makes every command-made create/edit/delete event vanish silently (51→45 events), exit 0, no warning.",
+    "timeline.c holds 'RING_NOTABLE_AT 0.15f' for timeline events — fact: the 0.15 minor/notable change-size threshold is in model.c/model.h.",
+    "'Staging step prepares data for display' — fact: 'stage' is the default animated screen, not a data-preparation step.",
+    "'graphical TUI/GUI' — it is a raylib/OpenGL window, not a TUI."
+  ],
+  "missing": [
+    "The default Stage screen: a film-like animated replay of agents moving to files on a folder tree, with a timeline, plus live following.",
+    "Run mechanics: all history is read before the first frame, then a reader thread polls transcripts every 100 ms into a queue drained by the frame loop.",
+    "AI blame works by replaying every change on the file as it was then; analysis runs on a background engine worker.",
+    "Build with `make`; needs Linux, X11 and OpenGL; the first build downloads vendored dependencies.",
+    "The Neovim plugin is itself a client that starts `aigource --serve` to colour lines by turn; `-a` also hosts the server.",
+    "Business rules on whose change it is (Edit/Write/bashEditDiff versus guessed from commands versus 'you' with --watch) and what a turn is."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12099,
+      "output_tokens": 2258,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09356,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinTA972ECYrwB6SHDsF"
+    },
+    "reader_cost_usd": 0.07569,
+    "cost_usd": 0.16925
+  }
+}

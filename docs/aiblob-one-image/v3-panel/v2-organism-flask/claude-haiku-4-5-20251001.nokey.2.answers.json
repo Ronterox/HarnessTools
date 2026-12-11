@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that stores notes with authentication and authorization. Users log in with credentials, create and manage notes that can be shared, and the system persists data to a SQLite database with a Flask backend serving the web interface.",
+    "who_uses_it": "Users who register and log in with username and password credentials.",
+    "how_to_start_it": "cd aiblob/demo/app, then run: pip3 install --user flask pytest, followed by: flask --app app run. Tests can be run with: python3 -m pytest -q.",
+    "how_to_interact": "Users interact through a web interface at http://127.0.0.1:5000, logging in, viewing their notes in a sidebar with options to create new notes, view/edit note details, and access shared notes.",
+    "what_goes_in": "Username and password credentials for authentication, and note content (title, body, sharing settings).",
+    "what_comes_out": "Rendered web pages displaying user notes, shared notes from other users, error messages (403 Forbidden, 500 Internal Server Error), and API responses in JSON format.",
+    "run_order": [
+      "User accesses http://127.0.0.1:5000",
+      "Log in page loads with username and password fields",
+      "User submits credentials to auth.py",
+      "auth.py validates credentials against models.py",
+      "Authenticated user routed to notes.py",
+      "notes.py retrieves user's notes from db.py",
+      "db.py queries SQLite database",
+      "Notes displayed in web interface via templates/",
+      "User can interact with notes (view, edit, share)",
+      "API endpoints handle GET, POST, DELETE requests to /api/notes"
+    ],
+    "parts": [
+      {
+        "name": "Flask",
+        "role": "Web framework serving HTTP requests and routing"
+      },
+      {
+        "name": "auth.py",
+        "role": "Authentication logic for user login and credential validation"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note management logic and note-related operations"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints for note operations"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models defining note and user structures"
+      },
+      {
+        "name": "db.py",
+        "role": "Database layer handling SQLite queries"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Test suite validating application functionality"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for rendering the web interface"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling and error page generation"
+      },
+      {
+        "name": "hashlib",
+        "role": "Cryptographic hashing for passwords"
+      },
+      {
+        "name": "SQLite",
+        "role": "Database engine storing application data"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine for rendering HTML responses"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "tests/test_app.py",
+        "templates/",
+        "errors.py",
+        "app.py"
+      ],
+      "external": [
+        "Flask",
+        "Python",
+        "pytest",
+        "hashlib",
+        "SQLite",
+        "Jinja2"
+      ]
+    },
+    "rules": [
+      "User must be authenticated to access notes",
+      "User can only view their own notes unless they are shared",
+      "Shared notes are marked with shared: true",
+      "Timestamps record when notes are created and updated",
+      "Bearer token authentication used for API access",
+      "403 Forbidden error when user lacks permission to access resource",
+      "500 Internal Server Error indicates server-side failure"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Invalid credentials or missing authentication",
+        "what_stops_working": "User cannot log in or access any notes"
+      },
+      {
+        "what_fails": "Database connection failure",
+        "what_stops_working": "Notes cannot be retrieved or stored, 500 Internal Server Error displayed"
+      },
+      {
+        "what_fails": "SECRET_KEY not configured",
+        "what_stops_working": "Session management and token generation fails"
+      },
+      {
+        "what_fails": "User attempts to access another user's private note",
+        "what_stops_working": "403 Forbidden error returned, note cannot be accessed"
+      },
+      {
+        "what_fails": "Flask server crash or timeout",
+        "what_stops_working": "Web interface becomes unavailable, 500 Internal Server Error"
+      }
+    ],
+    "confusing": [
+      "The exact format of the shared note JSON structure is partially obscured",
+      "The specific implementation of the sharing mechanism (whether it uses user IDs or email) is not clearly visible",
+      "How the restart/reload functionality shown in the top-right affects the running application is unclear",
+      "The exact timeout period (10 min shown) and its purpose is not fully explained"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1089,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00912,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiMNTt5aXx1FzwWs6Eb",
+      "structured": true
+    },
+    "cost_usd": 0.00912
+  }
+}

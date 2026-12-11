@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with register/login, own notes, HTML+JSON API, SQLite storage and read-only share links: matches the fact sheet."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Correctly names browser users, token-holding API clients and anonymous share-link visitors, with accurate page and API route lists."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Exact install, test and run commands, plus the correct 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible flow through auth/notes/api/models/db/templates/errors, but generic and blended across doors; misses the per-request cookie load, the redirect to login and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are listed with mostly right roles; models/db are vague and tests and requirements are omitted."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list is right; external names Flask, cookie, SQLite and Jinja but misses Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Core rules are present (login, token, ownership, read-only share, lockout) but without specifics: 5 failures in 10 minutes, 404 vs 403, stable share link, keys not interchangeable, input limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lockout and DB-failure effects are roughly right, but the notes.py claim is wrong, the SECRET_KEY-leak scenario is speculative, and the tested breaks are missed (restart logout, logout not real, parallel-guess gap)."
+    }
+  },
+  "false_beliefs": [
+    "Reader: if notes.py breaks, API requests also fail. Fact: without notes.py every HTML page crashes but the API still works (TRIED)."
+  ],
+  "missing": [
+    "SECRET_KEY is random on each start unless set, so a server restart logs every browser out while notes, tokens and share links keep working",
+    "Logout only clears the browser's cookie; resending the old cookie still logs you in (no server-side session list)",
+    "Lockout specifics: 5 failed logins for one username within 10 minutes gives 429 even with the correct password, and anyone can lock out another user",
+    "Parallel wrong guesses bypass the lockout because the count is checked before the slow hash and recorded after",
+    "Two keys, two doors: the login cookie does not open the API, the API cannot edit or share, and regenerating the token revokes the old one",
+    "Table columns must exactly match dataclass fields and there are no migrations, so adding a column makes note pages return 500"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11945,
+      "output_tokens": 1949,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08676,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTWuBpuH5MGzb2tmpXB"
+    },
+    "reader_cost_usd": 0.02895,
+    "cost_usd": 0.11571
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 49
+  }
+}

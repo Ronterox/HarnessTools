@@ -1,0 +1,69 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with auth, ownership and SQLite is right, but share links are missed, it frames everything as REST CRUD (the API has no update), and it adds email and a 'Trip plan' page."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Only browser users are named, not token scripts or share-link holders. Interaction is framed mainly as the API rather than the browser forms."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented commands exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Register/login/db steps are roughly right, but it wrongly sends the browser user through the API and says notes.py handles API requests."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are named with mostly right roles, but errors.py is wrongly given rate limiting, and api.py and tests are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct. External covers Flask, SQLite, Jinja and the browser but misses Werkzeug, hashlib and secrets."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, login, token and a failed-login limit are present, but there is no 5/10-minute detail, a general rate limit is invented, and share and input-limit rules are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Templates and database failures are roughly right. The SECRET_KEY claim is wrong (a random key is made each start), and the API rate limit is invented."
+    }
+  },
+  "false_beliefs": [
+    "Registration/login uses email/password — the fact sheet says it uses a username (1–64 characters) and a password.",
+    "'Rate limiting enforces a maximum request count per time period' / 429 on API calls — the only limit is the 5-failed-logins-in-10-minutes lockout on login for one username.",
+    "errors.py handles 429 rate limiting — errors.py only renders error responses; the lockout lives in auth.py.",
+    "Missing SECRET_KEY makes authentication fail — app.py generates a random key at each start; the only effect is that sessions are lost on restart.",
+    "The browser user, after logging in with a cookie, makes requests to /api/notes — the login cookie does not open the API (401); the API needs a token.",
+    "notes.py processes API requests with get_owned_note — the API is handled in api.py; notes.py serves the browser pages.",
+    "The app offers update through REST API endpoints — the API can only list, create and delete; editing is available only in the browser."
+  ],
+  "missing": [
+    "Share links: a secret read-only /share/<token> URL that works without an account, and unshare revokes it.",
+    "Three kinds of users: browser user, script with an API token, and anyone holding a share link.",
+    "Two separate keys: cookie for the browser and token for the API, neither opens the other, and regenerating the token revokes the old one.",
+    "Lockout specifics: 5 failures within 10 minutes gives 429 even with the right password, and a success resets the count.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200.",
+    "api.py as its own component, plus restart effects: sessions are lost without SECRET_KEY, and there are no migrations (an added column breaks every page that loads a note)."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11562,
+      "output_tokens": 1062,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06749,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijafW3PC1rV54NkXy6t"
+    },
+    "reader_cost_usd": 0.00914,
+    "cost_usd": 0.07663
+  }
+}

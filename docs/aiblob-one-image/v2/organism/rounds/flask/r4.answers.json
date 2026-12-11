@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook built with Flask: users log in with a username and password and then create, view, edit, delete and share notes (titles and bodies) stored in a SQLite database. Notes can be shared read-only through a /share/<token> link, and a JSON API at /api/notes is protected by a Bearer API token.",
+    "who_uses_it": "Human users (such as alice and bob) who log in through a browser, anonymous visitors who open a shared read-only link, and programs or scripts that call the API with a token. The person starting it is a developer or operator.",
+    "how_to_start_it": "In a terminal run: cd aiblob/demo/app, then pip3 install --user flask pytest, then flask --app app run, then optionally python3 -m pytest -q to run the tests. Open http://127.0.0.1:5000 in a browser.",
+    "how_to_interact": "In the browser, use the pages with links Notes, New note, API token, Log in, Register and Log out: fill in the Log in form, list notes, open a note, Edit, Delete, and copy the share link. For the API, send GET, POST or DELETE requests to /api/notes with the header Authorization: Bearer <token>. Anyone with a link can open /share/<token>.",
+    "what_goes_in": "Browser requests to http://127.0.0.1:5000 with username and password, session cookie, note title and body; share-link requests to /share/<token>; API requests (GET/POST/DELETE /api/notes) with an Authorization: Bearer <token> header; a SECRET_KEY setting; and the commands run in the terminal.",
+    "what_comes_out": "HTML pages (Log in, Your notes list, a note page such as Trip plan, a shared read-only page, error pages like 403 Forbidden and 500 Internal Server Error), redirects (302), a session cookie, and JSON note lists from the API (e.g. body, created_at, shared, title, updated_at, user_id). It also writes notes to instance/notes.sqlite and returns error codes 401 and 429.",
+    "run_order": [
+      "Developer runs cd aiblob/demo/app, installs flask and pytest, and starts flask --app app run (tests are run with python3 -m pytest -q)",
+      "app.py starts the app, using SECRET_KEY and a restart/reload",
+      "Browser opens http://127.0.0.1:5000 and requests the Log in page",
+      "auth.py checks the username and password (rate limit shows 429 and a 10 min lockout; bad login shows 'Invalid username or password.'); on success it sets a session cookie and redirects with 302",
+      "notes.py serves the notes list, note view, edit, delete and sharing for the logged-in user",
+      "models.py defines users and notes and talks to db.py",
+      "db.py reads and writes instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML pages",
+      "The page is returned to the browser: Your notes, Trip plan, or a shared read-only view",
+      "Alternate paths: /share/<token> shows a shared note read-only; api.py handles /api/notes with Bearer token and returns JSON; errors.py returns 403 or 500 pages when something goes wrong"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Entry point that creates and runs the Flask app, with SECRET_KEY and restart"
+      },
+      {
+        "name": "auth.py",
+        "role": "Login, register and logout; checks credentials, issues the session cookie, redirects (302), locks out after too many failed attempts"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web routes for listing, viewing, creating, editing, deleting and sharing notes, including /share/<token>"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API at /api/notes secured by a Bearer token (401 if missing/invalid)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to the SQLite file"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling pages such as 403 Forbidden and 500 Internal Server Error"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "pytest tests run with python3 -m pytest -q"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask (Werkzeug)",
+        "Jinja",
+        "hashlib",
+        "SQLite",
+        "pytest",
+        "pip3",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Login needs a valid username and password, otherwise 'Invalid username or password.'",
+      "Too many failed login attempts give 429 with a 10 min wait",
+      "Pages for notes require a logged-in session cookie; otherwise redirect (302) to login",
+      "Users can only see their own notes; others' notes give 403 Forbidden",
+      "Shared notes are read-only for anyone holding the /share/<token> link",
+      "The API requires Authorization: Bearer <token>; missing or bad token gives 401",
+      "Passwords are hashed (hashlib)",
+      "Sessions are signed with SECRET_KEY"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong username or password",
+        "what_stops_working": "Login is refused with an error message and the user cannot reach notes"
+      },
+      {
+        "what_fails": "Too many login attempts (429)",
+        "what_stops_working": "Login is blocked for about 10 minutes"
+      },
+      {
+        "what_fails": "Missing or invalid session cookie",
+        "what_stops_working": "Notes pages redirect (302) to login"
+      },
+      {
+        "what_fails": "Missing or invalid API token (401)",
+        "what_stops_working": "API calls to /api/notes are rejected"
+      },
+      {
+        "what_fails": "Accessing a note that is not yours or not shared (403)",
+        "what_stops_working": "The note cannot be read; a 403 Forbidden page is shown"
+      },
+      {
+        "what_fails": "Database or server error (500)",
+        "what_stops_working": "Pages cannot be served and a 500 Internal Server Error appears; notes cannot be read or saved"
+      },
+      {
+        "what_fails": "Tests fail or SECRET_KEY is wrong",
+        "what_stops_working": "Test run reports failures; sessions may be invalid (details unclear)"
+      }
+    ],
+    "confusing": [
+      "The details of the red dashed failure and success icons at top right and bottom right are small and only partly interpretable",
+      "Exact rate-limit numbers (429 and 10 min) are shown only as icons and labels",
+      "The exact role of the Jinja, hashlib and 'Flask Werkzeug' labels is implied rather than explained",
+      "API response JSON is truncated",
+      "How the share token and API token are generated is not shown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2318,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03399,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSpGu9qJJFKSEqdDC1R"
+    },
+    "cost_usd": 0.03399
+  }
+}

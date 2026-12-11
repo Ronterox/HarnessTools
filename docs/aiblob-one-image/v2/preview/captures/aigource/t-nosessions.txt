@@ -1,0 +1,5 @@
+empty $ aigource; echo $?
+aigource: no Claude sessions found for /tmp/c
+laude-1000/s/176561046379/scratchpad/preview/
+aig/empty
+1

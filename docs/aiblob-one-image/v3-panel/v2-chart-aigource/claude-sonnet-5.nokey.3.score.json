@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow and AI blame from Claude transcripts are right, but 'terminal/log dump or live-served visual UI' misframes the modes and the output."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Right users; three screens, stepping through turns and Q are roughly right, but no clicks, keys, socket or editor detail."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and running from the repo are right; the reader misses the X11/OpenGL need and treats --serve as a normal user flag."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Very loose and partly wrong: model.c does not classify turns at load, render.c does not play back via context.c, analysis.c does not call serve.c through raylib, and there is no reader thread or frame loop."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "main.c, transcript.c and render.c are roughly right; serve.c and model.c are misdescribed, and Structure/Context are screens, not data parts."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The external list is largely right (git, raylib, X11, OpenGL, Neovim, transcripts); yyjson and tree-sitter are missing, and Structure/Context are listed as own files."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major size rule is roughly right; the rest is invented (database, X failure)."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No DISPLAY breaking the window is right, but the effect is a segfault; the bashEditDiff break is framed as a database connection break, though the real effect is silently lost command-made changes."
+    }
+  },
+  "false_beliefs": [
+    "'Serving requires DISPLAY and database access' / 'serve.c serves live UI via graphics libraries': --serve is a headless blame socket server with no display, and there is no database.",
+    "'bashEditDiff process can break the database connection': bashEditDiff is a transcript field; renaming it silently drops command-made edits, and there is no database.",
+    "'analysis.c may call serve.c for live serving via raylib/X11/OpenGL': analysis is raylib-free; serve uses the engine headlessly over a unix socket.",
+    "'model.c classifies turns (minor/notable/major)': the size rule classifies changes, not turns, and model.c holds the stage scene.",
+    "'render.c plays back turns via context.c': context.c only rebuilds an agent's context window for the X screen.",
+    "'Structure' and 'Context' are own data components: they are screens implemented by sview/cview files."
+  ],
+  "missing": [
+    "--serve is a headless NDJSON blame server on an abstract unix socket, used by the Neovim plugin to colour lines by AI turn.",
+    "Run order: read all history before the first frame, start a reader thread polling every 100 ms, then a frame loop that drains events, advances the clock, applies them to the scene and draws.",
+    "No display causes a segfault (exit 139), and a renamed transcript field silently drops events with exit 0.",
+    "AI blame works by replaying every change on the file as it was then; turns are prompts that changed files, with subagents counted in the parent's turn.",
+    "Change ownership rules: --watch attributes unexplained changes to 'you', failed commands' files are guessed from the command text, and fix/corrected flags come from prompt words.",
+    "Nothing is persisted; everything is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11498,
+      "output_tokens": 1133,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06865,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijmywNDsQDAy9ytugYC"
+    },
+    "reader_cost_usd": 0.02502,
+    "cost_usd": 0.09367
+  }
+}

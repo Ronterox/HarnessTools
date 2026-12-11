@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures the session-to-map idea, blobs, lines, stains and steps, but never defines a blob as an entry point plus the code only it reaches."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Developer user is right, and the keys, clicks, areas, follow, legend, URL step and scrubber are described accurately."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives make timeline, a static http.server, and live/live-serve with the status check, matching the tested commands."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Main stages are present, but labelling is placed before timeline.py writes the file, and diffing and the browser's delta rebuild are misdescribed or missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with correct roles; live.py (the live writer) is missing and study_server's role is unknown."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own/external split is correct: tree-sitter, llama-server, git, Pillow, browser and Claude transcripts are external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Mostly visual-encoding rules plus label caching; misses the blob and hub definition, size thresholds, the 20% label rule, live finality and step-per-tool-call."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion, missing diffs and stripped schema are accurate; misses the live CODE gap, labels-cache wipe and wrong-root failures."
+    }
+  },
+  "false_beliefs": [
+    "Run order puts label.py naming blobs before timeline.py assembles timeline.json; in fact timeline.py writes the file first and label.py then rewrites it in place.",
+    "Implies make timeline labels via llama-server; in fact the build uses only the cache (server pointed at 127.0.0.1:1, no model)."
+  ],
+  "missing": [
+    "A blob = an entry point plus the functions only it reaches; shared code becomes a hub per module, unreached code an orphan.",
+    "Live mode has a separate writer, live.py, that polls transcripts into live/NAME/; steps become final after 60 s and never change.",
+    "Labels stay stable until 20% of a blob changes.",
+    "Size rules: fold under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas.",
+    "timeline.json stores per-step deltas, and the page rebuilds each step from them.",
+    "A corrupt labels cache silently wipes all labels, and a wrong --root yields 0 steps."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 15010,
+      "output_tokens": 1923,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0985,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimTQg6joXiEtsDW5VQm"
+    },
+    "reader_cost_usd": 0.09219,
+    "cost_usd": 0.19069
+  }
+}

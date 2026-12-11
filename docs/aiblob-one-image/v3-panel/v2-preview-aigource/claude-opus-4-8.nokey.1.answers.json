@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and visualizes what AI agents (Claude Code sessions) do to a code repository: it animates the edits — reads, edits, creates, deletes — as a replay, then can follow live. It renders a structure/context view with timeline, per-line blame (who wrote each line), and context at each call, highlighting flags like interruptions or corrections.",
+    "who_uses_it": "Developers (shown as a 'developer' icon) who work with AI coding agents.",
+    "how_to_start_it": "From a repo: `cd your-repo && /path/to/build/aigource`. Build with `make -j8`. Run `./build/aigource --help` for usage: `aigource [options] [transcript.jsonl ...]`. Other modes: `aigource -a --dump`, `aigource --serve 2>/dev/null &` (serve mode, used by the Neovim plugin via socat ABSTRACT-CONNECT:aigource), `DISPLAY= aigource --shot x.png`.",
+    "how_to_interact": "Keyboard/mouse in a GLFW/OpenGL window: hover inspects, wheel scrolls panel, click opens, center/path/Esc back, / search, 1 2 3 views, [ ] turns; space calls/play, L follow the stage, / filter, f a fit, X/Esc back; drag background pans, wheel zoom, corner resize. Keys S (structure/stage) and X (context) switch views. Also controllable from Neovim plugin.",
+    "what_goes_in": "Claude Code session transcripts (transcript.jsonl) from ~/.claude/projects/, the repo itself (your-repo), and commands/JSON over the serve socket (e.g. {\"cmd\":\"blame\",\"file\":\"src/new.py\"}).",
+    "what_comes_out": "An animated visualization of repo edits (structure, timeline, blame, context panels), query results over the serve socket (e.g. [[1,2],[1,6]] with turn text), and PNG screenshots via --shot.",
+    "run_order": [
+      "cd into your repo and launch aigource (or build it first with make)",
+      "Load/ingest Claude session transcript (.jsonl) from ~/.claude/projects/",
+      "Parse into model/timeline of turns and edits",
+      "Analyze context and flags for each call",
+      "Render structure and context views (stage)",
+      "User navigates/plays replay or follows live, optionally via Neovim serve socket"
+    ],
+    "parts": [
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Ingest and read session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Build data model and timeline of turns/edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Render the animation/stage"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Structure view and inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context view and window"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analyze edits, decisions, flags"
+      },
+      {
+        "name": "context.c",
+        "role": "Compute context at each call"
+      },
+      {
+        "name": "nvim.c / serve.c",
+        "role": "Neovim plugin integration / serve socket"
+      },
+      {
+        "name": "main.c",
+        "role": "Program entry point"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "nvim.c",
+        "serve.c",
+        "main.c"
+      ],
+      "external": [
+        "raylib",
+        "tree-sitter",
+        "yyjson",
+        "git",
+        "X11 OpenGL (GLFW)",
+        "Neovim",
+        "~/.claude/projects/ (Claude Code sessions)",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Replays what Claude Code sessions do to a repo: replay then follow live",
+      "Flags turns followed by a correction-like prompt ('That's wrong, the greeting broke')",
+      "Flags turns the user interrupted",
+      "Flags changes where the last build/test failed",
+      "Flags changes with no build or test after them",
+      "Flags changes made without reading that code first",
+      "Per-line blame maps each line to the turn and comment that wrote it",
+      "Requires Claude sessions to exist or errors 'no Claude sessions found'"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path",
+        "what_stops_working": "aigource exits with error (exit code 1), nothing to replay"
+      },
+      {
+        "what_fails": "X11/GLFW cannot open display or initialize",
+        "what_stops_working": "Segmentation fault / core dumped (exit 139), no visualization window"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of single-letter dice/keys (S, X, Q) overlaid on windows",
+      "Whether --dump/grep/sed commands are part of the app or user workflow examples",
+      "The role of tests/ draft/ directory"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1737,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07044,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim2Q5ghwG9RQpnfrzaA",
+      "structured": true
+    },
+    "cost_usd": 0.07044
+  }
+}

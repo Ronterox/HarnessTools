@@ -1,0 +1,181 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and blames AI edits: it records AI coding-agent sessions (Claude) as transcripts, then lets a developer replay, inspect, and annotate which AI turn introduced each line of code, with blame annotations per line. It also serves the replay view over a socket and integrates into Neovim.",
+    "who_uses_it": "Developers who use AI coding agents (Claude) and want to audit or replay what changes the AI made to their codebase.",
+    "how_to_start_it": "Build with 'make -j8' producing '2.2M build/aigource'. Run in a repo with 'cd your-repo && aigource'. For the serve mode: 'aigource --serve 2>/dev/null'. For headless/no-display: 'DISPLAY= aigource' (causes segfault). CLI flags include '-a --dump'.",
+    "how_to_interact": "Via terminal CLI flags and arguments; via a TUI/graphical window (raylib/X11/OpenGL) showing structure, Icicle, Treemap, blame-per-line, context, and timeline views; via Neovim integration (socat ABSTRACT-CONNECT); keyboard shortcuts visible include S, X, Q keys on panels.",
+    "what_goes_in": "A git repository containing Claude AI session transcripts stored in ~/.claude/projects/; the transcripts are JSON records with fields like ts, kind, actor, name, text, prompt. Git history is also read.",
+    "what_comes_out": "A replay of the AI edit session with per-line blame (who wrote each line, which AI turn); annotated turns flagged as notable (e.g. corrections, interruptions, build/test failures); a served view consumable by Neovim; context call details showing token counts for system/injected/text/action and tools/prompt/thinking/result.",
+    "run_order": [
+      "Developer builds aigource with make -j8",
+      "Developer runs aigource inside their repo (cd your-repo && aigource)",
+      "main.c is the entry point",
+      "transcript.c reads and parses Claude session JSON transcripts",
+      "model.c and timeline.c build the data model and timeline (RING_NOTABLE_AT 0.15f threshold)",
+      "render.c drives the rendering loop",
+      "ui.c and syntax.c handle UI and syntax highlighting",
+      "sview.c provides the structure/blame view",
+      "analysis.c and engine.c perform analysis of turns",
+      "context.c manages context window data",
+      "cview.c provides the context view",
+      "nvim.c integrates with Neovim",
+      "serve.c serves the session over a socket",
+      "Output displayed in terminal or graphical window or Neovim"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point of the application"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Parses and loads Claude AI session transcript JSON files"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds the internal data model of the session"
+      },
+      {
+        "name": "timeline.c",
+        "role": "Manages timeline of events; applies RING_NOTABLE_AT 0.15f threshold to flag notable turns"
+      },
+      {
+        "name": "render.c",
+        "role": "Drives the main rendering/display loop"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles user interface elements"
+      },
+      {
+        "name": "syntax.c",
+        "role": "Provides syntax highlighting"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view: shows code with per-line blame (who wrote each line)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses AI turns for patterns (corrections, interruptions, failures)"
+      },
+      {
+        "name": "engine.c",
+        "role": "Core analysis engine"
+      },
+      {
+        "name": "context.c",
+        "role": "Tracks and displays context window token usage per call"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view panel"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves the aigource session over an abstract socket for external consumers"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Test and draft files, outside the main build"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "cview.c",
+        "nvim.c",
+        "serve.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson (JSON parsing)",
+        "~/.claude/projects/ (Claude session storage)",
+        "raylib (graphics)",
+        "X11 (display)",
+        "OpenGL (rendering)",
+        "tree-sitter (syntax parsing)",
+        "git (version history)",
+        "Neovim (editor integration)",
+        "Claude AI agent (session producer)"
+      ]
+    },
+    "rules": [
+      "Turns are flagged notable when their score exceeds RING_NOTABLE_AT 0.15f threshold",
+      "Detects: 1 turn followed by a correction prompt ('That's wrong, the greeting broke')",
+      "Detects: turns where user interrupted",
+      "Detects: 1 change where last build/test failed after it",
+      "Detects: 1 change with no build or test after it in the turn",
+      "Blame is assigned per-line to the AI turn that last edited it",
+      "bashEditDiff tool edits are tracked (sed -i s/bashEditDiff) with line counts (8, 6)",
+      "Running with DISPLAY= (no display) causes a segmentation fault",
+      "Running with no Claude sessions causes 'no Claude sessions found' error and exit code 1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY= (no X11 display available)",
+        "what_stops_working": "Segmentation fault (core dumped), exit code 137 — entire app crashes"
+      },
+      {
+        "what_fails": "No Claude sessions found (empty project directory)",
+        "what_stops_working": "aigource exits with error 'no Claude sessions found', exit code 1, nothing is shown"
+      },
+      {
+        "what_fails": "bashEditDiff sed command fails",
+        "what_stops_working": "Transcript edit diffing breaks; line-level blame may be incorrect or missing"
+      }
+    ],
+    "confusing": [
+      "The JSON transcript fields in the dump panel are partially cut off and not fully readable",
+      "The exact meaning of the S, X, Q keyboard shortcuts is not explained beyond labeling panels",
+      "The RING_NOTABLE_AT 0.15f scoring metric is not explained — unclear what the score measures",
+      "The 'stage' label on the terminal icon in the middle panel is ambiguous",
+      "The distinction between analysis.c and engine.c roles is not fully clear",
+      "Token count columns in context panel (tools/prompt/thinking/result) are partially obscured",
+      "The serve.c socket protocol details are not shown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1579,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03471,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinUZsPmWqt3zPQDzmyo",
+      "structured": true
+    },
+    "cost_usd": 0.03471
+  }
+}

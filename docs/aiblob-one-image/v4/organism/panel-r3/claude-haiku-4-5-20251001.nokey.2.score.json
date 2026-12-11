@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with read-only share links is right, but it omits that scripts can list, add and delete notes with a personal API key."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and share-link recipients are covered; program/API-token clients are absent from who uses it and how they interact."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Install, flask run and pytest commands are right; the path has a typo ('aibjob') and the python3 app.py alternative is not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user-level flow (register, list, create, share, logout) is plausible but skips the internal path: the login_required redirect, the per-request user load and close_db."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "All seven Python modules are named with roughly right reasons; templates, tests, requirements.txt and the instance DB are missing; db.py's schema role is misassigned to models.py."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Most browser routes are correct; DELETE /api/notes/<id> and GET /auth/token are missing, and POST /auth/token regenerates a token rather than first issuing one."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "The three records are largely right; User lacks created_at, and Note lists 'shared', which is an API output flag rather than a stored field."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external are split sensibly, but own omits api.py and templates, and external omits Werkzeug and the browser."
+    }
+  },
+  "false_beliefs": [
+    "models.py 'defines ... their database schema' — the table schema lives in db.py (SCHEMA); models.py holds the dataclasses and the SQL load/save functions.",
+    "POST /auth/token 'issues' API tokens — the token is minted at sign-up (create_user); POST regenerates it and revokes the old one, and GET shows it.",
+    "Note has a 'shared' field — 'shared' is a boolean computed for API JSON output; the stored column is share_token."
+  ],
+  "missing": [
+    "A third kind of user: programs holding an API token (Authorization: Bearer or X-API-Token header) that list, create and delete notes; the login cookie does not open the API.",
+    "DELETE /api/notes/<id> endpoint (returns 204).",
+    "GET /auth/token page that shows the user's API token.",
+    "The request path: load_logged_in_user reads the cookie, login_required redirects to /auth/login?next=, get_owned_note gates each note, and close_db runs after each request.",
+    "Components templates/ (HTML pages, base.html nav), tests/test_app.py, requirements.txt and instance/notes.sqlite.",
+    "The alternative start command python3 app.py on fixed 127.0.0.1:5000; the app must be started from inside the app folder."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12173,
+      "output_tokens": 1973,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08815,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chivhc68TBmDSfpsMGdiN"
+    },
+    "reader_cost_usd": 0.01055,
+    "cost_usd": 0.0987,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying session logs and building an interactive timeline/map of the code. It analyzes source files, clusters them into areas, labels them, and serves an HTML visualization (web/index.html) that shows steps, diffs, and an atlas of the code. It also supports a live mode that commits steps and serves an auto-updating view.",
+    "who_uses_it": "A developer (shown with terminal + developer icon). Also consumed via a web browser viewer.",
+    "how_to_start_it": "Run via make targets: `make serve` / `make -s timeline` to build timeline and serve HTTP (Serving HTTP on 127.0.0.1); `make -s live NAME=demo &` for live mode which returns {\"ready\":true,\"steps\":18}. Open the browser at URLs like /?step=9, /?step=18, /index.html?live=1.",
+    "how_to_interact": "Through a browser viewing web/index.html: navigate steps (/?step=N), scrub a timeline, click nodes/areas (e.g. 'User authentication', routes like auth.login), use controls like Re-layout, Areas, Follow, Review, Legend, and live view with --lag 60.",
+    "what_goes_in": "Session data from ~/.claude/projects/, source code files parsed with tree-sitter, and command-line options (NAME=demo, --relabel-at 0.2, --lag 60, SPLIT_LINES/SPLIT_FUNCS=500,50).",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas, edges), the rendered web/index.html visualization/atlas (web/atlas/), labels (demo/labels.json), diffs, and an HTTP-served interactive map.",
+    "run_order": [
+      "developer runs make serve / make -s timeline",
+      "replay.py reads session from ~/.claude/projects/",
+      "analyze.py with lang_*.py parses files via tree-sitter",
+      "areas.py / clusters.py group into areas/clusters",
+      "output stored (web/timeline.json)",
+      "label.py labels areas (--relabel-at 0.2), producing labels/diffs.py",
+      "timeline.py builds timeline.json; web/index.html rendered",
+      "http.server serves it; browser views /?step=N",
+      "live.py / liveserve.py provides live mode (--lag 60) at /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the recorded AI coding session"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes source code per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Groups code into areas/clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels for areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json timeline data"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Interactive visualization/map UI"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file (18 steps, 32 blobs, 5 areas)"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Produces diffs between steps"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Live mode server, auto-committing steps"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas web assets"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "timeline.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 for splitting code",
+      "--relabel-at 0.2 threshold for relabeling",
+      "--lag 60 for live view lag",
+      "live mode commits steps (cold start, 18 steps committed)",
+      "timeline summarized as 18 steps, 32 blobs, 5 areas, edges main=40 error=5 data=40",
+      "label.py caching: 40 cache hits, 0 new calls, 0 stale titles"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py causes ModuleNotFoundError (No module named)",
+        "what_stops_working": "developer and satellite/live paths fail (red X), browser still works"
+      },
+      {
+        "what_fails": "del(.schema) schema deletion",
+        "what_stops_working": "web/browser path partially degraded (half state), others pass"
+      },
+      {
+        "what_fails": "demo/labels.json removed/trashed",
+        "what_stops_working": "developer and web paths degraded to partial, live still passes"
+      }
+    ],
+    "confusing": [
+      "Small terminal text is partly unreadable",
+      "Exact meaning of the three bottom failure-matrix panels and their row icons",
+      "Relationship between live.py and liveserve.py",
+      "Dice icons on windows (step numbering?) unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1756,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07092,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinxTGnyo412e6XvoAnE",
+      "structured": true
+    },
+    "cost_usd": 0.07092
+  }
+}

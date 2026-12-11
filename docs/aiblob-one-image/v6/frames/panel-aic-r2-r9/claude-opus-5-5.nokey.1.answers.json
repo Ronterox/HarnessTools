@@ -1,0 +1,676 @@
+{
+  "answers": {
+    "what_it_does": "aic lets a human review an AI coding agent (Claude Code, the \"worker\") while it works: Claude Code hooks record the worker's session, `aic watch` tails the worker transcript into a trace shown in Neovim, and a read-only \"compiler\" Claude (claude -p sonnet / opus ask session) checks the human's markdown spec docs against the worker's activity and code, producing diagnostics and answering questions. The human can also steer the worker (submit docs through prompt templates via tmux), hold/continue it at its next tool call, and the hooks keep the worker from editing the human's docs under .aic/docs.",
+    "who_uses_it": "A developer who runs Claude Code in tmux and reviews/steers it from Neovim (0.10+).",
+    "how_to_start_it": "Requires Python 3.8+ stdlib, tmux and Neovim 0.10+. Run `/path/to/aic/bin/aic init` in the project (creates .aic/ and installs 8 worker hooks into settings.local.json), start `claude` in tmux, add `require('aic').setup({})` to Neovim config, then run `:Aic` (which starts aic watch). Tests: `python3 -m unittest discover -s aic/tests` (shown: Ran 136 tests in 4.898s, OK) and `nvim --headless -l tests/smoke.lua`.",
+    "how_to_interact": "In Neovim via `<leader>z` keymaps (e.g. <leader>z? ask at cursor, <leader>zs submit with preview, <leader>zh hold, <leader>zc continue, <leader>zb AI blame, <leader>ze diagnostics to quickfix) and by writing (:w) docs with an `<!-- aic: compile -->` marker to get diagnostics in the doc; history view at aic://trace, answer floats, questions log. Also via the `aic` CLI subcommands (compile, ask, fix, submit, hold, continue, usage, etc.).",
+    "run_order": [
+      "Run `aic init`: creates .aic/ and installs 8 hooks in settings.local.json",
+      "Start `claude` (worker) in a tmux pane; SessionStart hook runs bin/aic-hook which writes a worker record (pane, tmux_socket, state)",
+      "In Neovim run require('aic').setup({}) and :Aic, which starts `aic watch`",
+      "Worker edits files; Claude Code writes its transcript to ~/.claude/projects/…/<sid>.jsonl",
+      "aic watch polls the transcript every 0.3 s and appends worker activity to .aic/trace.jsonl (and touched.json), shown as the history view aic://trace",
+      "Human writes a doc (.aic/docs/spec.md) and saves with :w; `aic compile --doc` sends spec.md + trace.jsonl to read-only claude -p sonnet; diagnostics appear in the doc",
+      "Human asks with <leader>z?; `aic ask` uses a read-only opus ask session; answer shown in a float and logged to chat.md",
+      "Human steers with <leader>zs: picks a template, previews, :w sends via `aic submit` (worker.py) using tmux send-keys/paste-buffer into Claude Code",
+      "Human holds with <leader>zh (one-shot hold file); at the next tool call the PreToolUse hook denies with continue:false and the turn ends; <leader>zc types 'Continue.' in tmux and the worker resumes",
+      "PreToolUse hook denies any worker write to .aic/docs/ (the human's own)"
+    ],
+    "components": [
+      {
+        "name": "bin/aic (cli.py)",
+        "why_it_exists": "command line entry point"
+      },
+      {
+        "name": "bin/aic-hook / hook.py",
+        "why_it_exists": "Claude Code hook entry point; worker gate (records worker, hold, docs guard)"
+      },
+      {
+        "name": "worker.py",
+        "why_it_exists": "worker commands, e.g. submit via tmux"
+      },
+      {
+        "name": "history.py",
+        "why_it_exists": "past prompts"
+      },
+      {
+        "name": "usage.py",
+        "why_it_exists": "cost tracking"
+      },
+      {
+        "name": "compiler.py",
+        "why_it_exists": "compiler Claude (compile/ask)"
+      },
+      {
+        "name": "compiler_prompts.py",
+        "why_it_exists": "compiler templates"
+      },
+      {
+        "name": "fixes.py",
+        "why_it_exists": "doc fixes"
+      },
+      {
+        "name": "sources.py",
+        "why_it_exists": "one-file compile"
+      },
+      {
+        "name": "watch.py",
+        "why_it_exists": "trace builder"
+      },
+      {
+        "name": "transcript.py",
+        "why_it_exists": "transcript parser"
+      },
+      {
+        "name": "paths.py",
+        "why_it_exists": "file helpers"
+      },
+      {
+        "name": "docs.py",
+        "why_it_exists": "doc names"
+      },
+      {
+        "name": "prompts.py",
+        "why_it_exists": "submit templates"
+      },
+      {
+        "name": "anchors.py",
+        "why_it_exists": "@anchor links"
+      },
+      {
+        "name": "nvim init.lua",
+        "why_it_exists": "setup, keymaps"
+      },
+      {
+        "name": "config.lua",
+        "why_it_exists": "options"
+      },
+      {
+        "name": "state.lua",
+        "why_it_exists": "session state"
+      },
+      {
+        "name": "backend.lua",
+        "why_it_exists": "runs aic"
+      },
+      {
+        "name": "util.lua",
+        "why_it_exists": "helpers"
+      },
+      {
+        "name": "view.lua",
+        "why_it_exists": "one window"
+      },
+      {
+        "name": "trace.lua",
+        "why_it_exists": "history view"
+      },
+      {
+        "name": "chat.lua",
+        "why_it_exists": "questions view"
+      },
+      {
+        "name": "doc.lua",
+        "why_it_exists": "docs"
+      },
+      {
+        "name": "usage.lua",
+        "why_it_exists": "usage winbars"
+      },
+      {
+        "name": "status.lua",
+        "why_it_exists": "statusline"
+      },
+      {
+        "name": "submit.lua",
+        "why_it_exists": "submit preview"
+      },
+      {
+        "name": "ask.lua",
+        "why_it_exists": "ask float"
+      },
+      {
+        "name": "fix.lua",
+        "why_it_exists": "fix picker"
+      },
+      {
+        "name": "anchors.lua",
+        "why_it_exists": "anchor jumps"
+      },
+      {
+        "name": "blame.lua",
+        "why_it_exists": "AI blame"
+      },
+      {
+        "name": "human.lua",
+        "why_it_exists": "human edits"
+      }
+    ],
+    "endpoints": [
+      {
+        "way_in": "aic init",
+        "what_it_does": "create .aic/ and install worker hooks"
+      },
+      {
+        "way_in": "aic sessions",
+        "what_it_does": "list worker sessions"
+      },
+      {
+        "way_in": "aic attach",
+        "what_it_does": "pin a worker session (or --auto)"
+      },
+      {
+        "way_in": "aic watch",
+        "what_it_does": "tail worker transcript into the trace"
+      },
+      {
+        "way_in": "aic docs",
+        "what_it_does": "list docs"
+      },
+      {
+        "way_in": "aic compile",
+        "what_it_does": "compile FILE, answered like rustc (or --doc: a doc against worker activity)"
+      },
+      {
+        "way_in": "aic ask",
+        "what_it_does": "ask the compiler"
+      },
+      {
+        "way_in": "aic fix",
+        "what_it_does": "apply FILE's suggestions hunk by hunk (or --doc: propose doc edits, never applied here)"
+      },
+      {
+        "way_in": "aic prompts",
+        "what_it_does": "list prompt templates (--compiler: the compiler's)"
+      },
+      {
+        "way_in": "aic render",
+        "what_it_does": "render a prompt template (what a submit would send)"
+      },
+      {
+        "way_in": "aic submit",
+        "what_it_does": "send a doc through a prompt template to the worker"
+      },
+      {
+        "way_in": "aic hold",
+        "what_it_does": "stop the worker at its next tool call"
+      },
+      {
+        "way_in": "aic continue",
+        "what_it_does": "release a hold and resume the worker"
+      },
+      {
+        "way_in": "aic usage",
+        "what_it_does": "context/cost per session and account quota"
+      },
+      {
+        "way_in": "aic compact",
+        "what_it_does": "summarize-and-restart a compiler session (or --reset)"
+      },
+      {
+        "way_in": "aic anchor",
+        "what_it_does": "resolve @anchors in TEXT"
+      },
+      {
+        "way_in": "aic skill",
+        "what_it_does": "install the aic-prompts skill for the worker (/aic-prompts)"
+      },
+      {
+        "way_in": "aic history",
+        "what_it_does": "what the human asked: worker prompts and compiler questions"
+      },
+      {
+        "way_in": "aic hook",
+        "what_it_does": "(internal) Claude Code hook entry point"
+      },
+      {
+        "way_in": ":Aic",
+        "what_it_does": "open aic in Neovim and start aic watch"
+      },
+      {
+        "way_in": ":w on a doc with aic: compile marker",
+        "what_it_does": "run aic compile --doc and show diagnostics in the doc"
+      },
+      {
+        "way_in": "<leader>za",
+        "what_it_does": "attach worker"
+      },
+      {
+        "way_in": "<leader>zb",
+        "what_it_does": "AI blame of the line (float)"
+      },
+      {
+        "way_in": "<leader>zw",
+        "what_it_does": "what-if"
+      },
+      {
+        "way_in": "<leader>zl",
+        "what_it_does": "reopen last answer"
+      },
+      {
+        "way_in": "<leader>zA",
+        "what_it_does": "ask with which compiler template"
+      },
+      {
+        "way_in": "<leader>z?",
+        "what_it_does": "ask at cursor"
+      },
+      {
+        "way_in": "<leader>zc",
+        "what_it_does": "continue"
+      },
+      {
+        "way_in": "<leader>zh",
+        "what_it_does": "hold"
+      },
+      {
+        "way_in": "<leader>zS",
+        "what_it_does": "submit now"
+      },
+      {
+        "way_in": "<leader>zs",
+        "what_it_does": "submit (with template pick and preview)"
+      },
+      {
+        "way_in": "<leader>zf",
+        "what_it_does": "ask the compiler to fix the doc (pick fixes)"
+      },
+      {
+        "way_in": "<leader>ze",
+        "what_it_does": "compile diagnostics to quickfix list"
+      },
+      {
+        "way_in": "<leader>zp",
+        "what_it_does": "prompt templates"
+      },
+      {
+        "way_in": "<leader>zD",
+        "what_it_does": "new doc"
+      },
+      {
+        "way_in": "<leader>zd",
+        "what_it_does": "doc picker"
+      },
+      {
+        "way_in": "<leader>zq",
+        "what_it_does": "questions"
+      },
+      {
+        "way_in": "<leader>zt",
+        "what_it_does": "history (aic-history)"
+      },
+      {
+        "way_in": "Hook events: Notification, PostToolUse, PostToolUseFailure, PreToolUse, SessionEnd, SessionStart, Stop, UserPromptSubmit",
+        "what_it_does": "run bin/aic-hook; SessionStart writes the worker record, PreToolUse enforces hold and denies writes to .aic/docs"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "worker record (.aic/workers/<sid>.json)",
+        "fields": [
+          "session_id",
+          "last_event",
+          "pane",
+          "tmux_socket",
+          "state",
+          "(more fields elided)"
+        ]
+      },
+      {
+        "name": "compiler sessions (.aic/state.json)",
+        "fields": [
+          "compile",
+          "compile_upto_seq",
+          "ask",
+          "ask_upto_seq"
+        ]
+      },
+      {
+        "name": "compiler findings (.aic/diagnostics.spec.json)",
+        "fields": [
+          "summary",
+          "kind",
+          "severity",
+          "file",
+          "line",
+          "spec_line",
+          "message"
+        ]
+      },
+      {
+        "name": "worker activity (.aic/trace.jsonl)",
+        "fields": [
+          "seq",
+          "kind (prompt/tool/text)",
+          "title"
+        ]
+      },
+      {
+        "name": "hook answer",
+        "fields": [
+          "continue",
+          "stopReason",
+          "permissionDecision",
+          "permissionDecisionReason"
+        ]
+      },
+      {
+        "name": "other .aic files",
+        "fields": [
+          "docs/spec.md (your doc)",
+          "touched.json (changed lines)",
+          "control.jsonl (control events)",
+          "hold (hold marker)",
+          "sent.spec.md (last sent)",
+          "chat.md (questions log)"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "bin/aic",
+        "bin/aic-hook",
+        "aic/aic/*.py backend",
+        "nvim/lua/aic/*.lua plugin",
+        "the .aic/ files",
+        "tests (aic/tests, tests/smoke.lua)"
+      ],
+      "external": [
+        "Claude Code (worker, its transcript ~/.claude/projects/…/<sid>.jsonl, settings.local.json hooks)",
+        "claude -p sonnet / opus (compiler models)",
+        "tmux (send-keys, paste-buffer)",
+        "Neovim 0.10+",
+        "Python 3.8+ stdlib",
+        "git (git restore -p for fix)"
+      ]
+    },
+    "confusing": [
+      "Frame 15 'shell no worker' and 'git restore -p / hunk picker' are terse labels; exact meaning of one-file fix flow unclear",
+      "Several records shown with elided fields (...)",
+      "Keymaps shown as <Space>z.. in the list but <leader>z in diagrams; leader is presumably Space",
+      "Whether compile uses sonnet and ask uses opus consistently is only implied by labels"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "medium",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "medium",
+      "own_vs_external": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 44492,
+      "output_tokens": 4181,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.26159,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUXUAqTqBQx7E6uncWw",
+      "structured": true
+    },
+    "cost_usd": 0.26159,
+    "rubric": "purpose",
+    "view": {
+      "view": "frames",
+      "tier": "high",
+      "frames": 16,
+      "images": 16,
+      "extras": {
+        "highlight": true,
+        "title": true,
+        "trace": true
+      },
+      "frame_list": [
+        {
+          "step": 1,
+          "title": "Run it",
+          "rect": [
+            0,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 2,
+          "title": "Set up",
+          "rect": [
+            2460,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 3,
+          "title": "Backend parts",
+          "rect": [
+            4920,
+            0,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 4,
+          "title": "Editor parts",
+          "rect": [
+            0,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 5,
+          "title": "Worker works",
+          "rect": [
+            2460,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 6,
+          "title": "Watch it",
+          "rect": [
+            4920,
+            1360,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 7,
+          "title": "Write a doc",
+          "rect": [
+            0,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 8,
+          "title": "Ask it",
+          "rect": [
+            2460,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 9,
+          "title": "Steer it",
+          "rect": [
+            4920,
+            2720,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 10,
+          "title": "Hold it",
+          "rect": [
+            0,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 11,
+          "title": "Docs guard",
+          "rect": [
+            2460,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 12,
+          "title": "Files kept",
+          "rect": [
+            4920,
+            4080,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 13,
+          "title": "Records",
+          "rect": [
+            0,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 14,
+          "title": "At once",
+          "rect": [
+            2460,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 15,
+          "title": "One file",
+          "rect": [
+            4920,
+            5440,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        },
+        {
+          "step": 16,
+          "title": "Ways in",
+          "rect": [
+            0,
+            6800,
+            2400,
+            1300
+          ],
+          "px": [
+            1920,
+            1040
+          ],
+          "scale": 0.8
+        }
+      ],
+      "visual_tokens": 41952,
+      "request_mb": 7.53
+    }
+  }
+}

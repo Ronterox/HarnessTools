@@ -1,0 +1,12 @@
+aiblob $ make -s timeline
+web/timeline.json: 18 steps, 32 blobs and 5 a
+reas at end, edges main=40 error=5 data=40 re
+f=17, 0.15s (parse 0ms, analyze 0ms), 0.10 MB
+unresolved calls at end: 2/148 (1.4%)
+label.py: 40 cache hits, 0 kept labels (--rel
+abel-at 0.2), 0 new calls, 0 stale titles red
+one, web/timeline.json updated
+aiblob $ cd web && python3 -m http.server 187
+90 --bind 127.0.0.1
+Serving HTTP on 127.0.0.1 port 18790 (http://
+127.0.0.1:18790/) ...

@@ -1,0 +1,141 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by replaying Claude project logs and generating a visual timeline/atlas of code evolution across steps, with clusters and labeled areas. It serves an interactive web view of the session showing 18 steps, 32 blobs and 5 areas.",
+    "who_uses_it": "A developer (shown as terminal user working with Claude projects).",
+    "how_to_start_it": "Run `make serve` (which runs `make -s timeline`) to build and serve on HTTP 127.0.0.1; for live mode run `make -s live NAME=demo &` with optional `--lag 60`, then open /index.html?live=1 or /?step=N in a browser.",
+    "how_to_interact": "Through a browser at URLs like /?step=9, /?step=18, /index.html?live=1 — navigating steps, viewing the graph/atlas, clusters, and labeled areas (e.g. 'User authentication'); also via terminal commands.",
+    "what_goes_in": "Claude project session data from ~/.claude/projects/, parsed via tree-sitter; configuration like SPLIT_LINES, SPLIT_FUNCS = 500, 50 and --relabel-at 0.2.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas), web/index.html visualization, web/atlas/ artifacts, and a live JSON status like {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "replay.py reads ~/.claude/projects/",
+      "analyze.py and lang_*.py parse code via tree-sitter",
+      "areas.py and clusters.py compute areas/clusters",
+      "label.py labels (with --relabel-at 0.2)",
+      "timeline.py emits web/timeline.json",
+      "web/index.html served via http.server to browser",
+      "live.py / liveserve.py optionally drive live updates"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays Claude project session logs"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code using tree-sitter per language"
+      },
+      {
+        "name": "areas.py",
+        "role": "Computes areas"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Computes clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas/clusters (cache hits, kept labels, new calls)"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Produces web/timeline.json"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser visualization UI"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas assets"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "Live mode server with lag option"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "timeline.py",
+        "diffs.py",
+        "web/index.html",
+        "web/atlas/",
+        "live.py",
+        "liveserve.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES=500, SPLIT_FUNCS=50 for splitting",
+      "Relabel threshold --relabel-at 0.2",
+      "Live mode supports --lag 60",
+      "Label.py reuses cache hits and keeps labels when stable"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "ModuleNotFoundError; developer CLI and live/satellite paths fail, browser still works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Browser view partially degrades (shows minimal/empty graph); developer and live paths still work"
+      },
+      {
+        "what_fails": "demo/labels.json deleted",
+        "what_stops_working": "Developer and browser views partially degrade; live path still works"
+      }
+    ],
+    "confusing": [
+      "Exact role split between live.py and liveserve.py",
+      "Meaning of small pause/minus icons on edges",
+      "Exact contents of diffs.py pipeline position"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1454,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0634,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio13JEkpHgtJs6k1UqJ",
+      "structured": true
+    },
+    "cost_usd": 0.0634
+  }
+}

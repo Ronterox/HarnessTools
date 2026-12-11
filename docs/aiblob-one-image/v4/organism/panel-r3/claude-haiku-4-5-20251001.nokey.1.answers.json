@@ -1,0 +1,192 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that allows users to create, edit, and share notes with others via unique share links. Users can authenticate with username/password, create individual notes with titles and bodies, and generate read-only share tokens for specific notes that can be shared with others.",
+    "who_uses_it": "Individual users who want to create and store private notes and optionally share them with others via links.",
+    "how_to_start_it": "Navigate to the application directory (cd aibjob/demo/app), install dependencies with pip3 install -r requirements.txt, run the Flask application with flask --app app run, and run tests with python3 -m pytest -q. The application runs at http://127.0.0.1:5000.",
+    "how_to_interact": "Users interact through a web interface at http://127.0.0.1:5000 where they can log in or register with username/password, view their notes list, create new notes by submitting a title and body, edit existing notes, delete notes, and generate share links to share read-only versions of notes with others.",
+    "run_order": [
+      "Start Flask application server",
+      "Navigate to http://127.0.0.1:5000",
+      "Register or log in with username and password",
+      "View personal notes list",
+      "Create, edit, or delete notes",
+      "Optionally share notes by generating share tokens",
+      "View shared notes via share links",
+      "Log out"
+    ],
+    "components": [
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication including login and registration with username/password credentials and tracks failed login attempts."
+      },
+      {
+        "name": "app.py",
+        "why_it_exists": "Main Flask application that orchestrates routes and application logic."
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Manages note operations including creation, retrieval, editing, and deletion of notes."
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines data models for Note and User objects with their structure and relationships."
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides API endpoints for programmatic access to notes functionality."
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles application errors and error responses."
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages database connection and instance for persistent storage of notes and users."
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Displays login form and authenticates users with username and password."
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Displays registration form and creates new user accounts."
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Logs out the current user."
+      },
+      {
+        "method_and_path": "POST /auth/token",
+        "what_it_does": "Issues API tokens for authenticated users to use the API."
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Displays the main page with user's notes list and navigation options."
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Displays form to create a new note and stores the note in the database."
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Retrieves and displays a specific note by ID with a 403 error code shown for access control."
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Displays edit form for a note and updates the note in the database."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Deletes a note by ID from the database."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Generates a share token for a note to allow read-only sharing."
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Revokes the share token for a note, stopping public access."
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Displays a note that has been shared via a share token."
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "API endpoint to retrieve all notes or create a new note via API."
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "API endpoint to delete a note by ID."
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "created_at",
+          "updated_at",
+          "shared",
+          "share_token"
+        ]
+      },
+      {
+        "name": "LoginAttempts",
+        "fields": [
+          "id",
+          "username",
+          "attempted_at"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "auth.py",
+        "app.py",
+        "notes.py",
+        "models.py",
+        "api.py",
+        "errors.py",
+        "db.py",
+        "notes.sqlite",
+        "web UI pages"
+      ],
+      "external": [
+        "Flask",
+        "Python",
+        "SQLite",
+        "pip",
+        "pytest"
+      ]
+    },
+    "confusing": [
+      "The exact implementation details of share token generation and validation are not fully visible",
+      "Whether login_attempts table is actually used or just defined",
+      "The exact fields and structure of the share_token mechanism could be clearer",
+      "Some API endpoint details are truncated or partially visible in the diagram"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "high",
+      "components": "high",
+      "endpoints": "medium",
+      "data_model": "high",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3652,
+      "output_tokens": 1401,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01066,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivgjQtUBgkkGwWFM7rM",
+      "structured": true
+    },
+    "cost_usd": 0.01066,
+    "rubric": "purpose"
+  }
+}

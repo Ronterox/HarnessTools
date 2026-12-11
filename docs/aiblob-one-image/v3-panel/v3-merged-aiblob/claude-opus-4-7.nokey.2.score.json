@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session replay → visual map with steps, areas and clusters, but misses that blobs are things the app does and that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser, step URLs, clicking blobs and diffs are right; 'developers' is generic (it is someone supervising an AI agent) and keys and drill-down are not mentioned."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Wrongly says make serve generates the timeline; the build is make timeline, then make serve. The live-mode command is roughly right."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay → analyze → areas/clusters → timeline → page is right, but labelling is placed before timeline.py writes the file and diffs are treated as a separate stage."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules are listed with plausible roles, but web/atlas is presented as core and live.py (writer) is lumped with liveserve.py."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list and transcripts, tree-sitter, browser and http.server are right; git and the local llama-server model are missing."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Exact split thresholds and the 20% relabel rule are given, but the blob, hub and orphan definition, the step definition, folding and the area cap are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts and schema cases match; the labels case is roughly right (the fact sheet corrupts the file rather than deleting it) but misses 0 cache hits and labels being dropped."
+    }
+  },
+  "false_beliefs": [
+    "Says `make serve` runs `make timeline` to generate web/timeline.json; in fact make serve only runs http.server in web/, and the build is a separate `make timeline`.",
+    "Says the Claude session data is 'parsed with tree-sitter'; in fact transcripts are read as JSONL records, and tree-sitter parses the source code snapshots.",
+    "Puts label.py before timeline.py writes web/timeline.json; in fact timeline.py writes the file first and label.py rewrites it in place.",
+    "Calls the main web/index.html view an 'atlas'; in fact atlas is a separate EXPERIMENT page (web/atlas/).",
+    "Says the map has '40 edges'; in fact 40 is only the main edges, plus 5 error, 40 data and 17 ref."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches (hubs are shared code, orphans are unreached code), and marks show what each edit changed.",
+    "The user is a developer supervising a coding agent, who sees what the AI did without reading code.",
+    "The correct run sequence: `make timeline` (optionally with DIFFS=…), then `make serve` and open /?step=18.",
+    "A step is one file-changing tool call replayed onto one in-memory tree, and timeline.json stores deltas between steps.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached by function hashes; git is an optional external dependency.",
+    "Live mode: a separate writer process plus a read-only server over SSE; steps are final only after 60 s and committed steps never change."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13731,
+      "output_tokens": 1982,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09456,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio2xV4vUG6GbMwaEPhM"
+    },
+    "reader_cost_usd": 0.06202,
+    "cost_usd": 0.15658
+  }
+}

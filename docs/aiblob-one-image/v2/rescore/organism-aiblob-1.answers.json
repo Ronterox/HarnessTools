@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads AI coding-session transcripts (from ~/.claude/projects/) and builds a map of the app the AI edited. It replays the sessions, analyzes them into areas, diffs and labels, and writes a timeline JSON that a web viewer shows as a blob map with tests, templates and a step-by-step timeline.",
+    "who_uses_it": "A developer who has AI (Claude) edit their app and wants to see what the AI changed; the person at the terminal and the person viewing the web page appear to be the same developer.",
+    "how_to_start_it": "In a terminal run `make timeline` to build the timeline, then `make serve` to serve it (http.server on port 8790). Then open the web page; `/?step=18` can be added to jump to a step. Optional flags shown: --root, --relabel-at 0.2, --lag 60.",
+    "how_to_interact": "Open web/index.html in a browser served at http.server 8790. Use the playback controls (previous, play, next, speed) or the Space key and the left/right arrow keys to step through. A URL parameter /?step=18 opens a specific step, and the mouse can be used to explore the map.",
+    "what_goes_in": "Claude session transcript files (scroll icons) from ~/.claude/projects/, plus CLI options (--root, --relabel-at 0.2, --lag 60). The app's own source and tests are also analyzed (tests/, resource_facts.py, experiments).",
+    "what_comes_out": "web/timeline.json, which feeds web/index.html: a map view of the app (templates, models, DB, auth, API, tests such as 'Verifies app security') plus a playback timeline with step info. A failure case is shown as a ModuleNotFoundError.",
+    "run_order": [
+      "Developer runs make timeline in the terminal",
+      "replay.py replays the Claude session transcripts from ~/.claude/projects/",
+      "analyze.py analyzes the replay (uses tree-sitter) and produces areas",
+      "areas.py groups the results into areas",
+      "diffs.py computes diffs",
+      "label.py labels the areas (llama-server; relabeled at 0.2)",
+      "timeline.py writes web/timeline.json",
+      "Developer runs make serve, which starts http.server on port 8790",
+      "Browser loads web/index.html, which reads timeline.json",
+      "User steps through the timeline (/?step=18, Space, arrows)"
+    ],
+    "parts": [
+      {
+        "name": "make timeline / make serve",
+        "role": "Terminal commands that build the timeline and serve the page"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session transcripts as the entry to the pipeline"
+      },
+      {
+        "name": "live.py",
+        "role": "Follows sessions live as they are written"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates to the web viewer, with --lag 60"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis of the edits"
+      },
+      {
+        "name": "areas.py",
+        "role": "Groups the code into areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas (with --relabel-at 0.2)"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Assembles the timeline output"
+      },
+      {
+        "name": "blob / hub / orphan",
+        "role": "Graph concepts for nodes: a blob, a hub, and an orphan node"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data file handed to the web viewer"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser map and timeline viewer"
+      },
+      {
+        "name": "http.server 8790",
+        "role": "Serves the web files"
+      },
+      {
+        "name": "tests/",
+        "role": "Tests for the app"
+      },
+      {
+        "name": "resource_facts.py / experiments",
+        "role": "Side module and experiments; it fails with a ModuleNotFoundError"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "make timeline",
+        "make serve",
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "resource_facts.py",
+        "experiments"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude session files)",
+        "tree-sitter",
+        "llama-server",
+        "http.server (Python)",
+        "browser",
+        "AI agent (robot)"
+      ]
+    },
+    "rules": [
+      "A step with no steps is flagged as 'has no steps'",
+      "--root option is applied when building the timeline",
+      "Relabeling happens at a 0.2 threshold (--relabel-at 0.2)",
+      "Live mode uses a lag of 60 (--lag 60)",
+      "Orphan nodes are distinguished from hub nodes",
+      "The viewer is served on port 8790",
+      "Steps can be addressed through ?step=N"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "The pipeline stops at that module (shown as a broken arrow with an X)"
+      },
+      {
+        "what_fails": "The --root path or a session has no steps ('has no steps')",
+        "what_stops_working": "There is nothing to replay, so no timeline is produced"
+      },
+      {
+        "what_fails": "tree-sitter or llama-server is missing",
+        "what_stops_working": "cannot tell"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the lag and relabel-at values",
+      "How resource_facts.py relates to the main pipeline",
+      "The tiny text in the viewer screenshots is hard to read",
+      "Whether live.py/liveserve.py is a separate mode from replay",
+      "Meaning of the dotted line separating the lower area"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1894,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02975,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChicvGPjPrfRnxXALsD2F"
+    },
+    "cost_usd": 0.02975
+  }
+}

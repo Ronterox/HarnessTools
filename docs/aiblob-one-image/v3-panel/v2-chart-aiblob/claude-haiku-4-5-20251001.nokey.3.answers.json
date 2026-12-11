@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is an AI session visualization and analysis tool that transforms raw AI interaction data into an interactive app map. It processes timeline data through multiple analysis stages and serves a web-based interface where users can explore the AI session structure, fold/cut areas, and view labeled segments in an organized visual format.",
+    "who_uses_it": "Data scientists or researchers analyzing AI sessions who want to visualize and understand the structure and flow of AI interactions.",
+    "how_to_start_it": "Run 'make timeline' to generate timeline data, then 'make serve' to start the basic server, or use 'make live NAME=x PROJECT=\"dir\" ROOT=...' for live mode, or 'make live-serve NAME=x LABELS=...' for live serving with labels.",
+    "how_to_interact": "Users interact through a web browser at 127.0.0.1:8790, navigating through an interactive visual map showing the AI session structure with clickable nodes, areas that can be folded/cut, and labeled segments. Users can step through the timeline and explore different views of the data.",
+    "what_goes_in": "Raw AI session data, timeline information, project directories, labels, and configuration parameters (NAME, PROJECT, ROOT, LABELS).",
+    "what_comes_out": "A web-based interactive visualization (index.html) showing the AI session as an app map with labeled areas, timeline views, and structured data representations displayed in a browser interface.",
+    "run_order": [
+      "timeline.py generates timeline data",
+      "live.py or replay.py processes the timeline",
+      "analyze.py performs analysis on the session",
+      "areas.py identifies and folds cut areas",
+      "label.py applies labels to segments",
+      "liveserve.py serves the data",
+      "Web interface renders the interactive map"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Generates initial timeline data from AI session"
+      },
+      {
+        "name": "live.py",
+        "role": "Manages live/real-time session processing"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded AI session data"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Performs analytical processing on session data"
+      },
+      {
+        "name": "areas.py",
+        "role": "Identifies and manages area folding/cutting logic"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies semantic labels to session segments"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves the processed data to the web interface"
+      },
+      {
+        "name": "index.html",
+        "role": "Web interface for visualization and interaction"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data store for timeline information"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Data store for label definitions"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Runtime data directory for live sessions"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude projects database)",
+        "tree-sitter (syntax parsing)",
+        "llama-server (AI backend)",
+        "browser (web rendering)"
+      ]
+    },
+    "rules": [
+      "Timeline must be generated before analysis can occur",
+      "Areas must be identified before they can be folded or cut",
+      "Labels are applied after analysis is complete",
+      "Relabeling at version 0.2 affects how segments are categorized",
+      "Data flows through pipeline in strict order: timeline → replay → analyze → areas → label → serve"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "timeline.py fails",
+        "what_stops_working": "No timeline data is generated, blocking all subsequent processing steps"
+      },
+      {
+        "what_fails": "analyze.py or blob hub orphan fails",
+        "what_stops_working": "Session analysis cannot proceed, preventing area identification and labeling"
+      },
+      {
+        "what_fails": "areas.py fails",
+        "what_stops_working": "Area folding/cutting cannot be performed, limiting visualization capabilities"
+      },
+      {
+        "what_fails": "label.py fails",
+        "what_stops_working": "Segments cannot be labeled, reducing semantic understanding in the visualization"
+      },
+      {
+        "what_fails": "liveserve.py fails",
+        "what_stops_working": "Web interface cannot access data, making the visualization inaccessible"
+      },
+      {
+        "what_fails": "External dependencies (llama-server, tree-sitter, Claude projects) fail",
+        "what_stops_working": "AI analysis capabilities degrade or become unavailable"
+      }
+    ],
+    "confusing": [
+      "The exact relationship between 'replay.py' and 'live.py' is unclear - whether they are alternatives or sequential",
+      "The specific format and content requirements for input data are not shown",
+      "What '--relabel-at 0.2' specifically does is not fully explained",
+      "The 'Space' button interaction shown in the preview is not explained",
+      "The difference between 'make live' and 'make live-serve' exact behavior is not fully clear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1186,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00961,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikPGu4SVpYP6GLVNGhi",
+      "structured": true
+    },
+    "cost_usd": 0.00961
+  }
+}

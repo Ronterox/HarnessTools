@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that allows users to register, log in, create and manage personal notes, and share notes via public links. It provides a REST API for programmatic access and stores data in an SQLite database.",
+    "who_uses_it": "Three types of actors: authenticated persons (registered users), anyone with a share link (read-only access), and programs interacting via the API.",
+    "how_to_start_it": "cd aiblob/demo/app, pip install -q flask pytest, python3 -m pytest -q (to run tests), then flask --app app run --port 58417. The app runs on http://127.0.0.1:58417.",
+    "how_to_interact": "Via a web browser: register at /auth/register, log in at /auth/login, then use a nav bar (Notes, New note, API token, Log out) to manage notes. Notes can be created at /notes/new, viewed at /notes/1, and shared via /share/<token>. Programmatically via curl with Bearer token to GET/POST/DELETE /api/notes.",
+    "what_goes_in": "User registration data (username, password), login credentials, note content (title, body), and API requests with authorization bearer tokens.",
+    "what_comes_out": "HTML pages showing notes lists, individual notes, shared read-only note views, API JSON responses (note objects with id, title, shared status), and error responses (403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error).",
+    "run_order": [
+      "User navigates to the app URL (http://127.0.0.1:58417)",
+      "Redirected to /auth/login?next=/",
+      "User registers at /auth/register or logs in",
+      "app.py routes request to auth.py or notes.py",
+      "auth.py handles authentication, notes.py handles note operations",
+      "models.py defines data structures",
+      "db.py interfaces with SQLite database",
+      "instance/notes.sqlite stores persistent data",
+      "templates/ render HTML via Jinja",
+      "Response returned to user (HTML or JSON via api.py)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main application entry point and Flask app configuration"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user registration, login, and authentication"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides REST API endpoints (GET, POST, DELETE /api/notes)"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for the application"
+      },
+      {
+        "name": "db.py",
+        "role": "Database interface layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 404, etc.)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering views"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 tests)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file for persistent storage"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username is already taken (unique usernames enforced)",
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60 (rate limiting on login)",
+      "403 Forbidden for unauthorized access",
+      "404 Not Found for missing resources",
+      "Shared notes are read-only",
+      "API requires Authorization: Bearer token",
+      "Notes have a 'shared' boolean flag controlling public access"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY is exposed or compromised",
+        "what_stops_working": "Session security fails; authenticated routes return 200 when they should redirect (302)"
+      },
+      {
+        "what_fails": "Too many failed login attempts (rate limiting triggered)",
+        "what_stops_working": "Returns 429 Too Many Requests, user locked out"
+      },
+      {
+        "what_fails": "Database schema change (ADD COLUMN pinned)",
+        "what_stops_working": "Returns 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Templates directory missing or broken",
+        "what_stops_working": "Page rendering fails (links and routes break)"
+      }
+    ],
+    "confusing": [
+      "Some small text in the bottom-left panel regarding SECRET_KEY behavior with HTTP status codes is hard to read",
+      "The exact relationship between errors.py and other modules is not fully clear",
+      "The hashlib usage context is not explicitly shown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1117,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0463,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimwzrCE1cFyEfsTJqKA",
+      "structured": true
+    },
+    "cost_usd": 0.0463
+  }
+}

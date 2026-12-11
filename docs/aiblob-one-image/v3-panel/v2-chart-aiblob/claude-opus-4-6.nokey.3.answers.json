@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aiblob transforms AI coding sessions (from ~/.claude/projects/) into interactive application maps. It analyzes session data to identify blobs, hubs, orphans, and areas, then generates a visual timeline that can be explored in a browser at 127.0.0.1:8790.",
+    "who_uses_it": "Developers who use AI coding assistants (specifically Claude) and want to visualize and understand their AI session structure as an app map.",
+    "how_to_start_it": "Via make commands: `make timeline` to generate the timeline, `make serve` to serve it, `make live NAME=x PROJECT=\"dir…\" ROOT=…` for live mode, `make live-serve NAME=x LABELS=…` for live serving.",
+    "how_to_interact": "Through a browser at 127.0.0.1:8790/?step=18, viewing the interactive app map. Pressing Space appears to play/step through the timeline.",
+    "what_goes_in": "AI session data from ~/.claude/projects/, plus label configurations (demo/labels.json) and a --relabel-at 0.2 threshold parameter.",
+    "what_comes_out": "An interactive visual app map served as index.html, with web/timeline.json data and live/NAME/ output, viewable in the browser.",
+    "run_order": [
+      "User runs make commands (timeline, serve, live, live-serve)",
+      "timeline.py generates timeline data",
+      "replay.py replays steps",
+      "live.py handles live session monitoring",
+      "analyze.py processes data identifying blobs, hubs, orphans",
+      "areas.py folds and cuts areas",
+      "label.py applies labels using --relabel-at 0.2 threshold",
+      "Data written to web/timeline.json and live/NAME/",
+      "liveserve.py or serve delivers index.html",
+      "Browser displays interactive map at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Generates the timeline from session data"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays session steps"
+      },
+      {
+        "name": "live.py",
+        "role": "Monitors live AI sessions"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Core analysis engine identifying blobs, hubs, and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas from analysis results"
+      },
+      {
+        "name": "label.py",
+        "role": "Applies labels to identified elements using threshold"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live session data to the browser"
+      },
+      {
+        "name": "index.html",
+        "role": "Frontend visualization of the app map"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "JSON data store for timeline"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label configuration data"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Storage for live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "liveserve.py",
+        "index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "--relabel-at 0.2 threshold controls when relabeling occurs",
+      "Analysis categorizes elements as blob, hub, or orphan",
+      "areas.py performs fold and cut operations on areas"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py",
+        "what_stops_working": "All three pipelines (replay, live, label) fail completely with errors"
+      },
+      {
+        "what_fails": "demo/labels.json",
+        "what_stops_working": "Replay and live pipelines succeed but the label pipeline fails"
+      },
+      {
+        "what_fails": "schema",
+        "what_stops_working": "The label pipeline encounters an error at the liveserve stage but replay and live pipelines succeed"
+      }
+    ],
+    "confusing": [
+      "The exact role of llama-server is not explained",
+      "The relationship between serve and liveserve.py is unclear",
+      "The 'step' concept in replay.py and the URL parameter is not fully explained",
+      "Some text in the terminal and screenshots is too small to read clearly"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1013,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04371,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikJQCTUxeTjCFQxrmio",
+      "structured": true
+    },
+    "cost_usd": 0.04371
+  }
+}

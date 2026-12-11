@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets 'map of an AI session stepping through edits' but never says blobs are things the app does (entry point plus the code only it reaches) or that marks show what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Says only 'a developer' and misses that this developer supervises a coding agent; ?step and ?live=1 are right, but 'tests/ and web/atlas/ areas' are wrongly treated as views."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline and make serve are right; live mode is oversimplified (needs PROJECT/ROOT plus a separate make live-serve)."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Rough order replay→analyze→areas→label→page is right; deltas are missing, and live serving is wrongly tacked on as the last batch step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed, but roles are shallow, live.py and liveserve.py are merged, and atlas and diffs are misdescribed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Transcripts, tree-sitter, browser and http.server are correctly external; misses git, the local model server and Pillow, and counts output data as own code."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500/50 cut, 0.2 relabel and 60 s lag numbers with little meaning attached; misses the blob, hub/orphan and step definitions, the fold under 20 lines and the 12-area cap."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Deleting resource_facts.py → ModuleNotFoundError is right; the schema and labels cases are vaguely right (partial browser display, live server copes) but give no specific effects."
+    }
+  },
+  "false_beliefs": [
+    "Run order ends with 'live.py liveserve.py serves the page over http.server': the batch map is served by make serve; live mode is a separate path.",
+    "'make live NAME=demo starts the live server via live.py liveserve': make live starts only the writer (live.py); the server is a separate make live-serve.",
+    "'diffs.py computes diffs': diffs.py stores texts by hash; the page computes the hunks.",
+    "'web/atlas/ — atlas view of the map': atlas is an uncommitted, hand-authored concept demo of a fixture app, not a view of the map.",
+    "'label.py labels clusters': labels are names for blobs, cached by content key."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code and orphans are unreached code; lines show calls, error paths, shared data and file references.",
+    "Users supervise an AI coding agent and see what it did to the app without reading the code.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree, with deltas between steps.",
+    "Labels come from a local llama-server model (Qwen 4B) and are cached, keeping the name until 20% of the blob changes.",
+    "Live mode splits into a writer process (live.py) and a read-only server process using server-sent events; steps become final only after 60 s.",
+    "Core vs uncommitted experiment code (atlas, study, field guide), and resource_facts.py missing from live.py's code list."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13948,
+      "output_tokens": 2567,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10713,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinjrAb73igCnmw5W7tg"
+    },
+    "reader_cost_usd": 0.00134,
+    "cost_usd": 0.10847
+  }
+}

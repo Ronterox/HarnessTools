@@ -1,0 +1,164 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays and animates what Claude Code AI agent sessions do to a repository: it reads transcript files from Claude sessions, parses them into a timeline of edits, and plays them back visually showing which turn wrote each line, context at each call, and flags suspicious patterns. It can also follow a live session in real time.",
+    "who_uses_it": "Developers who use Claude Code (Anthropic's AI coding agent) and want to review, audit, or understand what the AI did to their repo.",
+    "how_to_start_it": "Build with 'make -j8 /dev/null && ls -sh build/aigource', then run './build/aigource [options] [transcript.jsonl ...]'. For serve mode: 'aigource --serve 2>/dev/null & [port]'. For a screenshot: 'DISPLAY= aigource --shot x.png'.",
+    "how_to_interact": "Mouse: hover over line-number strips to see who wrote each line, drag to pan background, wheel to scroll panel or zoom, click to open files, center/path/Esc to navigate. Keyboard: space to call/play, L to follow the stage, filter with f, list with a, X/Esc to go back, Q to quit. In serve mode, interact via socat/JSON over a socket.",
+    "what_goes_in": "Claude Code session transcript files (*.jsonl) stored under ~/.claude/projects/, and optionally a live Claude session to follow. The transcript contains turns with reads, edits, creates of repo files.",
+    "what_comes_out": "An interactive visual replay of the AI session: annotated source code showing which turn wrote each line, a timeline of turns, context panels showing token counts and likely reasons for decisions, flags for suspicious patterns, and optionally a PNG screenshot or a JSON serve endpoint for a Neovim plugin.",
+    "run_order": [
+      "User invokes aigource with transcript.jsonl path(s) or --serve flag",
+      "transcript.c / ingest.c parse the transcript JSONL files",
+      "model.c / timeline.c build an internal model and timeline of turns and edits",
+      "render.c drives the display pipeline",
+      "stage (stage area) shows the repo file structure panel (structure view)",
+      "sview.c / sinsp.c handle the source/inspector view showing line authorship",
+      "analysis.c / engine.c compute analysis and flags on the session",
+      "context.c / cwin.c show the context-at-call panel with token counts and decision reasoning",
+      "ui.c / syntax.c handle UI rendering and syntax highlighting",
+      "nvim.c integrates with Neovim plugin via serve mode",
+      "User navigates, filters, and inspects turns until done"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, argument parsing, top-level orchestration"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "Parse Claude session transcript JSONL files into internal data"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "Build the data model and timeline of turns and file edits"
+      },
+      {
+        "name": "render.c",
+        "role": "Drive the rendering/display pipeline"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "Source view and source inspector: show code with per-line turn attribution"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "Analyze session patterns and compute flags for suspicious behavior"
+      },
+      {
+        "name": "context.c",
+        "role": "Show context-at-call data: token counts (system, injected, text, thinking, action, result) and likely decision reasons"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "Context window/view panel UI"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "General UI layout and syntax highlighting"
+      },
+      {
+        "name": "serve.c",
+        "role": "HTTP/socket serve mode exposing JSON API for Neovim plugin"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "Test files and draft/work-in-progress code"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c",
+        "sinsp.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "cview.c",
+        "cwin.c",
+        "ui.c",
+        "syntax.c",
+        "serve.c",
+        "nvim.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson (JSON parsing)",
+        "tree-sitter (syntax parsing)",
+        "raylib (graphics/windowing)",
+        "X11 / OpenGL (display backend)",
+        "git (repo history)",
+        "Neovim (editor plugin host)",
+        "Claude Code / ~/.claude/projects/ (session source)"
+      ]
+    },
+    "rules": [
+      "Flags: 1 turn followed by a prompt that reads like a correction ('That's wrong, the greeting broke')",
+      "Flags: 1 turn you interrupted",
+      "Flags: 1 change where the last build/test after it failed",
+      "Flags: 1 change with no build or test after it in the turn",
+      "Flags: 1 change made without reading that code first (no Read, cat or sed -n of it in the agent's context)",
+      "Replays transcript in turn order; can follow live session",
+      "Context panel shows token budget breakdown at each call"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path",
+        "what_stops_working": "aigource exits with 'no Claude sessions found for /tmp/claude-1000/...' and returns exit code 1"
+      },
+      {
+        "what_fails": "DISPLAY not set when running in graphical mode",
+        "what_stops_working": "GLFW fails to open display, GLFW fails to initialize, segmentation fault (core dumped), exit code 139 — the visual UI cannot start"
+      },
+      {
+        "what_fails": "Empty transcript or no matching sessions",
+        "what_stops_working": "aigource reports empty and returns exit code 1, no replay is shown"
+      }
+    ],
+    "confusing": [
+      "The exact JSON protocol/schema for the serve mode socket API is not fully shown",
+      "The distinction between sview.c and sinsp.c roles is not explicitly labeled",
+      "The role of 'draft/' directory is unclear beyond being work-in-progress",
+      "Some terminal command text is too small to read completely",
+      "The 'S' and 'X' buttons on the stage/context panels — their exact function beyond open/close is ambiguous",
+      "How 'follow live' mode triggers and syncs is not detailed"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1534,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03404,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim7i1LRkLLGLGavxPF7",
+      "structured": true
+    },
+    "cost_usd": 0.03404
+  }
+}

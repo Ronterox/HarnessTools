@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of a Claude session into a stepwise browser map, but misses that a blob is one thing the app does and that the goal is to see what the AI did without reading code."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer reviewing AI sessions is roughly right, but interaction is limited to ?step=N URLs, with no playback, keys, drill-down or diff views."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Names make serve and a live command, but omits make timeline as the build step and make live-serve as the separate server."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The replay→analyze→areas/clusters→label→write→serve→browser order is broadly right, but labelling actually rewrites timeline.json after it is written, the page computes diffs, and live is a separate path, not a step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core modules have roughly correct roles, but diffs.py, label.py and web/atlas are misdescribed."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Correctly identifies tree-sitter, transcripts, the browser and http.server as external; misses git, llama-server/model and Pillow."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Has the 500-line/50-function cut thresholds and a 0.2 relabel value but misreads it; misses blob, hub/orphan and step definitions, folding and areas limits, and live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion ModuleNotFoundError and the schema removal giving a broken graph match; the labels.json case is vague."
+    }
+  },
+  "false_beliefs": [
+    "--relabel-at 0.2 is a 'cache hit threshold' / controls when labels are recalculated by cache: it is the rule that a blob keeps its name until 20% of it changed.",
+    "diffs.py 'computes diffs between session steps': it stores file texts by hash; the page computes the hunks.",
+    "web/atlas/ is 'atlas/map data assets for the visualization': it is an uncommitted experiment page, a hand-authored concept demo of a fixture app.",
+    "label.py 'labels clusters': it names blobs using a local model plus a cache.",
+    "'make -s live NAME=demo' starts a live server: make live starts the writer (live.py); make live-serve starts the server."
+  ],
+  "missing": [
+    "A blob is an entry point plus the code only it reaches; hubs are shared code, orphans are unreached code; lines are calls and shared data.",
+    "A step is one file-changing tool call, replayed onto an in-memory file tree.",
+    "Labels come from a local llama-server (Qwen 4B) and are cached, written for non-programmers.",
+    "make timeline must build web/timeline.json before make serve; live mode needs both make live and make live-serve.",
+    "Page interaction: play/step keys, click a blob to drill down, Areas/Follow/Legend, and diff marks (Skins/Twins).",
+    "Stability rules: live steps become final only after 60 s, committed steps never change, and blobs never move."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14314,
+      "output_tokens": 1992,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0971,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chio6sdjGnmRNs8ZhQxCc"
+    },
+    "reader_cost_usd": 0.03161,
+    "cost_usd": 0.12871
+  }
+}

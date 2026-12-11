@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "Aigource is a development tool that replays and blames AI edits in a codebase. It allows developers to view the structure, timeline, and context of AI-generated code modifications, with the ability to serve, render, and analyze these changes through various integrated components.",
+    "who_uses_it": "Developers",
+    "how_to_start_it": "aigource $ make -jB; cd build/aigource, then aigource --serve 25/dev/null or aigource $ structure to view contents",
+    "how_to_interact": "Users interact through a command-line interface (CLI) with various commands like 'aigource structure', 'aigource context', 'aigource --serve', and can view outputs in Neovim editor and web interface. Users can examine code diffs, timelines, and AI edit context through dashboards.",
+    "what_goes_in": "Source code repository, build artifacts, AI edit metadata, transcript data",
+    "what_comes_out": "Structured view of code with timeline annotations, visual diff analysis, context information about AI edits, rendered HTML/web interface output",
+    "run_order": [
+      "Developer runs make -jB to build aigource",
+      "aigource loads and parses repository structure",
+      "transcript.c processes edit history",
+      "model.c timeline.c creates temporal view of changes",
+      "render.c generates visual output",
+      "sview.c and cview.c display structure and context views",
+      "analysis.c engine.c analyzes patterns",
+      "serve.c exposes interface via web or Neovim"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and orchestration"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Processes and replays AI edit history"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders views and outputs"
+      },
+      {
+        "name": "model.c timeline.c",
+        "role": "Manages temporal timeline of edits"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "UI and syntax handling"
+      },
+      {
+        "name": "sview.c",
+        "role": "Structure view display"
+      },
+      {
+        "name": "cview.c",
+        "role": "Context view display"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "Analyzes edit patterns and AI changes"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "context.c",
+        "role": "Context management and display"
+      },
+      {
+        "name": "serve.c",
+        "role": "Web server and service endpoint"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "render.c",
+        "model.c timeline.c",
+        "ui.c syntax.c",
+        "sview.c",
+        "cview.c",
+        "analysis.c engine.c",
+        "nvim.c",
+        "context.c",
+        "serve.c"
+      ],
+      "external": [
+        "yyison",
+        "raylib",
+        "X11 OpenGL",
+        "tree-sitter",
+        "git",
+        "Neovim",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Changes detected and attributed to AI edits",
+      "Timeline tracks edit order and history",
+      "Context captured at each AI call",
+      "Diffs compared between versions",
+      "Syntax analysis performed on code",
+      "Segmentation fault handling (core dumped)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "bashEditDiff component",
+        "what_stops_working": "Diff comparison fails, cannot show code changes"
+      },
+      {
+        "what_fails": "DISPLAY environment variable",
+        "what_stops_working": "Cannot render visual output, segmentation fault occurs"
+      },
+      {
+        "what_fails": "aigource module loading",
+        "what_stops_working": "Application cannot initialize, no output generated"
+      }
+    ],
+    "confusing": [
+      "Some text in dialog boxes is too small to read clearly",
+      "The relationship between RING_NOTABLE_AT_0.15F and model.c is unclear",
+      "Exact command-line flags and their purposes are partially illegible",
+      "The specific nature of 'blames AI edits' could be more explicit"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 961,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00848,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChingNmEmrkNfsjJ2XJNc",
+      "structured": true
+    },
+    "cost_usd": 0.00848
+  }
+}

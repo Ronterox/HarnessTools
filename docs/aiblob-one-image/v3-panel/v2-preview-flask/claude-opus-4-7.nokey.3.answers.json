@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook where registered users can create, view, edit and delete notes, and optionally share individual notes read-only via a token link. It also exposes a JSON API with bearer-token authentication for programmatic access.",
+    "who_uses_it": "A logged-in person (e.g. alice), anyone with a share link, and a program using an API token.",
+    "how_to_start_it": "Install with `pip install -q flask pytest`, run tests with `python3 -m pytest -q`, then start with `flask --app app run --port 58417`; served at http://127.0.0.1:58417.",
+    "how_to_interact": "Via a browser at routes like /auth/register, /notes/1, /share/<token>; or via HTTP/curl against /api/notes with an Authorization: Bearer $TOKEN header.",
+    "what_goes_in": "Username and password (register/login), note titles and contents, share tokens, API bearer tokens, HTTP requests.",
+    "what_comes_out": "HTML pages listing/showing notes, share links, JSON responses (e.g. [{\"id\":1,\"title\":\"Groceries\",\"shared\":true}]), HTTP status codes (200, 204, 401, 403, 404, 429, 500).",
+    "run_order": [
+      "Install deps and run tests",
+      "Start Flask app on port 58417",
+      "User registers or logs in (auth.py)",
+      "Session/token established (login_required / token_required)",
+      "User requests notes routes (notes.py) or API (api.py)",
+      "models.py reads/writes via db.py to SQLite",
+      "Response rendered via templates/ (Jinja) or JSON",
+      "Errors handled by errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, logout, login_required decorator"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note listing, viewing, editing, sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API with token_required auth"
+      },
+      {
+        "name": "errors.py",
+        "role": "HTTP error handlers (401/403/404/429/500)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Session signing secret"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite",
+        "SECRET_KEY"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "hashlib",
+        "secrets",
+        "SQLite",
+        "clock",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must be unique (else 'Username is already taken')",
+      "Invalid credentials return 401",
+      "Too many requests return 429 (rate limiting)",
+      "Unauthorized API access returns 401 Unauthorized",
+      "Accessing others' notes returns 403 Forbidden",
+      "Missing resource returns 404 Not Found",
+      "Shared notes are read-only",
+      "Share link accessible without login via token",
+      "API requires Bearer token"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running `flask run` without --app in wrong directory",
+        "what_stops_working": "Flask cannot find application and won't start"
+      },
+      {
+        "what_fails": "Missing SECRET_KEY",
+        "what_stops_working": "Sessions/login break"
+      },
+      {
+        "what_fails": "Adding unexpected column (e.g. ALTER TABLE notes ADD COLUMN pinned)",
+        "what_stops_working": "Share pages and API return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Missing/invalid API token",
+        "what_stops_working": "API returns 401 Unauthorized"
+      },
+      {
+        "what_fails": "Exceeding request limit",
+        "what_stops_working": "Login blocked with 429 Too Many Requests"
+      },
+      {
+        "what_fails": "Accessing another user's note",
+        "what_stops_working": "403 Forbidden"
+      }
+    ],
+    "confusing": [
+      "Exact role of clock and secrets external nodes",
+      "Whether tests/ is required at runtime",
+      "Precise rate-limit threshold",
+      "How share tokens are generated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1529,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06527,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chike9QXM4MLU775NSico",
+      "structured": true
+    },
+    "cost_usd": 0.06527
+  }
+}

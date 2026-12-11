@@ -1,0 +1,141 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built with Flask. Users register and log in, then create, list, view, edit and delete their own notes through HTML pages or a JSON API. Notes are stored in a SQLite file, and an owner can share a note read-only through a token link.",
+    "who_uses_it": "Three kinds of visitor are shown: API clients (robot icon, using API tokens), anonymous visitors with a share link (green figure), and logged-in human users (blue person, using the browser with a session cookie). The developer who runs and tests it is implied by the terminal box.",
+    "how_to_start_it": "In a terminal: $ cd aiblob/demo/app, $ pip3 install --user flask pytest, $ python3 -m pytest -q (run tests), $ flask --app app run. Then open 127.0.0.1:5000/auth/register in a browser.",
+    "how_to_interact": "Humans use the browser pages: Notes, Log in, Register, New note, API token, Log out, Edit, Delete, Share read-only. API clients send GET /api/notes, POST /api/notes and DELETE /api/notes/<id>. Anonymous visitors open /share/<token>.",
+    "what_goes_in": "HTTP requests: registration and login from the browser, API calls with a token, and share links /share/<token>. The note data is the body, title and shared flag. Configuration includes SECRET_KEY, and the login limit MAX_FAILED_LOGINS is shown.",
+    "what_comes_out": "Rendered HTML pages (note list, note detail such as 'Trip plan', shared read-only page), JSON from the API (pretty-printed list of notes with body, created_at, id, shared, title, user_id), and a 429 Too Many Requests error page. Notes are written to instance/notes.sqlite.",
+    "run_order": [
+      "Developer starts app.py with flask --app app run",
+      "A request arrives: browser to /auth/register, API call to /api/notes, or share link /share/<token>",
+      "auth.py handles register/login and login_required checks; the session is kept in a browser cookie",
+      "api.py checks token_required for API calls",
+      "notes.py serves the pages and applies get_owned_note for ownership",
+      "The share link passes a view-only check and reads the note",
+      "models.py and db.py read or write instance/notes.sqlite",
+      "templates/ (Jinja) render the HTML pages",
+      "The response returns as JSON, a rendered page, or an error page from errors.py (e.g. 429)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "App entry point, started with flask; wires the other parts together"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login and the login_required rule; counts failed logins"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note pages and views; uses get_owned_note to check ownership"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes, guarded by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling, such as the 429 Too Many Requests page"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered with Jinja"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing the data"
+      },
+      {
+        "name": "MAX_FAILED_LOGINS",
+        "role": "Limit on failed login attempts that triggers rate limiting"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "instance/notes.sqlite (data file)"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "Browser pages require login (login_required)",
+      "API calls require a valid token (token_required)",
+      "Users can only access their own notes (get_owned_note)",
+      "Shared notes are readable via a token link and are read-only",
+      "Too many failed logins (MAX_FAILED_LOGINS) leads to a 429 Too Many Requests response",
+      "Sessions are signed with SECRET_KEY"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY is leaked or compromised",
+        "what_stops_working": "The session lock is bypassed, so human users are let through to the data; the API and share users still work and the database is not at fault"
+      },
+      {
+        "what_fails": "Brute-force login attempts (failed-login limit hit)",
+        "what_stops_working": "Login attempts are blocked, so human users can no longer pass the lock and reach notes; API and share still pass"
+      },
+      {
+        "what_fails": "notes.py breaks (a bug)",
+        "what_stops_working": "Browser users and share-link visitors are blocked; API requests also fail"
+      },
+      {
+        "what_fails": "The database (SQLite file) fails",
+        "what_stops_working": "Every kind of request fails to read or write notes, for API, share and browser alike"
+      }
+    ],
+    "confusing": [
+      "The four bottom panels are small icon diagrams with no text; their meaning is inferred",
+      "The exact contents of models.py versus db.py are only hinted by icons",
+      "Small text in the page screenshots is partly hard to read",
+      "The dotted line to app.py and the exact flow of the purple, green and blue lines are somewhat ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1814,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02895,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTVuqzc1SX5N3Ankzyd"
+    },
+    "cost_usd": 0.02895
+  }
+}

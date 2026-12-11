@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with own notes and read-only share links, inputs and outputs (HTML, JSON, links, statuses) all match."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Browser users and token-holding programs correctly named, but anonymous share-link holders as a third user type are not called out, and Bearer is the only header mentioned."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Start command is roughly right, but it wrongly says SECRET_KEY is required and omits installing dependencies, running tests and starting from inside the app folder."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The sequence is a list of modules, not a request flow: no create_app, no before-request cookie load, no redirect to login, register, create, view, share and close_db steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with correct but shallow roles; it misses that models.py holds the SQL, db.py the schema, and that templates and notes.py are load-bearing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external split is broadly correct; it omits the OS disk and the signed session cookie as trusted pieces, and does not say what each external piece is trusted to do."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Owner-only access, password length, unique username and lockout are present, but lockout specifics (5 failures per username in 10 minutes, 429 even with the right password) are missing, as are the share-link rules and the title limit."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly normal error responses; only the ALTER TABLE 500 matches a real break. It misses the restart logout, logout replay, the lockout as a weapon against others, and the parallel-guess race."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the app 'Requires SECRET_KEY environment variable'; in fact SECRET_KEY is optional. Without it a random key is generated at each start, which only logs everyone out on restart.",
+    "Reader says rate limiting gives '429 Too Many Requests after repeated 401 errors' / 'Too many failed requests'; in fact the lockout counts failed logins per username (5 within 10 minutes), not requests in general or API 401s.",
+    "Reader says 'Unauthorized API access' gives '403 Forbidden'; in fact a missing or bad API token gives 401. 403 comes only from touching another user's note."
+  ],
+  "missing": [
+    "The lockout rule exactly: 5 failed logins for one username within 10 minutes gives 429 even with the correct password, and a successful login resets the count.",
+    "Sharing rules: sharing twice keeps the same link, 'stop sharing' revokes it, sharing again makes a new link, and anyone with the link can read the note without an account.",
+    "Two separate keys: the login cookie does not open the API and the API token does not open the browser pages; regenerating the token revokes the old one; the API cannot edit or share.",
+    "Restarting without SECRET_KEY logs every browser out, and logout does not invalidate the old cookie because the server keeps no session list.",
+    "Real request flow: create_app wiring, load_logged_in_user before each request, the login_required redirect to /auth/login?next=, and close_db at teardown.",
+    "The app must be started from inside the app folder (otherwise 'Failed to find Flask application'); dependencies are installed from requirements.txt and tests run with pytest."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11591,
+      "output_tokens": 1126,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06888,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikmU9bKgaZdF2Tc5tWP"
+    },
+    "reader_cost_usd": 0.04419,
+    "cost_usd": 0.11307
+  }
+}

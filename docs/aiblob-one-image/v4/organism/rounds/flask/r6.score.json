@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with register/login, note CRUD, secret read-only share links and a token-authenticated JSON API: matches exactly."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types and how each interacts: browser user, share-link holder and script with a Bearer token from /auth/token."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd into the app folder, install requirements, flask --app app run on 127.0.0.1:5000, and pytest -q with 22 passed are all correct."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Gives a generic layered request flow, not the actual journey: login redirect, register, create, ownership-checked view, share, public share view, logout, close_db."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Names nearly all components with correct reasons, but models.py omits its SQL load/save role, db.py omits schema init, and errors.py omits choosing JSON vs HTML by client."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All 14 routes are listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "users, notes and login_attempts fields are exact; the API note JSON is listed only partially."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code is right and the main externals (Flask, Jinja, SQLite, browser) are named; Werkzeug, hashlib/hmac, secrets and the OS clock are missing."
+    }
+  },
+  "false_beliefs": [
+    "API note JSON has fields id, title, shared; in fact it also includes user_id, body, created_at and updated_at (only the share token is withheld)."
+  ],
+  "missing": [
+    "Concrete entry-to-exit journey: unauthenticated / redirects to /auth/login?next=, sign-up sets session user_id, create redirects to /notes/<id>, ownership gate on view, share, stranger opens /share/<token>, logout clears cookie, close_db after each request",
+    "models.py holds all the SQL load/save functions and db.py creates the schema and query/execute helpers",
+    "errors.py returns JSON or HTML depending on the client (/api/ or Accept header)",
+    "API also accepts the X-API-Token header; the login cookie does not open the API, and the API cannot edit or share",
+    "Full API note JSON shape {id, user_id, title, body, created_at, updated_at, shared} with share token never sent",
+    "Other external dependencies: Werkzeug dev server, hashlib/hmac PBKDF2 hashing, secrets for tokens, OS clock"
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12859,
+      "output_tokens": 2304,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09752,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiv3zvWZ6Gj7RSa7jtrQ"
+    },
+    "reader_cost_usd": 0.03415,
+    "cost_usd": 0.13167,
+    "rubric": "purpose"
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 68
+  }
+}

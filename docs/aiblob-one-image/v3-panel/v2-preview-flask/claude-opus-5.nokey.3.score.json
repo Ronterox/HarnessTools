@@ -1,0 +1,63 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with share links and token API, plus inputs and outputs, all correctly described."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names the three actors (browser user, share-link holder, API script) and how each interacts."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, tests (22 passed), flask run from the app folder, and the wrong-directory failure are all correct."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The layered flow is broadly right but generic; it skips the per-request cookie load, the login redirect and close_db teardown."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All parts are listed with plausible roles; models/db are vague and errors.py is under-described (JSON vs HTML, more codes)."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own files and the external libraries and services (Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock, browser) are correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has ownership 403/404, the password minimum, unique usernames, a lockout, revocable sharing and token auth; lacks the 5-in-10-minute specifics, title limits, the same-link rule and token revocation."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets the SECRET_KEY restart, the schema-change 500 and the wrong-directory failure; the rest are normal error responses, not real failure modes."
+    }
+  },
+  "false_beliefs": [
+    "errors.py handles only 403/404/500: the code handles seven status codes and picks JSON or HTML depending on the client."
+  ],
+  "missing": [
+    "Lockout is per username: 5 failures in 10 minutes give 429 even with the correct password, so anyone can lock out another user.",
+    "Logout only clears the browser's cookie; a resent old cookie stays logged in because the server keeps no session list.",
+    "Simultaneous wrong guesses bypass the lockout, since the count is checked before the slow hash and recorded after.",
+    "No migrations: table columns must exactly match the dataclass fields; a failing create still saves the note.",
+    "The login cookie does not open the API (X-API-Token is also accepted), and regenerating the token revokes the old one.",
+    "Sharing twice keeps the same link; title is limited to 1–200 chars and username to 1–64 chars."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12524,
+      "output_tokens": 1445,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.079,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikZJseRf7dMC533SSrp"
+    },
+    "reader_cost_usd": 0.08571,
+    "cost_usd": 0.16471
+  }
+}

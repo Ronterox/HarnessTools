@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, AI line blame, context view and Neovim serve are right; live following/watch is missing and the input format is muddled."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer plus Neovim and the S/X/Q keys are right; clicking agents, steps and files, the dumps and the editor jump are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`make -j8` and `cd repo && aigource` are correct; the socket-name and dump details are approximate."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Coarse module order only; it misses ingest and the reader thread, the exit 1 on no sessions, the frame loop and the separate serve mode."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are roughly right; it omits ingest/watch/cmdguess, metrics and pyjson, and calls draft/ just tests."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files versus raylib, yyjson, tree-sitter, git, X11/GL, Neovim and transcripts are correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size threshold, friction flags and no-sessions exit are right; the blame replay, change-ownership and turn-definition rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault and no-sessions behaviour are right; the bashEditDiff case is half-captured (silent loss on a field rename)."
+    }
+  },
+  "false_beliefs": [
+    "Reader says Claude transcripts are JSON lines with ts, kind, actor, name, text, prompt; those are aigource's own NDJSON event fields, while transcripts use Claude Code's internal format (e.g. bashEditDiff, structuredPatch).",
+    "Reader says serve.c answers Neovim blame via nvim.c; nvim.c is the outbound jump-to-line into Neovim, while serve uses the engine/analysis over the abstract socket."
+  ],
+  "missing": [
+    "Follows sessions live (reader thread polling every 100 ms, --watch with inotify marking unaccounted changes as 'you')",
+    "AI blame works by replaying every change on the file as it was then",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start",
+    "A Claude Code transcript field rename silently drops events (exit 0, no warning)",
+    "-a also hosts the blame server, and the headless --serve binds the socket before reading",
+    "Clicking code opens it in the matching Neovim; the plugin's focus request switches the window"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11903,
+      "output_tokens": 2044,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08849,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinDwAtLbYvCVauNEb3i"
+    },
+    "reader_cost_usd": 0.0576,
+    "cost_usd": 0.14609
+  }
+}

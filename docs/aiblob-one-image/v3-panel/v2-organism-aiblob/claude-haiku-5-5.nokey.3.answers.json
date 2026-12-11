@@ -1,0 +1,153 @@
+{
+  "answers": {
+    "what_it_does": "The image depicts aiblob, a tool that maps the app that AI edits. It shows a pipeline where a user runs make timeline or make serve, a replay.py and live.py feed into analyze.py, areas.py, timeline.py, diffs.py and label.py, which write web/timeline.json and web/index.html, and a liveserve.py serves the web app at http.server 8790. The image itself is an explanatory diagram rather than the running app, so exact behavior is partly inferred.",
+    "who_uses_it": "A developer at a terminal (the person icon with a command prompt) runs the make targets; an AI agent (the robot icon) works on the project files under ~/.claude/projects/.",
+    "how_to_start_it": "Run make timeline or make serve from the terminal; the served web page is at http.server 8790.",
+    "how_to_interact": "The user runs make commands and views web/index.html in the browser; the web view offers playback controls showing /?step=18 and Space with arrow keys to step through.",
+    "what_goes_in": "Files from ~/.claude/projects/ (three scroll icons) and the AI session transcript fed through replay.py and live.py; the --root option and --relabel-at 0.2 and --lag 60 flags are shown.",
+    "what_comes_out": "web/timeline.json, web/index.html, diffs and labels on the timeline, and a served web page on port 8790.",
+    "run_order": [
+      "User runs make timeline or make serve in the terminal",
+      "replay.py reads the projects folder via --root",
+      "analyze.py processes the content and areas.py identifies areas",
+      "timeline.py builds the timeline and writes web/timeline.json",
+      "diffs.py and label.py compute and label diffs (--relabel-at 0.2)",
+      "live.py feeds liveserve.py with --lag 60 for live updates",
+      "web/index.html is served via http.server 8790 and the user steps through the timeline"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays recorded AI edits from the projects folder"
+      },
+      {
+        "name": "live.py",
+        "role": "follows live AI edits"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes the edits"
+      },
+      {
+        "name": "areas.py",
+        "role": "identifies areas of the app affected"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline output"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs between steps"
+      },
+      {
+        "name": "label.py",
+        "role": "labels changes"
+      },
+      {
+        "name": "blob, hub, orphan",
+        "role": "internal storage and linking components with blob and hub relations"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves the live view"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite for the app"
+      },
+      {
+        "name": "experiments",
+        "role": "experimental code area, with resource_facts.py"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parses source code"
+      },
+      {
+        "name": "llama-server",
+        "role": "runs a local LLM server"
+      },
+      {
+        "name": "web/index.html",
+        "role": "web viewer with timeline playback"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "analyze.py",
+        "areas.py",
+        "timeline.py",
+        "diffs.py",
+        "label.py",
+        "liveserve.py",
+        "blob/hub/orphan",
+        "web/timeline.json",
+        "web/index.html",
+        "tests/",
+        "experiments"
+      ],
+      "external": [
+        "~/.claude/projects/ folder",
+        "tree-sitter",
+        "llama-server",
+        "make",
+        "http.server 8790"
+      ]
+    },
+    "rules": [
+      "Relabel at 0.2 threshold (--relabel-at 0.2)",
+      "Lag of 60 applied to live updates (--lag 60)",
+      "Root path set via --root",
+      "Tests in tests/ are expected to pass"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing module (resource_facts.py in experiments)",
+        "what_stops_working": "Shown as ModuleNotFoundError; the link to the experiments area fails and the run stops"
+      },
+      {
+        "what_fails": "has no steps in the replay input",
+        "what_stops_working": "The replay has nothing to show and the timeline stays empty"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of blob, hub and orphan nodes",
+      "Whether replay.py and live.py run together or separately",
+      "Whether liveserve.py is the same as make serve",
+      "Meaning of the numeric flags --relabel-at 0.2 and --lag 60",
+      "Text in the small web preview panels is unreadable",
+      "Role of the robot and chat icon"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1524,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0013,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiqNaMnrSNgWxgn1TeP",
+      "structured": true
+    },
+    "cost_usd": 0.0013
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and per-line authorship are right, but the socket is wrongly described as a source of live session data."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and many keys and screens are right; misses the Neovim plugin as a programmatic user, and socket and dumps as ways in."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make -j8, running in the repo, --serve and --shot all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic pipeline that includes a build step; misses reading history before the first frame, the exit-1 check, the reader thread and the frame loop, and wrongly has live follow via the socket."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are mapped correctly; serve.c is misread as live sessions rather than a blame server, analysis is missing line blame, and the stage is not a code part."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and externals (raylib, yyjson, tree-sitter, git, X11/GL, Neovim, transcripts) are correct."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (correction, failing or untested, blind) are right; misses change ownership, the turn definition, the blame replay and the size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and the no-display segfault are correct; misses the silent data loss when a transcript field is renamed."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the socket supplies live session data (socat ... injected commands as input); in fact the socket is a blame server answering editor requests (blame, subscribe, focus...), while live following comes from polling transcripts.",
+    "Reader says serve.c is 'serve mode via socket for live sessions'; in fact it is a headless AI-blame server for the Neovim plugin.",
+    "Reader says 'headless use needs DISPLAY or --shot'; in fact --shot also needs a display (it segfaults without one), and headless use is --dump or --serve."
+  ],
+  "missing": [
+    "AI blame: every change is replayed on the file so each line of today's code maps to a turn, and this is served over the socket to the Neovim plugin.",
+    "The Neovim plugin is a program user that starts `aigource --serve`.",
+    "Dependence on the undocumented Claude transcript format: renaming bashEditDiff silently drops command-made edits, with exit 0 and no warning.",
+    "Run flow: all history is read before the first frame, a reader thread polls every 100 ms, and the frame loop drains events, applies them to the scene and draws.",
+    "Core rules: whose change it is (agent vs guessed vs 'you' with --watch), a turn is a prompt until the next one, and size thresholds of 0.15/1.",
+    "Nothing is written to disk; everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11965,
+      "output_tokens": 2094,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08974,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim7UXDdXfSHi816L7Kb"
+    },
+    "reader_cost_usd": 0.07235,
+    "cost_usd": 0.16209
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes the private notebook, read-only share links, token API and SQLite storage, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main routes and Bearer API calls, but omits X-API-Token, that the cookie cannot open the API, and that the API cannot edit."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Install and test commands are right, but it says to run from the demo folder rather than inside app, which is the opposite of the fact."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The generic flow through app, auth, notes/api, models/db, errors is plausible, but it misses the cookie loader, redirect-to-login and close_db, and repeats the wrong start folder."
+    },
+    "parts_and_roles": {
+      "score": 3,
+      "reason": "All main files and the two guards are listed with correct roles; db.py's schema role is understated."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The own/external split is correct (Flask, Werkzeug, Jinja, SQLite, hashlib, secrets, clock, browser)."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "It has the password minimum, unique usernames, 5-failure 429, owner-only 403/404 and token requirement, but misses the 10-minute window, the reset on success, same-link/unshare behaviour and title/username limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The start-folder break is backwards, the schema break wrongly says login fails, and the SECRET_KEY effect is only hedged; key breaks such as logout not revoking the cookie and parallel guesses are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader: run it from the demo folder (aiblob/demo), not from inside app, or Flask won't find the app. Fact: it must be started from inside the app folder; from the parent it fails with 'Failed to find Flask application'.",
+    "Reader: after ALTER TABLE adding a column, share, notes API and login return 500. Fact: share links and the API do return 500, but login, token and empty-list pages keep working."
+  ],
+  "missing": [
+    "Lockout is per username for 10 minutes, blocks even the correct password, and lets anyone lock out another user; a success resets the count",
+    "Logout only clears the browser's cookie; resending the old cookie stays logged in (no server-side sessions)",
+    "Concurrent wrong guesses bypass the lockout because the count is checked before the slow hash and recorded after",
+    "Restarting without a fixed SECRET_KEY logs everyone out while notes, API tokens and share links keep working",
+    "The cookie does not open the API (X-API-Token is also accepted); the API cannot edit or share; regenerating the token revokes the old one",
+    "There are no migrations: table columns must exactly match dataclass fields; creating a note answers 500 yet still saves it after a schema change"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12210,
+      "output_tokens": 1996,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08876,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTyV6k3QozzU8qTS49j"
+    },
+    "reader_cost_usd": 0.03097,
+    "cost_usd": 0.11973
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 35
+  }
+}

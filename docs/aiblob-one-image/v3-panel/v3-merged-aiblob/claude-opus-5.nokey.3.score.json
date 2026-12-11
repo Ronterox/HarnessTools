@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→evolving map with steps, inputs and outputs, but misses that a blob is an entry point plus the code only it reaches, and the marks showing what each edit changed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Correct user and page interactions (step URL, click blobs, Areas/Follow/Legend/Re-layout), but no keyboard controls, drill-down diff modes or find."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve and make live are right, but it wrongly says make serve builds the timeline, and gives no port or live-serve step."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Broad order is right (replay→analyze→areas/clusters→label→json→serve), but it omits delta compaction and the browser rebuilding steps, and the 'timeline store' wording is muddled."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are identified with plausible roles; analyze's blob/edge building, diffs' hash store and atlas being an experiment are misdescribed or vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own list and transcripts, tree-sitter, browser and http.server are right; it misses the local llama-server model, git, Pillow and Node."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The 500/50 cut, the 20% relabel rule and the 60 s lag are correct, but it lacks the blob definition, the fold-under-20 rule, max 12 areas and 'committed never changes'."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Three cases roughly match (ModuleNotFoundError, schema removal degrading the view, labels lost) but without specifics like 1 blob/0 edges, or the cache being rewritten to {}."
+    }
+  },
+  "false_beliefs": [
+    "'make serve (builds timeline and serves HTTP)': make serve only runs http.server in web/; make timeline builds the file.",
+    "'groups files into areas/clusters': blobs are entry points plus their reachable functions, not files; areas group blobs.",
+    "'web/atlas/: Web assets for the atlas/map view': atlas is an uncommitted experiment concept demo, not part of the main map.",
+    "'SPLIT_LINES/SPLIT_FUNCS decide when code is split into blobs': these thresholds cut existing big blobs; blobs themselves come from entry-point reachability."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; hubs are shared code, orphans are unreached code; lines are calls, error paths, shared data and file references.",
+    "Marks on the map show what each edit changed (hairs, bites, stains, Skins/Twins diffs).",
+    "Labels come from a local llama-server model (Qwen 4B) and are cached in demo/labels.json.",
+    "Live mode: steps are final once older than 60 s and committed steps never change; the writer and server are separate processes sharing a store.",
+    "Size rules: fold blobs under 20 lines, at most 12 areas, clusters inside big blobs.",
+    "Core vs uncommitted experiment code (review/study/atlas pages; resource_facts.py is imported but missing from live CODE)."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14358,
+      "output_tokens": 1919,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09581,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChintRaz3VtwFZdE35ZbD"
+    },
+    "reader_cost_usd": 0.07777,
+    "cost_usd": 0.17358
+  }
+}

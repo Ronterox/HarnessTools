@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private Flask notebook with login, sharing via a secret read-only link, a token API and SQLite storage, including inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user kinds and the main pages and API verbs, but misses X-API-Token, the redirect to login and that the API cannot edit or share."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Commands match the fact sheet: cd, pip install, flask --app app run, pytest -q."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible high-level flow, but lacks create_app/init_app, the before-request cookie reader, the login redirect and close_db."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are correct but generic; requirements.txt is missing and a route is listed as a part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right and the key externals are named, but secrets/hmac, the OS clock and disk are missing; SECRET_KEY is not really an external dependency."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Captures owner-only access, lockout with 429 and 10 minutes, bearer API and read-only share, but misses the count of 5, 404 vs 403, share-link reuse/revoke, that neither key opens the other door, and input limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Lists generic HTTP status outcomes rather than real failure modes; the SECRET_KEY entry is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 429 comes from 'too many requests or failed logins'. Fact: only failed logins count, 5 for one username within 10 minutes; there is no general request rate limit.",
+    "Reader: errors.py turns failures into 401/403/500. Fact: status codes come from abort/exceptions; errors.py only renders them, as JSON or HTML, for seven codes."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs every browser out, and logout does not invalidate the cookie on the server (an old cookie still works).",
+    "Anyone can lock out another user's username with 5 wrong guesses; concurrent guesses bypass the lockout check.",
+    "The login cookie does not open the API, and the API cannot edit or share notes; regenerating the token revokes the old one.",
+    "Sharing twice keeps the same link; unsharing kills it and resharing makes a new one.",
+    "Input limits: username 1–64 and unique, password at least 8, title 1–200; login has no username length cap.",
+    "No migrations: table columns must match the dataclass fields exactly, or note pages return 500."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12033,
+      "output_tokens": 1964,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08741,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhSSZ3u6x5ZeaDumRZ7M"
+    },
+    "reader_cost_usd": 0.02938,
+    "cost_usd": 0.11679
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 52
+  }
+}

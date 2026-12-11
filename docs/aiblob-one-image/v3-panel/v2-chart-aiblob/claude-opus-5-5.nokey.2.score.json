@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→interactive step-by-step map with analysis, areas and labels, but omits what a blob means and the per-edit change marks that show what the AI did."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "The user is right, but interaction is reduced to ?step= and a misread Space key; drill-down, keys and buttons are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Correct make targets for batch and live, plus the right URL and port."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Replay→analyze→areas→label→output→browser is roughly right, but deltas and clusters are missing and labelling is placed before the timeline file is written."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules have mostly right roles; clusters, diffs and livelabel are missing, label.py's target is wrong, and resource_facts is unknown."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own vs external split is right for the main items; git, Pillow and Node are not mentioned."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the 0.2 relabel threshold without its meaning; the other items are CLI parameters, not business rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Names the right three failure points but describes the effects vaguely or inaccurately (labels silently dropped and cache wiped, not 'labels path fails'), and misses the stale warm-start bug."
+    }
+  },
+  "false_beliefs": [
+    "Reader: label.py labels 'areas' — fact: labels are given per blob (keyed by its function hashes).",
+    "Reader: Space advances to the next view (graph to areas) — fact: Space plays the replay; A toggles areas, ←/→ step.",
+    "Reader: labels are produced before output is written to timeline.json — fact: label.py runs after timeline.py and rewrites timeline.json in place."
+  ],
+  "missing": [
+    "A blob = an entry point plus the code only it reaches; hubs are shared code, orphans are unreached code; lines are calls and shared data.",
+    "Marks/diffs show what each edit changed, so the user can see the AI's work without reading code.",
+    "Stability rules: a name is kept until 20% of the blob changes; live steps are final only after 60 s; blobs don't move.",
+    "Interaction: click a blob to drill down, click a function for a snippet, diff modes, keys (L, A, F, /).",
+    "resource_facts.py is missing from live.py CODE, so changing it leaves a stale warm-start store (a failing test guards this).",
+    "Corrupt labels.json silently drops all labels and rewrites the cache as {}; timeline.json is stored as deltas, and clusters.py adds clusters inside big blobs."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13976,
+      "output_tokens": 1969,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09528,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik5hJVWMXs9kQkqRkS5"
+    },
+    "reader_cost_usd": 0.05428,
+    "cost_usd": 0.14956
+  }
+}

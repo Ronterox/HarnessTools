@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "aigource reads AI coding-assistant session transcripts (from ~/.claude/projects/), analyzes the edits, and either replays/follows them as a rendered visualization (Stage, with context and structure views) or serves a text 'AI blame' output. It uses git for analysis and raylib/X11/OpenGL for rendering.",
+    "who_uses_it": "Developers who use AI coding assistants and want to review, follow or blame AI edits; the person icons and Neovim suggest a developer, plus Neovim as an editor client.",
+    "how_to_start_it": "Build with `make` (and optionally `make test`), then run `cd your-repo && /path/to/build/aigource`. Flags shown: `--dump` and `--serve` (the latter used with Neovim).",
+    "how_to_interact": "In the visual window the user watches the Stage replay, with a Q key to quit (exit icon). Keys X and S appear as toggles on the context and analysis paths. Neovim can connect via --serve. The --dump flag gives plain text output.",
+    "what_goes_in": "Session transcripts from ~/.claude/projects/, the current git repository (via git), the command-line flags (--dump, --serve), user key input, and Neovim requests.",
+    "what_comes_out": "A text dump (green lines, --dump), a rendered Stage animation window showing the edits, context and structure views (screenshots of dark UI panels), and an 'AI blame' listing returned to Neovim via serve.",
+    "run_order": [
+      "User runs aigource from inside a repo (main.c) with optionally --dump or --serve",
+      "transcript.c reads transcripts from ~/.claude/projects/ and classifies edits (minor/notable/major) with model.c",
+      "analysis.c processes each turn and calls git",
+      "For dump: text output goes straight out",
+      "For visual: render.c draws using raylib/X11/OpenGL to Stage, with context.c (Context) and Structure views",
+      "For serve: serve.c sends AI blame to Neovim",
+      "User presses Q to quit"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; parses flags and routes to dump, visual or serve"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses AI session transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Data model for edits, with minor/notable/major levels"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes each turn, uses git"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visualization"
+      },
+      {
+        "name": "context.c",
+        "role": "Produces the Context view"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure view of the code"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves AI blame to Neovim"
+      },
+      {
+        "name": "Neovim",
+        "role": "Editor client that connects via --serve"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "Transcript storage"
+      },
+      {
+        "name": "git",
+        "role": "Version control info"
+      },
+      {
+        "name": "raylib X11 OpenGL",
+        "role": "Graphics and display stack"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "render.c",
+        "context.c",
+        "Structure",
+        "serve.c"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are graded minor, notable or major",
+      "Analysis is per turn",
+      "Output mode is chosen by flag: --dump, --serve, or default visual",
+      "Q quits; X and S keys act as toggles (exact effect unclear)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY unavailable (X11/raylib/OpenGL)",
+        "what_stops_working": "Rendering fails so the visual Stage output is lost, while dump and blame still succeed"
+      },
+      {
+        "what_fails": "bashEditDiff step fails",
+        "what_stops_working": "Edit diffs from bash commands are only partly captured; results are partial (half-filled markers)"
+      },
+      {
+        "what_fails": "git unavailable or fails",
+        "what_stops_working": "Analysis is partial; blame/render results are incomplete"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of X, S and Q key badges",
+      "Meaning of the three bottom failure panels' colored lanes (green, purple, blue) is inferred as dump, serve and visual",
+      "Screenshots are too small to read",
+      "Exact roles of model.c and the Context vs context.c naming"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "high",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1544,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02625,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUmy71TVCK9T1jvBFvZ"
+    },
+    "cost_usd": 0.02625
+  }
+}

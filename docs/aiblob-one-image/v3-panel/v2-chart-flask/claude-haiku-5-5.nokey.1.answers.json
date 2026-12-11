@@ -1,0 +1,151 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app built on Flask where users register, log in, and keep notes stored in an SQLite database (instance/notes.sqlite). Notes can be shared read-only via a share token URL (/share/<token>), and the API at /api/notes supports GET, POST and DELETE on notes. The image shows auth, notes, models, and templates modules, with rate limiting (429 Too Many Requests after MAX_FAILED_LOGINS).",
+    "who_uses_it": "Three kinds of actors are shown: an API client/robot (purple), an anonymous visitor using a share token (green), and a logged-in user (blue) who registers and uses the web pages.",
+    "how_to_start_it": "Run in a terminal: cd aiblob/demo/app, then pip3 install --user flask pytest, optionally python3 -m pytest -q, then flask --app app run. The app is reached at 127.0.0.1:5000/auth/register.",
+    "how_to_interact": "A user registers at /auth/register, logs in, and views or creates notes on the Notes page (New note, API token links, Log out). Shared notes are opened via /share/<token> and shown read-only. API clients call GET, POST, DELETE /api/notes and /api/notes/<id>.",
+    "what_goes_in": "HTTP requests: API calls to /api/notes (GET, POST, DELETE /api/notes/<id>) with an API token, share links with a token, and register/login requests from a browser carrying a cookie.",
+    "what_comes_out": "JSON responses (e.g. a list of notes with body, created_at, id, shared, title, updated_at, user_id), HTML pages (notes list, trip plan, shared read-only note), and error responses such as 429 Too Many Requests.",
+    "run_order": [
+      "Client sends request to the app (API call, share link, or browser page)",
+      "api.py or auth.py or notes.py receives the request and checks the token, cookie, or login",
+      "auth.py enforces login_required and tracks failed logins against MAX_FAILED_LOGINS",
+      "notes.py or api.py calls models.py to get or change owned notes (get_owned_note)",
+      "models.py reads and writes instance/notes.sqlite through SQLite",
+      "db.py handles the database connection and queries",
+      "templates/ renders the HTML with Jinja",
+      "Response is returned to the client; errors go through errors.py"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask entry point started with the power button; runs the app"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for notes (GET, POST, DELETE), protected by token_required"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles register and login, sets browser cookie, enforces login_required and failed-login limit"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note pages and sharing, using get_owned_note and login_required"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model for users and notes, reads and writes SQLite"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access layer for SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling, returns 429 Too Many Requests and other failures"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for notes, trip plan, shared view, and forms"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing users and notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "api.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "Only logged-in users can access notes (login_required)",
+      "API calls require a valid token (token_required)",
+      "Users can only access notes they own (get_owned_note)",
+      "Failed logins are limited by MAX_FAILED_LOGINS, after which requests get 429 Too Many Requests",
+      "Shared notes are readable only through their share token and read-only",
+      "Notes not owned by the user are not returned or changed"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or invalid API token",
+        "what_stops_working": "API requests are rejected and the client cannot read or write notes"
+      },
+      {
+        "what_fails": "Not logged in (no valid cookie)",
+        "what_stops_working": "Notes pages are blocked by login_required"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked and returns 429 Too Many Requests for that user"
+      },
+      {
+        "what_fails": "Accessing a note owned by another user",
+        "what_stops_working": "get_owned_note denies the request"
+      },
+      {
+        "what_fails": "Secret key exposed (SECRET_KEY attack shown)",
+        "what_stops_working": "Session/cookie protection can be forged, so the auth check no longer holds"
+      },
+      {
+        "what_fails": "Missing templates/ or broken database (instance/notes.sqlite)",
+        "what_stops_working": "Pages cannot render or notes cannot be read or saved"
+      },
+      {
+        "what_fails": "Share token unknown or changed",
+        "what_stops_working": "Shared note link returns nothing"
+      }
+    ],
+    "confusing": [
+      "The purpose of the eye icon near token_required and the cookie icon near login_required is not clearly explained",
+      "Whether SECRET_KEY is used for cookies or tokens is not stated",
+      "Exact meaning of the bottom-row failure diagrams (red X marks) is not fully labeled",
+      "The exact contents of the small Pretty print output and rate limit thresholds are hard to read",
+      "Whether models.py and db.py are separate layers is unclear",
+      "The dotted lines to browser cookie and Jinja are not explained in detail"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1945,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00151,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijDhhQqMQZnkcTWBsUZ",
+      "structured": true
+    },
+    "cost_usd": 0.00151
+  }
+}

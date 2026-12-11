@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, dump, serve and AI blame are right, but live following and per-line authorship by prompt are thin, and the dump is NDJSON events, not a text summary."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer plus Neovim client and the S/X/Q keys are right; clicks, the socket protocol, dumps and the editor jump are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then cd repo && aigource is correct; the X11/OpenGL display requirement and the vendor download are not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Coarse and partly misordered: no ingest/reader thread or event queue, model applied inside the frame loop, analysis on a worker, no exit 1 when there are no sessions."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are mostly right, but context.c is the context rebuilder (not the view), ui.c's role is off, and ingest, cview, sview and engine are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Split is correct but omits yyjson, tree-sitter and Neovim's grammars."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major size rule, without thresholds; no change attribution, blame replay, turn definition or friction flags; the rest are keybindings."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No-display case is roughly right but it is a segfault; the transcript-field case wrongly claims warnings when the loss is silent."
+    }
+  },
+  "false_beliefs": [
+    "Reader says an unsupported field like bashEditDiff causes partial results 'with warnings'; in fact command-made edits silently vanish, exit 0, no warning.",
+    "Reader says the no-display case simply 'errors out'; in fact the app segfaults (exit 139) because the window is never checked.",
+    "Reader says context.c is the context view / draws views; in fact context.c rebuilds agent context, and cview.c/cwin.c/clay.c are the context screen.",
+    "Reader says --dump gives a plain-text summary; in fact it prints NDJSON events.",
+    "Reader says ui.c is a 'drawing/editing overlay'; in fact it handles fonts, text, code colouring and tree-sitter loading."
+  ],
+  "missing": [
+    "AI blame works by replaying every change so that each line of today's file carries the change and prompt that wrote it.",
+    "Ingest reader thread tails transcripts and pushes Events into a mutex queue that is drained each frame; the app also follows sessions live, with optional --watch via inotify.",
+    "The --serve socket is a Linux abstract unix socket with NDJSON requests (blame, subscribe, focus, quit, etc.); -a also hosts it.",
+    "Rules for whose change it is: Edit/Write results and bashEditDiff belong to the agent, failed commands are guessed by cmdguess, and unexplained changes are 'you'.",
+    "Silent failure modes: a renamed transcript field drops events, no display segfaults, and corrupt or missing input exits 0 silently.",
+    "External deps yyjson and tree-sitter with Neovim's grammars; aigource writes nothing to disk and recomputes everything each start."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11532,
+      "output_tokens": 2086,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08785,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijjHDM5e5h8h4atzPEP"
+    },
+    "reader_cost_usd": 0.06377,
+    "cost_usd": 0.15162
+  }
+}

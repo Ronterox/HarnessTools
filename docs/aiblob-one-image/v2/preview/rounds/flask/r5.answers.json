@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "A small Flask web app described as a private notebook on the web. Users register and log in, create and view their own notes (e.g. Groceries, Trip ideas), and can share a note read-only through a tokenized /share/<token> link. It also has a JSON API (/api/notes) that accepts a bearer token, and notes are stored in a SQLite file.",
+    "who_uses_it": "Three kinds of users: a person (logged in via a browser and session cookie), anyone holding a share link (read-only), and a program (calls the API with a bearer token).",
+    "how_to_start_it": "From the demo folder: cd app, pip install -q flask pytest, run tests with python3 -m pytest -q (22 passed), then flask --app app run --port 58417. Open http://127.0.0.1:58417. Run it from the demo folder (aiblob/demo), not from inside app, with the app name given, or Flask will not find the app. Stop it with CTRL+C.",
+    "how_to_interact": "A person uses the browser pages /auth/register, log in, /notes/1, New note, API token, Log out, Edit, Delete and Stop sharing, and copies a share link. Anyone opens /share/<token> to read a note. A program uses curl with the header Authorization: Bearer $TOKEN against /api/notes (GET, POST, DELETE /api/notes/3).",
+    "what_goes_in": "Registration and login form data (username, password of at least 8 characters), note titles and bodies, share tokens in URLs, API bearer tokens with JSON bodies, and a SECRET_KEY setting.",
+    "what_comes_out": "HTML pages (register, log in, your notes, note view, shared note), JSON from the API (id, title, shared fields), HTTP status codes (200, 204, 401, 403, 404, 429, 500), error messages and a stored SQLite file instance/notes.sqlite.",
+    "run_order": [
+      "Start the server with flask --app app run --port 58417 from the demo folder",
+      "app.py creates the app and wires in the other parts",
+      "A request arrives from a person (browser), anyone (share link) or a program (API token)",
+      "auth.py handles register, log in and login_required (rate limit gives 429 after 5 failed logins)",
+      "notes.py handles the notes pages and sharing, rendering templates/",
+      "api.py handles the token-authenticated JSON API with token_required",
+      "models.py reads and writes via db.py to SQLite instance/notes.sqlite",
+      "errors.py turns failures into 403, 404, 500 or API JSON error pages",
+      "The response goes back as an HTML page, JSON or a status code"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Creates the app and runs it; entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Register, login, logout, login_required, rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Notes pages: list, view, edit, delete, share link"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs with bearer token"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling pages and JSON (403, 404, 500)"
+      },
+      {
+        "name": "models.py",
+        "role": "Data access logic for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML pages for the views"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest tests (22 passed)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "The SQLite database file"
+      },
+      {
+        "name": "login_required",
+        "role": "Guard for browser pages"
+      },
+      {
+        "name": "token_required",
+        "role": "Guard for API calls"
+      },
+      {
+        "name": "SECRET_KEY",
+        "role": "Secret setting, apparently for sessions; the image suggests it must stay stable"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Werkzeug",
+        "Flask",
+        "hashlib",
+        "secrets",
+        "Jinja",
+        "SQLite",
+        "clock",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Usernames must be unique (Username is already taken)",
+      "Invalid username or password gives a generic message",
+      "After 5 failed logins (five 401s), the 6th gets 429 Too Many Requests",
+      "Notes pages need login (login_required)",
+      "API needs a bearer token (token_required), otherwise 401 Unauthorized",
+      "Shared notes are read-only via the token link",
+      "A user cannot see another user's note: 403 Forbidden; missing note gives 404 Not Found",
+      "Unexpected errors give 500 with a generic message"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running flask from inside app instead of the demo folder",
+        "what_stops_working": "Flask cannot find the application, so the server does not start"
+      },
+      {
+        "what_fails": "SECRET_KEY changes or is missing on restart (server restarted with ^C and re-run)",
+        "what_stops_working": "Sessions are likely invalidated, so users get logged out; cannot tell exactly"
+      },
+      {
+        "what_fails": "Database schema is changed by hand (ALTER TABLE notes ADD COLUMN pinned)",
+        "what_stops_working": "Share, notes API and login return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login is blocked with 429 for that user"
+      },
+      {
+        "what_fails": "Missing or invalid token",
+        "what_stops_working": "API calls return 401 Unauthorized"
+      }
+    ],
+    "confusing": [
+      "The picture is dense; small text is hard to read",
+      "Exact role of the clock, secrets, hashlib and browser items is inferred from names",
+      "The final login after the schema change shows 200 OK but the cause of the recovery is not clear",
+      "SECRET_KEY effect is only hinted at",
+      "The rate limit duration is not readable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2016,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03097,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhTxQbM2sW9sPqcFGC9n"
+    },
+    "cost_usd": 0.03097
+  }
+}

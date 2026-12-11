@@ -1,0 +1,61 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Covers replay, live follow, per-line AI blame and context, with correct inputs (transcripts, repo, socket) and outputs (window, socket replies, PNG)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names developers and the Neovim plugin, plus S/X screens and some keys, but several key mappings look garbled and the dump modes and CLI flags are left out."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives make -j8, cd repo and run, --help, --serve and --shot exactly; only the Linux/X11 requirements are missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A rough pipeline with no exit-1 check, reader thread, frame loop or quit/cleanup; the step order is partly speculative."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with plausible roles, but metrics, slayout, ssearch, pyjson, event, tests/draft are absent, and analysis is described as flags rather than blame replay."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and the key externals (raylib, yyjson, tree-sitter, git, X11, Neovim, transcripts) are right; socat and jq are client tools from examples, not dependencies."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (correction, untested, failing, blind) and per-line blame are captured; change-size classes, 'you' attribution and the turn definition are missed."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Two accurate failures (no sessions → exit 1; no display → segfault 139), but misses silent data loss on transcript field rename, missing git or grammars, and corrupt input."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "A renamed transcript field (e.g. bashEditDiff) silently drops events with exit 0 and no warning",
+    "aigource writes nothing to disk; everything is recomputed from transcripts + repo + git at each start",
+    "Runtime structure: a reader thread polls transcripts into a mutex queue that a per-frame loop drains; Q/Esc closes and returns 0",
+    "Headless dump modes (--dump NDJSON, --structure-dump, --context-dump) and that -a also hosts the blame socket",
+    "Change-size rule (minor/notable/major) and that with --watch, unexplained changes are attributed to 'you'",
+    "A turn = a prompt until the next one; subagents belong to the parent; only turns that changed files count"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11845,
+      "output_tokens": 1834,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08406,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim48Fz1Dywq9obce9cP"
+    },
+    "reader_cost_usd": 0.07044,
+    "cost_usd": 0.1545
+  }
+}

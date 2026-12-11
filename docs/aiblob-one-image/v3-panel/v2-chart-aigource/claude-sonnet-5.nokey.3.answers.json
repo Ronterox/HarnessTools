@@ -1,0 +1,135 @@
+{
+  "answers": {
+    "what_it_does": "aigource parses Claude AI coding session transcripts (from ~/.claude/projects/) and lets users replay, follow, and blame AI-made edits to code, similar to git blame but for AI changes. It can run as a terminal/log dump or as a live-served visual UI with staging, structure, and context views.",
+    "who_uses_it": "Developers using Claude AI for coding who want to review, replay, or audit AI-generated edits.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run '/path/to/build/aigource' from your repo, using flags like --dump or --serve; can integrate with Neovim.",
+    "how_to_interact": "Users view a dashboard/log with staged edits, structure diagrams, context panels, and AI blame annotations; they can step through turns, inspect edits, and quit (Q) or exit the session.",
+    "what_goes_in": "Claude session transcripts (turns, edits), git repository data, and user commands/flags (--dump, --serve).",
+    "what_comes_out": "A visual/log output showing staged changes, structure/context views, AI blame annotations, and replay of edits.",
+    "run_order": [
+      "User runs aigource (--dump or --serve)",
+      "main.c powers on and loads transcript.c",
+      "transcript.c reads session data from ~/.claude/projects/",
+      "model.c classifies turns (minor/notable/major)",
+      "render.c plays back turns via context.c, analysis.c, Structure, Context",
+      "analysis.c may call serve.c for live serving via raylib/X11/OpenGL",
+      "Output delivered as log dump, staged view, UI windows, or AI blame to the user"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that powers on the app"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcript data"
+      },
+      {
+        "name": "model.c",
+        "role": "classifies turns as minor/notable/major"
+      },
+      {
+        "name": "render.c",
+        "role": "plays/renders the replay"
+      },
+      {
+        "name": "context.c",
+        "role": "builds Context data structure"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes turns, feeds Structure and serve.c"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves live UI via graphics libraries"
+      },
+      {
+        "name": "ui.c",
+        "role": "handles UI rendering"
+      },
+      {
+        "name": "Structure",
+        "role": "represents code structure data"
+      },
+      {
+        "name": "Context",
+        "role": "represents contextual data for edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "serve.c",
+        "ui.c",
+        "Structure",
+        "Context"
+      ],
+      "external": [
+        "~/.claude/projects/ (transcript storage)",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Turns are classified into minor, notable, or major categories",
+      "Context.c can fail (X) and lose connection to Context structure",
+      "Analysis.c can be marked with 'S' (structure) state",
+      "Serving requires DISPLAY and database access, which can fail",
+      "bashEditDiff process can break the database connection"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY not available",
+        "what_stops_working": "The served UI (ui.c window) cannot render, shown by red X and DISPLAY error in bottom-left diagram"
+      },
+      {
+        "what_fails": "database (~/.claude/projects/) access via bashEditDiff",
+        "what_stops_working": "Transcript loading breaks, as shown by red burst icon over database and bashEditDiff label in bottom-right diagram"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of icons like 'X', 'S', and the half-circle orange icons in bottom timelines is unclear",
+      "Relationship between 'Stage', 'Structure', and 'Context' panels not fully explained",
+      "The role of Neovim (--serve) vs --dump flag not clearly differentiated",
+      "Meaning of 'turn' label near analysis.c and its connection to render.c dotted line unclear",
+      "The small smiley/sad face icon near serve.c is unexplained"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1421,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02502,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijkrZ5tsqSHpRSvK3r2",
+      "structured": true
+    },
+    "cost_usd": 0.02502
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets 'review Claude while it works' with a compiler AI giving diagnostics, but omits the core idea of checking the human's docs against the worker's activity and steering it."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers via CLI, Neovim and hooks is right, but it treats the <leader>z keymaps as tmux bindings and omits submit/hold steering through tmux."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has aic init and the Python test command, but misses the claude requirement, the Neovim plugin setup and :Aic, and gets the nvim test invocation slightly wrong."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "The sequence is muddled: watch is called a file-change monitor, compile acts on edited files, answers go to trace.jsonl, and hold is placed at the end."
+    },
+    "component_reasons": {
+      "score": 1,
+      "reason": "Several reasons are right (bin/aic, paths, prompts, anchors, chat, blame), but worker.py, watch.py, sources.py, transcript.py and aic-hook are mischaracterized."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "Lists nearly all CLI commands, the keymap prefix and all 8 hook events, but compile --doc and fix are described wrongly and the hook effects are absent."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Worker record, state.json and diagnostics are good, but trace kinds are partial and the hold file's contents are invented; touched.json and chat.md are vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main split is right, but it invents match.py, files.py and docs.lua, muddles Claude as an 'API via hook', and misses aigource and /proc."
+    }
+  },
+  "false_beliefs": [
+    "'tmux key bindings (<leader>z ...)': these are Neovim keymaps; tmux is only used to type into the worker's pane.",
+    "'aic watch continuously monitors for file changes ... and triggers compilation': it polls the worker transcript and builds the trace; it never runs compiles.",
+    "'worker.py: Long-running process': it is a module for init, sessions and tmux delivery used by one-shot commands.",
+    "'aic compile --doc generates documentation': it checks the human's doc against worker activity and writes diagnostics.",
+    "'aic ask ... answers stored in trace.jsonl': answers are appended to chat.md.",
+    "'User edits files in Neovim ... aic compile compiles the edited file': the doc-mode compile runs when a marked doc in .aic/docs is saved.",
+    "'aic_hook (Neovim Lua) ... integrates with Neovim and tmux': bin/aic-hook is a lightweight Python entry called by Claude Code.",
+    "'transcript.py records user interactions and AI responses': it parses Claude Code's transcript format.",
+    "'sources.py manages source file discovery and compilation across the project': it implements the standalone single-file compile and fix.",
+    "'hold file has fields continue flag, stopReason, hookSpecificOutput...': hold is a marker file; those fields belong to the hook's deny response.",
+    "Files 'match.py' and 'files.py' exist: no such modules."
+  ],
+  "missing": [
+    "The compiler is a second, read-only Claude that compares the human's docs/pseudocode against what the worker really did.",
+    "Submit types the human's header and pastes the body into the worker's tmux pane, after a preview shown in Neovim.",
+    "Hold is a one-shot pause: the PreToolUse hook denies the worker's next tool call; the hook also guards .aic/docs from worker edits.",
+    "Neovim setup: load the plugin and run :Aic, which starts aic watch and opens the trace view; claude must run in a tmux pane.",
+    "Standalone mode: aic compile FILE gives a rustc-style review, and aic fix FILE applies suggestions through git restore -p.",
+    "External pieces: claude -p for the compiler, aigource for AI blame, and Linux /proc."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23112,
+      "output_tokens": 2479,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.14203,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chjaj8cdK93fX2dcHa4Ad"
+    },
+    "reader_cost_usd": 0.03363,
+    "cost_usd": 0.17566,
+    "rubric": "purpose"
+  }
+}

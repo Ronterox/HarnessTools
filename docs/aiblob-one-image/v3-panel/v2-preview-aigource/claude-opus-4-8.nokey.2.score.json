@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and per-line authorship are right; the 'why it decided' claim is unsupported, and the no-window dump outputs are missing."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and many keys (S, X, Q, /, space, L) are right, but it calls the UI a terminal and does not name the Neovim plugin as a programmatic user."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make -j8, cd repo && build/aigource, transcript arguments, --serve, --shot and --help all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic ingest→model→render sequence; misses reading all history before the window, the reader thread, the frame loop, the exit-1 path and quit/cleanup."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles, but analysis is not described as line-blame replay, nvim/serve is tied to live follow, and 'stage' is not a component."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and the external libraries, git, X11/OpenGL, Neovim and transcripts are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags and line authorship are captured, but it misses the change-size thresholds, what a turn is, and 'you' attribution under --watch."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and the DISPLAY-unset segfault (139) are exact; the third entry repeats the first; the silent transcript-format breakage is missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader says interaction happens in a 'terminal/graphical UI' — it is an X11/OpenGL raylib window, not a terminal.",
+    "Reader groups nvim.c/serve.c as providing 'live follow' — live following comes from the reader thread polling transcripts; serve.c is the blame socket server and nvim.c handles Neovim RPC.",
+    "Reader says analysis provides 'why-it-decided' explanations — analysis.c replays every change to produce line blame and metrics."
+  ],
+  "missing": [
+    "A Claude Code transcript format change (e.g. a renamed bashEditDiff field) silently drops events: exit 0, no warning.",
+    "AI blame works by replaying every change on the file as it was at the time, so each line carries its turn and prompt.",
+    "All history is read before the first frame; a reader thread then polls every 100 ms and the frame loop drains the queue.",
+    "--serve binds an abstract unix socket (NDJSON blame/subscribe/focus/quit) before reading; -a lets the window host it.",
+    "Headless --dump, --structure-dump and --context-dump outputs exist.",
+    "Change-size rule: minor below 0.15, notable up to 1, major above; a turn is a prompt that changed files."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11929,
+      "output_tokens": 1707,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08186,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chim4LiqNjJewpsfu3aCr"
+    },
+    "reader_cost_usd": 0.07217,
+    "cost_usd": 0.15403
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "answers": {
+    "what_it_does": "aiblob processes an AI coding session (Claude project data) by parsing source files, analyzing and clustering them into labeled areas, then generates an interactive visual timeline/atlas (web/index.html) that can be served live and viewed in a browser, stepping through code changes over time.",
+    "who_uses_it": "A developer working with AI-assisted coding sessions, who wants to visualize and replay the session's history.",
+    "how_to_start_it": "Run 'make serve' or 'aiblob $ make -s timeline' to build the timeline, and 'aiblob $ make -s live NAME=demo &' to start live serving; it serves HTTP on 127.0.0.1.",
+    "how_to_interact": "View the generated web/index.html in a browser, step through states via a step parameter in the URL (e.g. /?step=9), watch live updates as the session progresses (/index.html?live=1).",
+    "what_goes_in": "Claude project data from ~/.claude/projects/, source code files (blobs), and configuration like SPLIT_LINES, SPLIT_FUNCS, --relabel-at, --lag flags.",
+    "what_comes_out": "web/timeline.json, web/index.html, web/atlas/ directory, diffs.py output, test results, and a live JSON status response like {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "developer runs 'make serve'",
+      "timeline.py reads ~/.claude/projects/ via replay.py",
+      "analyze.py and lang_*.py parse files using tree-sitter",
+      "areas.py and clusters.py group/label code into clusters",
+      "label.py assigns labels, writing to diffs.py and web/index.html",
+      "web/timeline.json is generated",
+      "browser loads web/index.html at various steps (?step=9, ?step=18...)",
+      "live.py/liveserve.py serves live updates via http.server with --lag",
+      "final state viewed at /index.html?live=1"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "orchestrates building of the timeline from project data"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays/reads Claude project history"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "parses source files using tree-sitter for different languages"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "groups parsed code into areas and clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "assigns labels to clusters, supports relabeling"
+      },
+      {
+        "name": "diffs.py",
+        "role": "tracks diffs between states"
+      },
+      {
+        "name": "web/index.html",
+        "role": "interactive visualization frontend (atlas view)"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "data file driving the visualization steps"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "serves live updates during an ongoing session"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "stores visualization assets/output"
+      },
+      {
+        "name": "tests/",
+        "role": "validation tests for the pipeline"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 determine how files are split",
+      "--relabel-at 0.2 threshold controls when labels are recalculated",
+      "--lag 60 controls delay for live serving",
+      "user authentication required for certain routes (route, auth, auth.login)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "developer and live serving break (ModuleNotFoundError), browser still partially works"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "test runner partially breaks while developer and live serving remain fine"
+      },
+      {
+        "what_fails": "demo/labels.json deleted",
+        "what_stops_working": "developer and browser partially break, live serving still works"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the colored icons (developer, globe, satellite, dice grid) at top of each panel is unclear",
+      "Relationship between 'User authentication' lock icon and the rest of the pipeline is unclear",
+      "Purpose of the dashed lines connecting browser/http.server to specific nodes isn't fully explained",
+      "The exact semantics of the failure panels (rm, del, demo/labels.json) and their partial/full break states are ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1601,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02682,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinubJA6dPB2zoQvNDFA",
+      "structured": true
+    },
+    "cost_usd": 0.02682
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correct: replays Claude Code agents' work on a repo, follows live, and blames each line on a turn/prompt, with transcripts as input and GUI/JSON as output."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer, Neovim plugin, window keys and socket are right, but dump modes and the outbound editor link are missing, and the plugin is muddled with nvim.c."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, the in-repo launch, --help, --serve and --shot are right; the socket name in the socat example is wrong, and the X11/OpenGL/Linux needs are not stated."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of modules rather than the real flow; the reader thread, the frame loop, the exit-1 path and the --serve ordering are all missing."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main modules and roughly correct roles are there; roles are vague and event.c, metrics.c and pyjson.c are missing."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files, and external raylib, yyjson, tree-sitter, X11/GL, git, Neovim and Claude transcripts, are all correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Line blame and the friction flags are right; the change-size classes, what a turn is, and 'you' changes under --watch are missing."
+    },
+    "breaks": {
+      "score": 3,
+      "reason": "Three failures match tested results exactly: no sessions exits 1, the bashEditDiff rename drops edits, and no display segfaults with 139."
+    }
+  },
+  "false_beliefs": [
+    "Reader says --serve answers Neovim queries via context.c/serve.c/nvim.c; the server uses the engine/analysis code, while nvim.c is aigource's outbound RPC into Neovim and context.c is the context-screen reader.",
+    "Reader says the socket is reached at ABSTRACT-CONNECT:aigource; the abstract socket is actually named aigource/<16 hex of sha1(root)>, one per repo root.",
+    "Reader calls nvim.c the Neovim plugin integration; the plugin is a separate Lua file (../aic/nvim/lua/aic/blame.lua), and nvim.c only opens clicked lines in a running Neovim."
+  ],
+  "missing": [
+    "Runtime structure: a reader thread tails transcripts into a mutex event queue, which the frame loop drains each frame, while analysis builds run on a worker.",
+    "Headless dump modes: --dump (NDJSON events), --structure-dump and --context-dump.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "Business rules: change-size classes (minor/notable/major), what counts as a turn, and unexplained changes marked as 'you' under --watch.",
+    "-a both loads all sessions and hosts the blame server; the socket is per root and vanishes when the process exits.",
+    "Silent failures: corrupt or missing transcripts and a missing git all give exit 0 with reduced output and no warning."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12173,
+      "output_tokens": 2102,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09073,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhWToFQkLjxp8C1xmSRU"
+    },
+    "reader_cost_usd": 0.03111,
+    "cost_usd": 0.12184
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 46
+  }
+}

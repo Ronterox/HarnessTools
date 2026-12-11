@@ -1,0 +1,5 @@
+aiblob $ rm resource_facts.py
+aiblob $ make -s timeline 2>&1 | tail -2
+ModuleNotFoundError: No module named 'resourc
+e_facts'
+make: *** [Makefile:15: timeline] Error 1

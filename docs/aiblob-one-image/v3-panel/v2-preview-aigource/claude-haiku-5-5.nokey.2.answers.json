@@ -1,0 +1,198 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays the repo edits made by AI agents (such as Claude Code sessions) from a transcript JSONL file. It animates what the agent's session does to the repo, first as a replay and then following live. The diagram shows it reading session data, building a structure and context view, and rendering a viewer in a terminal window.",
+    "who_uses_it": "A developer runs it from the command line and watches agent edits; a Neovim plugin (aigource --serve) also consumes it, feeding commands and receiving results such as line ranges and prompts.",
+    "how_to_start_it": "Build with make -j8, then run ./build/aigource --help, or run: aigource -a --dump | jq ... to extract turns; cd your-repo && /path/to/build/aigource; for the plugin: aigource --serve 2>/dev/null & then echo JSON command piped via socat to ABSTRACT-CONNECT:aigource.",
+    "how_to_interact": "In the viewer window the user hovers, scrolls the panel with the wheel, clicks to open items, centers or follows the path with Esc to go back, searches with /, switches views with keys 1 2 3, and steps turns with [ ]. In the context view, drag pans background, wheel zooms, corner resizes, and keys like space play/pause, L follow stage, f fit, X/Esc back are used.",
+    "what_goes_in": "Claude Code session transcript JSONL files (for example under ~/.claude/projects/), the target repo, and commands such as --dump, -a, --help, and --serve requests carrying JSON with cmd, file, and ID fields.",
+    "what_comes_out": "Replay animation of edits in the viewer, dumped text lines (turn lists, edit/read/prompt entries, counts), per-line blame info such as who wrote each line, and responses over the socket such as line ranges and prompts.",
+    "run_order": [
+      "Run make to build the aigource binary",
+      "Run aigource with a transcript or --dump to read session JSONL from ~/.claude/projects/",
+      "Parse turns and edits into the structure and context views",
+      "Replay the session in the viewer on the stage, optionally following live",
+      "Optionally run --serve and send JSON commands via socat to query blame and prompts for a file",
+      "Exit with Esc or quit the viewer"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point that starts the program and handles command-line options"
+      },
+      {
+        "name": "stage",
+        "role": "area that shows the replayed agent session and its animation"
+      },
+      {
+        "name": "structure view",
+        "role": "shows the repo structure and file layout during replay"
+      },
+      {
+        "name": "context view",
+        "role": "shows context usage per call and why edits were made"
+      },
+      {
+        "name": "transcript.c ingest",
+        "role": "reads Claude Code session JSONL transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "models session data such as turns, edits and reads"
+      },
+      {
+        "name": "timeline.c",
+        "role": "builds the timeline of turns and edits"
+      },
+      {
+        "name": "render.c",
+        "role": "draws the animation frames"
+      },
+      {
+        "name": "sview.c sinsp.c",
+        "role": "structure view rendering and inspection"
+      },
+      {
+        "name": "cview.c cwin.c",
+        "role": "context view rendering and window handling"
+      },
+      {
+        "name": "analysis.c engine.c",
+        "role": "analyzes edits, flags and blame such as who wrote each line"
+      },
+      {
+        "name": "context.c",
+        "role": "tracks context composition and token usage"
+      },
+      {
+        "name": "ui.c syntax.c",
+        "role": "user interface and syntax highlighting"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin interface that connects through the socket"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves requests from the Neovim plugin over a socket"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "draft tests, not clearly in use"
+      },
+      {
+        "name": "yyjson",
+        "role": "JSON parsing library"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "parsing library for source code"
+      },
+      {
+        "name": "raylib",
+        "role": "graphics library used for rendering"
+      },
+      {
+        "name": "X11 OpenGL",
+        "role": "windowing and GL rendering backend"
+      },
+      {
+        "name": "git",
+        "role": "version control source for blame information"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c ingest",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "sview.c sinsp.c",
+        "cview.c cwin.c",
+        "analysis.c engine.c",
+        "context.c",
+        "ui.c syntax.c",
+        "nvim.c",
+        "serve.c",
+        "stage",
+        "structure view",
+        "context view"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11 OpenGL",
+        "git",
+        "~/.claude/projects/ transcript files",
+        "your-repo",
+        "Neovim",
+        "socat",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Reads only sessions found under the Claude projects directory",
+      "Exits with an error when no Claude sessions are found for the given path",
+      "Reads and edits are classified as edit, create, or delete entries",
+      "Blame info is shown per line for the file being inspected",
+      "Following live is used after replay of existing sessions",
+      "Requests to --serve are accepted through an abstract socket named aigource"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the given path (empty session directory)",
+        "what_stops_working": "The replay produces no output and aigource exits with status 1"
+      },
+      {
+        "what_fails": "Display unavailable when using --shot (X11 open display fails, GLFW initialization fails)",
+        "what_stops_working": "Screenshot generation fails with a segmentation fault (exit 139), so no image is produced"
+      },
+      {
+        "what_fails": "Transcript path or JSONL is missing or unreadable",
+        "what_stops_working": "No turns or edits are loaded and nothing is replayed"
+      },
+      {
+        "what_fails": "Neovim plugin socket not running (serve not started)",
+        "what_stops_working": "Plugin requests over socat get no response"
+      }
+    ],
+    "confusing": [
+      "The relationship between the stage, structure view and context view is not fully explained",
+      "Several labels overlap, such as model.c timeline.c and render.c",
+      "The meaning of the dice, flag, and sticker icons is unclear",
+      "The purpose of the tests/ draft node is unclear",
+      "It is unclear whether the transcript file is passed as an argument or read from the default directory",
+      "Exact keys for some view switches are hard to read",
+      "The text inside the terminal screenshots is small and partly unreadable"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2147,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00161,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikrk8udXLHs6M9EDTCD",
+      "structured": true
+    },
+    "cost_usd": 0.00161
+  }
+}

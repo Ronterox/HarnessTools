@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets AI blame, replay and socket serving, but frames blame as human-vs-AI, calls it terminal/GUI, and misses the film-like stage replay and live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user, S/X screen keys, Neovim and socket are right; misses the default stage screen, the dump modes and the Neovim plugin as a program user."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "`cd repo && aigource`, `make -j8` and `--serve` are right; omits the X11/OpenGL and transcript prerequisites, and the socket name is simplified."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Rough parse→read→model→render order is right; misses the reader thread and event queue, the exit-1 on no sessions, the frame loop and Q/close exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules named with roughly right roles, but they are shallow; ingest/event/metrics are missing and draft/ is mislabelled."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own C sources and external raylib, yyjson, tree-sitter, git, X11, Neovim and transcripts are all correctly split (socat is extra)."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Line attribution, the 0.15 size threshold, correction detection from prompt words and untested changes are captured, though imprecisely."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault (exit 139) and no-sessions exit 1 are exact; the bashEditDiff rename effect is vague and misses the silent loss of events."
+    }
+  },
+  "false_beliefs": [
+    "Reader says lines are attributed to 'human prompt vs AI turn'; in fact each line carries the AI change and prompt (turn) that wrote it, and only --watch marks unexplained changes as 'you'.",
+    "Reader calls it a 'terminal/GUI viewer' / TUI; it is a raylib OpenGL window under X11.",
+    "Reader lists draft/ as test fixtures; draft/ is the Python/HTML prototype kept as a test oracle."
+  ],
+  "missing": [
+    "The stage: a film-like replay of agents moving to files, with a timeline and live following of new activity",
+    "A reader thread polls transcripts every 100 ms into a mutex event queue drained each frame",
+    "Requirements: Linux, an X11 display with OpenGL, and transcripts under ~/.claude/projects/<slug>",
+    "Renaming a transcript field like bashEditDiff silently drops command-made edits, with exit 0 and no warning",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start",
+    "The socket is abstract (aigource/<sha1 hex of root>), and -a both reads all sessions and hosts the blame server"
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11818,
+      "output_tokens": 2236,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09199,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinPfwdKLpt6rCrFUH34"
+    },
+    "reader_cost_usd": 0.06946,
+    "cost_usd": 0.16145
+  }
+}

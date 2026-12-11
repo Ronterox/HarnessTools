@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Captures replay of Claude Code agent work with Gource-style animation and AI line blame, though it overstates git's role and misses the live-follow and per-prompt attribution detail."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and the stage keys plus S/X screens are right; misses the Neovim plugin as a program user, the dump modes, the socket and the CLI flags."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, then cd your-repo && build/aigource, plus --serve, matches the documented use."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Generic load-parse-blame-render sequence; misses flag parsing, root resolution, the exit 1 on no sessions, the reader thread, the frame loop and the Q/Esc exit; blame is not a pre-render step."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Many real files named but with generic roles; omits ingest, engine and the event contract; includes non-components (bashEditDiff, UI panels)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files and most externals are right (git, Neovim, tree-sitter, raylib, X11/GL, Claude transcripts); misses yyjson and that the grammars come from Neovim's install."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags, blind changes, minor/notable/major size and AI blame are correct; misses whose-change attribution (cmdguess, 'you' under --watch), the turn definition and the size thresholds."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Hints at the exit 139 crash and incomplete bashEditDiff replay but gives no causes (no display, renamed transcript field silently dropping events); the third item is cannot tell."
+    }
+  },
+  "false_beliefs": [
+    "Reader says it reads git history to attribute who wrote each line; in fact blame comes from replaying transcript changes on each file, and git only supplies the file list, ignore rules and old file versions.",
+    "Reader lists bashEditDiff as a component for 'diffing of bash edits'; it is a field in Claude Code's transcript format that aigource depends on, not a part of the app."
+  ],
+  "missing": [
+    "The no-display failure: with DISPLAY unset the window is never checked and it segfaults (exit 139); a renamed transcript field silently drops command-made changes with exit 0.",
+    "The socket server (--serve or -a) with its NDJSON blame protocol, and the Neovim plugin as a program user.",
+    "The run flow: parse flags, resolve root, read all history, exit 1 if no sessions, reader thread polling every 100 ms, frame loop draining the event queue.",
+    "Window-free modes: --dump, --structure-dump and --context-dump.",
+    "It writes nothing of its own to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Attribution rules: failed commands' files are guessed from the command text, and unexplained changes under --watch are 'you'; a turn is a prompt until the next one, including subagents."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11700,
+      "output_tokens": 2168,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09016,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiibKkZRnGv6ko6nVJAY"
+    },
+    "reader_cost_usd": 0.06629,
+    "cost_usd": 0.15645
+  }
+}

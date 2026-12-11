@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application with authentication that allows users to create, edit, share, and delete personal notes. It supports both web UI access with session cookies and API access with bearer tokens, storing notes in a SQLite database.",
+    "who_uses_it": "Individual users like 'alice' and 'bob' who need private note-taking with sharing capabilities. Both human users via browser and automated clients via API.",
+    "how_to_start_it": "1. cd aiblob/demo/app 2. pip3 install --user flask pytest 3. flask --app app run. Access at http://127.0.0.1:5000. Run tests with python3 -m pytest -q",
+    "how_to_interact": "Web UI: Log in with username/password, view 'Your notes' list, create new notes, edit/delete notes, share notes via /share/<token> links. API: Use GET POST DELETE /api/notes with Authorization: Bearer <token> header.",
+    "what_goes_in": "User credentials (username/password), note content (body, title, shared flag), API tokens, share tokens",
+    "what_comes_out": "HTML pages via templates (notes list, login form, shared notes), JSON API responses with note data, 302 redirects for auth, 401/403/500 error responses",
+    "run_order": [
+      "User accesses http://127.0.0.1:5000",
+      "app.py receives request",
+      "auth.py handles authentication (302 redirect if not logged in)",
+      "For API: api.py validates Bearer token (401 if invalid)",
+      "notes.py processes note operations",
+      "models.py defines data structures",
+      "db.py interacts with SQLite database",
+      "templates/ renders Jinja HTML output",
+      "errors.py handles error responses (403, 500)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login/authentication, session cookies, 302 redirects"
+      },
+      {
+        "name": "notes.py",
+        "role": "Core note CRUD operations"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints with Bearer token auth, returns 401 on failure"
+      },
+      {
+        "name": "models.py",
+        "role": "Data model definitions"
+      },
+      {
+        "name": "db.py",
+        "role": "Database interface layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 500 responses)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for web UI"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Test suite (429 tests, 10 min runtime)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Users must authenticate to access notes",
+      "API requests require Bearer token authorization",
+      "Shared notes are read-only for non-owners",
+      "Users can only edit/delete their own notes",
+      "403 Forbidden when accessing others' protected notes",
+      "Unauthenticated requests redirect to login (302)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Authentication/cookies invalid",
+        "what_stops_working": "User gets 302 redirect to login, cannot access notes"
+      },
+      {
+        "what_fails": "API token missing/invalid",
+        "what_stops_working": "401 Unauthorized response"
+      },
+      {
+        "what_fails": "Access to another user's note",
+        "what_stops_working": "403 Forbidden error"
+      },
+      {
+        "what_fails": "Database or server error",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "SECRET_KEY compromised",
+        "what_stops_working": "Session security compromised"
+      }
+    ],
+    "confusing": [
+      "Exact relationship between all the red X marks and flow paths",
+      "Some JSON data at bottom is partially cut off/hard to read",
+      "Exact test failure count (appears to show some failures with X marks)"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 993,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04371,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiKGAKB9MH3mPDR1VBw",
+      "structured": true
+    },
+    "cost_usd": 0.04371
+  }
+}

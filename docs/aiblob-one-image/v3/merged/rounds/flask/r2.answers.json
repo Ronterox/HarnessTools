@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web app (Flask, SQLite) where a logged-in person registers, logs in, and creates and views notes such as 'Groceries'. A note can be shared through a read-only link with a token, and a program can read notes through an API with a bearer token. Login is rate-limited, and unauthorized or missing pages return error codes.",
+    "who_uses_it": "Three kinds of users: a person (registered user with a browser login), anyone holding a share link (read-only view), and a program (API client using a bearer token). A developer also starts and tests it.",
+    "how_to_start_it": "From the folder aiblob/demo/app (the label reads 'cd aiblob/demo/app'): run 'pip install -q flask pytest', run 'python3 -m pytest -q' (tests show 22 passed), then 'flask --app app run --port 58417'. It runs on http://127.0.0.1:58417.",
+    "how_to_interact": "A person uses the browser pages: /auth/register, /auth/login?next=, the notes list ('Your notes' with links New note, API token, Log out), /notes/new and /notes/1. Anyone opens /share/<token> to view a note read-only. A program calls /api/notes with curl and an Authorization: Bearer header, piping the output to jq.",
+    "what_goes_in": "Registration and login forms (username, password), new note forms (title, body), a share token in the URL, and bearer-token API requests. Passwords must be at least 8 characters.",
+    "what_comes_out": "HTML pages (login, register, notes list, note view, shared read-only note), JSON from the API (list of notes with id, title, shared), error responses (429 Too Many Requests, 403 Forbidden, 404 Not Found, 401 with JSON error 'Unauthorized', message 'The credentials required.'), and notes saved in instance/notes.sqlite.",
+    "run_order": [
+      "Developer installs dependencies, runs tests, and starts Flask on port 58417",
+      "Person opens /auth/register and registers, or opens /auth/login and logs in (auth.py)",
+      "Logged-in person sees 'Your notes' list (notes.py using templates)",
+      "Person creates a note at /notes/new and views it at /notes/1",
+      "Person can create a share link and anyone opens /share/<token> to view it read-only",
+      "Program calls /api/notes with a bearer token (api.py) and receives JSON",
+      "models.py and db.py store and read data in instance/notes.sqlite via SQLite"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point started with flask run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Registration, login, rate-limiting of failed logins"
+      },
+      {
+        "name": "notes.py",
+        "role": "Note list, creation, viewing, sharing pages"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for programs using a bearer token"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling pages and responses"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for the pages"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "tests/",
+        "role": "Tests run with pytest (22 passed)"
+      },
+      {
+        "name": "Flask",
+        "role": "Web framework"
+      },
+      {
+        "name": "hashlib",
+        "role": "Hashing (presumably for passwords/tokens)"
+      },
+      {
+        "name": "Jinja",
+        "role": "Template engine"
+      },
+      {
+        "name": "SQLite",
+        "role": "Database engine"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "Database file storing the data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "templates/",
+        "models.py",
+        "db.py",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "Failed logins are limited: MAX_FAILED_LOGINS = 5 within LOGIN_WINDOW_SECONDS = 10 * 60, after which 429 Too Many Requests is returned",
+      "Passwords must be at least 8 characters",
+      "Note pages return 403 Forbidden or 404 Not Found when the note is not accessible (e.g., another user's note or missing)",
+      "Shared links show notes read-only",
+      "The API requires a token; without it returns 401 token_required (Unauthorized)",
+      "Login redirects with next parameter"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Changing SECRET_KEY",
+        "what_stops_working": "The person's session breaks (the browser user is logged out/returns 302), while share links and the API keep working"
+      },
+      {
+        "what_fails": "Database schema change without migration (ADD COLUMN pinned)",
+        "what_stops_working": "Person, share link and program all get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Deleting instance/notes.sqlite",
+        "what_stops_working": "Person, share link and program all get 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many failed logins",
+        "what_stops_working": "Login blocked with 429 Too Many Requests"
+      }
+    ],
+    "confusing": [
+      "The folder in the 'cd' command is small text and may be misread",
+      "Some small text in screenshots is hard to read",
+      "The exact role of hashlib is not stated",
+      "How the share link is created is only partly visible",
+      "The 'person' step order between pages is inferred from arrows"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1860,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02941,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiVPUdECUvPujcEcpan"
+    },
+    "cost_usd": 0.02941
+  }
+}

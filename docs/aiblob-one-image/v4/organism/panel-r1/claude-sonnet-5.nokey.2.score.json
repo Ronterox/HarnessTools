@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with read-only share links and token-based API access, matching the fact sheet."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds (browser user, share-link holder, script with token) and how each interacts, including the Bearer header."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, `flask --app app run` from the app folder at 127.0.0.1:5000, and the pytest command are all correct."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "User-level flow is right but treats login as a separate step after sign-up, and omits the internal chain (create_app, cookie reader/redirect, close_db)."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Nine components with broadly right reasons, but some are shallow (errors.py's JSON-vs-HTML role, notes.py hosting the public share page), and requirements.txt and the instance DB are not listed as components."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All endpoints are listed with correct methods and effects."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "Users, notes and login_attempts with exactly the right fields."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "Own side is fine, but the external side names only Flask/pytest/pip, calls SQLite a CLI tool, and misses Werkzeug, Jinja, hashlib, secrets and the browser."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists the 'sqlite3 command-line tool' as an external dependency; the app uses Python's built-in sqlite3 library (db.py), not the CLI.",
+    "Run order implies the user must log in after registering; registration already writes session['user_id'] and redirects to / logged in."
+  ],
+  "missing": [
+    "External pieces the app trusts: Werkzeug dev server, Jinja templating/escaping, Flask signed-cookie session, hashlib/hmac PBKDF2, secrets for tokens, and the browser.",
+    "The API also accepts an X-API-Token header, and the login cookie does not open the API (two separate keys for two doors).",
+    "Internal entry-to-exit chain: create_app wires the DB and blueprints, load_logged_in_user reads the cookie, login_required redirects to /auth/login?next=, close_db runs after each request.",
+    "Alternative start with `python3 app.py` (fixed 127.0.0.1:5000).",
+    "errors.py exists to return one error format, JSON for API/JSON clients and HTML otherwise; notes.py also serves the public /share/<token> page.",
+    "requirements.txt and instance/notes.sqlite (data file created at run time in Flask's instance folder) as components."
+  ],
+  "total": 20,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12650,
+      "output_tokens": 1786,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08632,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiurhsmy53xWbFMpvBeU"
+    },
+    "reader_cost_usd": 0.03254,
+    "cost_usd": 0.11886,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application where registered users can create, edit, delete, and view personal notes. Users can share individual notes read-only via a generated link/token, and an API is available for programmatic access to notes.",
+    "who_uses_it": "A registered person (e.g. alice) who logs in to manage notes, anyone with a shared link (read-only access), and programs/scripts that use the API with a token.",
+    "how_to_start_it": "Run 'pip install -q flask pytest', then 'python3 -m pytest -q' to run tests, then start the server with 'flask --app app run --port 58417'. The app can also be run from the 'aiblob/demo' directory with 'flask --app app run', though this fails without specifying port/app details properly.",
+    "how_to_interact": "Via a web browser interacting with pages (Register, Log in, Notes list, New note, Edit, Delete, Share link) or via command-line curl/API calls using a Bearer token to GET, POST, or DELETE notes.",
+    "what_goes_in": "Username and password for registration/login, note title and content for creating/editing notes, API tokens for authenticated requests, and curl commands with JSON bodies for API usage.",
+    "what_comes_out": "Rendered HTML pages showing notes, forms, and messages (e.g. 'Invalid username or password', 'Password must be at least 8 characters'), JSON responses from the API (note lists, titles, shared status), HTTP status codes (200, 204, 401, 403, 404, 429, 500), and shareable links.",
+    "run_order": [
+      "User registers an account",
+      "User logs in",
+      "User views their notes list",
+      "User creates/edits/deletes a note",
+      "User may generate a share link for a note",
+      "Anyone with the link can view the shared note (read-only)",
+      "Programs can call the API with a token to list, create, or delete notes"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main application entry point, runs the Flask server"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout, and login_required protection"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, editing, deletion, and sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "Provides JSON API endpoints protected by token_required"
+      },
+      {
+        "name": "errors.py",
+        "role": "Handles error responses like 403, 404, 500"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models, interacts with the database"
+      },
+      {
+        "name": "db.py",
+        "role": "Manages database connection to SQLite"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates rendered for pages"
+      },
+      {
+        "name": "tests/",
+        "role": "Automated tests verifying app behavior"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database storing notes and users"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "errors.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "hashlib",
+        "secrets",
+        "clock",
+        "SQLite",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Username must be unique (cannot register existing username)",
+      "Password must be at least 8 characters",
+      "Login requires valid username and password (401 if invalid)",
+      "Users must be logged in to access notes (login_required)",
+      "API requests require a valid Bearer token (token_required)",
+      "Shared notes are read-only for anyone with the link",
+      "Rate limiting applies—too many requests trigger 429 Too Many Requests",
+      "Unauthorized access to protected resources returns 403 Forbidden",
+      "Nonexistent resources return 404 Not Found",
+      "Unexpected errors return 500 Internal Server Error"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running 'flask --app app run' from the wrong directory (aiblob/demo) without specifying port",
+        "what_stops_working": "Flask fails to find the application or factory, server does not start"
+      },
+      {
+        "what_fails": "Exceeding login attempts or request rate",
+        "what_stops_working": "429 Too Many Requests response, user is temporarily blocked"
+      },
+      {
+        "what_fails": "Accessing a note without proper permission or token",
+        "what_stops_working": "403 Forbidden or 401 Unauthorized response, access denied"
+      },
+      {
+        "what_fails": "Requesting a nonexistent note or resource",
+        "what_stops_working": "404 Not Found response"
+      },
+      {
+        "what_fails": "Database schema is altered (e.g. ALTER TABLE ADD COLUMN) while server is running",
+        "what_stops_working": "Subsequent requests return 500 Internal Server Error, share links and API stop working correctly"
+      },
+      {
+        "what_fails": "Server is stopped (Ctrl+C) or restarted",
+        "what_stops_working": "All HTTP requests fail until server is manually restarted"
+      }
+    ],
+    "confusing": [
+      "It's unclear what SECRET_KEY is used for exactly or where it's set",
+      "The exact relationship between aiblob/demo/app and aiblob/demo directories is unclear—seems like two separate or nested app instances",
+      "It's unclear why altering the SQLite schema causes 500 errors on unrelated endpoints like /share",
+      "The exact token generation and validation process for API tokens is not shown",
+      "It's unclear if 'anyone' with a share link needs any authentication at all or just the token in the URL"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1814,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02895,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikYyFCHJpctM9owtyoj",
+      "structured": true
+    },
+    "cost_usd": 0.02895
+  }
+}

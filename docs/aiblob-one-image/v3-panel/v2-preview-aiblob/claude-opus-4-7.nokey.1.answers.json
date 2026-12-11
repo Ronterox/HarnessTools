@@ -1,0 +1,175 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by analyzing a project's state across steps and rendering it as an interactive blob/area diagram (timeline) that can be browsed, followed, and reviewed in a web UI. It tracks files as blobs grouped into areas (TESTS, TEMPLATES, APP, ERRORS, DB, MODELS, AUTH, TEXT FILES), with visual encodings for complexity, calls, shared data, and change stains.",
+    "who_uses_it": "A developer (shown as an avatar labeled 'developer') working on AI-assisted coding sessions.",
+    "how_to_start_it": "Via make targets in a shell: `make -s timeline` to build, `cd web && python3 -m http.server 18790 --bind 127.0.0.1` to serve (http://127.0.0.1:18790/), `make -s live NAME=demo`, `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`, and check `curl -s 127.0.0.1:18791/live/status`.",
+    "how_to_interact": "Through a browser UI with Areas/Follow/Review/Legend tabs and a step timeline scrubber. Keys/mouse: click blob → functions, click page → file card, space/←/→ step, esc back, L legend; A areas: click/wheel into area, esc breadcrumb, backspace up, drag pans; F follow: each step flies to edited blob.",
+    "what_goes_in": "Source project files and an AI coding session's scratchpad (e.g., /tmp/claude-1000/s/.../scratchpad/preview/blob/aiblob/live/demo), plus ~/.claude/projects/ and git history.",
+    "what_comes_out": "web/timeline.json (e.g., 18 steps, 32 blobs, 5 areas, 40 edges), demo/labels.json, timeline diffs, and an interactive web atlas (web/index.html, web/atlas/) served over HTTP.",
+    "run_order": [
+      "Run `make -s timeline` to parse and analyze project into web/timeline.json",
+      "label.py assigns/caches labels",
+      "live.py cold-starts and commits steps",
+      "liveserve.py serves live status at /live/status",
+      "Browser loads web/index.html rendering timeline with areas, blobs, diffs, stains",
+      "User scrubs steps / follows edits / reviews"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Live session runner that commits steps"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "HTTP server exposing /live/status"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Live labeling helper"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays sessions"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "Analyzes code, language-specific parsing"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "Groups blobs into areas/clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "Caches and assigns labels"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "Computes diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Front-end viewer"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Atlas assets"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Study/review server"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Main data artifact"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Label cache output"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Per-session live data directory"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/atlas/",
+        "study_server.py",
+        "tests/",
+        "web/timeline.json",
+        "demo/labels.json",
+        "live/NAME/"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "git",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Blob line count = lines; border = complexity",
+      "Line width = call count; dashed = call from error branch; dotted = shared data",
+      "Blue dot = data shared by >3 blobs",
+      "Stains: size = change size, settle over 6 steps; colors denote modified/new/mostly deleted/code moved",
+      "Lit for 2s on created/modified/deleted",
+      "Folds: satellite = small blob folded in; bite = piece cut from big blob",
+      "Orphan = unreached",
+      "Pure additions leave no stain: blob grows instead"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing Python module (e.g., `ModuleNotFoundError: No module named 'resource_facts'` after `rm resource_facts.py`)",
+        "what_stops_working": "`make -s timeline` fails with Makefile:15 error; timeline not built"
+      },
+      {
+        "what_fails": "Missing diffs file (404 on timeline.diffs/index.json.gz)",
+        "what_stops_working": "Diffs unavailable in the viewer"
+      },
+      {
+        "what_fails": "Unresolved calls at end (2/148, 1.4%)",
+        "what_stops_working": "Some call edges remain unresolved in the graph"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'stain' settling mechanics",
+      "Relationship between study_server.py and liveserve.py",
+      "Whether web/atlas/ is generated or static",
+      "Precise role of thumbs.py vs diffs.py"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1970,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0763,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimYTyBJfdFBodv6NViD",
+      "structured": true
+    },
+    "cost_usd": 0.0763
+  }
+}

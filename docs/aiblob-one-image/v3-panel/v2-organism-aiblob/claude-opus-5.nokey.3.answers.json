@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "aiblob reads Claude AI session logs (~/.claude/projects/) and reconstructs a timeline of the edits an AI made to a codebase, analyzing code structure into a map of 'blobs' and 'hubs' with labeled areas and diffs. It writes web/timeline.json and serves an interactive web/index.html visualization where you can step through the evolution of the app over time. A live mode (live.py / liveserve.py) streams ongoing sessions with a lag setting.",
+    "who_uses_it": "A developer at a terminal who works with an AI coding assistant (robot/Claude icon) and wants to see what the AI changed; the same person then views the result in a browser.",
+    "how_to_start_it": "From a terminal: `make timeline` to build the timeline (optionally with `--root`, `--relabel-at 0.2`, `--lag 60`), and `make serve` which runs `python http.server 8790` to serve the web UI; open the page in a browser (URL supports /?step=18).",
+    "how_to_interact": "Through the browser visualization: a map/graph view plus a step timeline player with transport controls (first/play/next, speed), stepping via the ?step=N URL parameter, Space and left/right arrow keys, and mouse; hover/click nodes (templates, models, API, DB, auth, tests) for details.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/, the source code tree of the target project (parsed with tree-sitter), and CLI options such as --root, --relabel-at 0.2, --lag 60.",
+    "what_comes_out": "web/timeline.json plus the rendered web/index.html visualization served over HTTP on port 8790 — a stepped map of code areas, labels, diffs and per-step edit entries (e.g. 'Write tests/test_app.py +305 -0, turn 0, step 18/18, resolved 99%').",
+    "run_order": [
+      "User runs `make timeline` in the terminal",
+      "replay.py reads ~/.claude/projects/ session logs and replays them",
+      "analyze.py parses the code (tree-sitter) into blobs/hubs",
+      "areas.py groups code into areas; diffs.py computes per-step diffs",
+      "label.py names areas (llama-server; --relabel-at 0.2)",
+      "timeline.py assembles and writes web/timeline.json",
+      "`make serve` starts http.server 8790 serving web/index.html",
+      "User steps through the timeline in the browser (?step=18, Space, arrows)"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays Claude session logs from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code into blob/hub structure using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "Cuts/groups the analysis into areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs per step"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels/names areas, using llama-server; --relabel-at 0.2"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds the timeline and writes web/timeline.json"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Data file consumed by the web UI"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Interactive map and step-player front end"
+      },
+      {
+        "name": "live.py",
+        "role": "Live mode following ongoing sessions (--lag 60)"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live updates to the browser"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (passing)"
+      },
+      {
+        "name": "experiments/",
+        "role": "Experimental scripts, e.g. resource_facts.py (broken)"
+      },
+      {
+        "name": "Makefile targets",
+        "role": "make timeline / make serve entry points"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments/",
+        "Makefile targets"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "python http.server (port 8790)",
+        "~/.claude/projects/ session logs",
+        "browser"
+      ]
+    },
+    "rules": [
+      "A project root must be given/valid via --root; otherwise the timeline 'has no steps'",
+      "Relabeling is triggered at a threshold of 0.2 (--relabel-at)",
+      "Live mode applies a lag of 60 (--lag 60)",
+      "The web view is addressed by step number (/?step=18) and navigated with Space and arrow keys",
+      "Nodes with no connections are marked 'orphan'",
+      "Served on fixed port 8790"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong/missing --root",
+        "what_stops_working": "The timeline is produced empty — 'has no steps', nothing to view"
+      },
+      {
+        "what_fails": "experiments/resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "That experimental script fails to run (missing dependency); it is outside the main pipeline"
+      },
+      {
+        "what_fails": "External tree-sitter or llama-server unavailable (implied by dependency arrows)",
+        "what_stops_working": "Code analysis or area labeling would not work"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'blob' vs 'hub' and the orphan marker",
+      "What the --relabel-at 0.2 threshold measures",
+      "Relationship between live.py/liveserve.py and the main make targets",
+      "Unreadable small text inside the web UI screenshots"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "low",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 1890,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07426,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiuWyVUXhPMvVaCw77k",
+      "structured": true
+    },
+    "cost_usd": 0.07426
+  }
+}

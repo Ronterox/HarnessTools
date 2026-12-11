@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Accurately describes the private notebook, read-only share links, token API, SQLite storage, inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three actors and the main pages and Bearer API, but omits edit, delete, unshare, the X-API-Token header and that the API cannot edit."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives the correct cd, install, pytest (22 passed) and flask --app app run steps that match the tried run."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Sensible flow from start through register, list, create, view, share, stranger view and API, but no logout or teardown and no function-level detail."
+    },
+    "parts_and_roles": {
+      "score": 3,
+      "reason": "All main modules, templates, tests and the data file are listed with correct roles."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; externals include Flask, Jinja, SQLite and hashlib but miss Werkzeug, secrets, the browser cookie/SameSite trust and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Covers ownership 403/404, five strikes in 10 minutes, password length, unique usernames and read-only shares; misses success reset, same-link reuse, separate keys and title limits."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "SECRET_KEY, lockout, schema-column and templates cases are broadly right, but the schema case is overstated and subtler breaks are absent."
+    }
+  },
+  "false_beliefs": [
+    "Reader says adding a 'pinned' column makes 'everything break'. The fact sheet says only pages that load a note fail; the empty list, login and token pages keep working, and a created note is still saved despite the 500.",
+    "Reader says deleting templates/ leaves 'only the JSON API' working. The fact sheet says the sign-up redirect also still works."
+  ],
+  "missing": [
+    "Logout only clears the browser copy; resending the old cookie stays logged in because the server keeps no session list.",
+    "Parallel wrong guesses bypass the lockout because the count is checked before the slow hash and recorded after.",
+    "Two keys, two doors: the login cookie does not open the API, the API token does not open the browser, and regenerating the token revokes the old one.",
+    "There are no migrations: table columns must exactly match dataclass fields (from_row does cls(**row)).",
+    "SECRET_KEY is random on each start unless set, so a restart logs everyone out; the app must also be started from inside the app folder.",
+    "Sharing twice keeps the same link and stop-sharing kills it; the API cannot edit or share notes."
+  ],
+  "total": 19,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12098,
+      "output_tokens": 1775,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08389,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimjHma1HLpV742AAmv2"
+    },
+    "reader_cost_usd": 0.07574,
+    "cost_usd": 0.15963
+  }
+}

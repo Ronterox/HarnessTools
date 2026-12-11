@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool for replaying, following, and blaming AI edits in code. It reads AI conversation transcripts from ~/.claude/projects/, analyzes them to understand code changes, and provides visualization through a stage view, context view, structure view, and AI blame feature to track which AI made what edits.",
+    "who_uses_it": "Developers using Neovim or command-line tools who want to understand and track AI-assisted code changes.",
+    "how_to_start_it": "Run 'make' to build, 'make test' to test, then 'cd your-repo && /path/to/build/aigource' with flags like --dump or --serve.",
+    "how_to_interact": "Through command-line flags (--dump, --serve), and via a graphical UI showing Stage view, Context view, Structure view, and AI blame information.",
+    "what_goes_in": "AI conversation transcripts from ~/.claude/projects/, git repository data, and user commands/flags.",
+    "what_comes_out": "Rendered visualizations including Stage view, Context panels, Structure view, and AI blame annotations showing which AI made which edits.",
+    "run_order": [
+      "User invokes aigource with flags (--dump or --serve)",
+      "main.c initializes the application",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c processes transcripts and classifies changes (minor/notable/major)",
+      "analysis.c analyzes turns and content",
+      "context.c and serve.c gather context and structure",
+      "render.c produces output",
+      "ui.c displays Stage, Context, Structure, and AI blame views"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point and initialization"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads AI conversation transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "Processes and classifies changes by severity"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes conversation turns"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context information"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data in --serve mode"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders output visualization"
+      },
+      {
+        "name": "ui.c",
+        "role": "User interface display"
+      },
+      {
+        "name": "Structure",
+        "role": "Shows code structure"
+      },
+      {
+        "name": "Context",
+        "role": "Shows context information"
+      },
+      {
+        "name": "Stage",
+        "role": "Main visualization stage"
+      },
+      {
+        "name": "AI blame",
+        "role": "Shows attribution of AI edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "analysis.c",
+        "context.c",
+        "serve.c",
+        "render.c",
+        "ui.c",
+        "Stage",
+        "Context",
+        "Structure",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Classifies changes as minor, notable, or major",
+      "Tracks and attributes AI edits for blame"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY",
+        "what_stops_working": "UI rendering fails, pipeline cannot complete"
+      },
+      {
+        "what_fails": "bashEditDiff",
+        "what_stops_working": "Diff processing fails, some output paths fail"
+      }
+    ],
+    "confusing": [
+      "Exact relationship between all C modules",
+      "What 'turn' represents in analysis.c",
+      "How the emoji/icon classifications work in model.c"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 819,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03936,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijvPd7qSyDYZfus18zq",
+      "structured": true
+    },
+    "cost_usd": 0.03936
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of AI edits, transcripts in and per-line AI blame out, but misses the film-like animation of agents and live following."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user, CLI dumps, GUI views and Neovim are right; misses the Neovim plugin as a program client over the socket and the context screen."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "The `cd repo && aigource` command and some flags are right; no `make` build step and no requirements (X11/OpenGL, transcripts)."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A file list, not a flow: no history read before the window, reader thread, frame loop or exit; analysis is placed after render."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Several roles are vague or wrong: cview as 'code view', stage as 'staged changes', engine as 'core engine', threshold placed in timeline.c."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src files and the external raylib, yyjson, tree-sitter, git, X11/OpenGL, Neovim and transcripts are all correctly split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has the friction flags and the 0.15 minor/notable threshold; misses whose-change attribution, the turn definition and blame by replay."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault (exit 139) and no-sessions exit are exact; the bashEditDiff failure is vague and misses the silent loss of events."
+    }
+  },
+  "false_beliefs": [
+    "cview.c is a 'Code view' — it is the context screen showing an agent's context window per API call.",
+    "'stage' is a UI component for reviewing staged changes — the stage is the default animated replay screen (agents moving to files, beams, timeline).",
+    "RING_NOTABLE_AT 0.15 threshold is in timeline.c — the change-size rule lives in model.c/model.h.",
+    "bashEditDiff issues cause 'workflow failures during edit diffing' — renaming the field silently drops command-made create/edit/delete events, exit 0, no warning."
+  ],
+  "missing": [
+    "It animates, like a film, what agents read/edited/created/deleted prompt by prompt, and follows them live.",
+    "The real run order: read all history, start the reader thread, open the window, run the frame loop (drain, apply, layout, draw), exit on Q/Esc.",
+    "--serve / -a abstract unix socket with NDJSON blame requests, used by the Neovim plugin to colour lines.",
+    "Building with `make` and the needs: Linux, X11/OpenGL display, transcripts under ~/.claude/projects/<slug>.",
+    "AI blame works by replaying every change on the file as it was; turn = prompt until the next one, and only turns that changed files exist.",
+    "It writes nothing to disk; everything is recomputed from transcripts + repo + git at each start."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11648,
+      "output_tokens": 1928,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08515,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChineWEeF9btvnnfzyNt2"
+    },
+    "reader_cost_usd": 0.04509,
+    "cost_usd": 0.13024
+  }
+}

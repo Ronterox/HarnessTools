@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "The diagram shows aiblob turning an AI coding session into an app map: a timeline.py/live.py pipeline reads session data from ~/.claude/projects/, runs replay.py, analyze.py (blob hub orphan), and areas.py (fold cut areas), and writes web/timeline.json and live/NAME/ which index.html and liveserve.py serve as a live viewer at 127.0.0.1:8790. Labels and a relabel threshold (--relabel-at 0.2) are stored in demo/labels.json, and a llama-server and tree-sitter appear as external helpers.",
+    "who_uses_it": "cannot tell",
+    "how_to_start_it": "Run one of the make targets shown in the terminal: make timeline, make serve, make live NAME=x PROJECT=\"dir...\" ROOT=..., or make live-serve NAME=x LABELS=...; the live viewer address shown is 127.0.0.1:8790/?step=18.",
+    "how_to_interact": "The user opens the viewer at 127.0.0.1:8790/?step=18 in a browser and presses Space to advance steps; the viewer shows a graph of the map and a rendered index.html view.",
+    "what_goes_in": "Claude session data from ~/.claude/projects/, a project directory (PROJECT=\"dir...\"), a root (ROOT=...), a name (NAME=x), and a labels file (LABELS=..., demo/labels.json).",
+    "what_comes_out": "web/timeline.json, live/NAME/ output, and the rendered map in the browser viewer at 127.0.0.1:8790.",
+    "run_order": [
+      "make timeline or make live starts timeline.py / live.py",
+      "timeline.py and live.py read session data from ~/.claude/projects/",
+      "replay.py replays the session steps",
+      "analyze.py builds blob, hub and orphan analysis",
+      "areas.py folds and cuts areas",
+      "results written to web/timeline.json and live/NAME/",
+      "index.html renders the map in the browser",
+      "liveserve.py serves the live view at 127.0.0.1:8790"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "timeline entry point driven by make timeline"
+      },
+      {
+        "name": "live.py",
+        "role": "live entry point driven by make live"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session steps"
+      },
+      {
+        "name": "analyze.py",
+        "role": "analyzes blob, hub and orphan structure"
+      },
+      {
+        "name": "areas.py",
+        "role": "folds and cuts areas of the map"
+      },
+      {
+        "name": "label.py",
+        "role": "applies labels from demo/labels.json with a relabel threshold"
+      },
+      {
+        "name": "index.html",
+        "role": "browser page that renders the map"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "serves the live view"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "timeline data output"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "live output directory"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "label data"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "external source of Claude session data"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "external parser"
+      },
+      {
+        "name": "llama-server",
+        "role": "external LLM server"
+      },
+      {
+        "name": "browser",
+        "role": "external viewer"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "index.html",
+        "liveserve.py",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "llama-server",
+        "browser"
+      ]
+    },
+    "rules": [
+      "relabel only when the threshold --relabel-at 0.2 is met",
+      "labels are read from demo/labels.json",
+      "session data is read from ~/.claude/projects/"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "replay.py (red x in resource_facts.py test)",
+        "what_stops_working": "the timeline and downstream analysis fail to produce output"
+      },
+      {
+        "what_fails": "demo/labels.json test fails",
+        "what_stops_working": "label application stops working"
+      },
+      {
+        "what_fails": "schema check partially fails",
+        "what_stops_working": "the viewer data shape check fails for part of the output"
+      }
+    ],
+    "confusing": [
+      "The purpose of blob, hub and orphan labels is not explained.",
+      "The meaning of fold cut areas is unclear.",
+      "The bottom test panels (resource_facts.py, demo/labels.json, schema) have unlabeled icons and colors, including an amber half-circle.",
+      "The role of the Space key and the arrow next to it is not explained.",
+      "Whether the rendered index.html is served by liveserve.py or opened separately is unclear.",
+      "The ROOT and PROJECT arguments are shown truncated."
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1633,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00136,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik2H4eG1FgMKJxrZmb1",
+      "structured": true
+    },
+    "cost_usd": 0.00136
+  }
+}

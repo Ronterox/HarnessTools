@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session-to-map idea, inputs (~/.claude transcripts, git) and outputs, but misdefines blobs as files and omits why (let a supervisor see what the AI did without reading code)."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and keys, clicks, Areas and Follow are right; misses that the developer supervises an agent, plus drill-down diff keys and URL parameters."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, a static server, make live and make live-serve are correct, though it uses a manual server on the trial port instead of make serve."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Mixes batch and live paths and skips the core pipeline: transcript replay, per-step analysis, folding and grouping, delta compaction."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right but shallow roles; data files are mixed in as parts and some roles are off (diffs, live.py)."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own modules and the key externals (tree-sitter, llama-server, git, Claude transcripts, browser, Pillow, http.server) are correctly separated."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mostly legend visual encodings; misses the blob definition, step = one edit, size thresholds, the 20% relabel rule and the 60 s live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The resource_facts deletion and missing diffs cases are correct; the unresolved-calls item is not a failure; misses corrupt labels, missing schema and wrong root."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'It tracks files as blobs'. Fact: a blob is an entry point plus the code only it reaches, not a file.",
+    "Reader: diffs.py 'computes diffs'. Fact: diffs.py stores texts by hash; the page computes the hunks."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; hubs are shared code, orphans are unreached code.",
+    "A step is one file-changing tool call from the Claude transcript, replayed onto an in-memory file tree.",
+    "Batch pipeline: replay → analyze (tree-sitter, lang_*) → fold/cut/areas/clusters → deltas into timeline.json → label → page.",
+    "Labels come from a local llama-server model, are cached by content, and a blob keeps its name until 20% of it changes.",
+    "Live mode: a writer process plus a read-only server pushing server-sent events; a step is final only once older than 60 s.",
+    "Changing resource_facts.py gives a stale warm start because it is missing from CODE in live.py; a committed test fails for this."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14386,
+      "output_tokens": 1918,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0959,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimaaF1uxbkmVUBB9iCG"
+    },
+    "reader_cost_usd": 0.0763,
+    "cost_usd": 0.1722
+  }
+}

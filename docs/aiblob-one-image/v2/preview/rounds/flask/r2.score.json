@@ -1,0 +1,73 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notes app with sign-up, share links and a token API on SQLite, with accurate inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three callers (browser user, share-link holder, token program) and the main routes and Bearer header correctly."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "Install and test commands are right, but the working-directory instruction is reversed, and the default python3 app.py on :5000 is missing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Generic flow is plausible, but it misses the per-request cookie loading and DB close, and puts token_required in auth.py."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are identified, but some roles are wrong or thin (token_required placed in auth.py, db.py missing schema, get_owned_note 404 case omitted)."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files and the external libraries are mostly right; the data file is classed as external and config names are mixed into own code."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Has ownership, share, password length and lockout rules, but lacks the 5/10-minute details, reset on success and title/username limits, and wrongly says SECRET_KEY is required."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Schema-column 500s and lockout match the sheet, but the start-location failure is reversed, the SECRET_KEY effect is wrong, and the key real-world breaks are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader: run from the folder containing app, not from inside app. Fact: it must be started from inside the app folder; running from the parent gives 'Failed to find Flask application'.",
+    "Reader: SECRET_KEY must be set or sessions/login fail. Fact: a random key is generated at each start; sessions work, and users are only logged out when the server restarts.",
+    "Reader: auth.py holds the token_required checks. Fact: token_required is in api.py:22.",
+    "Reader: get_owned_note returns 403 otherwise. Fact: it returns 404 if the note is missing and 403 if it belongs to someone else.",
+    "Reader: login also returns 500 after the schema change. Fact: with an extra column, login, empty list and token pages keep working; only note-loading pages return 500."
+  ],
+  "missing": [
+    "Restarting without SECRET_KEY logs everyone out, and logout does not revoke the cookie: resending the old cookie still works.",
+    "Lockout details: 5 failures per username within 10 minutes give 429 even with the right password, so anyone can lock out another user; concurrent guesses bypass the limit.",
+    "No migrations: table columns must exactly match the dataclass fields; an added column gives 500s while note creation still saves.",
+    "The login cookie does not open the API (X-API-Token is also accepted), and regenerating the API token revokes the old one.",
+    "Input limits (username 1–64 and unique, title 1–200 characters); login has no length cap, so a huge username bloats the database.",
+    "Default start is python3 app.py at 127.0.0.1:5000, run from inside the app folder."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12446,
+      "output_tokens": 2077,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09132,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhT3kXC9RixTi3PWdSLp"
+    },
+    "reader_cost_usd": 0.03318,
+    "cost_usd": 0.1245
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 35
+  }
+}

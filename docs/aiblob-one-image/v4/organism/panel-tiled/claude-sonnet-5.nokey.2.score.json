@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private web notebook with notes, read-only share links and a token API, matching the fact sheet's great idea."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user types (browser user, script with API token, anonymous share-link holder) and how each interacts."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Gives cd into the app folder, install from requirements, flask --app app run on 127.0.0.1:5000, and pytest with 22 passing."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user journey through the endpoints is right, but the internal flow is absent: create_app, the per-request cookie loader, the login_required redirect, and close_db."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "The 8 core components have correct reasons, but tests, requirements.txt and instance/notes.sqlite are missing, and notes.py's public share page is not mentioned."
+    },
+    "endpoints": {
+      "score": 3,
+      "reason": "All routes are listed with correct methods and effects, including the share/unshare, token and API routes."
+    },
+    "data_model": {
+      "score": 3,
+      "reason": "The users, notes and login_attempts tables are given with exactly the right fields."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct, and Flask, Jinja, the stdlib crypto modules and SQLite are named; Werkzeug, the signed session cookie, the browser and the OS are omitted."
+    }
+  },
+  "false_beliefs": [],
+  "missing": [
+    "Internal startup and request flow: create_app wires config, the DB and blueprints; load_logged_in_user reads the cookie before each request; login_required redirects to /auth/login?next=; close_db runs after each request",
+    "Components tests/test_app.py, requirements.txt and instance/notes.sqlite (runtime data folder), with their reasons",
+    "Werkzeug dev server and Flask's signed session cookie as delegated externals; the browser keeps the cookie",
+    "API note JSON shape: shared is a bool and the share_token is never sent",
+    "API also accepts an X-API-Token header, and the login cookie does not open the API",
+    "Alternative start with python3 app.py, fixed to 127.0.0.1:5000"
+  ],
+  "total": 21,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12745,
+      "output_tokens": 1454,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08006,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChjF4z8d67mcSPqSDAEpi"
+    },
+    "reader_cost_usd": 0.04048,
+    "cost_usd": 0.12054,
+    "rubric": "purpose"
+  }
+}

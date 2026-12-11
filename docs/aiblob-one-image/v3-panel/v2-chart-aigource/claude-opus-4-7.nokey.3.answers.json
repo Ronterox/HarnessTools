@@ -1,0 +1,126 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits from Claude project transcripts. It can dump transcripts or serve an interactive view with stages, context, structure and an AI blame output.",
+    "who_uses_it": "Developers using Claude/AI coding assistants on their own repos (Neovim users shown).",
+    "how_to_start_it": "Build with `make`, test with `make test`, then run `cd your-repo && /path/to/build/aigource`. Flags: `--dump` and `--serve`.",
+    "how_to_interact": "Interactive UI with playback (play button), turn navigation, views for Stage, Context (X), Structure (S), and AI blame; quit with Q. Also integrates with Neovim.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, git data, and the user's repo.",
+    "what_comes_out": "A transcript dump, a Stage view, a context/structure view, an analysis/turn view, and an AI blame list.",
+    "run_order": [
+      "User runs aigource via main.c",
+      "transcript.c loads transcripts from ~/.claude/projects/",
+      "model.c classifies edits (minor/notable/major)",
+      "render.c / context.c / analysis.c process turns and structure",
+      "ui.c / serve.c present Stage, Context, Structure and AI blame outputs",
+      "User quits (Q)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, handles --dump/--serve"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads/parses Claude transcripts"
+      },
+      {
+        "name": "model.c",
+        "role": "classifies changes as minor/notable/major"
+      },
+      {
+        "name": "render.c",
+        "role": "renders playback/stage"
+      },
+      {
+        "name": "context.c",
+        "role": "builds Context view (X)"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes turns"
+      },
+      {
+        "name": "Structure",
+        "role": "structural view (S)"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode backend"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "analysis.c",
+        "ui.c",
+        "serve.c",
+        "Structure",
+        "Context"
+      ],
+      "external": [
+        "Neovim",
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL"
+      ]
+    },
+    "rules": [
+      "Edits are categorized as minor, notable, or major",
+      "Two modes: --dump (non-interactive output) and --serve (interactive)",
+      "Must be run from inside the target repo (cd your-repo)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No DISPLAY available",
+        "what_stops_working": "UI/serve mode fails; dump path still works"
+      },
+      {
+        "what_fails": "bashEditDiff / transcript data issue from ~/.claude/projects/",
+        "what_stops_working": "Analysis and outputs become partial/degraded (shown yellow)"
+      }
+    ],
+    "confusing": [
+      "Meaning of the X and S badges",
+      "Exact role of the small face icon near serve.c",
+      "Difference between render.c 'Stage' and ui.c outputs"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1106,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0547,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijp3WyTsKHbpL7XMGuf",
+      "structured": true
+    },
+    "cost_usd": 0.0547
+  }
+}

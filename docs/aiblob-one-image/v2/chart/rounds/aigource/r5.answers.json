@@ -1,0 +1,150 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays, follows and blames AI edits. It reads Claude transcripts from ~/.claude/projects/, parses them into a model of edits (with minor/notable/major levels and turns), then renders them as a visualization and as an AI blame view. Output goes to a text summary, a Stage view, rendered graphics windows and a blame list.",
+    "who_uses_it": "Developers who work with AI coding agents (Claude) and want to review AI edits; Neovim users via --serve. The image does not say more.",
+    "how_to_start_it": "Build with `make` (and optionally `make test`), then run `cd your-repo && /path/to/build/aigource`. Flags shown: `--dump` (AI/robot input path) and `--serve` (Neovim input path). Keys Q (quit) and an exit icon appear near the outputs.",
+    "how_to_interact": "A user launches it from the terminal inside a repo and watches the Stage/playback view with a play button. Keys shown are X, S and Q (Q appears to quit, next to an exit icon). Neovim connects via --serve. Exact controls for X and S are not explained.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, the current git repo (via git), and input from three kinds of source: the AI agent (--dump), the user (CLI), and Neovim (--serve). A display with raylib, X11 and OpenGL is needed for rendering.",
+    "what_comes_out": "A text dump (green lines, from --dump), a Stage playback view with a play button, two rendered visualization windows (dark graph/code views), and an 'AI blame' list. Output goes to the screen, and the exit icon indicates quitting.",
+    "run_order": [
+      "Build with make (and make test)",
+      "Run aigource from inside your repo; main.c starts",
+      "transcript.c reads transcripts from ~/.claude/projects/",
+      "model.c builds the edit model (minor/notable/major)",
+      "render.c renders (uses raylib/X11/OpenGL display)",
+      "context.c produces Context output (gated by key X)",
+      "analysis.c analyses turns and uses git (key S)",
+      "Structure view is produced",
+      "serve.c handles Neovim --serve and AI blame output",
+      "Outputs: dump text, Stage, visual windows, AI blame; Q exits"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point; takes the dump, user and serve inputs"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses transcripts from ~/.claude/projects/"
+      },
+      {
+        "name": "model.c",
+        "role": "Holds the edit model with minor/notable/major levels"
+      },
+      {
+        "name": "render.c",
+        "role": "Draws the visuals and the Stage playback"
+      },
+      {
+        "name": "context.c",
+        "role": "Builds context for edits; feeds the Context view"
+      },
+      {
+        "name": "Context",
+        "role": "Context visualization output"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyses turns; uses git"
+      },
+      {
+        "name": "Structure",
+        "role": "Structure view output"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves Neovim integration and produces AI blame"
+      },
+      {
+        "name": "AI blame",
+        "role": "Output list attributing edits to AI"
+      },
+      {
+        "name": "Stage",
+        "role": "Playback window with a play button"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "Context",
+        "analysis.c",
+        "Structure",
+        "serve.c",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classed as minor, notable or major",
+      "Analysis is organised by turn",
+      "Keys X and S gate certain steps, exact meaning not shown",
+      "Rendering needs a display (DISPLAY)",
+      "Tests: make test"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY is not available (no X11 display)",
+        "what_stops_working": "Rendering and visual output fail while text outputs still pass (the user path fails with an X)"
+      },
+      {
+        "what_fails": "bashEditDiff step fails or only partly works",
+        "what_stops_working": "Transcript parsing for bash edits is incomplete, giving partial results across the AI, Neovim and user paths"
+      },
+      {
+        "what_fails": "git is unavailable",
+        "what_stops_working": "The git-based analysis fails, so the user path only partly works and the display step is partial"
+      },
+      {
+        "what_fails": "~/.claude/projects/ is missing",
+        "what_stops_working": "The transcript reader has no data, so nothing downstream works (inferred)"
+      }
+    ],
+    "confusing": [
+      "Meaning of X, S and Q key badges is not explained",
+      "Exact flags and what --dump outputs are not detailed",
+      "The bottom panels are failure scenarios, and their icons are dense",
+      "Small screenshots are unreadable",
+      "Purpose of the clock icon on the transcript path is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1694,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02775,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUh57H2S9nreu1oYKUu"
+    },
+    "cost_usd": 0.02775
+  }
+}

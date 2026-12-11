@@ -1,0 +1,157 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a C/OpenGL desktop app that reads Claude Code session transcripts (JSONL) from a repo and animates what the AI agent did to it — replaying file reads/edits/creates as a Gource-like visualization, then following the live session. It offers multiple views (a 'structure'/stage view with per-line blame of who wrote each line, and a 'context' view showing token composition of each call and likely reasons for a decision).",
+    "who_uses_it": "Developers who use Claude Code on a repo and want to see/audit what the agent changed; also usable from Neovim via a plugin.",
+    "how_to_start_it": "Build with `make -j8` producing ./build/aigource (~2.2M), then `cd your-repo && /path/to/build/aigource`. Options: `aigource [options] [transcript.jsonl]`, `aigource --help`, `aigource -a --dump` (dump events as JSON lines), `aigource --serve` (background server reachable via abstract unix socket ABSTRACT-CONNECT:aigource-$ID, e.g. with socat), `aigource --shot x.png` for a screenshot.",
+    "how_to_interact": "Keyboard/mouse in the GL window: hover inspects (+ partners), wheel scrolls panel, click opens, center/path, Esc back, / search, keys 1 2 3 switch views, [ ] step turns, S for stage/structure, X for context, Q quit; in context view: drag background pans, a title moves a window, wheel zoom, corner resize, chip opens; arrow keys ← → and space call/play, L follow the stage, / filter, f fit, X/Esc back. Also scriptable via JSON commands over the socket (e.g. {\"cmd\":\"blame\",\"file\":\"src/new.py\"} returning line ranges and turn prompts) and from Neovim.",
+    "what_goes_in": "Claude Code session transcripts (JSONL) from ~/.claude/projects/ (or $CLAUDE_CONFIG_DIR/projects/*/*.jsonl), a given transcript.jsonl path, and the repository itself (your-repo, git); source files are parsed for syntax.",
+    "what_comes_out": "An animated visualization window (structure/stage and context views) with per-line blame, flags about suspicious turns, token-composition stats and 'why it decided' explanations; plus machine-readable output: `--dump` JSON lines of turn/read/edit/create events, blame answers over the socket, and PNG screenshots via --shot.",
+    "run_order": [
+      "Build binary with make, run aigource inside the repo (or pass transcript.jsonl)",
+      "Locate/ingest Claude session transcripts from ~/.claude/projects (transcript.c / ingest.c)",
+      "Parse JSONL (yyjson) into a model/timeline of turns and file read/edit/create events",
+      "Analyze events (analysis.c/engine.c, context.c) for flags, blame and context statistics",
+      "Render the animation with raylib/OpenGL (render.c, ui.c, syntax.c via tree-sitter)",
+      "User navigates views: stage/structure (sview.c/sinsp.c) and context (cview.c/cwin.c)",
+      "Optionally keep following the live session, serve queries over socket (serve.c) or export dumps/screenshots"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / CLI option handling"
+      },
+      {
+        "name": "transcript.c, ingest.c",
+        "role": "find and read Claude session JSONL transcripts"
+      },
+      {
+        "name": "model.c, timeline.c",
+        "role": "data model and timeline of turns/file events"
+      },
+      {
+        "name": "render.c",
+        "role": "drawing/animation of the replay"
+      },
+      {
+        "name": "ui.c, syntax.c",
+        "role": "UI widgets and syntax highlighting of code"
+      },
+      {
+        "name": "sview.c, sinsp.c",
+        "role": "structure/stage view and its inspector"
+      },
+      {
+        "name": "cview.c, cwin.c",
+        "role": "context view and its windows"
+      },
+      {
+        "name": "analysis.c, engine.c",
+        "role": "analysis of turns (flags, blame, why it decided) and the run engine"
+      },
+      {
+        "name": "context.c",
+        "role": "context/token composition data per call"
+      },
+      {
+        "name": "serve.c",
+        "role": "--serve mode: JSON command server on abstract unix socket"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "tests/, draft/",
+        "role": "tests and drafts"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "serve.c",
+        "nvim.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11 / OpenGL (GLFW)",
+        "git",
+        "Neovim",
+        "~/.claude/projects/ transcripts",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Must be run inside a repo with existing Claude sessions; otherwise it reports no sessions found",
+      "Each code line is attributed (blame) to the turn and comment behind it",
+      "Flags turns: a turn followed by a prompt that reads like a correction, a turn you interrupted, a change where the last build/test failed, a change with no build or test after it, a change made without reading the code first",
+      "Context view attributes a decision to prior reads/prompt text ('why it decided — likely')",
+      "Views are switchable with 1/2/3 and S/X; Esc goes back"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "No Claude sessions found for the current directory",
+        "what_stops_working": "aigource exits with 'no Claude sessions found for ...' and exit code 1 — nothing is replayed"
+      },
+      {
+        "what_fails": "No display / X11 unavailable (DISPLAY= aigource --shot x.png)",
+        "what_stops_working": "GLFW error 65550 'Failed to open display', failed to initialize GLFW, segmentation fault (core dumped), exit 139 — no rendering or screenshot"
+      },
+      {
+        "what_fails": "Transcript edit-event naming mismatch (bashEditDiff vs bashEditDiffX in the JSONL)",
+        "what_stops_working": "Event counts change (8 vs 6 edit/create/delete events) — replay misses edits"
+      }
+    ],
+    "confusing": [
+      "Small screenshot text inside the structure/context panels is unreadable",
+      "Exact meaning of the dice/clapperboard/icon markers and colored edges is unclear",
+      "Whether --serve uses a port or only an abstract unix socket name (aigource-$ID) is only partly legible",
+      "Role split between analysis.c and engine.c, and between cview.c and cwin.c, is not stated"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-5",
+      "served_by": "claude-opus-5",
+      "input_tokens": 5403,
+      "output_tokens": 2356,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08592,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikwaJhk6hnaWm9HqRhM",
+      "structured": true
+    },
+    "cost_usd": 0.08592
+  }
+}

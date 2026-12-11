@@ -1,0 +1,181 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session by analyzing code changes across steps, producing an interactive visual timeline/graph that shows blobs (code units), their relationships, areas/clusters, diffs, and labels. It visualizes how code evolves through steps of an AI-assisted coding session.",
+    "who_uses_it": "Developers who want to understand and review AI coding sessions.",
+    "how_to_start_it": "Run 'make -s timeline' to generate web/timeline.json, then 'cd mob && python3 -m http.server 18790 --bind 127.0.0.1' to serve the web UI. Alternatively 'make -s live NAME=demo' for live mode, then 'make -s live-serve' with liveserve.py.",
+    "how_to_interact": "Open the browser at http://127.0.0.1:18790. Navigate steps with '/?step=18' URL parameters. Click/wheel into areas, click blobs for functions, click page for file card. Use breadcrumb, backspace up, drag ports. Use esc to go back, space/play to step through. Follow links to edited blobs. Review legend for visual encoding.",
+    "what_goes_in": "An AI coding session stored in ~/.claude/projects/, git history, and code files. The system reads steps, diffs, and code structures.",
+    "what_comes_out": "web/timeline.json (the main data file), web/index.html (the viewer), diffs, thumbnails, labels (demo/labels.json), and an interactive browser-based visualization showing blobs, areas, clusters, routes, and step-by-step code evolution.",
+    "run_order": [
+      "Git history and ~/.claude/projects/ session data are read",
+      "analyze.py and lang_*.py parse code into blobs and analyze structure",
+      "areas.py and clusters.py group blobs into areas and clusters",
+      "timeline.py assembles the step-by-step timeline",
+      "label.py generates labels for blobs and areas",
+      "diffs.py computes diffs between steps",
+      "thumbs.py generates thumbnails",
+      "web/timeline.json is written",
+      "web/index.html served via http.server or liveserve.py",
+      "Browser renders the interactive visualization"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Assembles the step-by-step timeline data"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code structure"
+      },
+      {
+        "name": "lang_*.py",
+        "role": "Language-specific code parsing"
+      },
+      {
+        "name": "areas.py",
+        "role": "Groups blobs into areas"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Groups blobs into clusters"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels for code elements"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs between steps"
+      },
+      {
+        "name": "thumbs.py",
+        "role": "Generates thumbnail images"
+      },
+      {
+        "name": "live.py",
+        "role": "Handles live session tracking"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays coding sessions"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live session data"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Labels for live sessions"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Main data output file consumed by the web UI"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser-based interactive visualization"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "Web atlas visualization component"
+      },
+      {
+        "name": "study_server.py",
+        "role": "Server for study/review functionality"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (tests/test_app.py)"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Storage directory for live session data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "live.py",
+        "replay.py",
+        "liveserve.py",
+        "livelabel.py",
+        "web/index.html",
+        "web/timeline.json",
+        "web/atlas/",
+        "study_server.py",
+        "tests/"
+      ],
+      "external": [
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "http.server",
+        "Pillow",
+        "browser",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Blobs are categorized by type: route, entry, hook, error handler, command, shared hub, tests, orphan/unreached, referenced file, text file",
+      "Lines width corresponds to call count",
+      "Stains show size and change: modified vs mostly deleted, new blob, code moved in",
+      "Satellites are small blobs folded into larger ones",
+      "Steps resolve progressively (e.g. 99% resolved)",
+      "Unresolved calls are tracked (e.g. 2/168 = 1.6%)",
+      "label.py uses cache hits and kept labels with configurable thresholds"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing dependency module (e.g. rm resource_facts.py)",
+        "what_stops_working": "make -s timeline fails with ModuleNotFoundError"
+      },
+      {
+        "what_fails": "Missing timeline.json schema",
+        "what_stops_working": "Web UI cannot render (diffs unavailable, 404 for timeline.diffs/index.json.gz)"
+      }
+    ],
+    "confusing": [
+      "Some text in terminal screenshots is too small to read clearly",
+      "The exact role of study_server.py is unclear",
+      "The relationship between replay.py and live.py is not fully clear",
+      "The lang_*.py filename is partially obscured",
+      "Details of the web/atlas/ component are unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-6",
+      "served_by": "claude-opus-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1322,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.05143,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimdKteFoVds2LNEbNJq",
+      "structured": true
+    },
+    "cost_usd": 0.05143
+  }
+}

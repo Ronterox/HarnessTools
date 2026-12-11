@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→interactive map of blobs/edges/diffs from Claude transcripts, but not the 'one blob = one thing the app does' idea or seeing AI changes without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer reviewing AI sessions and browser clicks, zoom, Esc, step and follow are right; keyboard shortcuts and URL parameters are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline, make serve, make live and make live-serve are right, though it muddles serve vs live and uses trial ports instead of the 8790 default."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Puts live.py first and replay.py last; diffs and thumbs come after labelling, so the real transcript→replay→analyze→delta→label→page flow is scrambled."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with roughly right roles, but replay.py, diffs.py and atlas are mis-described and core is not separated from experiment."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own modules and the external parts (tree-sitter, git, llama-server, nvidia-smi, Pillow, browser, http.server, transcripts) are correctly separated."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Blob kinds, line types, stains and folds/cuts are right, but it lacks the blob definition, size thresholds, the 20% label rule and the 60 s live finality."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The missing resource_facts module and the diffs 404 are correct; the third case is vague, and it misses silent failures like a corrupt labels cache or a wrong root."
+    }
+  },
+  "false_beliefs": [
+    "'replay.py replays recorded session steps for review' (last in run order): replay.py is the first stage, turning transcript tool calls into one file tree per step.",
+    "'live.py records session steps from live/NAME/ directory': live.py polls the Claude transcripts and writes its store into live/NAME/.",
+    "'diffs.py computes diffs between steps': diffs.py stores file texts by hash; the page computes the hunks.",
+    "'web/atlas/ — Atlas view of the session map': atlas is a hand-authored concept demo of a fixture app (experiment), not a view of the session map.",
+    "'make serve ... to start live mode': make serve only serves the static page; live mode is make live plus make live-serve."
+  ],
+  "missing": [
+    "A blob is an entry point plus every function only it reaches; shared code becomes a hub and unreached code an orphan.",
+    "A step is one file-changing tool call replayed onto an in-memory file tree (replay.py first stage).",
+    "Stability rules: a label is kept until 20% of the blob changes; live steps become final only after 60 s; blobs never move.",
+    "Size rules: fold blobs under 20 lines, cut at 500+ lines or 50+ functions, at most 12 areas.",
+    "Labels come from a local Qwen model via llama-server, cached by the blob's function hashes; without the model, blobs keep structural names.",
+    "timeline.json stores deltas after a full step 0, and the page rebuilds every step; the experiment pages and study server are uncommitted, separate from the core."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 14653,
+      "output_tokens": 2302,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.10465,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimeczpdqTfgurikoabv"
+    },
+    "reader_cost_usd": 0.03506,
+    "cost_usd": 0.13971
+  }
+}

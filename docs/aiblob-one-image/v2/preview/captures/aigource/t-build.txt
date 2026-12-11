@@ -1,0 +1,9 @@
+aigource $ make -j8 >/dev/null && ls -sh buil
+d/aigource
+2.2M build/aigource
+aigource $ ./build/aigource --help 2>&1 | hea
+d -2
+usage: aigource [options] [transcript.jsonl .
+..]
+  Animates what Claude Code sessions do to a
+repo: replay, then follow live.

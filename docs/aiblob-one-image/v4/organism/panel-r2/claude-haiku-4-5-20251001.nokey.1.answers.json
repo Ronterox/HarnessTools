@@ -1,0 +1,186 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application that allows users to create, edit, and share notes with others via share links. Users can register, log in, manage personal notes, and control sharing permissions on individual notes with read-only options.",
+    "who_uses_it": "Individual users who want to maintain private notes and selectively share them with others.",
+    "how_to_start_it": "cd into aiblob/demo/app directory, run 'pip3 install -r requirements.txt' to install dependencies, then run 'flask --app app run' to start the Flask development server on http://127.0.0.1:5000. Run tests with 'python3 -m pytest -q'.",
+    "how_to_interact": "Users interact through a web browser at http://127.0.0.1:5000. They can log in or register with username/password, view their notes list, create new notes by providing title and body, edit existing notes, delete notes, share notes via generated share links with read-only option, and log out.",
+    "run_order": [
+      "User navigates to http://127.0.0.1:5000",
+      "User registers or logs in with credentials",
+      "User views list of their notes",
+      "User can create new note, edit existing note, or delete note",
+      "User can share note by generating share link",
+      "User can view shared note via share token",
+      "User logs out"
+    ],
+    "components": [
+      {
+        "name": "auth.py",
+        "why_it_exists": "Handles user authentication including login and registration with password security and failed login attempt tracking"
+      },
+      {
+        "name": "app.py",
+        "why_it_exists": "Main Flask application entry point that orchestrates routing and runs the application"
+      },
+      {
+        "name": "notes.py",
+        "why_it_exists": "Manages all note-related operations including creation, retrieval, editing, deletion, and sharing logic"
+      },
+      {
+        "name": "api.py",
+        "why_it_exists": "Provides API endpoints for programmatic access to note functionality with token-based authentication"
+      },
+      {
+        "name": "models.py",
+        "why_it_exists": "Defines data models for User and Note objects with their fields and relationships"
+      },
+      {
+        "name": "db.py",
+        "why_it_exists": "Manages database connection and schema using SQLite"
+      },
+      {
+        "name": "errors.py",
+        "why_it_exists": "Handles application errors and error responses"
+      },
+      {
+        "name": "templates/",
+        "why_it_exists": "Contains Jinja HTML templates for rendering the web interface"
+      }
+    ],
+    "endpoints": [
+      {
+        "method_and_path": "GET POST /auth/login",
+        "what_it_does": "Display login form and authenticate user with username and password"
+      },
+      {
+        "method_and_path": "GET POST /auth/register",
+        "what_it_does": "Display registration form and create new user account"
+      },
+      {
+        "method_and_path": "POST /auth/logout",
+        "what_it_does": "Log out the current user and clear session"
+      },
+      {
+        "method_and_path": "POST /auth/token",
+        "what_it_does": "Generate or retrieve API token for the authenticated user"
+      },
+      {
+        "method_and_path": "GET /",
+        "what_it_does": "Display main dashboard with user's notes list"
+      },
+      {
+        "method_and_path": "GET POST /notes/new",
+        "what_it_does": "Display form to create a new note and save it"
+      },
+      {
+        "method_and_path": "GET /notes/<id>",
+        "what_it_does": "Display a specific note by ID"
+      },
+      {
+        "method_and_path": "GET POST /notes/<id>/edit",
+        "what_it_does": "Display form to edit a note and save changes"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/delete",
+        "what_it_does": "Delete a note by ID"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/share",
+        "what_it_does": "Generate a share link with read-only access to a note"
+      },
+      {
+        "method_and_path": "POST /notes/<id>/unshare",
+        "what_it_does": "Remove sharing/revoke share link for a note"
+      },
+      {
+        "method_and_path": "GET /share/<token>",
+        "what_it_does": "Display a note shared via token with read-only access"
+      },
+      {
+        "method_and_path": "GET POST /api/notes",
+        "what_it_does": "API endpoint to list or create notes with token authentication"
+      },
+      {
+        "method_and_path": "DELETE /api/notes/<id>",
+        "what_it_does": "API endpoint to delete a note by ID"
+      }
+    ],
+    "data_model": [
+      {
+        "name": "User",
+        "fields": [
+          "id",
+          "username",
+          "password_hash",
+          "salt",
+          "api_token"
+        ]
+      },
+      {
+        "name": "Note",
+        "fields": [
+          "id",
+          "user_id",
+          "title",
+          "body",
+          "created_at",
+          "updated_at",
+          "shared",
+          "share_token"
+        ]
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "auth.py",
+        "app.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "errors.py",
+        "templates",
+        "notes.sqlite database"
+      ],
+      "external": [
+        "Flask web framework",
+        "Python 3",
+        "pip package manager",
+        "pytest testing framework",
+        "Jinja templating engine"
+      ]
+    },
+    "confusing": [
+      "The exact fields in the User model are partially unclear from the image; api_token presence is inferred from API endpoint display",
+      "Share token format and generation method not explicitly shown",
+      "Some template names visible in the UI mockup but their backend correspondence not explicitly detailed",
+      "MAX_FAILED_LOGINS constant visible in code but its full implementation context unknown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "run_order": "high",
+      "components": "high",
+      "endpoints": "high",
+      "data_model": "medium",
+      "own_vs_external": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3652,
+      "output_tokens": 1377,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.01054,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChivYPpSYmbrodAMNWy3V",
+      "structured": true
+    },
+    "cost_usd": 0.01054,
+    "rubric": "purpose"
+  }
+}

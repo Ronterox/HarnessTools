@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays the edits made by Claude Code agents. It reads agent transcripts from ~/.claude/projects/ (bashEditDiff-derived edits), runs them through a C program (main.c, transcript.c, analysis.c, sview.c, ui.c etc.), and renders an animated replay with a timeline, an AI blame view, and Stage/Structure/Context views. It can also serve data to Neovim via --serve.",
+    "who_uses_it": "Developers who use Claude Code agents and want to review or replay what the agents edited (a person at a terminal is shown); Neovim users via the --serve integration.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource` in a terminal from inside the repo. Add `--serve` to serve to Neovim.",
+    "how_to_interact": "In the graphical window (X11 + OpenGL via raylib) the user steps through the replay with the space key and left/right arrows, hovers lines to see which turn or comment is behind them, and switches among Stage, Structure (S key) and Context (X key) views. The Neovim plugin is used with --serve. Other exact controls cannot be told.",
+    "what_goes_in": "Claude Code session transcripts from ~/.claude/projects/ (JSONL-like scroll files), the git repository in the current directory, and source files parsed with tree-sitter.",
+    "what_comes_out": "A rendered visual replay window showing the agent edits over time: stage view with a timeline graph, function details with flags and per-line authorship (AI blame), a structure view and a context view. Data is also served to Neovim with --serve. On failure it exits with code 1 or 139.",
+    "run_order": [
+      "User runs make to build, then cd your-repo && aigource",
+      "main.c starts and checks setup (exit 1 if it fails, e.g. no transcripts)",
+      "transcript.c reads transcripts from ~/.claude/projects/ and extracts bashEditDiff edits",
+      "git is used for repo information",
+      "analysis.c analyzes the edits using tree-sitter",
+      "sview.c builds the structure view; model.c holds the data model",
+      "render.c and ui.c draw the interface; cview.c builds the context view",
+      "raylib draws via X11 + OpenGL into the Stage, Structure and Context views",
+      "With --serve, serve.c and nvim.c pass data to Neovim",
+      "tests/ draft/ checks the work (check mark)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses Claude transcripts into edits"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits, e.g. AI blame and flags"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface and text"
+      },
+      {
+        "name": "context.c",
+        "role": "builds context of edits"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view"
+      },
+      {
+        "name": "serve.c",
+        "role": "server for --serve"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      },
+      {
+        "name": "Stage/Structure/Context views",
+        "role": "displays of replay"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "sview.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c",
+        "serve.c",
+        "nvim.c",
+        "tests/ draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "~/.claude/projects/ transcripts",
+        "Claude Code agents",
+        "make"
+      ]
+    },
+    "rules": [
+      "Flags edits such as a turn followed by a correcting prompt, interrupted turns, changes where the last build or test failed, changes with no build or test after, and changes made without reading the code first",
+      "Shows which agent wrote each line",
+      "Event sizes are minor, notable, or major",
+      "Exit 1 on error and exit 139 on a crash"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Startup or input problem (exit 1)",
+        "what_stops_working": "Program quits right away and no replay appears"
+      },
+      {
+        "what_fails": "Crash (exit 139, segmentation fault)",
+        "what_stops_working": "The replay window dies"
+      },
+      {
+        "what_fails": "Transcript reading, e.g. missing bashEditDiff edits",
+        "what_stops_working": "Edits are missing from the replay"
+      },
+      {
+        "what_fails": "Neovim or --serve link",
+        "what_stops_working": "Editor integration"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the 'bashEditDiff' zigzag and crossed-out pencil strip",
+      "Why exit 1 is shown with a dotted box",
+      "Whether tests/ draft/ is a part of the run or just the project's tests",
+      "Small text in the function panel is hard to read",
+      "Exact meaning of the git, tree-sitter and raylib links",
+      "Exactly what causes exit 139"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1755,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02836,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUB4QGvbSqsfPhjkP77"
+    },
+    "cost_usd": 0.02836
+  }
+}

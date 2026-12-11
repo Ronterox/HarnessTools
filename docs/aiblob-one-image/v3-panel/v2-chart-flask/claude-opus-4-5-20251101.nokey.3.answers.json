@@ -1,0 +1,135 @@
+{
+  "answers": {
+    "what_it_does": "A private notebook web application that allows users to create, view, edit, delete, and share notes. It provides both a web interface and REST API endpoints for note management, with user authentication and rate limiting.",
+    "who_uses_it": "End users (humans) accessing via browser, and automated clients/bots accessing via API endpoints with tokens.",
+    "how_to_start_it": "cd aiblob/demo/app, pip3 install --user flask pytest, python3 -m pytest -q, flask --app app run. Access at 127.0.0.1:5000/auth/register",
+    "how_to_interact": "Via web browser at 127.0.0.1:5000 for registration/login and note management, or via API endpoints (GET /api/notes, POST /api/notes, DELETE /api/notes/<id>) with token authentication. Notes can be shared via /share/<token> URLs.",
+    "what_goes_in": "User registration/login credentials, note content (title, body), API tokens, share tokens",
+    "what_comes_out": "HTML pages rendered via templates, JSON API responses with note data, error pages (429 Too Many Requests), shared read-only note views",
+    "run_order": [
+      "User request hits app.py",
+      "Request routed to auth.py (for login/register) or api.py (for API) or notes.py (for web notes)",
+      "Authentication check via login_required or token_required decorators",
+      "Authorization check via get_owned_note for note access",
+      "models.py handles data operations",
+      "db.py interacts with instance/notes.sqlite database",
+      "templates/ render HTML responses",
+      "errors.py handles error cases"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication, login, registration, MAX_FAILED_LOGINS enforcement"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints with token_required authentication"
+      },
+      {
+        "name": "notes.py",
+        "role": "Web interface for notes with login_required and get_owned_note checks"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database interface layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (e.g., 429 rate limiting)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for rendering views"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing data"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "api.py",
+        "notes.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "browser cookie",
+        "SQLite",
+        "Jinja"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS limits login attempts",
+      "login_required decorator enforces authentication for web routes",
+      "token_required decorator enforces API token authentication",
+      "get_owned_note ensures users can only access their own notes",
+      "Rate limiting returns 429 Too Many Requests",
+      "Notes can be shared as read-only via share tokens"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY missing or compromised",
+        "what_stops_working": "Session security fails, authentication breaks"
+      },
+      {
+        "what_fails": "auth.py failure",
+        "what_stops_working": "User authentication stops working"
+      },
+      {
+        "what_fails": "models.py or db.py failure",
+        "what_stops_working": "Data persistence fails, notes cannot be saved/retrieved"
+      },
+      {
+        "what_fails": "templates/ missing",
+        "what_stops_working": "HTML rendering fails, web interface broken"
+      }
+    ],
+    "confusing": [
+      "Some small text in the JSON output panel is hard to read",
+      "The exact relationship between some dotted lines is not entirely clear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "high",
+      "run_order": "high",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 918,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04183,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijXBzVMwfPbUyfajcPK",
+      "structured": true
+    },
+    "cost_usd": 0.04183
+  }
+}

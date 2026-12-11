@@ -1,0 +1,163 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application where authenticated users can create, view, edit, and delete personal notes. Notes can optionally be shared publicly via a unique token-based link, and the app also exposes a JSON API for programmatic access.",
+    "who_uses_it": "Three types of users: a logged-in person (browser user with session), anyone with a share link (read-only public access), and a program/script accessing the JSON API with a Bearer token.",
+    "how_to_start_it": "Install dependencies with 'pip install -a flask pytest', then run 'flask --app app run --port 58417'. The app serves at http://127.0.0.1:58417. The SECRET_KEY must be set. Running 'python3 -m pytest' executes the test suite (22 tests).",
+    "how_to_interact": "Browser users navigate to /auth/register to register, /auth/login to log in, then /notes to see their notes list. They can create new notes, edit, delete, and toggle sharing. API users send curl requests with 'Authorization: Bearer $TOKEN' header to /api/notes and /api/notes/<id>. Share link visitors access /share/<token> for read-only note view.",
+    "what_goes_in": "Username and password for registration/login. Note title and content for creation/editing. Bearer token in Authorization header for API calls. Share token in URL for public access.",
+    "what_comes_out": "HTML pages (notes list, individual note view, register/login forms) rendered via Jinja templates. JSON responses from the API (note objects with id, title, shared fields). Share pages showing note content read-only. HTTP error responses (401, 403, 404, 429, 500).",
+    "run_order": [
+      "User sends request to Flask app (app.py)",
+      "auth.py handles authentication (login_required / token_required decorators)",
+      "notes.py or api.py route handler processes the request",
+      "models.py provides data models",
+      "db.py handles database access to instance/notes.sqlite",
+      "Response rendered via templates/ (Jinja) or as JSON",
+      "errors.py handles error responses (403, 404, 500)"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, wires everything together"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles registration, login, logout, and authentication decorators (login_required, token_required)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note CRUD routes and sharing logic for browser users"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API endpoints for programmatic access to notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for users and notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and query helpers"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja2 HTML templates for rendering pages"
+      },
+      {
+        "name": "errors.py",
+        "role": "Custom error handlers (403, 404, 500)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database storing users and notes"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite (22 tests) for the application"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "templates/",
+        "errors.py",
+        "instance/notes.sqlite",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "Werkzeug",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "secrets",
+        "clock (rate limiting)",
+        "browser"
+      ]
+    },
+    "rules": [
+      "Password must be at least 8 characters",
+      "Username must not already be taken",
+      "Login required to access notes (login_required decorator)",
+      "API access requires Bearer token (token_required decorator)",
+      "Rate limiting enforced on login: too many failed attempts returns 429 Too Many Requests",
+      "Shared notes are readable by anyone with the link; non-shared notes return 403 Forbidden to others",
+      "Only the note owner can edit or delete a note",
+      "Shared notes are read-only for public viewers",
+      "404 returned for notes that do not exist",
+      "500 returned on unexpected server errors",
+      "Schema changes (e.g. ALTER TABLE) cause 500 errors if DB is out of sync"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Database schema mismatch (e.g. missing column after ALTER TABLE)",
+        "what_stops_working": "API and note routes return 500 Internal Server Error"
+      },
+      {
+        "what_fails": "Too many login attempts",
+        "what_stops_working": "Login endpoint returns 429 Too Many Requests, blocking further attempts temporarily"
+      },
+      {
+        "what_fails": "Missing or invalid Bearer token on API request",
+        "what_stops_working": "API returns 401 Unauthorized"
+      },
+      {
+        "what_fails": "Accessing another user's non-shared note",
+        "what_stops_working": "Returns 403 Forbidden"
+      },
+      {
+        "what_fails": "Accessing a note or share token that does not exist",
+        "what_stops_working": "Returns 404 Not Found"
+      },
+      {
+        "what_fails": "Flask app started in wrong directory or without app name specified",
+        "what_stops_working": "Flask fails to find application, server does not start"
+      },
+      {
+        "what_fails": "SECRET_KEY not set",
+        "what_stops_working": "Session signing fails, authentication breaks"
+      }
+    ],
+    "confusing": [
+      "The 'clock' external dependency's exact role is not fully labeled — likely used for rate limiting but not explicitly stated",
+      "The '-a' flag in 'pip install -a flask pytest' is unusual and may be a misread of '-e' or just a label artifact",
+      "The full content of models.py is not shown",
+      "Exact token generation mechanism is not shown",
+      "Whether 'secrets' module is used for token generation or SECRET_KEY is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1349,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03126,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikg3LTNgyXbo22Ljo7V",
+      "structured": true
+    },
+    "cost_usd": 0.03126
+  }
+}

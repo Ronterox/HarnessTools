@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of Claude Code edits, per-line authorship and flags are right, but live following and per-turn/prompt blame for editors are underplayed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user and many stage keys are right; misses the Neovim plugin as a programmatic user, S/X screen switching, the CLI dumps and the socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make -j8, cd repo and run build/aigource, transcript args and --serve all match."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic ingest→model→analysis→render pipeline; misses full history read before the first frame, exit 1 with no sessions, the reader thread, the frame loop and Q/Esc shutdown, and puts context computation in the main line."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most modules are named with plausible roles; engine and analysis roles are vague or off, and metrics, slayout, ssearch, clay, pyjson, watch, cmdguess and event are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Externals are well identified (raylib, yyjson, tree-sitter, X11/GL, git, Neovim, transcripts), but the Neovim plugin is wrongly claimed as own and Neovim grammars are omitted."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Friction flags (correction, untested, failing, blind) are correct and specific; misses change ownership, the definition of a turn, blame replay and the change-size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-sessions exit 1 and no-display segfault 139 are exact; misses the silent loss from a transcript format change and other tried failures."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists the 'Neovim plugin' as aigource's own code; it lives outside the repo at ../aic/nvim/lua/aic/blame.lua.",
+    "Run order puts 'Context is computed (context.c)' as a normal pipeline step; context is only loaded on demand (X on an agent, or --context-dump) by a worker.",
+    "engine.c described as the 'core processing engine'; it only keeps one analysis warm on a worker thread and swaps snapshots."
+  ],
+  "missing": [
+    "A renamed Claude Code transcript field (e.g. bashEditDiff) silently drops command-made changes with exit 0 and no warning.",
+    "AI blame: every change is replayed on the file so each line of today's code maps to the change and prompt (turn) that wrote it, and is served over a unix socket to the Neovim plugin.",
+    "Run flow: all history is read before the first window, a reader thread polls every 100 ms, and a frame loop drains events, applies them to the scene and draws until Q/Esc.",
+    "Business rules: ownership attribution (Edit/Write/bashEditDiff, guessed commands, 'you' under --watch), turn definition, and minor/notable/major size thresholds.",
+    "Requirements: Linux with X11/OpenGL; the display is never checked; Neovim tree-sitter grammars are optional.",
+    "It writes nothing to disk; all state is recomputed from transcripts, the repo and git at each start."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12250,
+      "output_tokens": 2053,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09006,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimF3ypZ4rVZkogc3g8v"
+    },
+    "reader_cost_usd": 0.05396,
+    "cost_usd": 0.14402
+  }
+}

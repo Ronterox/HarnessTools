@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of transcripts, live follow and AI blame, but not that blame ties every line of today's code to the AI change and prompt that wrote it."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer plus Neovim client is right; interaction is thin: S/X screen roles unclear, no clicks or keys beyond Q, no socket requests."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then run in the repo is correct; omits the X11/OpenGL display and transcript prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough mode split only; misses the reader thread, the frame loop, analysis as a background worker, and exit 1 when no sessions are found."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files named with plausible roles, but ingest, engine, the sview/cview families and nvim.c are missing, and the model.c and analysis.c roles are shallow."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Split is correct, but yyjson, tree-sitter and Neovim grammars are missing from the external list."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Only the minor/notable/major grading (no thresholds); misses who owns a change, what a turn is, the blame replay and friction flags."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Display and git failures are roughly right; the bashEditDiff case is misframed, and the segfault and silent loss go unmentioned."
+    }
+  },
+  "false_beliefs": [
+    "Reader: with git unavailable, blame results are incomplete. Fact: only the file tree shrank; blame of the touched files was unchanged.",
+    "Reader: a bashEditDiff failure leaves edits partly captured. Fact: renaming that transcript field silently drops all command-made creates/edits/deletes, with exit 0 and no warning.",
+    "Reader: transcript.c classifies edits as minor/notable/major. Fact: the size rule lives in model.c (lines ÷ max(file before, average file))."
+  ],
+  "missing": [
+    "AI blame attributes each line of today's code to the AI change and the prompt (turn) that wrote it, by replaying every change",
+    "Without a display the app segfaults (exit 139) instead of failing cleanly; with no sessions, window mode exits 1 before any window",
+    "S opens the Structure screen (icicle/treemap, heat modes, per-line blame) and X opens the Context screen (one agent's context window per API call)",
+    "Runtime structure: a reader thread polls transcripts into a mutex event queue drained each frame; analysis builds run on a worker and are swapped in",
+    "Serve uses an abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…); -a hosts it from the window",
+    "Business rules: who owns a change (Edit/Write, bashEditDiff, guessed commands, 'you' under --watch), what a turn is, and friction flags"
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11636,
+      "output_tokens": 1927,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08508,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUnrTSYrvqkyGbKZcvh"
+    },
+    "reader_cost_usd": 0.02625,
+    "cost_usd": 0.11133
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 43
+  }
+}

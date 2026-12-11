@@ -1,0 +1,158 @@
+{
+  "answers": {
+    "what_it_does": "aigource (title reads 'aigource') replays, follows and blames AI edits made to a codebase. The diagram shows a main.c entry point that dispatches to transcript.c, model.c, render.c, context.c, analysis.c, Structure and ui.c, rendering the edit history to a Stage view and an AI blame panel. It reads Claude project data from ~/.claude/projects/ and uses git and raylib X11 OpenGL as external dependencies.",
+    "who_uses_it": "A developer working in a terminal with Neovim (shown as an external user-side client) and the blue person icon representing the user.",
+    "how_to_start_it": "Run make, then make test, then cd your-repo && /path/to/build/aigource. Neovim can connect with the --dump or --serve flags.",
+    "how_to_interact": "The user uses the Stage view, the Context panel, Structure, ui.c controls, and keys shown as Q (quit) and an exit icon. Neovim connects via --serve.",
+    "what_goes_in": "Claude project transcripts from ~/.claude/projects/, the git repository, and user input from Neovim via --serve or the terminal command.",
+    "what_comes_out": "A stage display of replayed edits, a context view, an AI blame panel, and a --dump output.",
+    "run_order": [
+      "main.c starts the program and receives input",
+      "transcript.c reads transcript data from ~/.claude/projects/",
+      "model.c and analysis.c process the transcript into edits and turns",
+      "render.c draws the replay via raylib X11 OpenGL",
+      "context.c and Structure provide context and structure views",
+      "ui.c handles user interface interaction",
+      "Stage and AI blame panels display the output"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point and power/start control"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads and parses the transcript document"
+      },
+      {
+        "name": "model.c",
+        "role": "model data handling with minor/notable/major change levels"
+      },
+      {
+        "name": "render.c",
+        "role": "play button and rendering of the replay"
+      },
+      {
+        "name": "context.c",
+        "role": "context layer, layers icon"
+      },
+      {
+        "name": "Context",
+        "role": "context display connected by X to context.c"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analysis of turns and edit lines"
+      },
+      {
+        "name": "Structure",
+        "role": "structure view connected by S"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface controls"
+      },
+      {
+        "name": "serve.c",
+        "role": "serving output, linked to --serve"
+      },
+      {
+        "name": "Stage",
+        "role": "display of replayed edits"
+      },
+      {
+        "name": "AI blame",
+        "role": "panel attributing edits to AI"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "external store of Claude project data"
+      },
+      {
+        "name": "git",
+        "role": "external version control"
+      },
+      {
+        "name": "raylib X11 OpenGL",
+        "role": "external graphics library and display"
+      },
+      {
+        "name": "Neovim",
+        "role": "external editor client"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "Context",
+        "analysis.c",
+        "Structure",
+        "ui.c",
+        "serve.c",
+        "Stage",
+        "AI blame"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "raylib X11 OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified as minor, notable or major",
+      "Replay and blame follow the AI edit history",
+      "Bottom lanes show pass or fail checks for display and bashEditDiff"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY check fails (red X on the display lane)",
+        "what_stops_working": "rendering to the display stops; the display output is not produced"
+      },
+      {
+        "what_fails": "bashEditDiff lane shows a database/storage failure marker",
+        "what_stops_working": "the bashEditDiff step does not complete and edit diffs are not shown"
+      }
+    ],
+    "confusing": [
+      "The arrows, lane colors and dotted boundaries are not fully explained",
+      "The meaning of the Q key and exit icon is unclear",
+      "The exact role of serve.c versus --serve is unclear",
+      "The meaning of the bottom lanes and the bashEditDiff label is unclear",
+      "Whether Neovim is part of the app or external is unclear",
+      "The direction and content of the --dump output is not shown"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "low",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1465,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00127,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijdKik47PTBccah6GzD",
+      "structured": true
+    },
+    "cost_usd": 0.00127
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "A private notebook with notes, read-only share links and a token-authenticated JSON API; inputs and outputs are accurate."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user types and the main routes are right, but token headers, logout and the fact that the cookie and token doors are separate are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The commands match the fact sheet exactly, including tests and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The order is roughly right and names the gates, but it is generic: no create_app, before-request cookie loading, teardown close_db or a concrete sign-up/note/share sequence."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Core files are listed with correct but thin roles; tests and requirements.txt are omitted, and the db/models roles are vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The split is correct, but the external list leaves out Werkzeug, hashlib/hmac, secrets, the OS clock and the disk."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, the login gate, the token gate and read-only sharing are right; lockout has no numbers or per-username scope, input limits and 'two keys, two doors' are missing, and the SECRET_KEY claim is wrong."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly generic failures; it misreads the SECRET_KEY effect and treats lockout as general rate limiting, and misses restart logout, stale cookies after logout, schema/dataclass mismatch and the parallel-guess gap."
+    }
+  },
+  "false_beliefs": [
+    "Reader: 'Rate limiting enforced - 429 when too many requests from a user'. Fact: only failed logins are counted, 5 per username within 10 minutes; there is no general request rate limit.",
+    "Reader: 'SECRET_KEY is required' and a missing one makes 'authentication break'. Fact: SECRET_KEY is optional and generated randomly at each start; the only effect is that browsers are logged out on restart, while notes, tokens and share links keep working."
+  ],
+  "missing": [
+    "Lockout details: 5 failed logins per username in 10 minutes gives 429 even with the correct password, so a stranger can lock out the owner; simultaneous guesses bypass the count.",
+    "Session behaviour: the cookie is signed, not stored on the server; a restart without SECRET_KEY logs everyone out, and logout does not invalidate an old cookie.",
+    "Two separate keys: the login cookie does not open the API; the token goes in an 'Authorization: Bearer' or 'X-API-Token' header, regenerating it revokes the old one, and the API cannot edit or share.",
+    "There are no migrations: table columns must exactly match dataclass fields, and adding a column causes 500s everywhere notes are loaded.",
+    "Input limits: username 1–64 characters, case-sensitive and unique; password at least 8; title 1–200 after trimming. Login has no length cap.",
+    "Sharing twice keeps the same link, and unsharing kills it. The app must be started from inside the app folder."
+  ],
+  "total": 17,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11678,
+      "output_tokens": 2175,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09021,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijWBzTRMp1eSkhonumP"
+    },
+    "reader_cost_usd": 0.04613,
+    "cost_usd": 0.13634
+  }
+}

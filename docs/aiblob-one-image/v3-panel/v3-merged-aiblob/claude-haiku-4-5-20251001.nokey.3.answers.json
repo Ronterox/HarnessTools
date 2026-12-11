@@ -1,0 +1,140 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes an AI coding session by analyzing code and creating interactive node-link diagrams showing the structure and relationships between code components. It processes Python source files, generates timeline data, and creates web-based visualizations that can be explored at different steps of execution.",
+    "who_uses_it": "Developers who want to visualize and understand the structure of AI coding sessions",
+    "how_to_start_it": "Run 'make serve' from the developer interface; access via web browser at web/index.html with query parameter like /index.html?live=1",
+    "how_to_interact": "Users interact through a web interface showing interactive node-link diagrams that can be navigated through different steps (?step=9, ?step=18) and explored with user authentication",
+    "what_goes_in": "Python source code from ~/.claude/projects/, specifically files like replay.py, analyze.py, lang_*.py, areas.py, clusters.py, and other Python modules",
+    "what_comes_out": "Web-based visualizations (web/index.html), timeline JSON data (web/timeline.json), labeled diagrams, diff analysis, and HTML/live server outputs",
+    "run_order": [
+      "Developer initiates 'make serve'",
+      "timeline.py processes source code",
+      "analyze.py, lang_*.py, areas.py, clusters.py analyze code structure",
+      "Data stored and processed",
+      "label.py and diffs.py generate labels and comparisons",
+      "web/index.html visualizes the graph",
+      "Browser displays interactive visualization with user authentication",
+      "live.py and liveserve.py serve real-time updates"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Entry point that processes coding sessions into timeline data"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code structure and relationships"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays recorded sessions"
+      },
+      {
+        "name": "areas.py, clusters.py",
+        "role": "Groups and organizes code components"
+      },
+      {
+        "name": "label.py",
+        "role": "Generates labels for visualization elements"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Calculates differences between code states"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Frontend visualization interface"
+      },
+      {
+        "name": "live.py, liveserve.py",
+        "role": "Serves live updates to the visualization"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "Code parser"
+      },
+      {
+        "name": "browser",
+        "role": "Renders the interactive visualization"
+      },
+      {
+        "name": "http.server",
+        "role": "Serves web content"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "analyze.py",
+        "replay.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/index.html",
+        "live.py",
+        "liveserve.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "browser",
+        "http.server",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES, SPLIT_FUNCS = 500, 50 (thresholds for code splitting)",
+      "relabel-at 0.2 (relabeling threshold)",
+      "Authentication required for user access",
+      "Different visualization steps can be requested via query parameters"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py",
+        "what_stops_working": "Module not found error; resource facts cannot be generated"
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "Schema validation fails; structured data processing breaks"
+      },
+      {
+        "what_fails": "demo/labels.json unavailable",
+        "what_stops_working": "Label visualization cannot display properly"
+      }
+    ],
+    "confusing": [
+      "The exact interaction flow between replay.py and the analysis pipeline is unclear",
+      "Whether live.py and liveserve.py are the same component or different roles",
+      "The specific meaning of ?live=1 and --tag 60 parameters",
+      "How user authentication integrates with the visualization flow"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1037,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00886,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChioEnJyEvcFu8BBjWkFN",
+      "structured": true
+    },
+    "cost_usd": 0.00886
+  }
+}

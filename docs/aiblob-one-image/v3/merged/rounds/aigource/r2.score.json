@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of agent edits from transcripts, the views and per-line authorship are covered; live following and the AI-blame purpose are underplayed."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin, S/X/Q keys, dump and serve are right; clicks, the other keys, the socket protocol and editor jump are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and cd repo && aigource are right; the binary path is misread as d/ and the socket name is simplified."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Broad order is right but misses the history read before the first frame, the no-session exit, the reader thread and serve binding first; it misplaces nvim.c in the serve path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are named with roughly right roles; ingest/watch/cmdguess, context.c/pyjson and metrics are missing, and draft's oracle role is unclear."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list is good (raylib, yyjson, tree-sitter, git, X11, Neovim, transcripts); the Neovim plugin, which lives outside the repo, is counted as own."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the 0.15 size threshold, correction-prompt flags and untested/failing changes; misses blame replay, whose change it is, and what counts as a turn."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No-display segfault 139 and no-sessions exit 1 with serve still up are right; the bashEditDiff case is described vaguely and misses that it fails silently."
+    }
+  },
+  "false_beliefs": [
+    "Reader: serve.c answers requests from nvim.c/Neovim. Fact: nvim.c is outbound msgpack-RPC to Neovim; the Lua plugin connects to serve.c.",
+    "Reader lists the Neovim plugin as own code. Fact: it lives in ../aic, outside aigource.",
+    "Reader: the build produces d/aigource. Fact: it produces build/aigource.",
+    "Reader places the 0.15 change-size threshold in render.c. Fact: it is in model.c/model.h."
+  ],
+  "missing": [
+    "AI blame works by replaying every change on the file as it was then, so each line of today's file maps to a turn and prompt.",
+    "Live following via the reader thread polling every 100 ms, and --watch marking unexplained changes as 'you'.",
+    "aigource writes nothing to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "The transcript format is undocumented, so a field rename silently drops events (exit 0, no warning).",
+    "All history is read before the first frame; with no sessions the window mode exits 1 before any window opens.",
+    "Clicking a code line opens it in the matching Neovim, and the plugin's focus request switches the window to that file and turn."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12241,
+      "output_tokens": 2240,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09376,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijuSB8bRPkrbhxNjtPK"
+    },
+    "reader_cost_usd": 0.03194,
+    "cost_usd": 0.1257
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 44
+  }
+}

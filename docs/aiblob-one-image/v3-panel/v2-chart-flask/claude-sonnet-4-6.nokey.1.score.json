@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Private notebook with share links and API is right; omits editing in the summary, note titles, and the JSON 'shared' field."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "All three user types are correct, as are the browser, API and share-link interactions."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the fact sheet's commands and address exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layer stack rather than the real flow (start, redirect to login, register, create, view, share, logout); misplaces errors.py as a fixed step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules and roles are right, but token_required is put in auth.py, errors.py is framed around rate limiting, and tests/requirements are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are correct; external list omits Werkzeug, hashlib/hmac, secrets and the OS clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, lockout, share and token rules are present; adds a non-existent general rate limit, misstates SECRET_KEY, and omits input limits and the 5-in-10-minutes detail."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The templates and DB cases are roughly right, but the SECRET_KEY claim is wrong and the lockout is shallow; misses the cookie-reuse, parallel-guess and schema-mismatch breaks."
+    }
+  },
+  "false_beliefs": [
+    "Reader says 'Exceeding request rate returns 429' as a general rate limit; in fact 429 comes only from the per-username login lockout (5 failures in 10 minutes).",
+    "Reader says SECRET_KEY must be set or authentication breaks and all logged-in flows fail; in fact a random key is generated at each start, so sessions work and are only lost on restart.",
+    "Reader places token_required in auth.py; it is defined in api.py:22.",
+    "Reader says errors.py handles rate-limiting errors; it is a generic handler that picks JSON or HTML for seven status codes."
+  ],
+  "missing": [
+    "Lockout is per username, 5 failures in 10 minutes, blocks even the correct password, so anyone can lock out another user; parallel guesses bypass it.",
+    "Logout only clears the browser cookie; a resent old cookie stays logged in, and a restart without SECRET_KEY logs everyone out.",
+    "API token, login cookie and share token are separate keys; the cookie does not open the API, and the API cannot edit or share notes.",
+    "Input limits: username 1-64 characters and unique, password at least 8, title 1-200 characters; login has no username length cap.",
+    "No migrations: table columns must match dataclass fields exactly, or note pages return 500 (break #5).",
+    "Sharing twice keeps the same link; 'Stop sharing' revokes it, and sharing again makes a new one."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11705,
+      "output_tokens": 1927,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08536,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijUC7MFTogVMzWJE882"
+    },
+    "reader_cost_usd": 0.02808,
+    "cost_usd": 0.11344
+  }
+}

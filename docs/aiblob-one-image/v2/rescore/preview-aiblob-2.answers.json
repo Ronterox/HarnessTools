@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (logged under ~/.claude/projects/) into a visual map of 'blobs' (files/areas) over timeline steps. It replays the session, analyzes code, labels areas, and builds web/timeline.json, which a web page (web/index.html) shows as an interactive map with step playback, areas, auth/test views and diffs.",
+    "who_uses_it": "A developer who works with an AI coding assistant and wants to review or understand what happened in a session (the 'developer' icon in the image).",
+    "how_to_start_it": "Run `make -s timeline` to build web/timeline.json, then `cd web && python3 -m http.server 18790` and open http://127.0.0.1:18790/ (page shown at /?step=18). For live mode: `make -s live NAME=demo` (cold start), then `make -s live-serve NAME=demo LIVE_PORT=18791 LIVE_SERVE_ARGS=--no-ask`, which serves http://127.0.0.1:18791/ and a /live/status endpoint.",
+    "how_to_interact": "In the browser, play/step through the timeline (play, step, esc back, L legend, F follow, A areas), click or hover blobs, click a function to open its snippet, click a page card or area to drill in, wheel to zoom, drag to pan, and hover lines to see shared data. Top buttons include Areas, Follow, Review and Legend. Terminal commands are used to build and serve.",
+    "what_goes_in": "Claude session logs from ~/.claude/projects/, the project source files (Python and other languages, tests/), demo/labels.json labels, and git history. Live mode also uses a live/NAME/ folder.",
+    "what_comes_out": "web/timeline.json (e.g. 18 steps, 32 blobs, 5 areas, 40 edges, 5 errors), demo/labels.json, diffs, and the web/index.html interactive map with blobs, lines, stains and a step scrubber. Live mode outputs a ready/steps status JSON, e.g. {ready:true, steps:18}.",
+    "run_order": [
+      "Session logs are read from ~/.claude/projects/",
+      "replay.py replays the session (live.py/live/NAME feeds live mode)",
+      "analyze.py and lang_*.py parse the code (tree-sitter)",
+      "areas.py and clusters.py group blobs into areas",
+      "timeline.py assembles steps",
+      "label.py adds labels (demo/labels.json, llama-server optional)",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/timeline.json is written",
+      "http.server serves web/index.html",
+      "Developer views and steps through the map in the browser"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "replays the session"
+      },
+      {
+        "name": "live.py / liveserve.py / livelabel.py",
+        "role": "live mode: watches, serves and labels a running session"
+      },
+      {
+        "name": "analyze.py + lang_*.py",
+        "role": "analyze source code per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "group blobs into areas and clusters"
+      },
+      {
+        "name": "timeline.py",
+        "role": "builds web/timeline.json"
+      },
+      {
+        "name": "label.py",
+        "role": "creates labels in demo/labels.json"
+      },
+      {
+        "name": "diffs.py / thumbs.py",
+        "role": "create diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser UI map with step player"
+      },
+      {
+        "name": "web/atlas/ + study_server.py",
+        "role": "atlas and study server, details unclear"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "script removed in the failure example"
+      },
+      {
+        "name": "Makefile",
+        "role": "targets timeline, live, live-serve"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "live.py",
+        "liveserve.py",
+        "livelabel.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "web/atlas/",
+        "study_server.py",
+        "tests/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "git",
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "jq"
+      ]
+    },
+    "rules": [
+      "Blobs show area, lines and border complexity, colored by role: route, entry, error handler, tests, shared hub, hook, command, orphan, referenced file, text file",
+      "Line styles: solid is main path, dashed red is error branch, dotted is shared data, dash-dot is passed as callback",
+      "Stains show change: modified, mostly deleted, new blob, code moved in",
+      "A stain over 2s is created/modified/deleted",
+      "Folds: a small blob folded into one, or a piece cut out of a big blob",
+      "Labels are kept, not regenerated (0 new calls, 0 stale titles)",
+      "Unresolved calls reported (2/148)",
+      "A one-liner used once is folded into its caller (record_failure example)",
+      "No schema in the JSON after jq del(.schema)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "A missing module such as resource_facts (ModuleNotFoundError) breaks make timeline",
+        "what_stops_working": "timeline.json is not built, so there is no map"
+      },
+      {
+        "what_fails": "diffs unavailable (404 for timeline diffs/index.json.gz)",
+        "what_stops_working": "diff views do not show"
+      },
+      {
+        "what_fails": "Unresolved calls (2/148) or stale labels",
+        "what_stops_working": "some edges are missing"
+      },
+      {
+        "what_fails": "Live server not ready or no ports",
+        "what_stops_working": "live view does not update"
+      }
+    ],
+    "confusing": [
+      "Small text in the screenshots is hard to read",
+      "Role of web/atlas and study_server.py is unclear",
+      "Exact data flow arrows between modules",
+      "Whether the pipeline is fully the order given",
+      "Meaning of dice icons"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2043,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03124,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChidRnivHJQWLdVR4XSjn"
+    },
+    "cost_usd": 0.03124
+  }
+}

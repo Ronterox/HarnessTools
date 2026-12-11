@@ -1,0 +1,72 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, live follow and AI blame from Claude transcripts are right; misreads --dump as an AI input and leaves out per-line, per-prompt attribution."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers and Neovim via --serve are right; S and X are not understood, and stage clicks and other keys are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then cd repo and run build/aigource, is correct; --dump is described wrongly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough file sequence only; no reader thread, frame loop or exit-1 path, and context and analysis are placed as linear steps."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files have mostly plausible roles; serve.c is said to produce blame (analysis does), and ingest, engine and sview are missing."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own and external lists are broadly right; yyjson and tree-sitter grammars are missing, and the views are listed as parts."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the minor/notable/major classing and the turn notion but not the thresholds, ownership rules, blame replay or friction flags."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "Gets no display, bashEditDiff and git; misses the segfault, the silent drop of command edits, and the exit-1 or no-session behaviour."
+    }
+  },
+  "false_beliefs": [
+    "Reader says --dump is an 'AI/robot input path'; the fact sheet says --dump prints NDJSON events to stdout with no window.",
+    "Reader says serve.c produces AI blame; analysis.c computes blame and serve.c only serves it over a socket.",
+    "Reader says that without a display 'text outputs still pass' and the user path fails; in fact window or --shot mode segfaults (exit 139), while --dump and --serve are unaffected. The partial part is right, the failure mode is wrong.",
+    "Reader says that without git 'the git-based analysis fails'; in fact it exits 0, the tree shrinks to the files the history touched, and blame is unchanged."
+  ],
+  "missing": [
+    "AI blame attributes every line of today's code to the AI change and the prompt (turn) that wrote it, by replaying changes.",
+    "S opens the Structure screen and X opens the Context screen (an agent's full context window); Q or Esc quits.",
+    "Reader thread plus a per-frame loop that drains events, applies them to the scene and draws.",
+    "The bashEditDiff field rename silently drops command-made edits with exit 0 and no warning; no display gives a segfault.",
+    "Ownership rules: Edit/Write and bashEditDiff are the agent's, failed commands are guessed, and unaccounted changes under --watch are 'you'.",
+    "With no sessions found it exits 1 before opening a window; the socket server binds before reading anything."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11810,
+      "output_tokens": 965,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06654,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUi7Fna9uxXLCop2HBF"
+    },
+    "reader_cost_usd": 0.02775,
+    "cost_usd": 0.09429
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 43
+  }
+}

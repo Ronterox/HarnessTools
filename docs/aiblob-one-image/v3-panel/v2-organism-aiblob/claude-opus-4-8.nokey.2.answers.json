@@ -1,0 +1,154 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps and visualizes AI (Claude) code edits over time, reading from Claude project logs and building a timeline of changes to an app. It can replay edit history, analyze code, label diffs, and serve an interactive web timeline viewer showing code evolution step by step.",
+    "who_uses_it": "Developers who use AI coding assistants (Claude) and want to inspect, replay and understand the edits the AI made to their codebase.",
+    "how_to_start_it": "Run via command line: `make timeline` to build the timeline and `make serve` to serve it. The web view is served with `http.server 8790` and viewed at a URL with query like `/?step=18`. A `--root` flag points to the project root.",
+    "how_to_interact": "Through a browser-based timeline viewer: navigate steps using Space and left/right arrow keys, a transport bar (play/skip), step slider (`/?step=18`), and mouse. You view edit maps, diffs, and test/security info per step.",
+    "what_goes_in": "Claude project logs from `~/.claude/projects/`, source code files, and flags like `--root`, `--relabel-at 0.2`, `--lag 60`.",
+    "what_comes_out": "A served interactive web timeline (web/index.html, web/timeline.json), visual edit maps, labeled diffs, and replay of code edits.",
+    "run_order": [
+      "Run `make timeline` / `make serve` from terminal",
+      "Read Claude logs from ~/.claude/projects/ (via --root)",
+      "replay.py replays the edit history",
+      "analyze.py analyzes the code/edits (using tree-sitter)",
+      "areas.py / diffs.py compute changed areas and diffs",
+      "label.py labels diffs (--relabel-at 0.2)",
+      "timeline.py builds timeline.py output into web/timeline.json",
+      "liveserve.py / live.py serves via http.server 8790",
+      "web/index.html rendered in browser; user navigates steps"
+    ],
+    "parts": [
+      {
+        "name": "replay.py",
+        "role": "Replays the AI edit history"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes code/edits (central hub)"
+      },
+      {
+        "name": "areas.py",
+        "role": "Determines changed code areas"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Computes diffs"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels diffs, supports --relabel-at"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline data"
+      },
+      {
+        "name": "live.py",
+        "role": "Live update component"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live, supports --lag 60"
+      },
+      {
+        "name": "resource_facts.py",
+        "role": "Resource facts module (errors with ModuleNotFoundError)"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Web timeline viewer UI"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data file consumed by viewer"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite verifying app security"
+      },
+      {
+        "name": "experiments",
+        "role": "Experimental area"
+      },
+      {
+        "name": "blob/hub",
+        "role": "Internal data structure concepts for mapping edits"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "diffs.py",
+        "label.py",
+        "timeline.py",
+        "live.py",
+        "liveserve.py",
+        "resource_facts.py",
+        "web/index.html",
+        "web/timeline.json",
+        "tests/",
+        "experiments"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "~/.claude/projects/",
+        "http.server",
+        "Claude / AI robot"
+      ]
+    },
+    "rules": [
+      "--root must point to a valid project root or the timeline has no steps",
+      "--relabel-at 0.2 controls diff relabeling threshold",
+      "--lag 60 controls live serve lag",
+      "Tests verify app security",
+      "Timeline served at port 8790, viewed per step (/?step=18)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing or wrong --root",
+        "what_stops_working": "Timeline has no steps (empty view)"
+      },
+      {
+        "what_fails": "resource_facts.py raises ModuleNotFoundError",
+        "what_stops_working": "That module/experiment path fails to load"
+      }
+    ],
+    "confusing": [
+      "Exact distinction between live.py and liveserve.py",
+      "Role of blob/hub concepts",
+      "How tree-sitter and llama-server connect into the pipeline",
+      "Whether orphan node is an error state or data concept"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "high",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1516,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06492,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiybA8Em4oeK9ToDYD5",
+      "structured": true
+    },
+    "cost_usd": 0.06492
+  }
+}

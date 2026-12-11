@@ -1,0 +1,147 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code edits live, reconstructing and visualizing the history of AI-driven code changes from Claude's project transcripts. It shows who wrote each line, flags suspicious edits, and stages changes for review.",
+    "who_uses_it": "Developers using Claude Code who want to audit or review AI-made edits to their repository.",
+    "how_to_start_it": "Build with `make`, then run `cd your-repo && /path/to/build/aigource`. A `aigource --serve` mode connects to Neovim.",
+    "how_to_interact": "Navigate the staged timeline with space and arrow keys (←/→), use a mouse, and view in an X11 + OpenGL (raylib) window; also integrates with Neovim.",
+    "what_goes_in": "Claude transcripts from ~/.claude/projects/, the git repository, and bashEditDiff events; tree-sitter parses code structure.",
+    "what_comes_out": "A live visual replay/stage of edits showing per-line AI blame, flags (corrections, interruptions, failed builds, unread edits), and code views; exit 0 on success, exit 139 on display crash.",
+    "run_order": [
+      "User runs make and launches aigource in a repo",
+      "Load transcripts from ~/.claude/projects/ and git history",
+      "Parse code with tree-sitter (Structure) and gather Context",
+      "Analyze turns/changes in analysis.c and model.c",
+      "Render views (sview, cview, ui) via raylib/X11+OpenGL",
+      "User steps through staged edits with space/arrows",
+      "Exit 0 normally, or exit 139 on display failure"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / AI blame orchestration"
+      },
+      {
+        "name": "serve.c",
+        "role": "serve mode backend"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes edits/turns"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads Claude transcripts"
+      },
+      {
+        "name": "context.c",
+        "role": "builds context for edits"
+      },
+      {
+        "name": "model.c",
+        "role": "data model"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering pipeline"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure/map view"
+      },
+      {
+        "name": "cview.c",
+        "role": "code view"
+      },
+      {
+        "name": "ui.c",
+        "role": "UI/text display"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "serve.c",
+        "nvim.c",
+        "analysis.c",
+        "transcript.c",
+        "context.c",
+        "model.c",
+        "render.c",
+        "sview.c",
+        "cview.c",
+        "ui.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "raylib",
+        "X11 + OpenGL",
+        "~/.claude/projects/ transcripts",
+        "bashEditDiff"
+      ]
+    },
+    "rules": [
+      "Flag turns followed by a correction prompt ('That's wrong...')",
+      "Flag turns the user interrupted",
+      "Flag changes where the last build/test failed",
+      "Flag changes with no build or test after them",
+      "Flag changes made without reading the code first (no Read/cat/sed -n in agent context)",
+      "Classify change size as minor, notable, or major",
+      "Attribute each code line to its author (AI blame)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Display/graphics subsystem (X11+OpenGL/raylib)",
+        "what_stops_working": "Process exits with 139, UI/rendering stops"
+      },
+      {
+        "what_fails": "bashEditDiff / transcript ingestion",
+        "what_stops_working": "Replay timeline cannot be built"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of 'Stage' control and the mini-map at top right",
+      "Distinction between draft/ and tests/",
+      "Whether --serve is required for Neovim mode or optional"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-7",
+      "served_by": "claude-opus-4-7",
+      "input_tokens": 5409,
+      "output_tokens": 1341,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06057,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiibiKNWgDpEzRdTfFXt",
+      "structured": true
+    },
+    "cost_usd": 0.06057
+  }
+}

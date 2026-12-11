@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets 'AI review while work happens' but thinks it reviews the developer's own code edits, missing that a read-only compiler Claude checks the human's docs against a separate worker Claude."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Covers Neovim users, prefix keymaps, ask/submit/hold/continue and the views, but omits the tmux worker, shell-only compile/fix FILE use and the worker's indirect role."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "Has aic init, the requirements and the test commands, but misses starting claude in tmux, the lazy.nvim setup and :Aic."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Init, worker start and watch polling are right, but it says compile is driven by the transcript and invents a docs-guard check before submit; misses doc-save compile and tmux delivery."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "Broad coverage with mostly plausible reasons; hook.py and worker.py are misdescribed, and bin/aic-hook, templates and the skill are absent."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "The CLI command list is complete and accurate; the hook events are listed but several effects are wrong, and Neovim keymaps are barely covered."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Diagnostics items and state.json are fairly accurate; the worker record and trace event are partial, and the other files are described only vaguely."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own code is correct; the external list misses Claude Code as worker/compiler, git, aigource and /proc, and misattributes Claude to setup()."
+    }
+  },
+  "false_beliefs": [
+    "Reader: aic 'watches a developer's edits, compiles them with Claude AI'. Fact: the compiler checks the human's docs against what the worker Claude did.",
+    "Reader: 'Transcript is parsed and sent to compiler.py'. Fact: watch only builds trace files; a compile runs on :w of a marked doc as a one-shot aic compile.",
+    "Reader: 'Docs guard checks if spec.md is updated before submission'. Fact: the guard denies worker edits to .aic/docs/.",
+    "Reader: hook.py 'handles hook events from Neovim'. Fact: the hook events come from Claude Code.",
+    "Reader: 'SessionStart ... calls PreToolUse hook'; 'Stop hook event stops the session'; 'Notification sends notifications to user'. Fact: these events only update the worker state (idle, or asking for permission notices).",
+    "Reader: worker.py 'manages worker process that handles tool calls'. Fact: it does init, sessions, attach and tmux delivery for submit/hold/continue.",
+    "Reader: Claude AI is reached 'via require('aic').setup()'. Fact: Claude is reached via the claude CLI (claude -p) and the Claude Code worker."
+  ],
+  "missing": [
+    "The core model: a worker Claude Code runs in tmux, and a separate read-only compiler Claude reviews the human's docs/pseudocode against the worker's trace.",
+    "Compile is triggered by saving a doc whose first line is <!-- aic: compile -->; diagnostics go to the quickfix list and vim.diagnostic.",
+    "Submit types a header and pastes the body into the worker's tmux pane, after a preview; hold is a one-shot deny at the next PreToolUse.",
+    "Start the worker with claude in a tmux pane, set up the Neovim plugin, and open :Aic.",
+    "The compiler is restricted to Read/Grep/Glob and never writes or talks to the worker; fixes come back as data.",
+    "External dependencies: Claude Code (worker and claude -p), git (anchors and the hunk picker), aigource for blame."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 23814,
+      "output_tokens": 2057,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.1364,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChmUt6FZLn3PBoaihvTCG"
+    },
+    "reader_cost_usd": 0.04022,
+    "cost_usd": 0.17662,
+    "rubric": "purpose"
+  }
+}

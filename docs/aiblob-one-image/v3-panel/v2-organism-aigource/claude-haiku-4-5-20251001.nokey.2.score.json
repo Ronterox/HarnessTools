@@ -1,0 +1,70 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 1,
+      "reason": "Gets replay of Claude Code edits and blame, but wrongly centers on bashEditDiff monitoring and misses that input is transcripts."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user roughly right; interaction vague, invents a dependency graph, misses the three screens, socket and Neovim plugin user."
+    },
+    "how_to_run": {
+      "score": 1,
+      "reason": "make and cd repo && aigource are right, but adding 'then aigource --serve' is wrong; no requirements given."
+    },
+    "entry_to_exit": {
+      "score": 0,
+      "reason": "The order is invented (bashEditDiff monitors, analysis before transcript, context in main path) and does not match the real flow."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists real files, but several roles are wrong (bashEditDiff as a component, context.c, main.c blame, transcript as 'transcription')."
+    },
+    "own_vs_external": {
+      "score": 1,
+      "reason": "External list is mostly right, but bashEditDiff (a transcript field) is listed as own code, and git/tree-sitter split is fine."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Minor/notable/major and AI blame are present but unexplained; other rules are invented."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Generic failures; misses the real silent bashEditDiff loss, the no-display segfault, and that git loss degrades gracefully."
+    }
+  },
+  "false_beliefs": [
+    "Reader says bashEditDiff is an own component that monitors filesystem changes; it is a field name in Claude Code transcripts that aigource parses.",
+    "Reader says to start, run aigource and then 'aigource --serve'; --serve is a separate headless blame server, usually started by the Neovim plugin.",
+    "Reader says Neovim is a visualization output component; aigource only opens files in Neovim via RPC and serves blame to its plugin.",
+    "Reader says context.c tracks minor/notable/major changes; that rule is in model.c, and context.c rebuilds an agent's context window.",
+    "Reader says analysis runs before transcript processing; transcripts are read first and turned into events.",
+    "Reader says main.c does AI blame visualization; main.c parses flags and switches modes.",
+    "Reader says the app has navigation through a dependency graph; dependency edges are only an unbuilt M3 roadmap item.",
+    "Reader says losing git means repository data cannot be accessed; it only shrinks the tree to files the history touched, and blame is unchanged."
+  ],
+  "missing": [
+    "Input is Claude Code JSONL transcripts under ~/.claude/projects, read by a reader thread into an event queue.",
+    "Real flow: parse flags, resolve root, read history, exit 1 if no sessions, then the frame loop drains events, applies them to the scene and draws.",
+    "Three screens: Stage, Structure (S) and Context (X), plus dumps, --shot and the socket blame server.",
+    "AI blame replays every change so each line maps to an AI change and turn; a turn is a prompt that changed files.",
+    "Real failure modes: a renamed transcript field silently drops events, no display causes a segfault, corrupt input is silently ignored.",
+    "Nothing is persisted; everything is recomputed from transcripts, repo and git at each start."
+  ],
+  "total": 7,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11629,
+      "output_tokens": 1080,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06812,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chiio8nq7raKhSB7bWGAk"
+    },
+    "reader_cost_usd": 0.00932,
+    "cost_usd": 0.07744
+  }
+}

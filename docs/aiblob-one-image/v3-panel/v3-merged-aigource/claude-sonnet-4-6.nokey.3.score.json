@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay plus per-line AI blame from Claude transcripts, but calls it a terminal UI and misses the animated stage and live following."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Users are right, but the interaction is a 'terminal UI' with wrong key meanings and no mention of the window, CLI flags, dumps or socket."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8, cd repo && aigource and --serve are right; '-a --dump' is dubious and there is no X11/GL requirement."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Lists modules rather than the flow; misses read-all-history-first, the reader thread, the frame loop and the Q/Esc exit path."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Major files are named, but several roles are wrong (timeline/model), ingest/event/cview/metrics are missing, and roles are vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The main externals are correct; it misses that tree-sitter grammars come from Neovim and that the undocumented transcript format is a dependency."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "The 0.15 threshold is misread as a turn metric; the friction flags are partly captured; whose change, the turn definition and blame by replay are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault and no-sessions exit 1 are right; the bashEditDiff failure is misdescribed as visible errors."
+    }
+  },
+  "false_beliefs": [
+    "Reader: it is a terminal UI. Fact: it is a raylib X11/OpenGL window.",
+    "Reader: X exits or closes a panel and Q quits the context view. Fact: X opens an agent's context screen and Q quits the app.",
+    "Reader: timeline.c applies RING_NOTABLE_AT 0.15 to flag notable turns. Fact: model.c uses it to rank a change's size (lines ÷ max(file before, average file)).",
+    "Reader: it 'records' agent sessions. Fact: it reads existing Claude Code transcripts and writes nothing of its own.",
+    "Reader: losing bashEditDiff shows error indicators. Fact: command-made edits vanish silently, exit 0, no warning.",
+    "Reader: with no display the entire app crashes. Fact: only window modes segfault; --dump and --serve are unaffected."
+  ],
+  "missing": [
+    "Rule for whose change it is: Edit/Write and bashEditDiff are the agent's, failed commands are guessed, unexplained --watch changes are 'you'",
+    "AI blame works by replaying every change on the file as it was then; a turn is a prompt up to the next one, and subagents belong to the parent's turn",
+    "Flow: read all history before the first frame, reader thread polling every 100 ms, frame loop draining the event queue",
+    "Three screens (stage, structure, context) and the -l/-w/-s flags, plus the dump modes",
+    "--serve abstract-socket NDJSON protocol (blame, subscribe, focus) used by the Neovim plugin",
+    "Corrupt or missing input is silently ignored (exit 0); without git only touched files show"
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12276,
+      "output_tokens": 1884,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08678,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinXMULzT6wxqsSXvSbC"
+    },
+    "reader_cost_usd": 0.03303,
+    "cost_usd": 0.11981
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude Code transcripts from ~/.claude/projects/) into a browsable map. It replays the session, analyzes code structure and clusters areas, labels them, and renders a web page (web/index.html) with a step timeline, and a live mode that serves it while the session runs.",
+    "who_uses_it": "A developer (shown as 'developer') who runs AI coding sessions and wants to view or review them. The image does not name any other users.",
+    "how_to_start_it": "Run `make serve` (timeline mode, 'Serving HTTP on 127.0.0.1'), which builds web/timeline.json. Live mode uses `make -s live NAME=demo &`, which prints 'live: cold start, 18 steps committed' and serves with ?live=1. Exact port is cannot tell.",
+    "how_to_interact": "Open the page in a browser: /?step=9 or /?step=18 selects a step via URL or a timeline slider at the bottom. Users click through steps with arrows and zoom or pan the map and click nodes. Live mode is at /index.html?live=1 and has a Re-layout button and Follow, Review and Legend options. Live mode can be tuned with --lag 60.",
+    "what_goes_in": "Claude session transcripts from ~/.claude/projects/ (read by replay.py), source code files parsed with tree-sitter, tests/, web/atlas/, and demo/labels.json. Parameters: --relabel-at 0.2, --lag 60, SPLIT_LINES, SPLIT_FUNCS = 500, 50.",
+    "what_comes_out": "web/timeline.json (18 steps, 32 blobs, 5 areas, edges main=40 error=5 data=40), an interactive map page (web/index.html) with step views, diffs, labeled areas (e.g. 'User authentication'), and a live-served view with JSON status {\"ready\":true,\"steps\":18}.",
+    "run_order": [
+      "Developer runs make serve / timeline",
+      "replay.py reads session transcripts from ~/.claude/projects/",
+      "analyze.py and lang_*.py analyze code (using tree-sitter)",
+      "areas.py and clusters.py form areas/clusters",
+      "Result stored in web/timeline.json",
+      "label.py labels clusters (relabel at 0.2; cache hits, kept labels, new calls, stale titles reported)",
+      "diffs.py provides code diffs",
+      "web/index.html served over HTTP on 127.0.0.1 and viewed in browser at /?step=N",
+      "Live mode: live.py/liveserve.py serve /index.html?live=1 with lag 60"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the timeline from the session; invoked by make"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session transcripts"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "code analysis per language"
+      },
+      {
+        "name": "areas.py / clusters.py",
+        "role": "group code into areas and clusters"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stored data for the viewer"
+      },
+      {
+        "name": "label.py",
+        "role": "labels clusters, with caching"
+      },
+      {
+        "name": "diffs.py",
+        "role": "computes diffs"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser map viewer with step timeline"
+      },
+      {
+        "name": "live.py / liveserve.py",
+        "role": "live mode serving updates"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "experimental/atlas assets"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "demo labels file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "label.py",
+        "diffs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "live.py",
+        "liveserve.py",
+        "tests/",
+        "web/atlas/"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "Relabel at threshold 0.2 (--relabel-at 0.2)",
+      "Split files/functions at SPLIT_LINES=500, SPLIT_FUNCS=50",
+      "Live mode lag 60",
+      "Cache hits are reused, kept labels, and stale titles are flagged red",
+      "Serve on 127.0.0.1",
+      "Dependencies are checked across developer, browser and live-server roles"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py (ModuleNotFoundError: No module named...)",
+        "what_stops_working": "The developer and live-server paths fail; the browser path still works."
+      },
+      {
+        "what_fails": "del(.schema)",
+        "what_stops_working": "The browser view is partial (half) while developer and live-server still work; a blob appears affected."
+      },
+      {
+        "what_fails": "demo/labels.json removed",
+        "what_stops_working": "Developer and browser degrade partially (half); live-server remains fine."
+      }
+    ],
+    "confusing": [
+      "Dice icons and numbering meaning is unclear",
+      "Exact port and full command lines are cut off",
+      "Meaning of the three rows (developer, browser, live-server) in failure panels is inferred",
+      "Blurry small text in screenshots",
+      "Role of web/atlas/ unclear",
+      "Role of stop-sign icons (likely gates/thresholds) is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1841,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02922,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimF2p85HJHcvh4oPgTs"
+    },
+    "cost_usd": 0.02922
+  }
+}

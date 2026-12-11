@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, follow and blame of AI edits from Claude transcripts is right; it misses agents moving over files prompt by prompt, and the dump output is NDJSON events."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim via --serve are right; interaction is vague, with no keys, clicks, S/X screen switching or socket requests."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "make, make test and cd repo && build/aigource match the fact sheet exactly."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A list of components rather than a flow, starting from --dump/--serve instead of window mode; no reader thread, frame loop or exit."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Roles mostly restate the file names; context.c and the Context screen are misread, and ingest, engine, the s*/c* files and nvim.c are absent."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own src files, transcripts, git and raylib/X11 are right; yyjson, tree-sitter with Neovim's grammars, and Neovim itself are missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Severity levels, turns and attribution are named vaguely; no thresholds, ownership rules, turn definition or friction flags."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The display failure is roughly right but the segfault is not mentioned; the bashEditDiff consequence is wrong."
+    }
+  },
+  "false_beliefs": [
+    "The reader says losing bashEditDiff (\"git diff or edit parsing\") makes the analysis pipeline fail so turns and blame cannot be computed. In fact bashEditDiff is a Claude transcript field; renaming it silently drops only the command-made file events, while reads and Edit/Write events remain and the exit code is 0.",
+    "The reader says context.c builds code context using git. In fact context.c rebuilds an agent's exact context window per API call from the transcript; git is used by analysis.c and watch.c.",
+    "The reader says a run starts with --dump or --serve. In fact the typical run is plain window mode in a repo; --dump and --serve are side paths.",
+    "The reader describes a dedicated AI blame panel/screen. In fact there are three screens (Stage, Structure, Context), and per-line blame lives in the Structure inspector and the socket server."
+  ],
+  "missing": [
+    "The three screens (Stage, Structure via S, Context via X) and the interactions: clicking an agent, step or file, and keys like space, ←/→ and L/H/C/F.",
+    "The flow: all history is read before the first frame, then a reader thread polls every 100 ms into a mutex queue that the frame loop drains; Q, Esc or window close exits, and no sessions means exit 1.",
+    "With no display the app segfaults (exit 139), while --dump and --serve are unaffected.",
+    "Business rules: what counts as the agent's change versus guessed or 'you', size thresholds of 0.15 and 1, and untested/fix friction flags.",
+    "Further external dependencies: yyjson, the tree-sitter runtime with Neovim's installed grammars, Neovim msgpack-RPC, and the undocumented transcript format.",
+    "The socket protocol (abstract unix socket, NDJSON requests such as blame and subscribe), and that aigource writes nothing to disk and recomputes everything at each start."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11608,
+      "output_tokens": 2581,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09805,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chijv6A9AEQUfeUZ24Hne"
+    },
+    "reader_cost_usd": 0.04443,
+    "cost_usd": 0.14248
+  }
+}

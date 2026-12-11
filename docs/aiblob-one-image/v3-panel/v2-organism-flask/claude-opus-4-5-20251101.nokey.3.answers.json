@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook application with authentication that allows users to create, edit, share, and delete personal notes. It supports both web UI and REST API access with token-based authentication, and stores notes in SQLite database.",
+    "who_uses_it": "Individual users who need private note-taking (shown as alice and bob in examples), accessed via web browser or API clients.",
+    "how_to_start_it": "1. cd aiblob/demo/app 2. pip3 install --user flask pytest 3. flask --app app run. Access at http://127.0.0.1:5000. Run tests with python3 -m pytest -q.",
+    "how_to_interact": "Via web browser: Log in with username/password, view notes list, create new notes, edit/delete notes, share notes via link. Via API: Use GET/POST/DELETE /api/notes with Authorization: Bearer <token>.",
+    "what_goes_in": "User credentials (username/password), note content (title, body), share settings, API tokens.",
+    "what_comes_out": "HTML pages with notes list and content, JSON API responses with note data, share links (/share/<token>), error pages (403 Forbidden, 500 Internal Server Error).",
+    "run_order": [
+      "User accesses http://127.0.0.1:5000 or /api/notes",
+      "app.py receives request",
+      "auth.py handles authentication (returns 302 redirect or 401)",
+      "notes.py or api.py processes note operations",
+      "models.py defines data structures",
+      "db.py interacts with SQLite database",
+      "templates/ renders HTML via Jinja",
+      "Response returned to user"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point, holds SECRET_KEY"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication and login (302 redirects)"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles web UI note operations"
+      },
+      {
+        "name": "api.py",
+        "role": "Handles REST API endpoints (401 unauthorized)"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines data models for notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database operations layer"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403, 500 errors)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Test suite (429 tests, 10 min runtime)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite",
+        "hashlib",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "Users must log in to access notes",
+      "Notes are private by default",
+      "Notes can be shared as read-only via share links",
+      "API requires Bearer token authentication",
+      "Unauthorized API access returns 401",
+      "Accessing others' notes returns 403 Forbidden",
+      "Users can only edit/delete their own notes"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Database unavailable",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "Invalid/missing authentication",
+        "what_stops_working": "401 Unauthorized or redirect to login"
+      },
+      {
+        "what_fails": "Accessing unauthorized resource",
+        "what_stops_working": "403 Forbidden"
+      },
+      {
+        "what_fails": "Missing SECRET_KEY",
+        "what_stops_working": "Session/cookie security compromised"
+      }
+    ],
+    "confusing": [
+      "Some connection lines between components are hard to follow",
+      "The exact flow of some red X marks is unclear",
+      "Some small text in the JSON blob is partially readable"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 919,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04186,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiKV2UG4CsN9YoLrtW3",
+      "structured": true
+    },
+    "cost_usd": 0.04186
+  }
+}

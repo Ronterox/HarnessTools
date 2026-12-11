@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code edits, transcripts, AI blame and graphical view, but misses the per-line AI-prompt attribution core and calls it 'module relationships'; 'bashEditDiff files' is wrong."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user right, but misses the Neovim plugin as a programmatic user, the three screens (S/X), clicks, dumps and the socket; interaction description is vague."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make then cd repo && build/aigource matches; --serve mentioned; no needs (X11, transcripts) noted."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough flow load→build→render, but 'parses source files main.c, serve.c' confuses app sources with the input; misses event queue, reader thread, frame loop, and exit."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Correct real files with plausible roles, but generic ('Code analysis', 'Data model'); misses ingest.c/event.c and the role of analysis as line blame replay."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "External list is good (raylib, git, tree-sitter, X11/GL, Neovim, transcripts); misses yyjson, and own list mixes screens and concepts in."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Captures change size minor/notable/major, untested/failing flags and the blind-change flag; misses attribution rules and turn definition; the 'tests must pass' item is not an app rule."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Display crash with exit 139 is correct, though without the no-display cause; the second item is not a failure. Transcript-format fragility and silent corrupt input are missed."
+    }
+  },
+  "false_beliefs": [
+    "'Parses source files (main.c, serve.c, analysis.c, etc.)' as a run step: those are aigource's own sources; at run time it reads Claude transcripts and the target repo's files.",
+    "'bashEditDiff files' as input: bashEditDiff is a field inside transcript JSONL records, not separate files.",
+    "'renders ... module relationships': dependency edges are only an unbuilt M3 roadmap item.",
+    "'Tests must pass' listed as a business rule: the tests are a dev check, not a rule the app enforces."
+  ],
+  "missing": [
+    "Per-line AI blame is done by replaying every change, tying each line of today's code to the turn/prompt that wrote it.",
+    "Neovim plugin is a program user via the --serve abstract unix socket NDJSON protocol (blame, subscribe, focus, quit).",
+    "Three screens: Stage, Structure (S), Context (X); plus headless --dump/--structure-dump/--context-dump.",
+    "Run order: a reader thread tails transcripts into an event queue, which the frame loop drains to update the scene; Q/Esc closes. No sessions means exit 1.",
+    "Renaming a transcript field like bashEditDiff silently drops command-made changes (exit 0, no warning); corrupt input is silently ignored.",
+    "Attribution rules: Edit/Write/bashEditDiff belong to the agent; failed commands' files are guessed; unaccounted changes are 'you' under --watch; a turn is a prompt until the next one."
+  ],
+  "total": 13,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11423,
+      "output_tokens": 1097,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06763,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiikhdStF3Q4yqHT474W"
+    },
+    "reader_cost_usd": 0.04113,
+    "cost_usd": 0.10876
+  }
+}

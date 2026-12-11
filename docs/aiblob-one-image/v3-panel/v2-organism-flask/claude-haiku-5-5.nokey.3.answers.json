@@ -1,0 +1,168 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook protected by a login: users log in with a username and password, then create, view and share notes at http://127.0.0.1:5000. Notes are stored in a SQLite database (instance/notes.sqlite) and shared notes can be read through a /share/<token> link, which is read-only. The app is a Flask application whose pages are rendered with Jinja templates.",
+    "who_uses_it": "Logged-in users such as alice and bob who write notes, and visitors who open a shared read-only link; API clients using a Bearer token can also call /api/notes.",
+    "how_to_start_it": "cd aiblob/demo/app; pip3 install --user flask pytest; flask --app app run; then open http://127.0.0.1:5000. Tests are run with python3 -m pytest -q.",
+    "how_to_interact": "Open the site in a browser, log in with a username and password, then view Your notes, create a new note, open a note, edit or delete it, and get an API token. Shared notes can be opened via /share/<token>. API calls use GET, POST or DELETE on /api/notes with an Authorization: Bearer <token> header.",
+    "what_goes_in": "Login credentials (username and password), note content (title, body), share tokens in /share/<token> URLs, and API requests with a Bearer token.",
+    "what_comes_out": "HTML pages (login page, notes list, trip plan note, shared read-only note, 403 Forbidden, 500 Internal Server Error) and JSON from the API, such as a list of notes with body, created_at, shared, title, updated_at, id and user_id.",
+    "run_order": [
+      "Run flask --app app run to start the Flask app",
+      "Browser requests http://127.0.0.1:5000 and the login page is shown",
+      "User submits username and password to log in and receives a session cookie",
+      "Flask routes the request through the app and auth.py checks the login and the cookie",
+      "Flask views in notes.py and models.py read and write notes in instance/notes.sqlite",
+      "Jinja templates render the HTML pages returned to the browser",
+      "API requests with a Bearer token go to api.py, which checks the token and calls the database",
+      "Errors are returned as 403 Forbidden or 500 Internal Server Error responses"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Flask application entry point that is started with flask --app app run"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login, session cookie and access checks"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note pages and sharing of notes"
+      },
+      {
+        "name": "models.py",
+        "role": "Defines the note and user data and talks to the database"
+      },
+      {
+        "name": "api.py",
+        "role": "Serves the /api/notes endpoints for Bearer token clients"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates for pages such as login, notes list and shared notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Connects to the SQLite database"
+      },
+      {
+        "name": "errors.py",
+        "role": "Produces error pages such as 403 Forbidden and 500 Internal Server Error"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database that stores users and notes"
+      },
+      {
+        "name": "tests/test_app.py",
+        "role": "Pytest tests of the application"
+      },
+      {
+        "name": "hashlib",
+        "role": "Library used to hash passwords or tokens"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "models.py",
+        "api.py",
+        "templates/",
+        "db.py",
+        "errors.py",
+        "tests/test_app.py"
+      ],
+      "external": [
+        "Flask",
+        "Jinja",
+        "SQLite (instance/notes.sqlite)",
+        "hashlib",
+        "pytest",
+        "pip3 install --user flask pytest",
+        "Web browser",
+        "API client using Bearer token"
+      ]
+    },
+    "rules": [
+      "Notes are private to their owner unless they are shared",
+      "A shared note can be read through /share/<token> but not edited there (read-only)",
+      "Login is required to see Your notes and to create, edit or delete notes",
+      "API requests must carry a valid Authorization: Bearer <token> header",
+      "Requests without valid access get 403 Forbidden",
+      "Rate limiting returns 429 responses",
+      "Unknown or unauthorized paths return 401 or 302 redirect to the login page"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Wrong or missing login (login attempt without valid credentials)",
+        "what_stops_working": "User cannot access notes; redirect to login (302) or 401 is returned"
+      },
+      {
+        "what_fails": "Too many login attempts or requests",
+        "what_stops_working": "Requests are rejected with 429 until the limit resets"
+      },
+      {
+        "what_fails": "Accessing a note without permission",
+        "what_stops_working": "Page is refused with 403 Forbidden"
+      },
+      {
+        "what_fails": "API request with a missing or invalid Bearer token",
+        "what_stops_working": "API calls to GET, POST or DELETE /api/notes are refused"
+      },
+      {
+        "what_fails": "Server-side error in the app or database",
+        "what_stops_working": "Server returns 500 Internal Server Error and no notes are saved or shown"
+      },
+      {
+        "what_fails": "Tests in tests/test_app.py fail",
+        "what_stops_working": "Test run with python3 -m pytest -q does not pass"
+      },
+      {
+        "what_fails": "Share link is removed or changed",
+        "what_stops_working": "Shared note at /share/<token> can no longer be opened"
+      }
+    ],
+    "confusing": [
+      "Whether the arrow from the browser to the login page means a redirect or a direct page",
+      "The exact meaning of the red X and crossed-out icons near auth.py and notes.py",
+      "What the hashlib box connects to and whether it hashes passwords or tokens",
+      "What 'restart' in the top-right corner does",
+      "Whether the 10 min timer on the lock applies to sessions or tokens",
+      "Whether 429 and 401 errors come from the same check",
+      "The meaning of the 302 label and whether it is a redirect",
+      "Exact content of the JSON output, which is cut off at the bottom",
+      "Whether the Jinja template is a separate step or part of templates/",
+      "What the eye icon on the green flow path means"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2044,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00156,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chii16GzfCf2WH7disvSZ",
+      "structured": true
+    },
+    "cost_usd": 0.00156
+  }
+}

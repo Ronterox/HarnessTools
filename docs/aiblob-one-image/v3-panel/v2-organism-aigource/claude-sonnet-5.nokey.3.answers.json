@@ -1,0 +1,166 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays Claude Code editing sessions live, parsing transcripts from ~/.claude/projects/ to reconstruct and visualize how AI agents edited a codebase over time. It renders the repo's file structure as nodes, animates edits as they happened, shows AI blame per line, context usage, and flags risky patterns like failed builds or unreviewed changes.",
+    "who_uses_it": "Developers using Claude Code (or similar AI coding agents) who want to review, audit, or replay how an AI agent modified their codebase.",
+    "how_to_start_it": "Build with 'make', then run 'cd your-repo && /path/to/build/aigource --serve' from a terminal.",
+    "how_to_interact": "User interacts via keyboard (space, arrow keys) and mouse to step through 'Stage' turns, inspect nodes/files, view AI blame, context panel, and code diffs in a connected viewer (e.g., Neovim).",
+    "what_goes_in": "Claude Code transcript logs (bashEditDiff) from ~/.claude/projects/, the git repository source files, and live edits from Neovim/serve connection.",
+    "what_comes_out": "A live visual graph of file structure and edit flow, AI blame annotations per code line, context usage flags, turn-by-turn stage playback, and exit/status codes (exit 0, exit 139/crash with DISPLAY error).",
+    "run_order": [
+      "Run 'make' to build aigource",
+      "Run 'cd your-repo && /path/to/build/aigource --serve'",
+      "aigource connects to git repo and Neovim via 'aigource --serve'",
+      "Reads transcript.c data from ~/.claude/projects/ (bashEditDiff)",
+      "Processes through context.c, model.c, render.c, analysis.c nodes",
+      "Builds structure via main.c and displays via ui.c/sview.c/cview.c",
+      "Renders output using tree-sitter, X11+OpenGL, raylib to Neovim window",
+      "User steps through turns with space/arrow keys on the Stage panel",
+      "Session ends with exit 0 (success) or exit 139 (crash, DISPLAY error)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point / structure builder"
+      },
+      {
+        "name": "transcript.c",
+        "role": "reads Claude Code transcript logs"
+      },
+      {
+        "name": "analysis.c",
+        "role": "analyzes structure and edits"
+      },
+      {
+        "name": "sview.c",
+        "role": "structure view visualization"
+      },
+      {
+        "name": "model.c",
+        "role": "data model for edits/agents"
+      },
+      {
+        "name": "render.c",
+        "role": "rendering engine logic"
+      },
+      {
+        "name": "ui.c",
+        "role": "user interface rendering"
+      },
+      {
+        "name": "context.c",
+        "role": "tracks AI context usage"
+      },
+      {
+        "name": "cview.c",
+        "role": "context view visualization"
+      },
+      {
+        "name": "serve.c",
+        "role": "serves live connection (--serve)"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim integration"
+      },
+      {
+        "name": "Stage panel",
+        "role": "step-by-step turn playback UI"
+      },
+      {
+        "name": "AI blame panel",
+        "role": "shows which agent/turn wrote each line"
+      },
+      {
+        "name": "Context panel",
+        "role": "shows context flags per turn"
+      },
+      {
+        "name": "tests/draft panel",
+        "role": "shows test file status with checkmark"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "sview.c",
+        "model.c",
+        "render.c",
+        "ui.c",
+        "context.c",
+        "cview.c",
+        "serve.c",
+        "nvim.c",
+        "Stage panel",
+        "AI blame panel"
+      ],
+      "external": [
+        "git",
+        "Neovim",
+        "tree-sitter",
+        "X11",
+        "OpenGL",
+        "raylib",
+        "Claude Code transcripts (~/.claude/projects/)",
+        "DISPLAY environment"
+      ]
+    },
+    "rules": [
+      "Transcripts are read only from ~/.claude/projects/ using bashEditDiff format",
+      "Edits are flagged as minor, notable, or major severity",
+      "Context flags include: turn followed by correction, turn interrupted, change after failed build/test, change with no build/test afterward, change made without reading code first",
+      "AI blame is tracked per line of code with turn/change counts",
+      "Session exits 0 on success, exits 139 if DISPLAY is unavailable/crash occurs"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY environment variable missing or invalid",
+        "what_stops_working": "Rendering crashes with exit code 139, visualization window fails to open"
+      },
+      {
+        "what_fails": "Malformed or corrupted transcript data (bashEditDiff)",
+        "what_stops_working": "Playback/parsing breaks, shown by jagged red icon near bashEditDiff"
+      },
+      {
+        "what_fails": "Build or test failure during a turn",
+        "what_stops_working": "Context flag raised, indicating a risky unreviewed change"
+      }
+    ],
+    "confusing": [
+      "Exact meaning of the pink lightning bolt icon near bashEditDiff is unclear",
+      "Relationship between serve.c/nvim.c and the main graph is ambiguous (separate orange connection)",
+      "Purpose of the small icon sets (speech bubbles, dots, squares) next to main.c is not fully explained",
+      "The exact function of the right-side 'Stage' thumbnail path graph (robot icons) vs the main stage panel is unclear",
+      "Whether 'X11 + OpenGL' and 'raylib' bracket icons represent rendering backend choice or pipeline stages is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5",
+      "served_by": "claude-sonnet-5",
+      "input_tokens": 5403,
+      "output_tokens": 1865,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02946,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChiiYBwvFqTDvaVAGWwHx",
+      "structured": true
+    },
+    "cost_usd": 0.02946
+  }
+}

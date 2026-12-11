@@ -1,0 +1,73 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets replay of Claude Code agent edits, views and AI blame, but misses per-line attribution to turn/prompt framing, live follow, and non-window dumps."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developer user right; misses Neovim plugin as a program user; interaction is vague and partly wrong (space/arrows are playback, not view toggles)."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make and cd repo && aigource correct; --serve mentioned though it is normally started by the plugin; no prerequisites."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Rough module list. Misses the event queue, reader thread, frame loop and exit-1 on no sessions, and puts the repo/git read first."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main C modules are named with plausible roles. It mixes in non-parts (AI blame, bashEditDiff) and omits ingest, engine, event and pyjson."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is mostly right. 'AI blame' is not a component, raylib is not marked as vendored, and yyjson is missing."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Gets the size classes and the friction flags loosely. Misses whose change it is, what a turn is, and the replay-based blame rule; the other items are not rules."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "No-display segfault 139 is right; bashEditDiff effect is garbled (silent loss of command edits, not early end); missing transcripts is 'cannot tell'."
+    }
+  },
+  "false_beliefs": [
+    "Stage is 'toggled with space and left/right arrows': space and arrows are playback/seek keys within Stage.",
+    "A broken bashEditDiff means 'the run ends early … with muted sound': the run completes with exit 0 and no warning, while command-made create/edit/delete events silently vanish.",
+    "'main.c starts up and reads the repo (git)' as the first step: main parses flags, resolves the root and reads transcripts first; git is used later by analysis.",
+    "'ui.c handles the window/input': render.c owns the window, main loop and input, while ui.c handles fonts, text and code colouring.",
+    "'tests/draft/' described as a test area: tests/ and draft/ are separate, and draft/ is the Python/HTML prototype kept as a test oracle."
+  ],
+  "missing": [
+    "Blame attributes each line of today's code to the AI change and prompt (turn) that wrote it, by replaying every change.",
+    "Pipeline: a reader thread tails JSONL into an Event queue, which the frame loop drains to update the scene; no sessions means exit 1 before any window.",
+    "--serve is a headless blame server on an abstract unix socket that the Neovim plugin starts; -a lets the window host it.",
+    "Headless dump modes: --dump, --structure-dump and --context-dump.",
+    "Business rules: whose change it is (Edit/Write/bashEditDiff, cmdguess, 'you' under --watch) and what a turn is.",
+    "Break behaviours: corrupt input and missing paths are silently ignored; missing git shrinks the tree; missing grammars lose function nodes."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11988,
+      "output_tokens": 1071,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06937,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUh6Ru6rRqLFybEf4mP"
+    },
+    "reader_cost_usd": 0.02929,
+    "cost_usd": 0.09866
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 48
+  }
+}

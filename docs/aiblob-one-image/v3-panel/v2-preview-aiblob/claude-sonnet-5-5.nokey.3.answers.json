@@ -1,0 +1,148 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (a transcript of a developer's session with an AI coding tool) into an interactive map of 'blobs' (files/areas) with steps, stains, lines and folds. It replays the session step by step in a browser timeline view, labels areas, and shows how code changed over time.",
+    "who_uses_it": "A developer who has had an AI coding session and wants to review or visualize it.",
+    "how_to_start_it": "Run 'make -s timeline' to build web/timeline.json, then 'cd web && python3 -m http.server 18790' and open http://127.0.0.1:18790/ (e.g. /?step=18). For live mode: 'make -s live NAME=demo' and 'make -s live-serve NAME=demo LIVE_PORT=18791', which serves a live view and /live/status.",
+    "how_to_interact": "In the browser, use the timeline player: play/step buttons and a scrubber, keyboard shortcuts (space play, arrows step, esc back, L legend, A areas, F follow), click blobs to open a card, wheel to zoom, drag to pan, and hover for shared data. Top bar has Areas, Follow, Review and Legend.",
+    "what_goes_in": "AI coding session transcripts from ~/.claude/projects/ (live sessions copied to live/NAME/), plus the source files in the project, git history and tree-sitter parsing of code.",
+    "what_comes_out": "web/timeline.json (steps, blobs, edges, stains), demo/labels.json (area labels), and a browser visualization of the blob map with a timeline, user-authentication style cards, and diffs/thumbnails. Example: 18 steps, 32 blobs and 5 areas, 40 edges.",
+    "run_order": [
+      "Session transcript is read from ~/.claude/projects/ (live: live.py / replay.py)",
+      "analyze.py and lang_*.py parse the code with tree-sitter, using git",
+      "areas.py and clusters.py group blobs into areas",
+      "timeline.py builds the step timeline",
+      "label.py adds labels (demo/labels.json), using llama-server",
+      "diffs.py and thumbs.py produce diffs and thumbnails",
+      "web/timeline.json is written",
+      "http.server serves web/index.html",
+      "User views and steps through the map in the browser"
+    ],
+    "parts": [
+      {
+        "name": "live.py / liveserve.py / livelabel.py",
+        "role": "Capture live sessions into live/NAME/ and serve status and labels"
+      },
+      {
+        "name": "replay.py",
+        "role": "Replays a session transcript"
+      },
+      {
+        "name": "analyze.py lang_*.py",
+        "role": "Analyze code per language"
+      },
+      {
+        "name": "areas.py clusters.py",
+        "role": "Group blobs into areas"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Builds timeline.json steps"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas, writes demo/labels.json"
+      },
+      {
+        "name": "diffs.py thumbs.py",
+        "role": "Produce diffs and thumbnails"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Browser viewer of the map"
+      },
+      {
+        "name": "web/atlas/ study_server.py",
+        "role": "Atlas and study server"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "clusters.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "thumbs.py",
+        "web/index.html",
+        "web/timeline.json",
+        "demo/labels.json",
+        "web/atlas/",
+        "study_server.py",
+        "tests/"
+      ],
+      "external": [
+        "tree-sitter",
+        "git",
+        "llama-server",
+        "nvidia-smi",
+        "browser",
+        "http.server",
+        "Pillow",
+        "~/.claude/projects/"
+      ]
+    },
+    "rules": [
+      "Blob border color shows kind: route, entry, error handler, tests, shared hub, hook, command, orphan, referenced file",
+      "Line style shows type: main path, error branch, shared data, callback; width shows count",
+      "Stains show change: modified, new, mostly deleted, code moved",
+      "Folds: satellite is a small blob folded into one; piece is cut out of a big blob",
+      "Labels cache: 0 kept labels, stale titles reduced",
+      "Schema is stripped from timeline JSON (noschema)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Missing module resource_facts (ModuleNotFoundError) after removing resource_facts.py",
+        "what_stops_working": "make timeline fails with error"
+      },
+      {
+        "what_fails": "diffs unavailable: timeline.diffs/index.json.gz returns 404",
+        "what_stops_working": "Diff view in the card is not shown"
+      },
+      {
+        "what_fails": "Unresolved calls (2/148)",
+        "what_stops_working": "Some edges are missing from the map"
+      }
+    ],
+    "confusing": [
+      "Many small texts are unreadable",
+      "Exact CLI flags and the relation between live and replay are unclear",
+      "Purpose of web/atlas and study_server.py is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1716,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02797,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimN61oYXQ2ndzscfwLk",
+      "structured": true
+    },
+    "cost_usd": 0.02797
+  }
+}

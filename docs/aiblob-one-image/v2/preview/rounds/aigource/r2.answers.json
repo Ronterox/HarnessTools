@@ -1,0 +1,161 @@
+{
+  "answers": {
+    "what_it_does": "aigource replays AI agents' repo edits: it animates what Claude Code sessions do to a repo, reading the session transcripts and replaying them, then following live. It renders a structure view and a context view (per-call token breakdown, why the agent decided an edit, who wrote each line, flags on turns) and can run a blame query via a --serve mode.",
+    "who_uses_it": "A developer who wants to watch or review what an AI coding agent (Claude Code) did to their repo; a Neovim plugin is also shown as a client.",
+    "how_to_start_it": "cd your-repo && /path/to/build/aigource (build with: make -j8 in the aigource repo, then ./build/aigource). Options: aigource [options] [transcript.jsonl ...]; --help lists them. Other forms shown: aigource --serve 2>/dev/null & (server mode), aigource --shot x.png (screenshot, needs a display), aigource -a --dump (dump). Running from a dir with no Claude sessions gives an error.",
+    "how_to_interact": "In the window, switch between the structure and context views using the S and X keys, and Q to quit/close (shown as key badges). Hover the strip beside line numbers to see the turn and comment behind each line. The Neovim plugin sends requests (e.g. blame with cmd/file) to the --serve instance over a socket and gets back turn prompts, e.g. for a line range.",
+    "what_goes_in": "Claude Code session transcripts (.jsonl files in ~/.claude/projects/), matched to the current repo path, plus the repo files themselves; in serve mode, JSON commands like {\"cmd\":\"blame\",\"file\":\"src/new.py\"}.",
+    "what_comes_out": "An animated visualization window (structure and context views), optional screenshot images, a dump of events, and blame results naming the prompt/turn that wrote a line (e.g. 'Add a greeting fallback', 'Carry on with the helper').",
+    "run_order": [
+      "Run aigource in your-repo",
+      "main.c parses options and finds the session directory under ~/.claude/projects",
+      "transcript.c ingests the jsonl transcript (using yyjson) into turns and edits",
+      "ingest/model.c builds the timeline of turns and edits (read, edit, task-notification)",
+      "render.c / ui.c / syntax.c draw with raylib on OpenGL (tree-sitter used for syntax)",
+      "sview.c/sinsp.c build the structure view and inspector; cview.c/cwin.c build the context view",
+      "analysis.c/engine.c and context.c/pyjson.c compute blame, flags and context breakdown",
+      "stage animates the replay and follows live",
+      "serve.c answers blame queries from nvim.c (Neovim plugin)"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "entry point, option parsing, starts the app"
+      },
+      {
+        "name": "transcript.c / ingest.c",
+        "role": "read and parse Claude session transcripts"
+      },
+      {
+        "name": "model.c / timeline.c",
+        "role": "model the turns and edits as a timeline"
+      },
+      {
+        "name": "render.c",
+        "role": "draws/replays the stage animation"
+      },
+      {
+        "name": "ui.c / syntax.c",
+        "role": "UI text and syntax highlighting"
+      },
+      {
+        "name": "sview.c / sinsp.c",
+        "role": "structure view and its inspector"
+      },
+      {
+        "name": "cview.c / cwin.c",
+        "role": "context view and window"
+      },
+      {
+        "name": "analysis.c / engine.c",
+        "role": "analysis of turns, flags and blame"
+      },
+      {
+        "name": "context.c / pyjson.c",
+        "role": "context token breakdown and JSON handling"
+      },
+      {
+        "name": "serve.c",
+        "role": "server mode for external queries"
+      },
+      {
+        "name": "nvim.c",
+        "role": "Neovim plugin integration"
+      },
+      {
+        "name": "tests/ draft/",
+        "role": "tests and draft area"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "ingest.c",
+        "model.c",
+        "timeline.c",
+        "render.c",
+        "ui.c",
+        "syntax.c",
+        "sview.c",
+        "sinsp.c",
+        "cview.c",
+        "cwin.c",
+        "analysis.c",
+        "engine.c",
+        "context.c",
+        "pyjson.c",
+        "serve.c",
+        "nvim.c",
+        "tests/",
+        "draft/"
+      ],
+      "external": [
+        "yyjson",
+        "tree-sitter",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "git",
+        "Neovim",
+        "~/.claude/projects",
+        "your-repo"
+      ]
+    },
+    "rules": [
+      "Sessions are matched to the current repo path under ~/.claude/projects",
+      "Context breakdown categories: system, injected, text, action, tools, prompt, thinking, result",
+      "Flags: a turn followed by a correction prompt, an interrupted turn, a change where the last build/test failed, a change with no build or test after it, a change made without reading that code first",
+      "Blame attributes each line to the turn and comment that wrote it",
+      "Edits are counted as create/edit/delete operations"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Running in a directory with no Claude sessions for that path",
+        "what_stops_working": "Error 'no Claude sessions found'; nothing is replayed (exit code 1)"
+      },
+      {
+        "what_fails": "Transcript format changes (e.g. the sed on bashEditDiff fields shows the parsing depends on it)",
+        "what_stops_working": "Edit counts/diffs not picked up, e.g. dumps count 8 vs 6 vs 0"
+      },
+      {
+        "what_fails": "No display / OpenGL (X11 cannot open display)",
+        "what_stops_working": "GLFW fails to initialize; segmentation fault (core dumped), no window or screenshot, exit 139"
+      }
+    ],
+    "confusing": [
+      "Small text inside the screenshots is unreadable",
+      "Exact meaning of S, X and Q key badges is inferred",
+      "Which listed command options exist beyond --help, -a, --dump, --serve, --shot is unclear",
+      "Cartoon blobs and dotted lines linking modules are not fully explained",
+      "What tests/ draft/ does is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "low",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 2043,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.03124,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhV5gthPDEtVCTxaoijf"
+    },
+    "cost_usd": 0.03124
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay, per-line AI blame, structure, context and serve are right; it omits live following and the stage animation of agents reading and editing files."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer user, S/X keys and the socket blame query are right; Q is muddled, and clicks, CLI flags, dumps and the editor jump are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make -j8 and cd repo && aigource are correct; --serve is noted; X11/OpenGL and the transcript location are not stated as requirements; -a is misused with --dump."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Mostly a list of components; it lacks the event queue, reader thread, the read-all-history-first step, the per-frame loop and the exit path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "The main files and roles are reasonable; it misses ingest.c/event.c/metrics.c and the slayout/ssearch/clay helpers, and draft/ is treated as plain tests."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The external list is good (raylib, yyjson, tree-sitter, git, X11, Neovim, transcripts); it wrongly counts blame.lua as own and misses Neovim's grammars."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "The 0.15 size threshold and the friction flags (correction, failing or untested) match; it misses whose change it is, the turn definition and how blame replays changes."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The DISPLAY segfault and no-sessions exit 1 (serve still up) are right; the bashEditDiff case is misdescribed as failures rather than silent loss of command-made edits."
+    }
+  },
+  "false_beliefs": [
+    "Reader lists blame.lua as aigource's own code; it lives outside the repo in ../aic/nvim and is a separate client program.",
+    "Reader says renaming or losing bashEditDiff makes the transcript parse, timeline and plugin steps fail. In fact the run exits 0 with no warning, and only the command-made create/edit/delete events vanish; reads and Edit/Write events remain.",
+    "Reader says Q is 'quit or serve-related view'; Q (like Esc) quits the window."
+  ],
+  "missing": [
+    "Follows agents live (reader thread polling every 100 ms, --watch with inotify) and labels unaccounted changes as 'you'.",
+    "Run flow: all history is read into a mutex event queue before the first frame, then a frame loop drains events, advances the clock, applies them to the scene and draws; Q/Esc closes and returns 0.",
+    "It writes nothing of its own to disk; everything is recomputed from transcripts, repo and git at each start.",
+    "Business rules on attribution: Edit/Write and bashEditDiff belong to the agent; a failed command's files are guessed from its text; a turn runs from one prompt to the next, and subagents belong to the parent's turn.",
+    "Needs Linux with an X11 display and OpenGL; the window is never checked after InitWindow.",
+    "Other ways in: the --dump, --structure-dump and --context-dump outputs, --shot, and clicking a code line to open it in Neovim."
+  ],
+  "total": 15,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11966,
+      "output_tokens": 2093,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08972,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chik9QwrUe2a3wBePHjTm"
+    },
+    "reader_cost_usd": 0.02916,
+    "cost_usd": 0.11888
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 43
+  }
+}

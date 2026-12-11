@@ -1,0 +1,146 @@
+{
+  "answers": {
+    "what_it_does": "A private web notebook (Flask app) where users register, log in, and keep personal notes. Notes can be shared read-only via a token link, and there is a JSON API for listing/creating/deleting notes via bearer-token authentication.",
+    "who_uses_it": "Registered people (e.g. 'alice') who keep private notes; anyone with a share token (read-only); and programs/scripts using the API with a bearer token.",
+    "how_to_start_it": "pip install -q flask pytest; python3 -m pytest -q (tests pass); flask --app app run --port 58417; runs on http://127.0.0.1:58417",
+    "how_to_interact": "Through a web browser: register at /auth/register, log in at /auth/login?next=/, view 'Your notes', create a note at /notes/new, view notes at /notes/1, share via /share/<token>. Also via HTTP API calls (curl) with Authorization: Bearer token.",
+    "what_goes_in": "Username and password (login/register), note title and body, share tokens, and API requests with a bearer token ($TOKEN).",
+    "what_comes_out": "Rendered HTML pages (login, register, notes list, note view, shared read-only note), redirects (302), JSON API responses listing notes, and error responses (403, 404, 429, 500, 401 Unauthorized).",
+    "run_order": [
+      "Install dependencies and run tests",
+      "Start Flask server on 127.0.0.1:58417",
+      "User registers or logs in (/auth)",
+      "auth.py validates credentials via hashlib",
+      "On success, redirect to notes list (Your notes)",
+      "User creates/views notes via notes.py",
+      "notes.py uses models.py and db.py to read/write instance/notes.sqlite",
+      "Templates rendered via Jinja (templates/)",
+      "Optionally share note via /share/<token> or access via api.py JSON endpoints"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Application entry point / Flask app runner"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles login and registration, rate limiting"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, listing, sharing"
+      },
+      {
+        "name": "api.py",
+        "role": "JSON API for GET/POST/DELETE /api/notes with bearer auth"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models for notes"
+      },
+      {
+        "name": "db.py",
+        "role": "Database access to SQLite"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling (403/404/429/500 responses)"
+      },
+      {
+        "name": "templates/",
+        "role": "Jinja HTML templates"
+      },
+      {
+        "name": "tests/",
+        "role": "Pytest test suite"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database file storing notes"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/",
+        "instance/notes.sqlite"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite",
+        "pytest"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60",
+      "Password must be at least 8 characters",
+      "Username must be unique ('Username is already taken')",
+      "Too many failed logins returns 429 Too Many Requests",
+      "Unauthenticated access to notes redirects to /auth/login?next=/",
+      "API requires Authorization: Bearer token, else 401 Unauthorized",
+      "Shared notes are read-only",
+      "Forbidden access returns 403, missing returns 404"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Changing/rotating SECRET_KEY",
+        "what_stops_working": "Person (browser session) sessions break (login fails), but share links and API still work"
+      },
+      {
+        "what_fails": "Rate limit triggered (5 failed logins)",
+        "what_stops_working": "Person gets 429 Too Many Requests; links and API unaffected"
+      },
+      {
+        "what_fails": "DB migration ADD COLUMN pinned",
+        "what_stops_working": "500 Internal Server Error across person, link and API access"
+      },
+      {
+        "what_fails": "Missing/broken templates/ directory",
+        "what_stops_working": "Person and link (HTML) pages fail; API (JSON) still works"
+      }
+    ],
+    "confusing": [
+      "Exact share token value and full URL are truncated",
+      "API response JSON partially cut off",
+      "Some dice icons at top (unlabeled columns) meaning unclear"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-8",
+      "served_by": "claude-opus-4-8",
+      "input_tokens": 5403,
+      "output_tokens": 1542,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.06556,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimoCm3pGc6SdWz9JEde",
+      "structured": true
+    },
+    "cost_usd": 0.06556
+  }
+}

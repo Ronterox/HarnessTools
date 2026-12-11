@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aiblob is an AI coding session mapper that visualizes the dependencies and architecture of a development project. It tracks the flow from code files through live Python processes, build steps, and web services to create an interactive map of how components interact during an AI-assisted coding workflow.",
+    "who_uses_it": "Developers working with AI coding sessions who need to understand project architecture and dependencies.",
+    "how_to_start_it": "Run 'aiblob $ make -s timeline' to generate timeline data, then 'aiblob $ make -s live' with NAME=demo and LIVE_PO options to start a live server on port 18790.",
+    "how_to_interact": "Users interact through a web interface (web/index.html) displaying an interactive map with nodes and connections, along with supplementary panels showing user authentication flows, areas/clusters, and file dependencies with clickable elements.",
+    "what_goes_in": "Python source files (live.py, replay.py, timeline.py, label.py, diffs.py, etc.), project structure metadata, and runtime state information from an active development session.",
+    "what_comes_out": "An interactive visual map showing project architecture, file dependencies, component relationships, authentication flows, and resource allocation in real-time and replay modes.",
+    "run_order": [
+      "Parse project structure and load Python files",
+      "Analyze code dependencies and relationships",
+      "Generate timeline of execution steps",
+      "Start live server if in live mode",
+      "Render web interface and initialize clusters visualization",
+      "Load and display user authentication flows",
+      "Display file mappings and diffs",
+      "Show resource usage and labels",
+      "Enable browser-based interaction with the map"
+    ],
+    "parts": [
+      {
+        "name": "live.py",
+        "role": "Live execution monitoring and state tracking"
+      },
+      {
+        "name": "replay.py",
+        "role": "Session replay functionality"
+      },
+      {
+        "name": "timeline.py",
+        "role": "Timeline generation from execution steps"
+      },
+      {
+        "name": "label.py",
+        "role": "Labeling and metadata management"
+      },
+      {
+        "name": "diffs.py",
+        "role": "Difference analysis and tracking"
+      },
+      {
+        "name": "clusters.py",
+        "role": "Grouping related components"
+      },
+      {
+        "name": "web/index.html",
+        "role": "Main web interface and visualization"
+      },
+      {
+        "name": "web/timeline.js",
+        "role": "Timeline rendering in browser"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Code analysis and dependency extraction"
+      },
+      {
+        "name": "liverserve.py",
+        "role": "Live server backend"
+      },
+      {
+        "name": "livelabel.py",
+        "role": "Live labeling support"
+      },
+      {
+        "name": "areasy.py",
+        "role": "Area and region definition"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "live.py",
+        "replay.py",
+        "timeline.py",
+        "label.py",
+        "diffs.py",
+        "clusters.py",
+        "analyze.py",
+        "web/index.html",
+        "web/timeline.js",
+        "liverserve.py",
+        "livelabel.py",
+        "areasy.py",
+        "thumbs.py",
+        "study_server.py"
+      ],
+      "external": [
+        "tree-sitter",
+        "llama-server",
+        "nvidia-smi",
+        "Pillow",
+        "http.server",
+        "git",
+        "browser",
+        "free-sitter"
+      ]
+    },
+    "rules": [
+      "Map visualizations update based on live execution state when in live mode",
+      "Timeline data is generated from execution steps before visualization",
+      "User authentication flows are shown with specific error handling paths",
+      "File dependencies are tracked and displayed with their relationships",
+      "Resource usage is monitored and displayed in real-time",
+      "External service calls are marked distinctly from internal components"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "Module not found error for 'resource_facts'",
+        "what_stops_working": "Timeline generation fails; aiblob cannot start"
+      },
+      {
+        "what_fails": "Live server fails to start on port 18790",
+        "what_stops_working": "Live mode cannot run; web interface cannot connect to backend"
+      },
+      {
+        "what_fails": "Missing or corrupted Python files in project",
+        "what_stops_working": "Dependency analysis and visualization cannot complete"
+      }
+    ],
+    "confusing": [
+      "The exact entry point command is partially obscured in the terminal output",
+      "Cannot clearly determine the complete set of configuration parameters needed to start the application",
+      "Some file relationships and their roles in the architecture are difficult to read due to image resolution",
+      "The specific data format flowing between components is not explicitly shown"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-4-5-20251001",
+      "served_by": "claude-haiku-4-5-20251001",
+      "input_tokens": 3675,
+      "output_tokens": 1038,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00886,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimkNikZVisL7kbs3v2w",
+      "structured": true
+    },
+    "cost_usd": 0.00886
+  }
+}

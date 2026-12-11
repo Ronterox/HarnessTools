@@ -1,0 +1,139 @@
+{
+  "answers": {
+    "what_it_does": "aigource is a tool that records, replays, and annotates AI-driven code edits in a repository. It allows users to replay AI edit sessions turn by turn, follow live AI edits, and blame specific lines to see which AI turn introduced them. It integrates with Neovim and reads Claude project transcripts to drive a visual stage UI.",
+    "who_uses_it": "Developers who use AI coding assistants (specifically Claude) and want to review, replay, or audit AI-made edits in their codebase, using Neovim as their editor.",
+    "how_to_start_it": "Build with 'make' and 'make test', then run with '$ cd your-repo && /path/to/build/aigource'. It supports '--dump' and '--serve' flags. Neovim connects via '--serve' mode.",
+    "how_to_interact": "Users interact through a visual Stage UI that shows turns (minor/notable/major), can navigate turns, view context, structure, and AI blame annotations. Neovim integration allows in-editor interaction. Q key and exit button are visible in the UI.",
+    "what_goes_in": "Claude AI project transcripts from ~/.claude/projects/, a git repository, and source files (main.c, transcript.c, model.c, render.c, context.c, analysis.c, serve.c, ui.c). Neovim provides editor context.",
+    "what_comes_out": "A visual replay/stage view of AI edits turn by turn, context panels, structure views, and an 'AI blame' annotation view showing which AI turn is responsible for each change.",
+    "run_order": [
+      "User runs aigource in their repo (optionally with --dump or --serve)",
+      "main.c is the entry point",
+      "transcript.c reads Claude project transcripts from ~/.claude/projects/",
+      "analysis.c processes turns (minor/notable/major) using git",
+      "model.c builds the data model",
+      "render.c drives the visual stage output via raylib/X11/OpenGL",
+      "context.c provides context information",
+      "serve.c serves data to Neovim via --serve mode",
+      "ui.c handles UI rendering",
+      "Stage UI is displayed to the user with AI blame and navigation"
+    ],
+    "parts": [
+      {
+        "name": "main.c",
+        "role": "Entry point, orchestrates startup"
+      },
+      {
+        "name": "transcript.c",
+        "role": "Reads and parses Claude AI project transcripts"
+      },
+      {
+        "name": "analysis.c",
+        "role": "Analyzes turns and classifies edits (minor/notable/major)"
+      },
+      {
+        "name": "model.c",
+        "role": "Builds internal data model of edit history"
+      },
+      {
+        "name": "render.c",
+        "role": "Renders the visual stage/replay UI"
+      },
+      {
+        "name": "context.c",
+        "role": "Manages context information for edits"
+      },
+      {
+        "name": "serve.c",
+        "role": "Serves data to external clients like Neovim"
+      },
+      {
+        "name": "ui.c",
+        "role": "Handles user interface elements"
+      },
+      {
+        "name": "Stage",
+        "role": "Visual playback/replay interface shown to the user"
+      },
+      {
+        "name": "AI blame",
+        "role": "Annotation view showing which AI turn introduced each change"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "main.c",
+        "transcript.c",
+        "analysis.c",
+        "model.c",
+        "render.c",
+        "context.c",
+        "serve.c",
+        "ui.c",
+        "Stage UI",
+        "AI blame view"
+      ],
+      "external": [
+        "~/.claude/projects/ (Claude AI transcript storage)",
+        "git",
+        "raylib",
+        "X11",
+        "OpenGL",
+        "Neovim"
+      ]
+    },
+    "rules": [
+      "Edits are classified into minor, notable, or major turns",
+      "Blame is attributed per turn to specific AI edits",
+      "--serve mode enables Neovim integration",
+      "--dump mode outputs data directly",
+      "If DISPLAY is unavailable, the graphical stage fails (shown in bottom-left failure diagram)",
+      "If bashEditDiff fails, some pipeline stage breaks (shown in bottom-right failure diagram)"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "DISPLAY environment variable missing or X11 unavailable",
+        "what_stops_working": "The graphical Stage UI cannot render; visual replay stops working"
+      },
+      {
+        "what_fails": "bashEditDiff failure",
+        "what_stops_working": "Edit diffing pipeline breaks, likely causing analysis or transcript processing to fail"
+      }
+    ],
+    "confusing": [
+      "The exact meaning of 'minor/notable/major' turn classification is not fully explained",
+      "The bottom two diagrams (failure modes) are partially unclear — it is not fully legible what all colored lines represent",
+      "The 'S' and 'X' buttons on Context and Structure nodes are not explained",
+      "The purple vs green vs blue line color coding is not explicitly labeled",
+      "What 'turn' icon (speech bubble with 'turn') on analysis.c signifies exactly is ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "medium",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "medium",
+      "how_it_breaks": "medium"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-4-6",
+      "served_by": "claude-sonnet-4-6",
+      "input_tokens": 3676,
+      "output_tokens": 1135,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02805,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijphjdE2wW7DALGDKhv",
+      "structured": true
+    },
+    "cost_usd": 0.02805
+  }
+}

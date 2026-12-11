@@ -1,0 +1,71 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay of Claude Code work from transcripts, analysis, AI blame and an animated window are right; per-prompt line authorship and the live-follow detail are thin."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer and Neovim plugin via --serve are right, as are space/arrows on the Stage; the S/X screens, dumps, socket requests and clicks are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, then cd repo && build/aigource is exactly right, but the X11/OpenGL display and transcript prerequisites are not mentioned."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Vague module chain with no reader thread, no frame loop, no no-sessions exit 1, and no S/X screen swap; sview is misplaced in the stage path."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Most module roles are roughly right, but cview is treated as a code panel rather than a separate screen, and draft/ as plain tests."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "The src files are own; git, Neovim, tree-sitter, raylib, X11/OpenGL and transcripts are correctly external."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Size classes, friction flags and AI blame are present without thresholds; whose-change and turn definitions are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "The display segfault (139) is exactly right; the transcript and Neovim failures are vague, and the silent field-rename loss is mischaracterised."
+    }
+  },
+  "false_beliefs": [
+    "Reader implies a bashEditDiff parsing failure leaves no edits to replay; renaming that field silently dropped only the command-made changes, and Read and Edit/Write events remained.",
+    "Reader says cview.c is shown in the code panel; it is a separate Context screen opened with X on an agent.",
+    "Reader treats tests/ draft/ as just tests; draft/ is the Python/HTML prototype kept as a test oracle."
+  ],
+  "missing": [
+    "Three screens: Stage, Structure (S) and Context (X), plus headless dumps (--dump, --structure-dump, --context-dump).",
+    "Serve protocol: abstract unix socket with NDJSON requests (blame, subscribe, focus, quit…); -a hosts it inside the window.",
+    "Run flow: a reader thread polls transcripts into a mutex queue that the frame loop drains; with no sessions the window mode exits 1 before opening a window.",
+    "Business rules on whose change it is (Edit/Write and bashEditDiff are the agent's, unexplained --watch changes are 'you') and what a turn is.",
+    "Nothing is written to disk; everything is recomputed from transcripts, the repo and git at each start.",
+    "Transcript format drift fails silently with exit 0, and missing git or tree-sitter grammars degrade the output quietly."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11734,
+      "output_tokens": 2111,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08916,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhUUP983iGSfQGxuqKgC"
+    },
+    "reader_cost_usd": 0.02699,
+    "cost_usd": 0.11615
+  },
+  "lint": {
+    "skipped": false,
+    "violations": 0,
+    "labels": 30,
+    "words": 48
+  }
+}

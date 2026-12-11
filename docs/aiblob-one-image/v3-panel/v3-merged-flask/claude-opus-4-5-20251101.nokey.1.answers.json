@@ -1,0 +1,143 @@
+{
+  "answers": {
+    "what_it_does": "A private web-based notebook application that allows users to create, store, and share notes. Users can register/login with authentication, create notes, and share them via public URLs with read-only access to others.",
+    "who_uses_it": "Authenticated users (persons with accounts) who create and manage notes, anonymous users who access shared notes via tokens, and programs that interact via REST API.",
+    "how_to_start_it": "cd aiblob/demo/app, pip install -q flask pytest, python3 -m pytest -q, flask --app app run --port 58417. Running on http://127.0.0.1:58417",
+    "how_to_interact": "Via web browser at login/register pages (/auth/login, /auth/register), notes pages (/notes/new, /notes/1), shared links (/share/<token>), or via REST API (GET POST DELETE /api/notes) with Bearer token authorization.",
+    "what_goes_in": "Username and password for registration/login, note title and content, API requests with authorization headers.",
+    "what_comes_out": "HTML pages for notes, login/register forms, shared read-only note views, JSON API responses with note data, error responses (403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Internal Server Error).",
+    "run_order": [
+      "User accesses /auth/login or /auth/register",
+      "auth.py handles authentication with password hashing via hashlib",
+      "On success, user gets API token and accesses /notes",
+      "notes.py handles note CRUD operations",
+      "models.py defines data structures",
+      "db.py interacts with instance/notes.sqlite database",
+      "templates/ renders HTML via Jinja",
+      "api.py handles REST API requests",
+      "Shared notes accessible via /share/<token>"
+    ],
+    "parts": [
+      {
+        "name": "app.py",
+        "role": "Main Flask application entry point"
+      },
+      {
+        "name": "auth.py",
+        "role": "Handles user authentication, login, registration"
+      },
+      {
+        "name": "notes.py",
+        "role": "Handles note creation, viewing, and management"
+      },
+      {
+        "name": "api.py",
+        "role": "REST API endpoints for programmatic access"
+      },
+      {
+        "name": "models.py",
+        "role": "Data models/structures"
+      },
+      {
+        "name": "db.py",
+        "role": "Database connection and operations"
+      },
+      {
+        "name": "errors.py",
+        "role": "Error handling"
+      },
+      {
+        "name": "templates/",
+        "role": "HTML templates for web UI"
+      },
+      {
+        "name": "tests/",
+        "role": "Test suite (22 passed in 13.66s)"
+      },
+      {
+        "name": "instance/notes.sqlite",
+        "role": "SQLite database storage"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "app.py",
+        "auth.py",
+        "notes.py",
+        "api.py",
+        "models.py",
+        "db.py",
+        "errors.py",
+        "templates/",
+        "tests/"
+      ],
+      "external": [
+        "Flask",
+        "hashlib",
+        "Jinja",
+        "SQLite"
+      ]
+    },
+    "rules": [
+      "MAX_FAILED_LOGINS = 5",
+      "LOGIN_WINDOW_SECONDS = 10 * 60",
+      "Password must be at least 8 characters",
+      "Username is already taken (uniqueness check)",
+      "Shared notes are read-only by alice",
+      "403 Forbidden for unauthorized access",
+      "404 Not Found for missing resources",
+      "429 Too Many Requests for rate limiting"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "SECRET_KEY missing or invalid",
+        "what_stops_working": "Session management fails, redirects break (200 vs 302 responses)"
+      },
+      {
+        "what_fails": "Rate limiting triggered",
+        "what_stops_working": "429 Too Many Requests returned, login blocked"
+      },
+      {
+        "what_fails": "ADD COLUMN pinned (database schema change)",
+        "what_stops_working": "500 Internal Server Error"
+      },
+      {
+        "what_fails": "templates/ missing or corrupted",
+        "what_stops_working": "Page rendering fails"
+      }
+    ],
+    "confusing": [
+      "Some small text in curl commands and error messages is difficult to read",
+      "The exact relationship between some connection lines is unclear",
+      "Some icons and their precise meanings are ambiguous"
+    ],
+    "confidence": {
+      "what_it_does": "high",
+      "who_uses_it": "high",
+      "how_to_start_it": "high",
+      "how_to_interact": "high",
+      "what_goes_in": "high",
+      "what_comes_out": "high",
+      "run_order": "medium",
+      "parts": "high",
+      "own_vs_external": "high",
+      "rules": "high",
+      "how_it_breaks": "high"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-opus-4-5-20251101",
+      "served_by": "claude-opus-4-5-20251101",
+      "input_tokens": 3777,
+      "output_tokens": 964,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.04299,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin1CynF8j4BeqCdqoje",
+      "structured": true
+    },
+    "cost_usd": 0.04299
+  }
+}

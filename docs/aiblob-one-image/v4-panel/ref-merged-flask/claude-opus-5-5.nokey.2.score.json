@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with read-only share links, token-based JSON API and SQLite storage, all correct."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "All three user types and the main browser and API flows are right; editing, deleting, unsharing, the token page and the X-API-Token header are missing."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "cd, pip install flask pytest, pytest -q and flask --app app run all match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user-level flow is right (redirect, register, create, view, share, public read), but it lacks the create_app/init_app startup, the per-request cookie loading and teardown, and code locations."
+    },
+    "component_reasons": {
+      "score": 2,
+      "reason": "10 of 11 components named with broadly right reasons; requirements.txt is missing and db.py is reduced to a connection, omitting schema and query helpers."
+    },
+    "endpoints": {
+      "score": 2,
+      "reason": "The core endpoints are right, but edit, delete, share/unshare, logout and the token page are missing, and the DELETE path lacks the id."
+    },
+    "data_model": {
+      "score": 2,
+      "reason": "Note and User capture the key fields, but timestamps, salt and ids are missing, and login attempts are modelled as a counter rather than rows."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files are right and Flask, hashlib, Jinja and SQLite are correctly external; Werkzeug, secrets and the browser's role are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader models login-attempt tracking as a 'failed login count' field; in fact login_attempts stores one row per failed attempt (id, username, attempted_at), and the count is computed by query."
+  ],
+  "missing": [
+    "Browser endpoints for edit (/notes/<id>/edit), delete, share and unshare (POST /notes/<id>/share, /unshare)",
+    "POST /auth/logout and GET/POST /auth/token (show or regenerate the API token)",
+    "DELETE path is /api/notes/<id>; the API accepts Authorization: Bearer or X-API-Token, and the login cookie does not open the API",
+    "Full table columns: users(id, salt, api_token, created_at), notes(user_id, created_at, updated_at, share_token nullable); the API note JSON exposes shared:bool but never the token",
+    "Startup and request lifecycle: create_app wiring blueprints and db init, load_logged_in_user before each request, close_db after",
+    "requirements.txt as the install list, and python3 app.py as an alternative start on 127.0.0.1:5000"
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12551,
+      "output_tokens": 1980,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0898,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChisYanQ15VcSKB9DyDen"
+    },
+    "reader_cost_usd": 0.06376,
+    "cost_usd": 0.15356,
+    "rubric": "purpose"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Private notebook with per-user notes, read-only share links and token API, with correct inputs and outputs."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "Names all three user kinds and both ways in: browser pages and the API with a Bearer token."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Install, pytest, flask --app app run, and the run-from-the-app-folder caveat are all correct."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "The user-level flow is plausible but misses startup, the per-request cookie load and teardown, and puts the list at /notes."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files are right, but models' SQL role is omitted and SECRET_KEY is listed as a component."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Flask, Jinja, SQLite, hashlib, secrets, clock and browser are rightly external; the runtime DB file and SECRET_KEY are put under own code."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Ownership, auth gates, password length and unique usernames are right; the lockout is vague and share-link, title-limit and two-key rules are missing."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "Mostly lists normal error responses; only the added-column 500 matches a real break, and it misses the session, lockout and race issues."
+    }
+  },
+  "false_beliefs": [
+    "Reader says the user views the notes list at /notes; the list is served at / (notes.index).",
+    "Reader says programs use /api/notes for CRUD operations; the API can only list, create and delete, not edit or share.",
+    "Reader says 'too many requests from a user' triggers 429; it is 5 failed logins for one username within 10 minutes, and it locks out even the correct password."
+  ],
+  "missing": [
+    "Lockout detail: 5 failures per username in 10 minutes gives 429 even with the right password, so anyone can lock out another user; a success resets the count.",
+    "Restarting without SECRET_KEY logs everyone out, and logout does not invalidate the cookie because the server keeps no session list.",
+    "Twenty simultaneous wrong guesses all get 401 and none get 429, because the count is checked before the slow hash and recorded after.",
+    "Columns must match dataclass fields exactly: adding a column makes every note page 500, and create still saves the note.",
+    "Sharing twice keeps the same link; Stop sharing kills it, and sharing again mints a new one.",
+    "The cookie does not open the API and the token does not open browser pages; regenerating the token revokes the old one."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 12176,
+      "output_tokens": 1638,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.08146,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chikbm82UCeuWEQKswcs7"
+    },
+    "reader_cost_usd": 0.03066,
+    "cost_usd": 0.11212
+  }
+}

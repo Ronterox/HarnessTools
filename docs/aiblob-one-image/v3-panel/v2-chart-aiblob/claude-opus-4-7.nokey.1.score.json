@@ -1,0 +1,66 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets session→app map with blobs, but misses that marks show what each edit changed so you can follow the AI without reading code."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developer using Claude and browser interaction are right; drill-down, keys and the supervising role are thin, and Space plays rather than steps."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Make targets, live commands and the URL with ?step=18 match the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Order replay→analyze→areas→write→label→serve→browser is right; misses clusters, delta compaction and the browser rebuilding steps from deltas."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main modules are listed with shallow roles; labels.json is misread as config and resource_facts is left vague."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Core own/external split is right (transcripts, tree-sitter, llama-server, browser); git is omitted and data files are listed as own code."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "Mentions the 0.2 relabel threshold and blob/hub/orphan names but not the definitions; ties areas to fold/cut wrongly; no size thresholds or live finality rule."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "resource_facts import failure and missing labels/schema effects are roughly right, but the details (stage, 'fails' vs silent wipe) are off."
+    }
+  },
+  "false_beliefs": [
+    "demo/labels.json is a 'label configuration input' — it is a cache of model-generated labels keyed by function hashes.",
+    "Corrupt labels.json makes the 'label pipeline fail' — actually no error: 0 cache hits, labels dropped, and the cache silently rewritten as {}.",
+    "'Areas are derived via fold and cut operations' — fold/cut are size rules on blobs; areas are separate groupings (at most 12).",
+    "resource_facts.py failure happens 'at replay stage' — it is imported by analyze.py; its absence kills timeline.py, label.py and liveserve.py at import."
+  ],
+  "missing": [
+    "Marks (hairs, bites, stains, Skins/Twins diffs) show what every edit changed, so the user sees the AI's changes without reading code",
+    "A blob is an entry point plus the functions only it reaches; a hub is reached from several entries; an orphan is reached by none",
+    "A step is one file-changing tool call replayed onto one in-memory tree; timeline.json stores deltas between steps",
+    "Labels are human names from a local llama-server model, cached by content key; a blob keeps its name until 20% of it changes",
+    "Live mode: a step is final only once older than now − 60 s, committed steps never change, and steps are pushed to the page by server-sent events",
+    "resource_facts.py is missing from live.py's CODE list, so changing it leaves a stale warm-started store; a committed test fails today"
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13798,
+      "output_tokens": 2163,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.09845,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChikEVb3dNY77j5w1oU7W"
+    },
+    "reader_cost_usd": 0.06332,
+    "cost_usd": 0.16177
+  }
+}

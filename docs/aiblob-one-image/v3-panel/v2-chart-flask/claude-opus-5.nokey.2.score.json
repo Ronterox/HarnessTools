@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Core notes/share/API purpose right, but frames the 429 as general API rate limiting instead of a login lockout."
+    },
+    "users_and_interaction": {
+      "score": 3,
+      "reason": "All three actors and their ways in (browser pages, share URL, token API) are correctly identified."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "Matches the documented cd/pip/pytest/flask run steps and the 127.0.0.1:5000 address."
+    },
+    "entry_to_exit": {
+      "score": 2,
+      "reason": "Plausible route→gate→ownership→models→db→template chain; misses the per-request cookie loader and close_db, and treats app.py as a per-request step."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "Main files and roles are right but shallow (models holds all the SQL); tests are omitted and the limiter is listed as a separate part."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "Own files right; external list has Flask, SQLite, Jinja, browser but misses Werkzeug, hashlib/hmac, secrets and the clock."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Owner-only, read-only share, token and login gates are correct; the lockout is vague and overgeneralised, and input limits and token-revocation rules are missing."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "SECRET_KEY and templates cases are right; says the lockout blocks the logged-in path, but open sessions keep working."
+    }
+  },
+  "false_beliefs": [
+    "Reader: the JSON API is protected 'with rate limiting that returns 429' / 'too many ... requests trigger limits'. Fact: the only limit is 5 failed logins per username within 10 minutes; there is no request or API rate limiting.",
+    "Reader: when the lockout triggers, the 'logged-in user path [is] blocked (429)'. Fact: only new logins get 429; an already open browser session, the API token and share links keep working."
+  ],
+  "missing": [
+    "Lockout specifics: 5 failures in 10 minutes give 429 even with the correct password, anyone can lock out another user, and concurrent guesses bypass the count.",
+    "Logout only clears the browser's cookie; a replayed old cookie stays logged in because the server keeps no session list.",
+    "The login cookie does not open the API, and regenerating the token revokes the old one.",
+    "Input limits: username 1–64 characters and unique, password at least 8, title 1–200; login has no length cap.",
+    "Missing note gives 404, someone else's gives 403, and ownership is also enforced in SQL.",
+    "There are no migrations; a column mismatch with the dataclass makes every note page a 500."
+  ],
+  "total": 18,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11839,
+      "output_tokens": 1722,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0818,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChijKjm7Ec3hcVHDzqJ6U"
+    },
+    "reader_cost_usd": 0.06971,
+    "cost_usd": 0.15151
+  }
+}

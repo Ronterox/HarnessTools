@@ -1,0 +1,68 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Gets 'map/visualize AI edits to an app' and timeline.json output, but calls it git blob/hub tracking and misses blob = entry point + only-reached code; input is transcripts, not 'project files'."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Developers supervising AI agents, browser page on 8790 with step URL and space/arrow keys; misses drill-down, areas, live mode and diffs."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make timeline then make serve on 8790 is right; --root is not a required step for make."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "Roughly right module sequence but blob/hub treated as components, live.py placed in batch pipeline, no transcript→snapshot→delta logic."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Lists real modules with generic roles; blob/hub wrongly as components; areas role vague; resource_facts role wrong."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "tree-sitter, llama-server, http.server, Claude transcripts external is right; blob/hub/timeline.json listed as own code; misses git, browser."
+    },
+    "rules": {
+      "score": 1,
+      "reason": "0.2 relabel and 60 s lag hinted as flags not explained as rules; no blob definition, size rules, or step definition."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "ModuleNotFoundError on missing resource_facts.py is real but says 'experiments fail' rather than core tools; wrong root→no steps cause not identified."
+    }
+  },
+  "false_beliefs": [
+    "'using git blob/hub tracking': blob is a drawn unit (entry point plus the code only it reaches); hub is code shared by several entries, not git storage or a coordination hub.",
+    "'hub: central coordination hub' component: hub is a kind of blob, not a module.",
+    "'--root flag required': root defaults to the session's own working folder.",
+    "resource_facts.py missing → 'experiments fail': in fact timeline.py, label.py and liveserve.py die because analyze.py imports it; it is about Flask context fields, not resource extraction in general.",
+    "live.py/liveserve.py are steps in the batch run order: they are a separate live mode in their own processes.",
+    "Input is 'project files from ~/.claude/projects/': those are Claude Code session transcripts that get replayed."
+  ],
+  "missing": [
+    "A blob = an entry point plus the functions only it reaches; hubs are shared code, orphans are unreached code.",
+    "A step = one file-changing tool call replayed onto an in-memory file tree, with only deltas stored in timeline.json.",
+    "Labels come from a local Qwen model through llama-server, are cached in demo/labels.json, and a blob keeps its name until 20% of it changes.",
+    "Size rules: fold blobs under 20 lines, cut blobs of 500+ lines or 50+ functions, at most 12 areas, clusters inside big blobs.",
+    "Live mode: live.py writes the store and liveserve.py pushes steps over SSE on 127.0.0.1:8791; steps are committed only once older than 60 s.",
+    "Failure modes: a wrong root gives 0 steps silently; a corrupt labels cache is wiped to {}; a missing schema field shows 1 blob."
+  ],
+  "total": 12,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 13748,
+      "output_tokens": 1095,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.07689,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chij9UpefKcCMcVWYDnqz"
+    },
+    "reader_cost_usd": 0.04333,
+    "cost_usd": 0.12022
+  }
+}

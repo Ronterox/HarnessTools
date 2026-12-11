@@ -1,0 +1,64 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 3,
+      "reason": "Correctly describes a private notebook with sign-up, own notes, read-only share links, a token API and SQLite storage."
+    },
+    "users_and_interaction": {
+      "score": 2,
+      "reason": "Names all three user types and the main routes plus the Bearer-token API, but omits edit/delete, the token page, X-API-Token and the POST-only logout."
+    },
+    "how_to_run": {
+      "score": 3,
+      "reason": "The cd, pip install, pytest and flask --app app run sequence matches the fact sheet."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic layer list; misses create_app, the per-request cookie read and login_required redirect, and close_db, and conflates the session with the API token."
+    },
+    "parts_and_roles": {
+      "score": 2,
+      "reason": "All components are listed with correct but thin roles, e.g. errors.py is not described as choosing JSON or HTML."
+    },
+    "own_vs_external": {
+      "score": 2,
+      "reason": "The own/external split is right, but the external list misses Werkzeug, secrets, the signed cookie session and the browser's role."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Gets the 8-character password, unique username, 5 failures in 10 minutes, read-only shares and 403/404, but misses the reset on success, the same-link rule, the separate keys and the title limits."
+    },
+    "breaks": {
+      "score": 1,
+      "reason": "The pinned column and missing templates are roughly right, but the SECRET_KEY failure is misdescribed and the lockout case misses that anyone can lock out another user."
+    }
+  },
+  "false_beliefs": [
+    "'Session created with API token': the session cookie holds only user_id; the API token is minted at user creation, and the cookie cannot open the API.",
+    "'SECRET_KEY missing... authentication breaks': without SECRET_KEY the app generates a random key each start; login works, and only a restart logs everyone out."
+  ],
+  "missing": [
+    "A restart without SECRET_KEY logs everyone out, while notes, tokens and share links keep working.",
+    "Anyone can lock out another user with 5 wrong passwords, even when the owner then types the right one; parallel guesses bypass the count.",
+    "Logout does not invalidate the cookie: the server keeps no session list, so a resent old cookie still logs in.",
+    "Two separate keys: the cookie is for the browser and the token is for the API; neither opens the other, and regenerating the token revokes the old one.",
+    "There are no migrations: adding a column without matching the dataclass breaks every note load, yet a create still saves the note.",
+    "The app must be started from inside the app folder; python3 app.py serves on the fixed address 127.0.0.1:5000."
+  ],
+  "total": 16,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11584,
+      "output_tokens": 1988,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0861,
+      "stop_reason": "end_turn",
+      "request_id": "req_011Chin313EyF3aBRST6M2Nx"
+    },
+    "reader_cost_usd": 0.04383,
+    "cost_usd": 0.12993
+  }
+}

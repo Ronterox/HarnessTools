@@ -1,0 +1,155 @@
+{
+  "answers": {
+    "what_it_does": "aiblob turns an AI coding session (Claude project logs) into an interactive app map. It replays the session step by step, analyzes it into blobs, hubs and orphans, folds and cuts areas, labels them, and serves the result as an index.html view in the browser.",
+    "who_uses_it": "A person at a terminal (the user icon), probably a developer who reviews AI sessions. The image does not name the role.",
+    "how_to_start_it": "Run in a terminal: `make timeline`, `make serve`, `make live NAME=x PROJECT=\"dir…\" ROOT=…`, and `make live-serve NAME=x LABELS=…`. The served page is at 127.0.0.1:8790/?step=18, and liveserve.py listens at 127.0.0.1:8791. Options shown: `--lag 60` for live.py and `--relabel-at 0.2` for label.py.",
+    "how_to_interact": "Open the browser address 127.0.0.1:8790/?step=18 and view index.html. The step parameter selects a step in the timeline. A cursor arrow points between two screenshots, which suggests clicking or drilling from the overview map into a detailed view. The exact controls are not readable.",
+    "what_goes_in": "Claude session files from ~/.claude/projects/ (written by the AI agent robot icon), the command arguments (NAME, PROJECT, ROOT, LABELS), and optional demo/labels.json. tree-sitter and llama-server are external helpers.",
+    "what_comes_out": "web/timeline.json, areas.py output and live/NAME/ data, and the index.html web view. The view appears as two dark graph screenshots: a network of nodes and a bubble/circle map of areas.",
+    "run_order": [
+      "User runs make commands in the terminal",
+      "timeline.py (play icon) and live.py (clock icon, --lag 60) start",
+      "replay.py reads the session logs from ~/.claude/projects/ and emits steps",
+      "analyze.py builds the blob/hub/orphan structure (using tree-sitter)",
+      "areas.py folds and cuts areas",
+      "label.py labels areas using llama-server and demo/labels.json (--relabel-at 0.2)",
+      "Results are written to web/timeline.json and live/NAME/",
+      "liveserve.py serves at 127.0.0.1:8791 and index.html is shown at 127.0.0.1:8790/?step=18",
+      "User views the app map in the browser"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "Batch path that builds the timeline from a session (play icon)"
+      },
+      {
+        "name": "live.py",
+        "role": "Live path that follows a running session, with --lag 60"
+      },
+      {
+        "name": "replay.py",
+        "role": "Reads the session logs and replays them step by step"
+      },
+      {
+        "name": "analyze.py",
+        "role": "Analyzes the session into blobs, hubs and orphans"
+      },
+      {
+        "name": "areas.py",
+        "role": "Folds and cuts areas"
+      },
+      {
+        "name": "label.py",
+        "role": "Labels areas, with --relabel-at 0.2"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "Timeline data store"
+      },
+      {
+        "name": "live/NAME/",
+        "role": "Live output data store"
+      },
+      {
+        "name": "demo/labels.json",
+        "role": "Stored labels file"
+      },
+      {
+        "name": "liveserve.py",
+        "role": "Serves live data at 127.0.0.1:8791"
+      },
+      {
+        "name": "index.html",
+        "role": "Browser front end showing the app map"
+      },
+      {
+        "name": "~/.claude/projects/",
+        "role": "External source of the AI session logs"
+      },
+      {
+        "name": "tree-sitter",
+        "role": "External code parser used by analyze.py"
+      },
+      {
+        "name": "llama-server",
+        "role": "External LLM server used by label.py"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "live.py",
+        "replay.py",
+        "analyze.py",
+        "areas.py",
+        "label.py",
+        "web/timeline.json",
+        "live/NAME/",
+        "demo/labels.json",
+        "liveserve.py",
+        "index.html"
+      ],
+      "external": [
+        "~/.claude/projects/ (written by the AI agent)",
+        "tree-sitter",
+        "llama-server"
+      ]
+    },
+    "rules": [
+      "Live mode waits a lag of 60 (--lag 60)",
+      "Labels are recomputed at a relabel threshold of 0.2 (--relabel-at 0.2)",
+      "Nodes are classed as blob, hub or orphan",
+      "Areas are folded and cut",
+      "Pipeline lanes: blue = timeline, green = live, purple = labels"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "resource_facts.py fails (bottom-left scenario)",
+        "what_stops_working": "All three lanes (timeline, live, labels) end in a red X, so nothing reaches the output."
+      },
+      {
+        "what_fails": "demo/labels.json fails (bottom-middle scenario)",
+        "what_stops_working": "The labels lane fails with a red X, while the timeline and live lanes still succeed."
+      },
+      {
+        "what_fails": "schema fails (bottom-right scenario)",
+        "what_stops_working": "The timeline lane is partially degraded (half-filled orange), while the live and labels lanes succeed."
+      }
+    ],
+    "confusing": [
+      "The bottom panels are small and symbolic, so the exact failure semantics are inferred",
+      "The screenshot contents are too small to read",
+      "The words step, blob hub orphan, and fold cut areas are only labels on icons",
+      "The role of resource_facts.py and schema in the main flow is not shown",
+      "The two ports 8790 and 8791 are not explained",
+      "It is unclear how the live and timeline paths differ"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "low",
+      "how_to_start_it": "medium",
+      "how_to_interact": "low",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-sonnet-5-5",
+      "served_by": "claude-sonnet-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1882,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.02963,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChhVFe8XW65fCad1scqpz"
+    },
+    "cost_usd": 0.02963
+  }
+}

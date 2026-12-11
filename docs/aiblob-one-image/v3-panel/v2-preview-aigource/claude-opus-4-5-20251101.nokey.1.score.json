@@ -1,0 +1,65 @@
+{
+  "scores": {
+    "purpose": {
+      "score": 2,
+      "reason": "Replay plus live follow and correct inputs are there, but the reader missed AI blame (which change and prompt wrote each line today)."
+    },
+    "users_and_interaction": {
+      "score": 1,
+      "reason": "Developers and the three screens are right, but the key bindings are muddled and the socket, dumps, Neovim program client and editor links are missing."
+    },
+    "how_to_run": {
+      "score": 2,
+      "reason": "make, ./build/aigource and cd your-repo are correct; calling aigource a Neovim plugin is off, and the display and transcript prerequisites are missing."
+    },
+    "entry_to_exit": {
+      "score": 1,
+      "reason": "A generic sequence that misses reading all history before the first frame, exit 1 with no sessions, the reader thread, the frame loop and the Q/Esc exit."
+    },
+    "parts_and_roles": {
+      "score": 1,
+      "reason": "Part names are correct, but roles are mostly tautological and engine.c is mischaracterised."
+    },
+    "own_vs_external": {
+      "score": 3,
+      "reason": "Own src, tests and draft versus raylib, yyjson, tree-sitter, X11/OpenGL, git, Neovim and transcripts is a correct split."
+    },
+    "rules": {
+      "score": 2,
+      "reason": "Correctly gave the friction flags (corrections, untested/failing, blind edits) but not attribution, the turn definition, blame replay or change-size thresholds."
+    },
+    "breaks": {
+      "score": 2,
+      "reason": "No sessions → exit 1 and no display → segfault are both correct; the silent loss when a transcript field is renamed and the git/grammar degradations are missing."
+    }
+  },
+  "false_beliefs": [
+    "Reader says exit with 'X' or 'Esc'; in fact X opens the context screen, and Q/Esc quit.",
+    "Reader says aigource can run as a Neovim plugin; in fact a separate plugin (../aic) launches aigource --serve.",
+    "Reader calls engine.c the 'Core engine'; in fact it keeps one repo's analysis warm on a worker, without a window."
+  ],
+  "missing": [
+    "AI blame: each line of today's code is attributed to the AI change and prompt that wrote it, served to Neovim over a unix socket.",
+    "All history is read before the first frame; with no sessions it exits 1, otherwise a reader thread polls transcripts every 100 ms.",
+    "Rules for whose change it is: Edit/Write and bashEditDiff belong to the agent, failed commands are guessed, and unexplained changes under --watch are 'you'.",
+    "A turn is a prompt until the next one, subagents belong to the parent's turn, and only turns that changed files exist.",
+    "Renaming a transcript field such as bashEditDiff silently drops events with exit 0.",
+    "Headless modes --dump, --structure-dump and --context-dump; the stage is the default screen."
+  ],
+  "total": 14,
+  "meta": {
+    "grader": {
+      "model": "claude-opus-5-5",
+      "served_by": "claude-opus-5-5",
+      "input_tokens": 11631,
+      "output_tokens": 1684,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.0802,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChimExfLaP6pu9eSW5KbZ"
+    },
+    "reader_cost_usd": 0.04503,
+    "cost_usd": 0.12523
+  }
+}

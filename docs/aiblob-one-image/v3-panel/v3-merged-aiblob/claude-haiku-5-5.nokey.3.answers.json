@@ -1,0 +1,144 @@
+{
+  "answers": {
+    "what_it_does": "aiblob maps an AI coding session. It reads session data from ~/.claude/projects/ and timelines, runs timeline.py, replay.py, analyze.py (lang_*.py), areas.py clusters, and label.py to build web/timeline.json and a web/index.html visualization of the session steps, with tests, atlas, and diffs shown alongside.",
+    "who_uses_it": "A developer runs it from the terminal (the developer lane) and views the resulting map in a browser (the browser lane).",
+    "how_to_start_it": "Run \"make -s timeline\" to build web/timeline.json, then \"make serve\" (serving HTTP on 127.0.0.1) to host the map; or \"make -s live NAME=demo &\" for live mode, opening /index.html?live=1.",
+    "how_to_interact": "Open the map in a browser and step through states such as /?step=9 or /?step=18, view the clustered graph, and inspect a node such as User authentication. In live mode the page updates with a lag of 60.",
+    "what_goes_in": "Claude session data from ~/.claude/projects/, source files analyzed by analyze.py and lang_*.py, and tree-sitter parsing with SPLIT_LINES=500 and SPLIT_FUNCS=50.",
+    "what_comes_out": "web/timeline.json, the web/index.html map, labels from label.py, diffs.py output, and a live served page at 127.0.0.1.",
+    "run_order": [
+      "timeline.py builds the timeline from session data",
+      "replay.py reads ~/.claude/projects/ session files",
+      "analyze.py / lang_*.py analyze code via tree-sitter",
+      "areas.py clusters the results",
+      "label.py labels clusters (relabel at 0.2)",
+      "web/timeline.json is written",
+      "web/index.html renders the map in the browser",
+      "live.py / liveserve.py serves the page over http.server"
+    ],
+    "parts": [
+      {
+        "name": "timeline.py",
+        "role": "builds the session timeline"
+      },
+      {
+        "name": "replay.py",
+        "role": "replays session data from ~/.claude/projects/"
+      },
+      {
+        "name": "analyze.py / lang_*.py",
+        "role": "analyzes source code using tree-sitter"
+      },
+      {
+        "name": "areas.py",
+        "role": "clusters analysis results"
+      },
+      {
+        "name": "label.py",
+        "role": "labels clusters"
+      },
+      {
+        "name": "diffs.py",
+        "role": "shows diffs"
+      },
+      {
+        "name": "web/timeline.json",
+        "role": "stored timeline data"
+      },
+      {
+        "name": "web/index.html",
+        "role": "browser map visualization"
+      },
+      {
+        "name": "web/atlas/",
+        "role": "atlas view"
+      },
+      {
+        "name": "tests/",
+        "role": "test suite that passes"
+      },
+      {
+        "name": "live.py liveserve.py",
+        "role": "live server for the map"
+      }
+    ],
+    "own_vs_external": {
+      "own": [
+        "timeline.py",
+        "replay.py",
+        "analyze.py",
+        "lang_*.py",
+        "areas.py",
+        "label.py",
+        "diffs.py",
+        "web/timeline.json",
+        "web/index.html",
+        "web/atlas/",
+        "tests/",
+        "live.py liveserve.py"
+      ],
+      "external": [
+        "~/.claude/projects/",
+        "tree-sitter",
+        "browser",
+        "http.server"
+      ]
+    },
+    "rules": [
+      "SPLIT_LINES = 500",
+      "SPLIT_FUNCS = 50",
+      "relabel at 0.2",
+      "lag 60 in live mode",
+      "make serve binds 127.0.0.1"
+    ],
+    "how_it_breaks": [
+      {
+        "what_fails": "rm resource_facts.py fails with ModuleNotFoundError",
+        "what_stops_working": "the developer, web and http.server lanes show failures for that step"
+      },
+      {
+        "what_fails": "del(.schema) step fails in some lanes",
+        "what_stops_working": "the developer lane passes but web lane is partial"
+      },
+      {
+        "what_fails": "demo/labels.json removal lane shows partial status",
+        "what_stops_working": "the browser lane is partial and the developer lane is partial"
+      }
+    ],
+    "confusing": [
+      "Which exact command starts the live server is unclear from the small text",
+      "The meaning of the red star and dice icons in the lower panels is not explained",
+      "The exact contents of the tests/ and web/atlas/ folders are not visible",
+      "The meaning of the stop-sign markers between nodes is not explained",
+      "Whether the session data is read live or only from saved files is unclear"
+    ],
+    "confidence": {
+      "what_it_does": "medium",
+      "who_uses_it": "medium",
+      "how_to_start_it": "medium",
+      "how_to_interact": "medium",
+      "what_goes_in": "medium",
+      "what_comes_out": "medium",
+      "run_order": "medium",
+      "parts": "medium",
+      "own_vs_external": "medium",
+      "rules": "low",
+      "how_it_breaks": "low"
+    }
+  },
+  "meta": {
+    "reader": {
+      "model": "claude-haiku-5-5",
+      "served_by": "claude-haiku-5-5",
+      "input_tokens": 5405,
+      "output_tokens": 1474,
+      "cache_write_tokens": 0,
+      "cache_read_tokens": 0,
+      "cost_usd": 0.00128,
+      "stop_reason": "end_turn",
+      "request_id": "req_011ChinjDauwu5uNpJBUA8w9",
+      "structured": true
+    },
+    "cost_usd": 0.00128
+  }
+}
