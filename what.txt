@@ -1,8 +1,110 @@
-● The hidden aiblob tour is updated, so all three maps are ready for your blind runs. Do them in this order, smallest first:
 
-  1. Flask: http://127.0.0.1:8798/index.html
-  2. aigource: http://127.0.0.1:8798/index.html?src=timeline-aigource.json
-  3. aiblob: http://127.0.0.1:8798/index.html?src=timeline-aiblob.json
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 1.0  codex · codex · ~/Documents/Projects/AIProjects/HarnessTools
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  (http://127.0.0.1:8799/atlas/#trial) is ready to test that.
 
-cd ~/Documents/Projects/AIProjects/HarnessTools/aiblob
-    python3 -m http.server 8798 --bind 127.0.0.1 --directory web
+  Worked for 5s • 5:09 PM
+
+  ↳ Recap: Aiblob aims to show every AI edit and help reviewers explain its behavioral impact and logic within one second. The
+           investigation found no evidence of deliberate poisoning. Inside Todos surfaced fixture edits in 35–183 ms, including out-of-
+           focus files. Verification sometimes exceeded one second. Atlas passed 11 automated checks. Human comprehension remains
+           unmeasured.
+           Next: Run the prepared Atlas human trial against plain Git diff.
+  ┄┄┄┄┄┄┄┄
+› Ask Codex to do anything
+
+  GPT-6.2-Sol medium · HarnessTools · Full Access · 5h 100% left · Context 25% used · weekly 67% left · 5.02M in · 13K out
+  ← for agents · ? for shortcuts                                                                               ⚠ 4 warnings · f2 to view
+
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 2.0  codex · codex · ~/Documents/Projects/AIProjects/HarnessTools
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+• Open the live Field Guide (http://127.0.0.1:8796/fieldguide/?live=1#bench). It shows one changed file for the Undo example. Before the
+  edit, undoing after a restart returned 409 and left only Print tickets. After the edit, it returned 204 and restored Pack camera
+  alongside it. Reverting just the writer’s added field brought back the 409. The view includes the exact diff and a replay button.
+
+  I also verified four shared cases. The guide caught two unmentioned behavior changes: the task list reversed, and the health API
+  returned "true" as a string. The two matched refactors preserved the responses for the same inputs. A separate inventory check found
+  all three out-of-focus changes, including a tracked deletion and two untracked additions.
+
+  All six measured saves became visible in 35–183 ms. Behavior verification took 816–1,408 ms separately. These were automated
+  foreground-browser measurements. Human reading time and large-repository performance remain unmeasured.
+
+  The original test-webapp checkout is clean. Results, test authorship, limitations, and reproduction commands (docs/aiblob-fieldguide-
+  smoke.md)
+
+  Worked for 9m 16s • 5:09 PM
+
+  1 background terminal running · /ps to view · /stop to close
+  ┄┄┄┄┄┄┄┄
+› Ask Codex to do anything
+
+  GPT-6.2-Astra high · HarnessTools · Full Access · 5h 100% left · Context 53% used · weekly 67% left · 7.35M in · 46.1K out
+  ← for agents · ? for shortcuts                                                                               ⚠ 4 warnings · f2 to view
+
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 3.0  [tmux] · codex · ~/Documents/Projects/AIProjects/HarnessTools
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  The prototype met the delivery target in one automated Chrome run. Human comprehension is still unmeasured.
+
+   Presentation    Save to visible    First exposure
+  ━━━━━━━━━━━━━━  ━━━━━━━━━━━━━━━━━  ━━━━━━━━━━━━━━━━
+   Atlas                 83–101 ms          1,001 ms
+  ──────────────  ─────────────────  ────────────────
+   Git diff             102–120 ms          1,017 ms
+
+  Nine new checks and two existing regression checks passed. The new tests verify that:
+
+  • Case assignments balance edit type, order, and presentation.
+  • All four fixture variants produce the expected HTTP results, and both views use identical patches.
+  • Chrome masks each first exposure and the export preserves the locked answer and separate scores for what changed, the prediction, and
+    the reason.
+
+  • Delaying delivery beyond one second still gives the reviewer a full second of exposure.
+  • Interrupting a glance masks it and excludes it from first-pass scoring.
+  • Misses, false alarms, and unknowns remain distinct. A full pass requires timely delivery and all three comprehension scores to be
+    correct.
+
+  Trial procedure and test inventory (aiblob/demo/atlas-checklist.md)
+
+  Worked for 7m 13s • 5:07 PM
+
+
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 1.0  bash · bash · ~/Documents/Projects/AIProjects/HarnessTools/aiblob 
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  aic find "how does a stranger read my note"   # live line while the model works, then a Finished line
+  aic usage                            # recent calls: tokens, time, cost
+
+  In Neovim, from the same folder:
+  :e .aic/docs/flask.aic
+  - Highlighting: names coloured by depth, // notes as comments, > markers and { fields } shapes. Indent folds are open by default; zM
+    closes them all.
+  - gd on a concept line, for example limit_failures on line 16, jumps to its code.
+  - Change a line and :w. The statusline shows aic compiling flask · Ns · <what the model is doing>, and the diagnostics update. One real
+    call, about $0.20 on your subscription when much has changed. If nothing changed, it makes no call.
+  - To have a concept built: add a new line, :w (it shows as to-build), then send that line with the build template.
+
+  Not done yet:
+  - None of this is committed. It sits next to other sessions' uncommitted changes in aic/.
+  - In the sandbox runs, the model produced no thinking, so you'll see its steps and text but no thinking lines.
+  - There's still no one-key way in Neovim to insert what aic expand proposes.
+
+✻ Churned for 4h 43m 56s · done 2:02
+
+※ recap: Concept programming in aic is built and reviewed: `.aic` docs with Neovim highlighting, full colour, a live model progress line,
+  and a code graph for Python plus C, JS, Go and shell. Next, try it on the Flask demo with the commands I gave. (turn off recaps in
+  /config)
+  ⎿  Referenced file ../../../../../.claude/projects/-home-rontero-Documents-Projects-AIProjects-HarnessTools/memory/aiblob-one-image.md
+  ⎿  Referenced file
+     ../../../../../.claude/projects/-home-rontero-Documents-Projects-AIProjects-HarnessTools/memory/aic-concept-programming.md
+  ⎿  Referenced file ../docs/aiblob-one-image/blind.py
+  ⎿  Skills restored (claude-api)
+  ⎿  SessionStart:compact says: [OMC UPDATE AVAILABLE] oh-my-claudecode v5.8.4 is available (current: v5.6.2). To update the plugin
+     channel, run: /plugin marketplace update omc && /omc-setup
+
+∷ Compacted while idle, before the prompt cache expired · turn off with "idleCompaction": false in settings.json
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Showing detailed transcript · ctrl+o to toggle · ctrl+e to collapse                                                            verbose
