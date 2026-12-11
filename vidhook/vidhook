@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# vidhook on|off|status: toggle the explainer-video Stop hook (vidhook-hook.sh).
+# Takes effect at the next Stop; no restart needed.
+
+flag=$HOME/.claude/vidhook.on
+cache=$HOME/.cache/vidhook
+
+case ${1:-status} in
+  on)  touch "$flag" && echo "vidhook: on" ;;
+  off) rm -f "$flag" && echo "vidhook: off" ;;
+  status)
+    [[ -e $flag ]] && echo "vidhook: on" || echo "vidhook: off"
+    mkdir -p "$cache"
+    if flock -n "$cache/lock" true; then
+      echo "render: idle"
+    else
+      echo "render: running $(cat "$cache/current" 2>/dev/null)"
+    fi
+    [[ -s $cache/pending ]] && echo "pending: $(cat "$cache/pending")"
+    if [[ -s $cache/last ]]; then
+      sed -n 's/^status=/last status: /p; s/^video=\(..*\)/last video: \1/p; s/^log=/last log: /p' "$cache/last"
+    else
+      echo "last: none yet"
+    fi
+    ;;
+  *) echo "usage: vidhook on|off|status" >&2; exit 2 ;;
+esac

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Renders turn briefs (from vidhook-hook.sh) into explainer videos, one at a
+# time: a headless `claude -p` in the VideoMaking repo follows its
+# explainer-video skill. Usage: vidhook-worker [BRIEF.md]
+#
+# The brief goes into a single pending slot (latest wins). Whoever holds the
+# lock renders pending briefs until the slot is empty; everyone else just
+# leaves theirs there and exits.
+
+cache=$HOME/.cache/vidhook
+lock=$cache/lock
+pending=$cache/pending
+repo=${VIDHOOK_REPO:-$HOME/Documents/Projects/AIProjects/VideoMaking}
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
+# Inherited from the Claude session that stopped; the child must not touch
+# that session's tmux window (tmux-badge.sh) or notification queue.
+unset TMUX TMUX_PANE
+mkdir -p "$cache/logs"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+
+if [[ -n $1 ]]; then
+  printf '%s\n' "$1" >"$pending.$$" && mv -f "$pending.$$" "$pending"
+fi
+
+render() {
+  local brief=$1 id project joblog diff prompt out video
+  id=$(basename "$brief" .md)
+  joblog=$cache/logs/$id.log
+  project=$(sed -n 's/^Project dir: //p' "$brief" | head -1)
+  project=$(basename "${project:-$id}")
+  diff=${brief%.md}.diff
+  [[ -f $diff ]] || diff="(none)"
+  printf 'brief=%s\nlog=%s\nvideo=\nstatus=running\n' "$brief" "$joblog" >"$cache/last"
+
+  prompt="Use the explainer-video skill (.claude/skills/explainer-video/SKILL.md) to make a short narrated video that explains the code changes made in one Claude Code turn in the project \"$project\".
+
+Everything you need is in the turn brief: $brief
+Full uncommitted diff of the edited files: $diff
+Read those first. Open project files only if a snippet is unclear.
+
+- Audience: the developer who ran the turn. Explain what changed and why, by idea, not file by file.
+- Under 60 seconds.
+- Script id: $id, written to stories/scripts/$id.json.
+- Ground every number shown or said in the brief or the diff. Invent no metrics.
+- Run each bun command on its own from this directory (no cd, no pipes); give \`bun video\` a 600000 ms timeout.
+- Do NOT run xdg-open or open the video, and skip the hand-over report.
+- When the video is rendered and checked, print only the absolute path of the final mp4, nothing else."
+
+  local cmd=(claude -p --model "${VIDHOOK_MODEL:-sonnet}"
+    --settings '{"disableAllHooks":true}'
+    --permission-mode dontAsk
+    --max-budget-usd "${VIDHOOK_BUDGET:-3}"
+    --allowedTools Read Write Edit Glob Grep Skill 'Bash(bun:*)')
+
+  {
+    log "job $id"
+    log "brief: $brief"
+    log "repo: $repo"
+    log "command (prompt on stdin): CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 $(printf '%q ' "${cmd[@]}")"
+    log "prompt:"
+    printf '%s\n' "$prompt"
+  } >>"$joblog"
+
+  if [[ ${VIDHOOK_DRY_RUN:-0} == 1 ]]; then
+    log "dry run: claude not started" >>"$joblog"
+    printf 'brief=%s\nlog=%s\nvideo=\nstatus=dry-run\n' "$brief" "$joblog" >"$cache/last"
+    return
+  fi
+
+  # fd 9 (the lock) is closed for children, so nothing they leave behind holds it.
+  out=$(cd "$repo" && CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 "${cmd[@]}" <<<"$prompt" 2>>"$joblog" 9>&-)
+  log "claude exit $?" >>"$joblog"
+  printf '%s\n' "$out" >>"$joblog"
+
+  video=$(grep -o '/[^[:space:]`]*\.mp4' <<<"$out" | tail -1)
+  [[ -f $video ]] || video=$repo/out/$id/film.mp4
+  if [[ -f $video ]]; then
+    printf 'brief=%s\nlog=%s\nvideo=%s\nstatus=ok\n' "$brief" "$joblog" "$video" >"$cache/last"
+    log "video: $video" >>"$joblog"
+    if [[ ${VIDHOOK_OPEN:-0} == 1 ]]; then
+      setsid -f xdg-open "$video" >/dev/null 2>&1 9>&-
+    else
+      notify-send -a "Claude Code" -i video-x-generic "Explainer ready — $project" "$video" 9>&-
+    fi
+  else
+    printf 'brief=%s\nlog=%s\nvideo=\nstatus=failed\n' "$brief" "$joblog" >"$cache/last"
+    log "no video" >>"$joblog"
+    notify-send -a "Claude Code" -u critical -i dialog-warning "Explainer failed — $project" "Log: $joblog" 9>&-
+  fi
+}
+
+while :; do
+  exec 9>"$lock"
+  flock -n 9 || exit 0
+  while [[ -e $pending ]] && mv -f "$pending" "$cache/current" 2>/dev/null; do
+    render "$(<"$cache/current")"
+  done
+  rm -f "$cache/current"
+  flock -u 9
+  exec 9>&-
+  # A brief queued between our last check and the unlock found the lock held
+  # and left; pick it up.
+  [[ -e $pending ]] || exit 0
+done
