@@ -1,0 +1,1 @@
+/home/rontero/Documents/Projects/AIProjects/Ideator/rooms/20261120-040341-we-are-solving-an-issue/report.md

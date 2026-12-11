@@ -1,5 +1,9 @@
 # Reviewing a generated app at a glance
 
+**The goal is for the developer to own the whole project after the AI builds or changes it.** From the overview, they should be able to explain what the app does, how its major parts fit together, where state lives, and what the latest work changed. From any feature, rule or dependency, they should be able to follow the evidence, judge the implementation, predict the consequences of a proposed change, and decide whether to make it themselves or direct the AI.
+
+Test this at project scale as well as at the edit site. Give the reviewer an unfamiliar change request without naming a file. Before editing, have them point out which parts it crosses, predict one observable consequence and choose how to verify it. Check the prediction against the implementation. The [four-edit trial](aiblob-edit-trial.md) measures one part of that ability.
+
 **Make code relationships retrievable from partial memory.** The flat map was hard to search in the first informal run, though sharing was partly legible. Repeating a question made the shorter round easy. Those observations motivate two separate tests: can someone find the right part of the code, and can they read the relationship once they land there? Start the [new relationship trial](aiblob-glance/recall.html) before reading the examples below for a cold run.
 
 ## Enter by memory, land on a path

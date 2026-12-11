@@ -1,0 +1,1960 @@
+commit b2ef786acb6427e721275f2dca5eadf17416b0cc
+Date: 2026-11-10T13:14:30+01:00
+    fix(aiblob): git steps never undo edits; seed from the session's start
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index b5ac7c4..077ef77 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -127,7 +127,7 @@ def unchanged(blobs):
+             for b in blobs]
+ 
+ META = ('idx', 'ts', 'tool', 'file', 'said', 'turn', 'added', 'removed', 'session', 'agent', 'applied', 'seeded',
+-        'author', 'empty')
++        'author', 'empty', 'kept', 'reset')
+ EDGE_ORDER = {'main': 0, 'error': 1, 'data': 2, 'ref': 3}
+ 
+ def edge_key(e):
+@@ -233,6 +233,8 @@ class Analyzer:
+                 **({'seeded': True} if getattr(st, 'seeded', False) else {}),
+                 **({'author': st.author} if getattr(st, 'session', '') else {}),   # merged / reconciled timelines
+                 **({'empty': True} if getattr(st, 'empty', False) else {}),
++                **({'kept': st.kept} if getattr(st, 'kept', None) else {}),
++                **({'reset': st.reset} if getattr(st, 'reset', None) else {}),
+                 'blobs': step_blobs, 'edges': self.edges, 'areas': self.areas, 'stats': self.stats}
+ 
+ def _zero(d):
+commit 4ac0d4c32f9efa115c0226fd23e5d30a59b64fce
+Date: 2026-11-10T03:42:00+01:00
+    feat(aiblob): parse shell scripts; data, docs and asset formats
+
+diff --git a/aiblob/diffs.py b/aiblob/diffs.py
+index abc1bb8..c092b56 100644
+--- a/aiblob/diffs.py
++++ b/aiblob/diffs.py
+@@ -4,15 +4,17 @@ The timeline already names every function body by `funcs[].hash` (sha1(body)[:10
+ timeline.Analyzer.sink, stores each body (and each file / text blob's text, and each seeded base) the first time a
+ step shows it, keyed by the same 10-hex hash (sha1 of the UTF-8 text), and leaves one file line per step:
+ 
+-    {"f": {path: hash | "bin:N" | null}, "seed": {path: hash | "bin:N"}, "sq": {qual: hash}, "sqa": [qual]}
+-                                                                                           (keys only when not empty)
++    {"f": {path: hash | "bin:N" | null}, "seed": {path: hash | "bin:N"}, "sq": {qual: hash}, "sqa": [qual],
++     "t": {path: hash | null}}                                                             (keys only when not empty)
+ 
+ `f`: the file / text blobs whose text changed since the previous analysed step (null: gone; "bin:N": a binary file of
+ N bytes, no text). `seed`: a seeded step's base (replay.Step.before: the text the edit applied to, from git, an Edit's
+ originalFile or a Read). `sq`: the bodies of the seeded file's functions (those it has after the step) in that base,
+ by qual, from the analyzer's own parse of the base (analyze.load_module); where that parse fails, sliced by a line
+ diff of base and the file after the step to each function's start..end, and those quals listed in `sqa`
+-(approximate). Only the seen set stays in memory.
++(approximate). `t`: the image blobs (`fmt` image / svg) whose thumbnail changed since the previous analysed step
++(null: gone, or no thumbnail now); the text stored under the hash is the thumbnail as a `data:` URI (thumbs.py; raster
++images need BodySink.images, a thumbs.GitImages, to find their bytes). Only the seen set stays in memory.
+ 
+ Where the texts go:
+ - static, `timeline.py --diffs DIR` (Static): DIR/index.json.gz {"v": 1, "steps": N, "fv": [file line per step],
+@@ -29,7 +31,8 @@ a and b)."""
+ import glob, gzip, hashlib, json, os, re, threading
+ from difflib import SequenceMatcher
+ 
+-from analyze import _is_binary, lang_for, load_module
++import thumbs
++from analyze import _is_binary, fmt_of, lang_for, load_module
+ 
+ HASH = re.compile(r'[0-9a-f]{10}\Z')
+ MAX_GET = 256               # hashes per /live/bodies request
+@@ -80,7 +83,7 @@ class BodySink:
+     every write that names a hash, so a hash a reader sees is always in the pack."""
+ 
+     def __init__(self, pack=None):
+-        self.seen, self.new, self.fh = set(), [], None
++        self.seen, self.new, self.fh, self.images = set(), [], None, None
+         if pack is not None:
+             self.seen = _pack_hashes(pack)
+             self.fh = open(pack, 'ab', buffering=0)
+@@ -114,11 +117,18 @@ class BodySink:
+         line = {}
+         if result is not None:
+             fmap, old, prev = {}, an.fmap, an.prev_files
++            tmap, told = {}, getattr(an, 'tmap', {})
+             for b in result['blobs']:
+                 if b['kind'] in ('file', 'text'):
+                     p = b['path']
+                     text = snap.get(p, '')
+                     fmap[p] = old[p] if p in old and prev.get(p) is text else self.text(p, text)
++                    if b.get('fmt') in ('image', 'svg'):
++                        if p in told and prev.get(p) is text:
++                            tmap[p] = told[p]
++                        else:
++                            uri = thumbs.thumb(p, text, self.images)
++                            tmap[p] = self.put(uri) if uri else None
+                     continue
+                 for f in b['funcs']:
+                     if f['hash'] not in self.seen:
+@@ -128,6 +138,12 @@ class BodySink:
+             an.fmap = fmap
+             if f:
+                 line['f'] = f
++            tmap = {p: h for p, h in tmap.items() if h}
++            t = {p: h for p, h in tmap.items() if told.get(p) != h}
++            t.update((p, None) for p in told if p not in tmap)
++            an.tmap = tmap
++            if t:
++                line['t'] = t
+         seed, sq, approx = {}, {}, []
+         for rel, base in (getattr(st, 'before', None) or {}).items():
+             seed[rel] = self.text(rel, base)
+@@ -147,7 +163,7 @@ class BodySink:
+     def _base_bodies(self, rel, base, after, funcs):
+         """({qual: hash of its body in base}, [approximate quals]) for the functions (f, body) of rel after the step:
+         base parsed as the analyzer parses it, bodies taken by qual (exact); where the parse fails, _sliced()."""
+-        L = lang_for(rel)
++        L = lang_for(rel, after if isinstance(after, str) else base)
+         if L is not None:
+             info = load_module(rel, base, None, L)
+             if 'error' not in info:
+@@ -224,7 +240,7 @@ def step_hashes(st, fv):
+         for f in b.get('funcs', ()):
+             if 'hash' in f:
+                 yield f['hash']
+-    for k in ('f', 'seed', 'sq'):
++    for k in ('f', 'seed', 'sq', 't'):
+         for h in (fv.get(k) or {}).values():
+             if h and not h.startswith('bin:'):
+                 yield h
+@@ -367,6 +383,18 @@ class Reader:
+                     m[p] = h
+         return m
+ 
++    def thumbs(self, i):
++        """{path: data URI} of the image blobs with a thumbnail after step i (file lines' `t`, texts by hash)."""
++        m = {}
++        for fv in self.fvs[:i + 1]:
++            for p, h in (fv.get('t') or {}).items():
++                if h is None:
++                    m.pop(p, None)
++                else:
++                    m[p] = h
++        got = self.get(list(dict.fromkeys(m.values())))
++        return {p: got.get(h) for p, h in m.items()}
++
+     def _seed(self, a, b, kind, key, first):
+         """The earliest seed of path / qual `key` at steps a..first (first: the step of a..b it first shows at; a seed
+         after a step that made it is no base of it) -> (hash, step), or (None, None)."""
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index c21fffe..b5ac7c4 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -18,7 +18,7 @@ unless its module changed or a cross-module entry it looked up did. --full redoe
+ The file is schema v6: step 0 (and any step marked "full") carries the whole state, every other step only what
+ changed, down to the functions and clusters of a re-sent blob and the entries of the areas table (compact() /
+ expand() below). Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; --no-smart keeps
+-them as analyzed, for debugging and tests), each with its `area`, and a blob still at the cut size with its
++them as analyzed, for debugging and tests), each with its `area`, and a blob of 12+ functions in 3+ call groups with its
+ `clusters` (clusters.py). --v2 writes every step in full instead. --no-timings writes 0 for
+ parse_ms / analyze_ms, so two runs on the same session are byte-identical. --diffs DIR also writes the texts the
+ steps show (function bodies, file texts) for diffs inside blobs, as DIR/index.json.gz + DIR/s/<step>.json.gz
+@@ -26,7 +26,7 @@ steps show (function bodies, file texts) for diffs inside blobs, as DIR/index.js
+ """
+ import argparse, copy, difflib, gc, glob, json, operator, os, sys, time
+ 
+-import diffs, replay
++import diffs, replay, thumbs
+ from analyze import analyze, _is_binary
+ from areas import Zoner
+ 
+@@ -88,7 +88,8 @@ def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
+     for b in result['blobs']:
+         if b['kind'] in ('file', 'text'):
+             blobs.append({'id': b['id'], 'name': b['name'], 'emoji': b['emoji'], 'kind': b['kind'], 'module': b['module'],
+-                          **({'area': b['area']} if 'area' in b else {}), 'path': b['path'], 'size': b['size'], 'complexity': 0, 'errors': 0, 'data': [],
++                          **({'area': b['area']} if 'area' in b else {}), 'path': b['path'],
++                          **({'fmt': b['fmt']} if 'fmt' in b else {}), 'size': b['size'], 'complexity': 0, 'errors': 0, 'data': [],
+                           'delta': dict(_file_delta(b['path'], (files or {}).get(b['path'], ''), prev_files or {}),
+                                         removed_funcs=[]), 'funcs': []})
+             continue
+@@ -167,6 +168,7 @@ class Analyzer:
+         self.blobs, self.edges, self.areas = [], [], []
+         self.stats = {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
+         self.sink, self.fmap, self.fv = None, {}, {}  # diffs.BodySink; file blob path -> text hash; last file line
++        self.tmap = {}                                # image blob path -> its thumbnail's hash (diffs.py `t`)
+ 
+     def fork(self):
+         a = copy.copy(self)
+@@ -527,6 +529,8 @@ def main():
+         rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
+                          git_reconcile=a.git_reconcile)
+         dw = diffs.Static(a.diffs) if a.diffs else None
++        if dw is not None:                            # raster thumbnails: their bytes from the root's git objects
++            dw.sink.images = thumbs.images_for(os.path.abspath(a.root or session_root(files[0]) or '.'))
+         tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart,
+                       diffs=dw)
+         if dw is not None:
+commit ede3b10ee83b72c257b668a3a177990d229e6b8a
+Date: 2026-11-09T23:38:15+01:00
+    feat(aiblob): clusters inside big blobs (schema v6)
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index 50d3f16..c21fffe 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -15,10 +15,11 @@ whole-file delta. Parsed modules are cached by content hash, so a step only re-p
+ analysis is incremental (analyze(memo=...)): a function's call resolution, data symbols and snippet are reused
+ unless its module changed or a cross-module entry it looked up did. --full redoes all of it per step (same output).
+ 
+-The file is schema v5: step 0 (and any step marked "full") carries the whole state, every other step only what
+-changed, down to the functions of a re-sent blob and the entries of the areas table (compact() / expand() below).
+-Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; --no-smart keeps them as analyzed,
+-for debugging and tests), each with its `area`. --v2 writes every step in full instead. --no-timings writes 0 for
++The file is schema v6: step 0 (and any step marked "full") carries the whole state, every other step only what
++changed, down to the functions and clusters of a re-sent blob and the entries of the areas table (compact() /
++expand() below). Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; --no-smart keeps
++them as analyzed, for debugging and tests), each with its `area`, and a blob still at the cut size with its
++`clusters` (clusters.py). --v2 writes every step in full instead. --no-timings writes 0 for
+ parse_ms / analyze_ms, so two runs on the same session are byte-identical. --diffs DIR also writes the texts the
+ steps show (function bodies, file texts) for diffs inside blobs, as DIR/index.json.gz + DIR/s/<step>.json.gz
+ (diffs.py, SCHEMA.md "Diffs"); the timeline is the same with or without it.
+@@ -115,7 +116,8 @@ def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
+                       'size': b['size'], 'complexity': b['complexity'], 'errors': b['errors'], 'data': b['data'],
+                       **({'merged': b['merged']} if b.get('merged') else {}),
+                       'delta': {'added': added, 'removed': removed, 'moved': moved, 'state': state,
+-                                'removed_funcs': sorted(q for q in gone if q not in now)}, 'funcs': funcs})
++                                'removed_funcs': sorted(q for q in gone if q not in now)}, 'funcs': funcs,
++                      **({'clusters': b['clusters']} if 'clusters' in b else {})})
+     edges = [{k: e[k] for k in ('a', 'b', 'kind', 'n', 'via') if k in e} for e in result['edges']]
+     return blobs, edges
+ 
+@@ -242,21 +244,35 @@ def rest(b):
+     return dict(b, delta=_zero(b['delta']), funcs=[dict(f, delta=_zero(f['delta'])) if 'delta' in f else f
+                                                    for f in b.get('funcs', [])])
+ 
+-SCHEMA = 5
+-FUNC_PATCH = ('funcs_remove', 'funcs_order')
++SCHEMA = 6
++FUNC_PATCH = ('funcs_remove', 'funcs_order', 'clusters_remove')
++
++def _cluster_ids(cl):
++    """The ids of a v6 `clusters` table, None when a patch cannot carry it (empty, an entry without an int id,
++    ids not increasing)."""
++    ids = [c.get('id') if isinstance(c, dict) else None for c in cl] if isinstance(cl, list) else []
++    if not ids or not all(type(i) is int for i in ids) or not all(map(operator.lt, ids, ids[1:])):
++        return None
++    return ids
+ 
+ def _func_patch(b, base):
+     """Blob b as a v4 delta step sends it: its `funcs` a patch on base's (the previous step's blob with zeroed
+     deltas, None for a blob new to the state). A function of base that b no longer has is in `funcs_remove`; a new
+     one is sent whole; a changed one as its qual plus the keys whose value differs (when its keys are base's, in
+     order; otherwise it is removed and sent whole). `funcs_order` only when the order is not base's minus the
+-    removed ones with the new ones appended. None when a patch cannot say it (a qual twice, a function without a
+-    qual, b using the patch's key names): the step is then written in full."""
++    removed ones with the new ones appended. v6 `clusters`, when b has them and so does base: a patch on base's, the
++    entries new or changed (maybe none) and the ids gone in `clusters_remove`. None when a patch cannot say it (a
++    qual twice, a function without a qual, b using the patch's key names, a clusters table _cluster_ids() refuses):
++    the step is then written in full."""
++    if any(k in b for k in FUNC_PATCH):
++        return None
++    was = base.get('clusters') if base else None
++    if 'clusters' in b and _cluster_ids(b['clusters']) is None or was is not None and _cluster_ids(was) is None:
++        return None
+     if 'funcs' not in b:
+-        return b
++        return _cluster_patch(b, was)
+     old, new = (base.get('funcs') or []) if base else [], b['funcs']
+-    if any(k in b for k in FUNC_PATCH) or not all(isinstance(f, dict) and isinstance(f.get('qual'), str)
+-                                                    for f in [*old, *new]):
++    if not all(isinstance(f, dict) and isinstance(f.get('qual'), str) for f in [*old, *new]):
+         return None
+     have, quals = {f['qual']: f for f in old}, [f['qual'] for f in new]
+     now = set(quals)
+@@ -285,12 +301,41 @@ def _func_patch(b, base):
+             out['funcs_remove'] = gone
+         if left + [f['qual'] for f in funcs if f['qual'] not in kept] != quals:
+             out['funcs_order'] = quals
++    return _cluster_patch(out, was)
++
++def _cluster_patch(b, was):
++    """b with its v6 `clusters` as a patch on was (base's table): the entries new or changed, then `clusters_remove`
++    with the ids gone, when there is one. A blob without `clusters` has none: nothing to remove."""
++    if 'clusters' not in b or not was:
++        return b
++    old = {c['id']: c for c in was}
++    now = {c['id'] for c in b['clusters']}
++    gone = [i for i in old if i not in now]
++    out = {}
++    for k, v in b.items():
++        if k == 'clusters':
++            out[k] = [c for c in v if old.get(c['id']) != c]
++            if gone:
++                out['clusters_remove'] = gone
++        else:
++            out[k] = v
+     return out
+ 
+ def _apply_func_patch(sent, base):
+     """The blob a v4 delta step's re-sent blob stands for (_func_patch() undone): a function the patch does not
+-    name is base's, with base's zeroed delta."""
++    name is base's, with base's zeroed delta; v6 clusters are base's table minus `clusters_remove`, the sent
++    entries replacing or adding by id, sorted by id."""
++    was = base.get('clusters') if base else None
++    if 'clusters' in sent and was:
++        t = {c['id']: c for c in was}
++        for i in sent.get('clusters_remove', ()):
++            t.pop(i, None)
++        t.update((c['id'], c) for c in sent['clusters'])
++        sent = dict(sent, clusters=[t[i] for i in sorted(t)])
+     if 'funcs' not in sent:
++        if 'clusters_remove' in sent:
++            sent = dict(sent)
++            del sent['clusters_remove']
+         return sent
+     fs = {f['qual']: f for f in ((base.get('funcs') or []) if base else [])}
+     for q in sent.get('funcs_remove', ()):
+@@ -304,14 +349,14 @@ def _apply_func_patch(sent, base):
+     return b
+ 
+ class Compactor:
+-    """Full-state steps in, schema v5 (or v4, v3) steps out (one at a time, so a writer can stream).
++    """Full-state steps in, schema v6 (or v4, v3) steps out (one at a time, so a writer can stream).
+ 
+     A blob is left out of a step when it equals the previous step's blob with zeroed deltas (rest()): its delta
+     says `same` and nothing else about it changed. A blob whose delta is `same` but whose other fields changed
+-    (a function's lines shifted, a call now resolves elsewhere) is sent again: in v3 in full, in v4 with its
+-    blob fields in full and its `funcs` as a patch on that zeroed previous blob (_func_patch()). `order` is
+-    written only when the blob order is not the previous one minus removed_blobs, with new ids appended as they
+-    come in `blobs`. A step whose edges are not in edge_key() order is written in full. A step's `areas` table
++    (a function's lines shifted, a call now resolves elsewhere) is sent again: in v3 in full, in v4+ with its
++    blob fields in full but its `funcs` and `clusters` as patches on that zeroed previous blob (_func_patch()).
++    `order` is written only when the blob order is not the previous one minus removed_blobs, with new ids appended
++    as they come in `blobs`. A step whose edges are not in edge_key() order is written in full. A step's `areas` table
+     (v5, any schema writes it when the steps have one) is whole on a full step; a delta step carries only the
+     entries new or changed since the previous step (`areas`) and the ids gone (`areas_remove`), each only when not
+     empty. A step whose table is not sorted by id is written in full."""
+@@ -370,15 +415,16 @@ class Compactor:
+         return out
+ 
+ def compact(steps, schema=SCHEMA):
+-    """Full-state steps -> schema v5 steps (v4 / v3 with schema=4 / 3: the same but for the function patches)."""
++    """Full-state steps -> schema v6 steps (v3 with schema=3: the same but for the function and cluster patches)."""
+     c = Compactor(schema)
+     return [c.push(s) for s in steps]
+ 
+ def expand(tl):
+     """A timeline (dict with 'steps', or the list of steps) -> the list of full-state steps, each shaped as
+     schema v2 writes them (META, blobs, edges, stats). A step is full when it is step 0, is marked `full`, or
+-    carries `edges` (v2 steps always do, v3 / v4 / v5 delta steps never do); a dict without "schema" >= 3 is all
+-    full. A delta step's blobs carry function patches when the dict says "schema" >= 4, or for a bare list of steps.
++    carries `edges` (v2 steps always do, v3 / v4 / v5 / v6 delta steps never do); a dict without "schema" >= 3 is all
++    full. A delta step's blobs carry function (and v6 cluster) patches when the dict says "schema" >= 4, or for a
++    bare list of steps.
+     The areas table (v5) is carried from step to step, patched by a delta step's `areas` / `areas_remove`; a file
+     whose full steps have no `areas` (v3, v4) rebuilds steps without the key."""
+     steps = tl['steps'] if isinstance(tl, dict) else tl
+@@ -427,7 +473,7 @@ def expand(tl):
+ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False,
+              smart=True, diffs=None):
+     """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
+-    replay.transcripts()): schema v5 (compacted) unless v2. steps: replay.steps() already run on path. diffs: a
++    replay.transcripts()): schema v6 (compacted) unless v2. steps: replay.steps() already run on path. diffs: a
+     diffs.Static that gets the texts as the steps are made (the dict is the same)."""
+     files = replay.transcripts(path)
+     root = os.path.abspath(root or session_root(files[0]) or '.')
+commit 183fc1fd656804df11b96da7a20cf2c056505fc7
+Date: 2026-11-09T22:42:17+01:00
+    feat(aiblob): store function and file texts for diffs inside blobs
+
+diff --git a/aiblob/diffs.py b/aiblob/diffs.py
+new file mode 100644
+index 0000000..abc1bb8
+--- /dev/null
++++ b/aiblob/diffs.py
+@@ -0,0 +1,516 @@
++"""Diffs inside blobs: the texts the steps show, stored once by hash, and how a client reads a diff (SCHEMA.md "Diffs").
++
++The timeline already names every function body by `funcs[].hash` (sha1(body)[:10], analyze.py). A BodySink, set as
++timeline.Analyzer.sink, stores each body (and each file / text blob's text, and each seeded base) the first time a
++step shows it, keyed by the same 10-hex hash (sha1 of the UTF-8 text), and leaves one file line per step:
++
++    {"f": {path: hash | "bin:N" | null}, "seed": {path: hash | "bin:N"}, "sq": {qual: hash}, "sqa": [qual]}
++                                                                                           (keys only when not empty)
++
++`f`: the file / text blobs whose text changed since the previous analysed step (null: gone; "bin:N": a binary file of
++N bytes, no text). `seed`: a seeded step's base (replay.Step.before: the text the edit applied to, from git, an Edit's
++originalFile or a Read). `sq`: the bodies of the seeded file's functions (those it has after the step) in that base,
++by qual, from the analyzer's own parse of the base (analyze.load_module); where that parse fails, sliced by a line
++diff of base and the file after the step to each function's start..end, and those quals listed in `sqa`
++(approximate). Only the seen set stays in memory.
++
++Where the texts go:
++- static, `timeline.py --diffs DIR` (Static): DIR/index.json.gz {"v": 1, "steps": N, "fv": [file line per step],
++  "chunks": {"<step>": [hash, ...]}} and DIR/s/<step>.json.gz {hash: text} with the texts first shown at that step;
++  plain gzip files (a static server serves them, the page reads them with DecompressionStream). Byte-identical runs.
++- live (live.py): live/NAME/diffs/bodies.ndjson, one ["hash", "text"] line per text, append-only (it outlives
++  rebuilds); diffs/steps.ndjson, the file line of each committed step (cut back with steps.ndjson); diffs/tail.json,
++  the provisional steps' file lines. liveserve.py serves them (`fv` on each step, GET /live/bodies?h=...).
++  export_store() writes the static layout from a store (`live.py export --diffs DIR`), byte for byte what
++  timeline.py --diffs writes for the same steps.
++
++Reader: the reference client, which the page mirrors (range_texts: the old and new texts of a blob between steps
++a and b)."""
++import glob, gzip, hashlib, json, os, re, threading
++from difflib import SequenceMatcher
++
++from analyze import _is_binary, lang_for, load_module
++
++HASH = re.compile(r'[0-9a-f]{10}\Z')
++MAX_GET = 256               # hashes per /live/bodies request
++
++
++def h10(text):
++    return hashlib.sha1(text.encode('utf-8', 'surrogatepass')).hexdigest()[:10]
++
++
++def dumps(x):
++    return json.dumps(x, ensure_ascii=False, separators=(',', ':'))
++
++
++def _utf8(x):
++    """x as compact JSON in UTF-8 (\\u-escaped when a lone surrogate cannot be encoded)."""
++    try:
++        return dumps(x).encode('utf-8')
++    except UnicodeEncodeError:
++        return json.dumps(x, separators=(',', ':')).encode('ascii')
++
++
++def tail_digest(lines):
++    """The provisional steps' id in diffs/tail.json: sha1 of their lines joined as provisional.json holds them."""
++    return hashlib.sha1(','.join(lines).encode('utf-8', 'surrogatepass')).hexdigest()[:16]
++
++
++def _pack_hashes(path):
++    """The hashes a pack holds; a half-written last line (a writer that died in an append) is cut off."""
++    seen, end = set(), 0
++    try:
++        fh = open(path, 'rb')
++    except FileNotFoundError:
++        return seen
++    with fh:
++        for line in fh:
++            if not line.endswith(b'\n'):
++                break
++            end += len(line)
++            seen.add(line[2:12].decode('ascii', 'replace'))
++    if os.path.getsize(path) > end:
++        os.truncate(path, end)
++    return seen
++
++
++class BodySink:
++    """Texts by hash, each once. pack: a bodies.ndjson to append to (its hashes count as seen); without one the new
++    texts wait in `new` for their owner (Static.push). flush() appends what is new to the pack: live calls it before
++    every write that names a hash, so a hash a reader sees is always in the pack."""
++
++    def __init__(self, pack=None):
++        self.seen, self.new, self.fh = set(), [], None
++        if pack is not None:
++            self.seen = _pack_hashes(pack)
++            self.fh = open(pack, 'ab', buffering=0)
++
++    def put(self, text, h=None):
++        h = h or h10(text)
++        if h not in self.seen:
++            self.seen.add(h)
++            self.new.append((h, text))
++        return h
++
++    def text(self, rel, text):
++        return 'bin:%d' % len(text.encode('utf-8', 'surrogatepass')) if _is_binary(rel, text) else self.put(text)
++
++    def flush(self):
++        if self.fh is None or not self.new:
++            return
++        view = memoryview(b''.join(_utf8([h, t]) + b'\n' for h, t in self.new))
++        while view:
++            view = view[self.fh.write(view):]
++        self.new = []
++
++    def close(self):
++        self.flush()
++        if self.fh is not None:
++            self.fh.close()
++
++    def step(self, an, st, result, snap):
++        """Store what step st shows (result: its zoned analysis, None when it failed: the state stays) -> its file
++        line. an.fmap ({path: hash} of the file / text blobs) moves on with the analysed state."""
++        line = {}
++        if result is not None:
++            fmap, old, prev = {}, an.fmap, an.prev_files
++            for b in result['blobs']:
++                if b['kind'] in ('file', 'text'):
++                    p = b['path']
++                    text = snap.get(p, '')
++                    fmap[p] = old[p] if p in old and prev.get(p) is text else self.text(p, text)
++                    continue
++                for f in b['funcs']:
++                    if f['hash'] not in self.seen:
++                        self.put(result['bodies'][f['qual']], f['hash'])
++            f = {p: h for p, h in fmap.items() if old.get(p) != h}
++            f.update((p, None) for p in old if p not in fmap)
++            an.fmap = fmap
++            if f:
++                line['f'] = f
++        seed, sq, approx = {}, {}, []
++        for rel, base in (getattr(st, 'before', None) or {}).items():
++            seed[rel] = self.text(rel, base)
++            if result is not None and not seed[rel].startswith('bin:'):
++                got, rough = self._base_bodies(rel, base, snap.get(rel), [
++                    (f, result['bodies'][f['qual']]) for b in result['blobs'] for f in b['funcs'] if f['file'] == rel])
++                sq.update(got)
++                approx += rough
++        if seed:
++            line['seed'] = seed
++        if sq:
++            line['sq'] = sq
++        if approx:
++            line['sqa'] = approx
++        return line
++
++    def _base_bodies(self, rel, base, after, funcs):
++        """({qual: hash of its body in base}, [approximate quals]) for the functions (f, body) of rel after the step:
++        base parsed as the analyzer parses it, bodies taken by qual (exact); where the parse fails, _sliced()."""
++        L = lang_for(rel)
++        if L is not None:
++            info = load_module(rel, base, None, L)
++            if 'error' not in info:
++                have = {g.qual: g.body for g in info['funcs'] + ([info['top']] if info.get('top') else [])}
++                return {f['qual']: self.put(have[f['qual']]) for f, _ in funcs if f['qual'] in have}, []
++        if not isinstance(after, str):
++            return {}, []
++        got = self._sliced(base, after, funcs)
++        return got, list(got)
++
++    def _sliced(self, base, after, funcs):
++        """{qual: hash of its body in base}: each function's start..end in `after` mapped to base's lines through
++        their line diff (equal runs line by line, a replaced run whole), from the first to the last mapped line (so a
++        run deleted inside the function is in it). Lines are split at \\n only, as tree-sitter counts them."""
++        bl, al = base.split('\n'), after.split('\n')
++        ops = SequenceMatcher(None, bl, al, autojunk=False).get_opcodes()
++        out = {}
++        for f, body in funcs:
++            js, je = f['start'] - 1, f['end']
++            if f['name'] == '<module>' or body.count('\n') != je - js - 1:     # not one run of lines
++                continue
++            lo = hi = None
++            for tag, i1, i2, j1, j2 in ops:
++                if tag == 'equal':
++                    a0, a1 = max(j1, js), min(j2, je)
++                    if a0 >= a1:
++                        continue
++                    i1, i2 = i1 + a0 - j1, i1 + a1 - j1
++                elif tag != 'replace' or not (j1 < je and j2 > js):
++                    continue
++                lo, hi = i1 if lo is None else min(lo, i1), i2 if hi is None else max(hi, i2)
++            if lo is not None:
++                out[f['qual']] = self.put('\n'.join(bl[lo:hi]).strip())
++        return out
++
++
++# -- static layout ----------------------------------------------------------------------------------------------------
++def _write_gz(path, obj):
++    tmp = path + '.tmp'
++    with open(tmp, 'wb') as fh:
++        fh.write(gzip.compress(_utf8(obj), 6, mtime=0))
++    os.replace(tmp, path)
++
++
++class Static:
++    """The static layout in out/ (module doc), written as the steps are made: push(file line) after each step
++    (the step's new texts: what the sink holds, or `pairs`), close() writes the index."""
++
++    def __init__(self, out):
++        self.out, self.sink, self.fv, self.chunks = out, BodySink(), [], {}
++        os.makedirs(os.path.join(out, 's'), exist_ok=True)
++        for f in glob.glob(os.path.join(out, 's', '*.json.gz')):     # (chunks of an earlier build)
++            os.unlink(f)
++
++    def push(self, fv, pairs=None):
++        if pairs is None:
++            pairs, self.sink.new = self.sink.new, []
++        i = len(self.fv)
++        self.fv.append(fv)
++        if pairs:
++            d = dict(sorted(pairs))
++            _write_gz(os.path.join(self.out, 's', f'{i}.json.gz'), d)
++            self.chunks[str(i)] = list(d)
++
++    def close(self):
++        _write_gz(os.path.join(self.out, 'index.json.gz'),
++                  {'v': 1, 'steps': len(self.fv), 'fv': self.fv, 'chunks': self.chunks})
++
++
++def step_hashes(st, fv):
++    """The hashes a step names, in order: its functions' `hash` (a compacted step names each new one, a patch only
++    changed ones) and its file line's."""
++    for b in st.get('blobs', ()):
++        for f in b.get('funcs', ()):
++            if 'hash' in f:
++                yield f['hash']
++    for k in ('f', 'seed', 'sq'):
++        for h in (fv.get(k) or {}).values():
++            if h and not h.startswith('bin:'):
++                yield h
++
++
++def store_fvs(store, lines, prov):
++    """The file lines of a store's committed steps (`lines`) and provisional ones (`prov`, as live.read_store()
++    gives them). ValueError when the store has none for them (a store from before diffs, or written meanwhile)."""
++    d = os.path.join(store, 'diffs')
++    with open(os.path.join(d, 'steps.ndjson'), 'rb') as fh:
++        data = fh.read()
++    have = data[:data.rfind(b'\n') + 1].decode('utf-8').split('\n')[:-1]
++    if len(have) < len(lines):
++        raise ValueError(f'diffs/steps.ndjson has {len(have)} lines for {len(lines)} steps')
++    out = [json.loads(l) for l in have[:len(lines)]]
++    if prov:
++        fv = tail_fvs(store, prov)
++        if fv is None:
++            raise ValueError('diffs/tail.json does not match provisional.json (written meanwhile: try again)')
++        out += fv
++    return out
++
++
++def tail_fvs(store, prov):
++    """The file lines of provisional steps `prov` (lines) from diffs/tail.json, None when it has none for them."""
++    try:
++        with open(os.path.join(store, 'diffs', 'tail.json'), encoding='utf-8') as fh:
++            tails = json.load(fh)['tails']
++    except (OSError, ValueError, KeyError, TypeError):
++        return None
++    h = tail_digest(prov)
++    return next((t['fv'] for t in tails if t.get('h') == h and len(t.get('fv', ())) == len(prov)), None)
++
++
++def export_store(store, out):
++    """A live store's committed steps and tail -> the static layout in out/ (as timeline.py --diffs writes it)."""
++    import live
++    _, lines, prov = live.read_store(store)
++    fvs = store_fvs(store, lines, prov)
++    pack, w, seen = Pack(os.path.join(store, 'diffs', 'bodies.ndjson')), Static(out), set()
++    for line, fv in zip(lines + prov, fvs):
++        hs = list(dict.fromkeys(h for h in step_hashes(json.loads(line), fv) if h not in seen))
++        seen.update(hs)
++        got = pack.get(hs)
++        lost = [h for h in hs if got[h] is None]
++        if lost:
++            raise ValueError(f'{len(lost)} texts not in diffs/bodies.ndjson, e.g. {lost[0]}')
++        w.push(fv, [(h, got[h]) for h in hs])
++    w.close()
++    return out
++
++
++# -- live: reading the pack ---------------------------------------------------------------------------------------------
++class Pack:
++    """bodies.ndjson read by hash (thread-safe): where each line starts, read on as the file grows. A file replaced,
++    shorter than what was read or with another first line is read from the start again; a line being written is
++    not read. Every call looks (one stat, one short read when nothing changed), and a line read back must hold the
++    hash asked for: otherwise the file is read again once, and a hash still not found is None."""
++
++    def __init__(self, path):
++        self.path, self.lock = path, threading.Lock()
++        self.index, self.off, self.ino, self.head = {}, 0, None, b''
++
++    def _reset(self):
++        self.index, self.off, self.ino, self.head = {}, 0, None, b''
++
++    def _scan(self):
++        try:
++            st = os.stat(self.path)
++            fh = open(self.path, 'rb')
++        except OSError:
++            self._reset()
++            return
++        with fh:
++            if st.st_ino != self.ino or st.st_size < self.off or fh.read(len(self.head)) != self.head:
++                self._reset()
++                self.ino = st.st_ino
++            if st.st_size == self.off:
++                return
++            fh.seek(self.off)
++            for line in fh:
++                if not line.endswith(b'\n'):
++                    break
++                if not self.off:
++                    self.head = line
++                self.index.setdefault(line[2:12].decode('ascii', 'replace'), (self.off, len(line)))
++                self.off += len(line)
++
++    def _read(self, hashes):
++        """{hash: text, None when not indexed, or False when the line there does not hold it}."""
++        out, fh = {}, None
++        try:
++            for h in hashes:
++                at = self.index.get(h)
++                if at is None:
++                    out[h] = None
++                    continue
++                try:
++                    if fh is None:
++                        fh = open(self.path, 'rb')
++                    fh.seek(at[0])
++                    got = json.loads(fh.read(at[1]))
++                    out[h] = got[1] if isinstance(got, list) and len(got) == 2 and got[0] == h \
++                        and isinstance(got[1], str) else False
++                except (OSError, ValueError):
++                    out[h] = False
++        finally:
++            if fh is not None:
++                fh.close()
++        return out
++
++    def get(self, hashes):
++        """{hash: text, or None when the pack has none}."""
++        with self.lock:
++            self._scan()
++            out = self._read(hashes)
++            if any(v is False for v in out.values()):     # (the file changed under the index)
++                self._reset()
++                self._scan()
++                out = self._read(hashes)
++            return {h: v if v is not False else None for h, v in out.items()}
++
++
++# -- the reference client -------------------------------------------------------------------------------------------------
++class Reader:
++    """What a client does to show a blob's diff (SCHEMA.md "Diffs"): steps (full states, timeline.expand()), their
++    file lines `fvs` and get(hashes) -> {hash: text}."""
++
++    def __init__(self, steps, fvs, get):
++        self.steps, self.fvs, self.get = steps, fvs, get
++
++    def fmap(self, i):
++        """{path: hash | "bin:N"} of the file / text blobs after step i (i = -1: before step 0, empty)."""
++        m = {}
++        for fv in self.fvs[:i + 1]:
++            for p, h in (fv.get('f') or {}).items():
++                if h is None:
++                    m.pop(p, None)
++                else:
++                    m[p] = h
++        return m
++
++    def _seed(self, a, b, kind, key, first):
++        """The earliest seed of path / qual `key` at steps a..first (first: the step of a..b it first shows at; a seed
++        after a step that made it is no base of it) -> (hash, step), or (None, None)."""
++        for i in range(a, min(b, first) + 1):
++            h = (self.fvs[i].get(kind) or {}).get(key)
++            if h is not None:
++                return h, i
++        return None, None
++
++    def _first_qual(self, a, b, q):
++        return next((i for i in range(a, b + 1) for x in self.steps[i]['blobs'] if any(f['qual'] == q for f in x['funcs'])), b)
++
++    def _first_path(self, a, b, path):
++        return next((i for i in range(a, b + 1) if (self.fvs[i].get('f') or {}).get(path) is not None), b)
++
++    def range_texts(self, a, b, bid):
++        """The diff of blob `bid` from before step a to after step b (0 <= a <= b): [entry], each {"kind": "func" |
++        "file", "key": qual | path, "group": merged entry id, piece id or bid, "state": "new" | "deleted" |
++        "changed" | "same", "oldh", "newh", "old", "new" (texts, None when absent or binary)} plus, when they apply,
++        "moved_from" / "moved_to" (blob id), "renamed_from" (qual / path), "seeded" (the old side is a seed's),
++        "approx" (that seed was sliced, not parsed), "binary" (no texts)."""
++        old = self.steps[a - 1] if a > 0 else {'blobs': []}
++        new = self.steps[b]
++        b0 = next((x for x in old['blobs'] if x['id'] == bid), None)
++        b1 = next((x for x in new['blobs'] if x['id'] == bid), None)
++        if b0 is None and b1 is None:
++            return []
++        if (b1 or b0)['kind'] in ('file', 'text'):
++            out = [self._file(a, b, (b1 or b0)['path'])]
++        else:
++            out = self._code(a, b, old, new, bid, b0, b1)
++        hs = list(dict.fromkeys(h for e in out for h in (e['oldh'], e['newh']) if h and not h.startswith('bin:')))
++        texts = self.get(hs) if hs else {}
++        for e in out:
++            e['old'] = texts.get(e['oldh']) if e['oldh'] and not e.get('binary') else None
++            e['new'] = texts.get(e['newh']) if e['newh'] and not e.get('binary') else None
++        return out
++
++    @staticmethod
++    def _state(oh, nh):
++        return 'new' if oh is None else 'deleted' if nh is None else 'same' if oh == nh else 'changed'
++
++    def _file(self, a, b, path):
++        f0, f1 = self.fmap(a - 1), self.fmap(b)
++        oh, nh, e = f0.get(path), f1.get(path), {'kind': 'file', 'key': path, 'group': 'file:' + path}
++        if oh is None:
++            oh, _ = self._seed(a, b, 'seed', path, self._first_path(a, b, path))
++            if oh is not None:
++                e['seeded'] = True
++        if oh is None and nh is not None:       # renamed: a file gone in a..b with the same text
++            gone = next((p for p, h in f0.items() if h == nh and p not in f1), None)
++            if gone is not None:
++                oh, e['renamed_from'] = nh, gone
++        if any(h and h.startswith('bin:') for h in (oh, nh)):
++            e['binary'] = True
++        e.update(state=self._state(oh, nh), oldh=oh, newh=nh)
++        return e
++
++    def _code(self, a, b, old, new, bid, b0, b1):
++        fam0 = [x for x in old['blobs'] if x['id'] == bid or x.get('cut') == bid]   # the blob and its cut pieces
++        fam1 = [x for x in new['blobs'] if x['id'] == bid or x.get('cut') == bid]
++        ids = {x['id'] for x in fam0 + fam1}
++        group = {}
++        for x in fam0 + fam1:
++            for f in x['funcs']:
++                group[f['qual']] = x['id']
++            for m in x.get('merged', ()):
++                for q in m['funcs']:
++                    group[q] = m['id']
++        q0 = {f['qual']: (f, x['id']) for x in old['blobs'] for f in x['funcs']}
++        q1 = {f['qual']: (f, x['id']) for x in new['blobs'] for f in x['funcs']}
++        mine0 = [f['qual'] for x in fam0 for f in x['funcs']]
++        mine1 = [f['qual'] for x in fam1 for f in x['funcs']]
++        out, by = [], {}
++        for q in mine1:
++            f, _ = q1[q]
++            e = {'kind': 'func', 'key': q, 'group': group[q], 'name': f['name']}
++            oh = None
++            if q in q0:
++                oh = q0[q][0]['hash']
++                if q0[q][1] not in ids:
++                    e['moved_from'] = q0[q][1]
++            else:
++                oh, s = self._seed(a, b, 'sq', q, self._first_qual(a, b, q))
++                if oh is not None:
++                    e['seeded'] = True
++                    if q in (self.fvs[s].get('sqa') or ()):
++                        e['approx'] = True
++            e.update(oldh=oh, newh=f['hash'])
++            out.append(e)
++            by[q] = e
++        for q in mine0:
++            if q in by:
++                continue
++            f, _ = q0[q]
++            e = {'kind': 'func', 'key': q, 'group': group[q], 'name': f['name'], 'oldh': f['hash'], 'newh': None}
++            if q in q1:
++                e['moved_to'], e['newh'] = q1[q][1], q1[q][0]['hash']
++            out.append(e)
++            by[q] = e
++        added = [e for e in out if e['oldh'] is None]
++        gone = [e for e in out if e['newh'] is None]
++        for same in (lambda x, y: x['oldh'] == y['newh'], lambda x, y: x['name'] == y['name']):   # renames
++            for e in added:
++                g = next((g for g in gone if same(g, e)), None)
++                if g is not None and e['oldh'] is None:
++                    e['oldh'], e['renamed_from'] = g['oldh'], g['key']
++                    gone.remove(g)
++                    out.remove(g)
++        for e in out:
++            e['state'] = self._state(e['oldh'], e['newh'])
++            e.pop('name')
++        return out
++
++
++def _gz_json(path):
++    with open(path, 'rb') as fh:
++        return json.loads(gzip.decompress(fh.read()).decode('utf-8'))
++
++
++def load_static(timeline_path, ddir):
++    """A Reader over timeline.json and its `--diffs` directory."""
++    import timeline
++    with open(timeline_path, encoding='utf-8') as fh:
++        steps = timeline.expand(json.load(fh))
++    index = _gz_json(os.path.join(ddir, 'index.json.gz'))
++    where = {h: s for s, hs in index['chunks'].items() for h in hs}
++    chunks = {}
++
++    def get(hs):
++        out = {}
++        for h in hs:
++            s = where.get(h)
++            if s is not None and s not in chunks:
++                chunks[s] = _gz_json(os.path.join(ddir, 's', f'{s}.json.gz'))
++            out[h] = chunks[s].get(h) if s is not None else None
++        return out
++    return Reader(steps, index['fv'], get)
++
++
++def load_live(store):
++    """A Reader over a live store (committed steps, then the tail)."""
++    import live, timeline
++    steps = timeline.expand(json.loads(live.export_text(store)))
++    _, lines, prov = live.read_store(store)
++    pack = Pack(os.path.join(store, 'diffs', 'bodies.ndjson'))
++    return Reader(steps, store_fvs(store, lines, prov), pack.get)
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index 9f592ec..50d3f16 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -2,6 +2,7 @@
+ 
+     python timeline.py <session.jsonl|project-dir> [more ...] [--root DIR] [-o web/timeline.json] [--no-timings]
+                        [--full] [--v2] [--no-smart] [--seed-git] [--git-reconcile] [--sessions-out sessions.json]
++                       [--diffs DIR]
+ 
+ Several transcripts and/or project directories are merged into one timeline (replay.steps(); a directory means
+ all its sessions with their subagents); their steps then carry `session` and `agent`. --seed-git seeds missing
+@@ -18,11 +19,13 @@ The file is schema v5: step 0 (and any step marked "full") carries the whole sta
+ changed, down to the functions of a re-sent blob and the entries of the areas table (compact() / expand() below).
+ Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; --no-smart keeps them as analyzed,
+ for debugging and tests), each with its `area`. --v2 writes every step in full instead. --no-timings writes 0 for
+-parse_ms / analyze_ms, so two runs on the same session are byte-identical.
++parse_ms / analyze_ms, so two runs on the same session are byte-identical. --diffs DIR also writes the texts the
++steps show (function bodies, file texts) for diffs inside blobs, as DIR/index.json.gz + DIR/s/<step>.json.gz
++(diffs.py, SCHEMA.md "Diffs"); the timeline is the same with or without it.
+ """
+ import argparse, copy, difflib, gc, glob, json, operator, os, sys, time
+ 
+-import replay
++import diffs, replay
+ from analyze import analyze, _is_binary
+ from areas import Zoner
+ 
+@@ -128,14 +131,19 @@ def edge_key(e):
+     """The order analyze() writes edges in, which expand() restores: kind, then a, then b."""
+     return (EDGE_ORDER.get(e['kind'], len(EDGE_ORDER)), e['a'], e['b'])
+ 
+-def analyzed_steps(steps, full=False, timings=True, smart=True):
++def analyzed_steps(steps, full=False, timings=True, smart=True, diffs=None):
+     """(replay.Step, {relpath: text}) pairs in order -> one full-state step dict per pair (schema v2 shape, plus
+     the v5 areas). full: analyze every snapshot from scratch (no memo) instead of incrementally; the steps are the
+-    same. smart=False leaves the analyzer's blobs as they are (no merges, no cuts; areas still), for debugging."""
++    same. smart=False leaves the analyzer's blobs as they are (no merges, no cuts; areas still), for debugging.
++    diffs: a diffs.Static, given each step's texts and file line (the steps are the same)."""
+     an = Analyzer(full, timings, smart)
++    an.sink = diffs.sink if diffs is not None else None
+     try:
+         for st, snap in steps:
+-            yield an.step(st, snap)
++            out = an.step(st, snap)
++            if diffs is not None:
++                diffs.push(an.fv)
++            yield out
+     finally:
+         gc.unfreeze()
+ 
+@@ -144,7 +152,11 @@ class Analyzer:
+     the previous step's functions, blobs and files (for deltas). fork() is a copy to run ahead: analyze() and the
+     Zoner replace what they change rather than write into it (the memo's tables, the previous step's state), so the
+     copy shares the parse cache (keyed by content, never mutated) and the memo's tables and copies the few dicts
+-    that are written in place. evict() keeps only the parsed modules of the last snapshot."""
++    that are written in place. evict() keeps only the parsed modules of the last snapshot.
++
++    sink: a diffs.BodySink or None. With one, each step stores the texts it shows (function bodies, file / text blob
++    texts, seeded bases) and leaves its file line in `fv` (diffs.py); the step dicts are the same. A fork shares
++    it; pickling drops it."""
+ 
+     def __init__(self, full=False, timings=True, smart=True):
+         self.cache, self.memo, self.timings, self.zoner = {}, None if full else {}, timings, Zoner(smart)
+@@ -152,9 +164,11 @@ class Analyzer:
+         self.prev_files = {}                          # relpath -> text of the last analysed step
+         self.blobs, self.edges, self.areas = [], [], []
+         self.stats = {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
++        self.sink, self.fmap, self.fv = None, {}, {}  # diffs.BodySink; file blob path -> text hash; last file line
+ 
+     def fork(self):
+         a = copy.copy(self)
++        a.sink = self.sink                  # (copy.copy goes through __getstate__)
+         a.memo = dict(self.memo) if self.memo is not None else None
+         a.zoner = copy.copy(self.zoner)
+         a.zoner.cut_memo = dict(self.zoner.cut_memo)
+@@ -176,6 +190,7 @@ class Analyzer:
+     def __getstate__(self):
+         d = dict(self.__dict__)
+         d['cache'], d['memo'] = {}, None if self.memo is None else {}   # rebuilt by warm()
++        d['sink'] = None                                                # set again by its owner
+         return d
+ 
+     def step(self, st, snap):
+@@ -186,6 +201,9 @@ class Analyzer:
+             result = None
+         if result is not None:
+             result = self.zoner.apply(result)
++        if self.sink is not None:
++            self.fv = self.sink.step(self, st, result, snap)
++        if result is not None:
+             self.areas = result['areas']
+             self.blobs, self.edges = build_state(result, self.prev_funcs, self.prev_members, snap, self.prev_files)
+             self.prev_funcs = {f['qual']: (f['hash'], result['bodies'][f['qual']], f['lines'])
+@@ -407,9 +425,10 @@ def expand(tl):
+     return out
+ 
+ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False,
+-             smart=True):
++             smart=True, diffs=None):
+     """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
+-    replay.transcripts()): schema v5 (compacted) unless v2. steps: replay.steps() already run on path."""
++    replay.transcripts()): schema v5 (compacted) unless v2. steps: replay.steps() already run on path. diffs: a
++    diffs.Static that gets the texts as the steps are made (the dict is the same)."""
+     files = replay.transcripts(path)
+     root = os.path.abspath(root or session_root(files[0]) or '.')
+     rs = steps if steps is not None else replay.steps(files, root, seed_git=seed_git, git_reconcile=git_reconcile)
+@@ -417,7 +436,7 @@ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False
+     session = ','.join(ids) if ids else os.path.splitext(os.path.basename(files[0]))[0]
+     sessions = replay.session_list(files, rs) if len(ids) > 1 else []
+     head = {'root': root, 'session': session, **({'sessions': sessions} if len(sessions) > 1 else {})}
+-    steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings, smart=smart)
++    steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings, smart=smart, diffs=diffs)
+     if v2:
+         return {**head, 'steps': list(steps)}
+     c = Compactor()
+@@ -438,6 +457,8 @@ def main():
+     ap.add_argument('--git-reconcile', action='store_true', help='a step per commit of root from the first step up to '
+                     'HEAD, setting the snapshot to the commit')
+     ap.add_argument('--sessions-out', help='also write the sessions with steps (id, start, end, steps, prompt) as JSON')
++    ap.add_argument('--diffs', metavar='DIR', help='also write the texts for diffs inside blobs (index.json.gz and '
++                    's/<step>.json.gz, SCHEMA.md "Diffs") to DIR')
+     ap.add_argument('--checkpoint', metavar='STORE', help='build through live.py and leave its store (e.g. live/NAME) '
+                     'for `live.py run NAME` to continue; needs --no-timings (same output)')
+     a = ap.parse_args()
+@@ -454,10 +475,16 @@ def main():
+         w.cold(time.time())
+         tl = json.loads(live.export_text(a.checkpoint))
+         rs = None
++        if a.diffs:
++            diffs.export_store(a.checkpoint, a.diffs)
+     else:
+         rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
+                          git_reconcile=a.git_reconcile)
+-        tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart)
++        dw = diffs.Static(a.diffs) if a.diffs else None
++        tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart,
++                      diffs=dw)
++        if dw is not None:
++            dw.close()
+     if a.sessions_out:
+         with open(a.sessions_out, 'w', encoding='utf-8') as fh:
+             json.dump(tl.get('sessions') or replay.session_list(files, rs if rs is not None else [
+commit b5a5669015b98d5af370ae6b577105d01afcd3dd
+Date: 2026-11-09T00:27:03+01:00
+    feat(aiblob): live writer that keeps the map up to date (phase 2)
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index f120c32..9f592ec 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -20,7 +20,7 @@ Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; -
+ for debugging and tests), each with its `area`. --v2 writes every step in full instead. --no-timings writes 0 for
+ parse_ms / analyze_ms, so two runs on the same session are byte-identical.
+ """
+-import argparse, difflib, gc, glob, json, operator, os, sys, time
++import argparse, copy, difflib, gc, glob, json, operator, os, sys, time
+ 
+ import replay
+ from analyze import analyze, _is_binary
+@@ -132,49 +132,86 @@ def analyzed_steps(steps, full=False, timings=True, smart=True):
+     """(replay.Step, {relpath: text}) pairs in order -> one full-state step dict per pair (schema v2 shape, plus
+     the v5 areas). full: analyze every snapshot from scratch (no memo) instead of incrementally; the steps are the
+     same. smart=False leaves the analyzer's blobs as they are (no merges, no cuts; areas still), for debugging."""
++    an = Analyzer(full, timings, smart)
+     try:
+-        yield from _steps(steps, {}, None if full else {}, timings, Zoner(smart))
++        for st, snap in steps:
++            yield an.step(st, snap)
+     finally:
+         gc.unfreeze()
+ 
+-def _steps(steps, cache, memo, timings, zoner):
+-    prev_funcs, prev_members = {}, {}      # qual -> (hash, body, lines); blob id -> {qual: lines}
+-    prev_files = {}                        # relpath -> text of the last analysed step
+-    blobs, edges, areas, stats = [], [], [], {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
+-    for st, snap in steps:
++class Analyzer:
++    """The analysis of a session's steps, one at a time: parse cache, memo (incremental analysis), the Zoner and
++    the previous step's functions, blobs and files (for deltas). fork() is a copy to run ahead: analyze() and the
++    Zoner replace what they change rather than write into it (the memo's tables, the previous step's state), so the
++    copy shares the parse cache (keyed by content, never mutated) and the memo's tables and copies the few dicts
++    that are written in place. evict() keeps only the parsed modules of the last snapshot."""
++
++    def __init__(self, full=False, timings=True, smart=True):
++        self.cache, self.memo, self.timings, self.zoner = {}, None if full else {}, timings, Zoner(smart)
++        self.prev_funcs, self.prev_members = {}, {}   # qual -> (hash, body, lines); blob id -> {qual: lines}
++        self.prev_files = {}                          # relpath -> text of the last analysed step
++        self.blobs, self.edges, self.areas = [], [], []
++        self.stats = {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
++
++    def fork(self):
++        a = copy.copy(self)
++        a.memo = dict(self.memo) if self.memo is not None else None
++        a.zoner = copy.copy(self.zoner)
++        a.zoner.cut_memo = dict(self.zoner.cut_memo)
++        return a
++
++    def evict(self):
++        if self.memo is not None:
++            live = {id(h[2]) for h in self.memo.get('texts', {}).values() if h[2] is not None}
++            self.cache = {k: v for k, v in self.cache.items() if id(v) in live}
++
++    def warm(self, snap):
++        """Parse cache and memo from a snapshot (the last analysed one, after a restart): the next step is then
++        analysed incrementally, with the same result as from scratch."""
+         try:
+-            result = analyze(snap, cache, memo)
++            analyze(snap, self.cache, self.memo)
++        except Exception:
++            pass
++
++    def __getstate__(self):
++        d = dict(self.__dict__)
++        d['cache'], d['memo'] = {}, None if self.memo is None else {}   # rebuilt by warm()
++        return d
++
++    def step(self, st, snap):
++        try:
++            result = analyze(snap, self.cache, self.memo)
+         except Exception as e:   # a snapshot the analyzer cannot handle keeps the last good state
+             print(f'step {st.idx} ({st.file}): analyze failed: {e!r}', file=sys.stderr)
+             result = None
+         if result is not None:
+-            result = zoner.apply(result)
+-            areas = result['areas']
+-            blobs, edges = build_state(result, prev_funcs, prev_members, snap, prev_files)
+-            prev_funcs = {f['qual']: (f['hash'], result['bodies'][f['qual']], f['lines'])
+-                          for b in result['blobs'] for f in b['funcs']}
+-            prev_members = {b['id']: {f['qual']: f['lines'] for f in b['funcs']} for b in result['blobs']}
+-            prev_files = snap
+-            stats = dict(result['stats'])
+-            if not timings:
+-                stats.update(parse_ms=0, analyze_ms=0)
+-            step_blobs = blobs
++            result = self.zoner.apply(result)
++            self.areas = result['areas']
++            self.blobs, self.edges = build_state(result, self.prev_funcs, self.prev_members, snap, self.prev_files)
++            self.prev_funcs = {f['qual']: (f['hash'], result['bodies'][f['qual']], f['lines'])
++                               for b in result['blobs'] for f in b['funcs']}
++            self.prev_members = {b['id']: {f['qual']: f['lines'] for f in b['funcs']} for b in result['blobs']}
++            self.prev_files = snap
++            self.stats = dict(result['stats'])
++            if not self.timings:
++                self.stats.update(parse_ms=0, analyze_ms=0)
++            step_blobs = self.blobs
+         else:
+-            step_blobs = unchanged(blobs)
++            step_blobs = unchanged(self.blobs)
+         # Most of the heap lives for the whole session (parsed modules, memo, last state) and almost nothing a
+         # step leaves behind is cyclic, so after each step the young generations are collected and everything
+         # alive is frozen out of the cyclic GC's sight; otherwise full collections rescan it every step or two
+         # (~100 ms each on a 580-file tree). Refcounting still frees what later steps drop.
+         gc.collect(1)
+         gc.freeze()
+-        yield {'idx': st.idx, 'ts': st.ts, 'tool': st.tool, 'file': st.file, 'said': st.said,
+-               'turn': st.turn, 'added': st.added, 'removed': st.removed,
+-               **{k: getattr(st, k) for k in ('session', 'agent') if getattr(st, k, '')},
+-               **({} if getattr(st, 'applied', True) else {'applied': False}),
+-               **({'seeded': True} if getattr(st, 'seeded', False) else {}),
+-               **({'author': st.author} if getattr(st, 'session', '') else {}),   # merged / reconciled timelines
+-               **({'empty': True} if getattr(st, 'empty', False) else {}),
+-               'blobs': step_blobs, 'edges': edges, 'areas': areas, 'stats': stats}
++        return {'idx': st.idx, 'ts': st.ts, 'tool': st.tool, 'file': st.file, 'said': st.said,
++                'turn': st.turn, 'added': st.added, 'removed': st.removed,
++                **{k: getattr(st, k) for k in ('session', 'agent') if getattr(st, k, '')},
++                **({} if getattr(st, 'applied', True) else {'applied': False}),
++                **({'seeded': True} if getattr(st, 'seeded', False) else {}),
++                **({'author': st.author} if getattr(st, 'session', '') else {}),   # merged / reconciled timelines
++                **({'empty': True} if getattr(st, 'empty', False) else {}),
++                'blobs': step_blobs, 'edges': self.edges, 'areas': self.areas, 'stats': self.stats}
+ 
+ def _zero(d):
+     """A delta with every count 0, lists empty and state 'same' (the keys it has, in its order)."""
+@@ -401,16 +438,31 @@ def main():
+     ap.add_argument('--git-reconcile', action='store_true', help='a step per commit of root from the first step up to '
+                     'HEAD, setting the snapshot to the commit')
+     ap.add_argument('--sessions-out', help='also write the sessions with steps (id, start, end, steps, prompt) as JSON')
++    ap.add_argument('--checkpoint', metavar='STORE', help='build through live.py and leave its store (e.g. live/NAME) '
++                    'for `live.py run NAME` to continue; needs --no-timings (same output)')
+     a = ap.parse_args()
+     t0 = time.perf_counter()
+     inputs = a.session if len(a.session) > 1 else a.session[0]
+     files = replay.transcripts(inputs)
+-    rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
+-                     git_reconcile=a.git_reconcile)
+-    tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart)
++    if a.checkpoint:
++        if not a.no_timings or a.full or a.v2:
++            ap.error('--checkpoint needs --no-timings and takes no --full / --v2')
++        import live
++        if live.writer_pid(a.checkpoint) is not None:
++            ap.error(f'a live writer runs on {a.checkpoint} (pid {live.writer_pid(a.checkpoint)}): stop it first')
++        w = live.Writer(a.checkpoint, a.session, a.root, a.seed_git, a.git_reconcile, not a.no_smart)
++        w.cold(time.time())
++        tl = json.loads(live.export_text(a.checkpoint))
++        rs = None
++    else:
++        rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
++                         git_reconcile=a.git_reconcile)
++        tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart)
+     if a.sessions_out:
+         with open(a.sessions_out, 'w', encoding='utf-8') as fh:
+-            json.dump(tl.get('sessions') or replay.session_list(files, rs), fh, ensure_ascii=False, indent=1)
++            json.dump(tl.get('sessions') or replay.session_list(files, rs if rs is not None else [
++                replay.Step(0, '', '', '', '', 0, session=s.get('session', '')) for s in tl['steps']]),
++                fh, ensure_ascii=False, indent=1)
+     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+     with open(a.out, 'w', encoding='utf-8') as fh:
+         json.dump(tl, fh, ensure_ascii=False, separators=(',', ':'))
+commit ccfec4648974fccdcef17922153d49ac66add59b
+Date: 2026-11-08T16:25:46+01:00
+    feat(aiblob): areas zoom level, merges and cuts (schema v5)
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index d2cde4e..f120c32 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -1,7 +1,7 @@
+ """Replay a session and write the per-step blob timeline the web page plays.
+ 
+     python timeline.py <session.jsonl|project-dir> [more ...] [--root DIR] [-o web/timeline.json] [--no-timings]
+-                       [--full] [--v2] [--seed-git] [--git-reconcile] [--sessions-out sessions.json]
++                       [--full] [--v2] [--no-smart] [--seed-git] [--git-reconcile] [--sessions-out sessions.json]
+ 
+ Several transcripts and/or project directories are merged into one timeline (replay.steps(); a directory means
+ all its sessions with their subagents); their steps then carry `session` and `agent`. --seed-git seeds missing
+@@ -14,14 +14,17 @@ whole-file delta. Parsed modules are cached by content hash, so a step only re-p
+ analysis is incremental (analyze(memo=...)): a function's call resolution, data symbols and snippet are reused
+ unless its module changed or a cross-module entry it looked up did. --full redoes all of it per step (same output).
+ 
+-The file is schema v4: step 0 (and any step marked "full") carries the whole state, every other step only what
+-changed, down to the functions of a re-sent blob (compact() / expand() below). --v2 writes every step in full instead. --no-timings writes 0 for
++The file is schema v5: step 0 (and any step marked "full") carries the whole state, every other step only what
++changed, down to the functions of a re-sent blob and the entries of the areas table (compact() / expand() below).
++Blobs are the analyzer's with small ones folded in and big ones cut (areas.py; --no-smart keeps them as analyzed,
++for debugging and tests), each with its `area`. --v2 writes every step in full instead. --no-timings writes 0 for
+ parse_ms / analyze_ms, so two runs on the same session are byte-identical.
+ """
+ import argparse, difflib, gc, glob, json, operator, os, sys, time
+ 
+ import replay
+ from analyze import analyze, _is_binary
++from areas import Zoner
+ 
+ def session_file(path):
+     if os.path.isdir(path):
+@@ -81,7 +84,7 @@ def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
+     for b in result['blobs']:
+         if b['kind'] in ('file', 'text'):
+             blobs.append({'id': b['id'], 'name': b['name'], 'emoji': b['emoji'], 'kind': b['kind'], 'module': b['module'],
+-                          'path': b['path'], 'size': b['size'], 'complexity': 0, 'errors': 0, 'data': [],
++                          **({'area': b['area']} if 'area' in b else {}), 'path': b['path'], 'size': b['size'], 'complexity': 0, 'errors': 0, 'data': [],
+                           'delta': dict(_file_delta(b['path'], (files or {}).get(b['path'], ''), prev_files or {}),
+                                         removed_funcs=[]), 'funcs': []})
+             continue
+@@ -104,8 +107,10 @@ def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
+         else:
+             state = 'same'
+         blobs.append({'id': b['id'], 'name': b['name'], 'emoji': b['emoji'], 'kind': b['kind'], 'module': b['module'],
+-                      **({'depth': b['depth']} if 'depth' in b else {}),
++                      **({'depth': b['depth']} if 'depth' in b else {}), **({'cut': b['cut']} if 'cut' in b else {}),
++                      **({'area': b['area']} if 'area' in b else {}),
+                       'size': b['size'], 'complexity': b['complexity'], 'errors': b['errors'], 'data': b['data'],
++                      **({'merged': b['merged']} if b.get('merged') else {}),
+                       'delta': {'added': added, 'removed': removed, 'moved': moved, 'state': state,
+                                 'removed_funcs': sorted(q for q in gone if q not in now)}, 'funcs': funcs})
+     edges = [{k: e[k] for k in ('a', 'b', 'kind', 'n', 'via') if k in e} for e in result['edges']]
+@@ -123,19 +128,19 @@ def edge_key(e):
+     """The order analyze() writes edges in, which expand() restores: kind, then a, then b."""
+     return (EDGE_ORDER.get(e['kind'], len(EDGE_ORDER)), e['a'], e['b'])
+ 
+-def analyzed_steps(steps, full=False, timings=True):
+-    """(replay.Step, {relpath: text}) pairs in order -> one full-state step dict per pair (schema v2 shape).
+-
+-    full: analyze every snapshot from scratch (no memo) instead of incrementally; the steps are the same."""
++def analyzed_steps(steps, full=False, timings=True, smart=True):
++    """(replay.Step, {relpath: text}) pairs in order -> one full-state step dict per pair (schema v2 shape, plus
++    the v5 areas). full: analyze every snapshot from scratch (no memo) instead of incrementally; the steps are the
++    same. smart=False leaves the analyzer's blobs as they are (no merges, no cuts; areas still), for debugging."""
+     try:
+-        yield from _steps(steps, {}, None if full else {}, timings)
++        yield from _steps(steps, {}, None if full else {}, timings, Zoner(smart))
+     finally:
+         gc.unfreeze()
+ 
+-def _steps(steps, cache, memo, timings):
++def _steps(steps, cache, memo, timings, zoner):
+     prev_funcs, prev_members = {}, {}      # qual -> (hash, body, lines); blob id -> {qual: lines}
+     prev_files = {}                        # relpath -> text of the last analysed step
+-    blobs, edges, stats = [], [], {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
++    blobs, edges, areas, stats = [], [], [], {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
+     for st, snap in steps:
+         try:
+             result = analyze(snap, cache, memo)
+@@ -143,6 +148,8 @@ def _steps(steps, cache, memo, timings):
+             print(f'step {st.idx} ({st.file}): analyze failed: {e!r}', file=sys.stderr)
+             result = None
+         if result is not None:
++            result = zoner.apply(result)
++            areas = result['areas']
+             blobs, edges = build_state(result, prev_funcs, prev_members, snap, prev_files)
+             prev_funcs = {f['qual']: (f['hash'], result['bodies'][f['qual']], f['lines'])
+                           for b in result['blobs'] for f in b['funcs']}
+@@ -167,7 +174,7 @@ def _steps(steps, cache, memo, timings):
+                **({'seeded': True} if getattr(st, 'seeded', False) else {}),
+                **({'author': st.author} if getattr(st, 'session', '') else {}),   # merged / reconciled timelines
+                **({'empty': True} if getattr(st, 'empty', False) else {}),
+-               'blobs': step_blobs, 'edges': edges, 'stats': stats}
++               'blobs': step_blobs, 'edges': edges, 'areas': areas, 'stats': stats}
+ 
+ def _zero(d):
+     """A delta with every count 0, lists empty and state 'same' (the keys it has, in its order)."""
+@@ -180,7 +187,7 @@ def rest(b):
+     return dict(b, delta=_zero(b['delta']), funcs=[dict(f, delta=_zero(f['delta'])) if 'delta' in f else f
+                                                    for f in b.get('funcs', [])])
+ 
+-SCHEMA = 4
++SCHEMA = 5
+ FUNC_PATCH = ('funcs_remove', 'funcs_order')
+ 
+ def _func_patch(b, base):
+@@ -242,18 +249,22 @@ def _apply_func_patch(sent, base):
+     return b
+ 
+ class Compactor:
+-    """Full-state steps in, schema v4 (or v3) steps out (one at a time, so a writer can stream).
++    """Full-state steps in, schema v5 (or v4, v3) steps out (one at a time, so a writer can stream).
+ 
+     A blob is left out of a step when it equals the previous step's blob with zeroed deltas (rest()): its delta
+     says `same` and nothing else about it changed. A blob whose delta is `same` but whose other fields changed
+     (a function's lines shifted, a call now resolves elsewhere) is sent again: in v3 in full, in v4 with its
+     blob fields in full and its `funcs` as a patch on that zeroed previous blob (_func_patch()). `order` is
+     written only when the blob order is not the previous one minus removed_blobs, with new ids appended as they
+-    come in `blobs`. A step whose edges are not in edge_key() order is written in full."""
++    come in `blobs`. A step whose edges are not in edge_key() order is written in full. A step's `areas` table
++    (v5, any schema writes it when the steps have one) is whole on a full step; a delta step carries only the
++    entries new or changed since the previous step (`areas`) and the ids gone (`areas_remove`), each only when not
++    empty. A step whose table is not sorted by id is written in full."""
+ 
+     def __init__(self, schema=SCHEMA):
+         self.schema = schema
+         self.rest, self.order, self.edges = None, [], {}     # id -> rest(blob); blob ids in order; key -> edge
++        self.areas = None                                      # id -> areas entry of the previous step
+ 
+     def push(self, step):
+         meta = {k: step[k] for k in META if k in step}
+@@ -262,6 +273,9 @@ class Compactor:
+         ranks = [edge_key(e) for e in edges]
+         canonical = all(map(operator.lt, ranks, ranks[1:]))        # sorted, and no (a, b, kind) twice
+         ids = [b['id'] for b in blobs]
++        areas = step.get('areas')
++        aids = [a['id'] for a in areas] if areas is not None else []
++        canonical = canonical and all(map(operator.lt, aids, aids[1:])) and (areas is None) == (self.areas is None)
+         sent = None
+         if self.rest is not None and canonical and len(set(ids)) == len(ids):
+             sent = [b for b in blobs if self.rest.get(b['id']) != b]
+@@ -282,30 +296,43 @@ class Compactor:
+                        edges_remove=[{'a': a, 'b': b, 'kind': k} for (a, b, k) in self.edges if (a, b, k) not in new_edges])
+             if expect != ids:
+                 out['order'] = ids
++            if areas is not None:
++                now = {a['id']: a for a in areas}
++                changed = [a for a in areas if self.areas.get(a['id']) != a]
++                if changed:
++                    out['areas'] = changed
++                if self.areas.keys() - now.keys():
++                    out['areas_remove'] = sorted(self.areas.keys() - now.keys())
++        if out.get('full') and areas is not None:
++            out['areas'] = areas
+         if 'stats' in step:
+             out['stats'] = step['stats']
+         prev = self.rest or {}
+         sent_ids = {b['id'] for b in (blobs if out.get('full') else out['blobs'])}
+         self.rest = {b['id']: rest(b) if b['id'] in sent_ids else prev[b['id']] for b in blobs}
+         self.order, self.edges = ids, {(e['a'], e['b'], e['kind']): e for e in edges}
++        self.areas = {a['id']: a for a in areas} if areas is not None else None
+         return out
+ 
+ def compact(steps, schema=SCHEMA):
+-    """Full-state steps -> schema v4 steps (v3 with schema=3)."""
++    """Full-state steps -> schema v5 steps (v4 / v3 with schema=4 / 3: the same but for the function patches)."""
+     c = Compactor(schema)
+     return [c.push(s) for s in steps]
+ 
+ def expand(tl):
+     """A timeline (dict with 'steps', or the list of steps) -> the list of full-state steps, each shaped as
+     schema v2 writes them (META, blobs, edges, stats). A step is full when it is step 0, is marked `full`, or
+-    carries `edges` (v2 steps always do, v3 / v4 delta steps never do); a dict without "schema" >= 3 is all full.
+-    A delta step's blobs carry function patches when the dict says "schema" >= 4, or for a bare list of steps."""
++    carries `edges` (v2 steps always do, v3 / v4 / v5 delta steps never do); a dict without "schema" >= 3 is all
++    full. A delta step's blobs carry function patches when the dict says "schema" >= 4, or for a bare list of steps.
++    The areas table (v5) is carried from step to step, patched by a delta step's `areas` / `areas_remove`; a file
++    whose full steps have no `areas` (v3, v4) rebuilds steps without the key."""
+     steps = tl['steps'] if isinstance(tl, dict) else tl
+     old = isinstance(tl, dict) and tl.get('schema', 2) < 3
+     v4 = not isinstance(tl, dict) or tl.get('schema', 2) >= 4
+-    out, cur, order, edges = [], {}, [], {}
++    out, cur, order, edges, areas = [], {}, [], {}, None
+     for st in steps:
+         if old or st.get('full') or 'edges' in st or not out:
++            areas = {a['id']: a for a in st['areas']} if 'areas' in st else None
+             cur = {b['id']: b for b in st['blobs']}
+             order = [b['id'] for b in st['blobs']]
+             fresh = set(cur)                    # ids whose blob in cur still carries this step's deltas
+@@ -329,16 +356,23 @@ def expand(tl):
+             for e in st.get('edges_add', ()):
+                 edges[(e['a'], e['b'], e['kind'])] = e
+             st_edges = sorted(edges.values(), key=edge_key)
++            if areas is not None:
++                for i in st.get('areas_remove', ()):
++                    areas.pop(i, None)
++                areas.update((a['id'], a) for a in st.get('areas', ()))
+         step = {k: st[k] for k in META if k in st}
+         step.update(blobs=[cur[i] for i in order], edges=st_edges)
++        if areas is not None:
++            step['areas'] = [areas[i] for i in sorted(areas)]
+         if 'stats' in st:
+             step['stats'] = st['stats']
+         out.append(step)
+     return out
+ 
+-def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False):
++def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False,
++             smart=True):
+     """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
+-    replay.transcripts()): schema v4 (compacted) unless v2. steps: replay.steps() already run on path."""
++    replay.transcripts()): schema v5 (compacted) unless v2. steps: replay.steps() already run on path."""
+     files = replay.transcripts(path)
+     root = os.path.abspath(root or session_root(files[0]) or '.')
+     rs = steps if steps is not None else replay.steps(files, root, seed_git=seed_git, git_reconcile=git_reconcile)
+@@ -346,7 +380,7 @@ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False
+     session = ','.join(ids) if ids else os.path.splitext(os.path.basename(files[0]))[0]
+     sessions = replay.session_list(files, rs) if len(ids) > 1 else []
+     head = {'root': root, 'session': session, **({'sessions': sessions} if len(sessions) > 1 else {})}
+-    steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings)
++    steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings, smart=smart)
+     if v2:
+         return {**head, 'steps': list(steps)}
+     c = Compactor()
+@@ -361,6 +395,8 @@ def main():
+     ap.add_argument('--no-timings', action='store_true', help='write 0 for parse_ms / analyze_ms (byte-identical runs)')
+     ap.add_argument('--full', action='store_true', help='analyze every step from scratch instead of incrementally')
+     ap.add_argument('--v2', action='store_true', help='write every step with its full state (schema v2), for debugging')
++    ap.add_argument('--no-smart', action='store_true', help="keep the analyzer's blobs (no merges, no cuts), for "
++                    'debugging and tests')
+     ap.add_argument('--seed-git', action='store_true', help="seed missing bases and untouched files from root's git history")
+     ap.add_argument('--git-reconcile', action='store_true', help='a step per commit of root from the first step up to '
+                     'HEAD, setting the snapshot to the commit')
+@@ -371,7 +407,7 @@ def main():
+     files = replay.transcripts(inputs)
+     rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
+                      git_reconcile=a.git_reconcile)
+-    tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs)
++    tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart)
+     if a.sessions_out:
+         with open(a.sessions_out, 'w', encoding='utf-8') as fh:
+             json.dump(tl.get('sessions') or replay.session_list(files, rs), fh, ensure_ascii=False, indent=1)
+@@ -384,7 +420,7 @@ def main():
+     st = last['stats']
+     parse = sum(s['stats']['parse_ms'] for s in steps)
+     an = sum(s['stats']['analyze_ms'] for s in steps)
+-    print(f"{a.out}: {len(steps)} steps, {len(last['blobs'])} blobs at end, "
++    print(f"{a.out}: {len(steps)} steps, {len(last['blobs'])} blobs and {len(last.get('areas', []))} areas at end, "
+           f"edges main={kinds['main']} error={kinds['error']} data={kinds['data']} ref={kinds['ref']}, "
+           f"{time.perf_counter() - t0:.2f}s (parse {parse:.0f}ms, analyze {an:.0f}ms), {os.path.getsize(a.out) / 1e6:.2f} MB\n"
+           f"unresolved calls at end: {st['unresolved']}/{st['calls']} ({st['unresolved'] / max(st['calls'], 1):.1%})",
+commit 82e334a44d019efdcc14921f7797345b02a7a6af
+Date: 2026-11-08T03:37:31+01:00
+    feat(aiblob): per-function deltas (schema v4)
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+index d62e0c9..d2cde4e 100644
+--- a/aiblob/timeline.py
++++ b/aiblob/timeline.py
+@@ -14,8 +14,8 @@ whole-file delta. Parsed modules are cached by content hash, so a step only re-p
+ analysis is incremental (analyze(memo=...)): a function's call resolution, data symbols and snippet are reused
+ unless its module changed or a cross-module entry it looked up did. --full redoes all of it per step (same output).
+ 
+-The file is schema v3: step 0 (and any step marked "full") carries the whole state, every other step only what
+-changed (compact() / expand() below). --v2 writes every step in full instead. --no-timings writes 0 for
++The file is schema v4: step 0 (and any step marked "full") carries the whole state, every other step only what
++changed, down to the functions of a re-sent blob (compact() / expand() below). --v2 writes every step in full instead. --no-timings writes 0 for
+ parse_ms / analyze_ms, so two runs on the same session are byte-identical.
+ """
+ import argparse, difflib, gc, glob, json, operator, os, sys, time
+@@ -180,16 +180,79 @@ def rest(b):
+     return dict(b, delta=_zero(b['delta']), funcs=[dict(f, delta=_zero(f['delta'])) if 'delta' in f else f
+                                                    for f in b.get('funcs', [])])
+ 
++SCHEMA = 4
++FUNC_PATCH = ('funcs_remove', 'funcs_order')
++
++def _func_patch(b, base):
++    """Blob b as a v4 delta step sends it: its `funcs` a patch on base's (the previous step's blob with zeroed
++    deltas, None for a blob new to the state). A function of base that b no longer has is in `funcs_remove`; a new
++    one is sent whole; a changed one as its qual plus the keys whose value differs (when its keys are base's, in
++    order; otherwise it is removed and sent whole). `funcs_order` only when the order is not base's minus the
++    removed ones with the new ones appended. None when a patch cannot say it (a qual twice, a function without a
++    qual, b using the patch's key names): the step is then written in full."""
++    if 'funcs' not in b:
++        return b
++    old, new = (base.get('funcs') or []) if base else [], b['funcs']
++    if any(k in b for k in FUNC_PATCH) or not all(isinstance(f, dict) and isinstance(f.get('qual'), str)
++                                                    for f in [*old, *new]):
++        return None
++    have, quals = {f['qual']: f for f in old}, [f['qual'] for f in new]
++    now = set(quals)
++    if len(have) != len(old) or len(now) != len(quals):
++        return None
++    gone, funcs = [q for q in have if q not in now], []
++    for f in new:
++        o = have.get(f['qual'])
++        if o is None:
++            funcs.append(f)
++        elif o != f:
++            if list(o) == list(f):
++                funcs.append({'qual': f['qual'], **{k: v for k, v in f.items() if o[k] != v}})
++            else:
++                gone.append(f['qual'])
++                funcs.append(f)
++    left = [q for q in have if q not in set(gone)]
++    kept = set(left)
++    out = {}
++    for k, v in b.items():
++        if k != 'funcs':
++            out[k] = v
++            continue
++        out['funcs'] = funcs
++        if gone:
++            out['funcs_remove'] = gone
++        if left + [f['qual'] for f in funcs if f['qual'] not in kept] != quals:
++            out['funcs_order'] = quals
++    return out
++
++def _apply_func_patch(sent, base):
++    """The blob a v4 delta step's re-sent blob stands for (_func_patch() undone): a function the patch does not
++    name is base's, with base's zeroed delta."""
++    if 'funcs' not in sent:
++        return sent
++    fs = {f['qual']: f for f in ((base.get('funcs') or []) if base else [])}
++    for q in sent.get('funcs_remove', ()):
++        fs.pop(q, None)
++    for f in sent['funcs']:
++        o = fs.get(f['qual'])
++        fs[f['qual']] = f if o is None else {**o, **f}
++    b = dict(sent, funcs=[fs[q] for q in sent['funcs_order']] if 'funcs_order' in sent else list(fs.values()))
++    for k in FUNC_PATCH:
++        b.pop(k, None)
++    return b
++
+ class Compactor:
+-    """Full-state steps in, schema v3 steps out (one at a time, so a writer can stream).
++    """Full-state steps in, schema v4 (or v3) steps out (one at a time, so a writer can stream).
+ 
+     A blob is left out of a step when it equals the previous step's blob with zeroed deltas (rest()): its delta
+     says `same` and nothing else about it changed. A blob whose delta is `same` but whose other fields changed
+-    (a function's lines shifted, a call now resolves elsewhere) is sent again in full. `order` is written only
+-    when the blob order is not the previous one minus removed_blobs, with new ids appended as they come in
+-    `blobs`. A step whose edges are not in edge_key() order is written in full."""
++    (a function's lines shifted, a call now resolves elsewhere) is sent again: in v3 in full, in v4 with its
++    blob fields in full and its `funcs` as a patch on that zeroed previous blob (_func_patch()). `order` is
++    written only when the blob order is not the previous one minus removed_blobs, with new ids appended as they
++    come in `blobs`. A step whose edges are not in edge_key() order is written in full."""
+ 
+-    def __init__(self):
++    def __init__(self, schema=SCHEMA):
++        self.schema = schema
+         self.rest, self.order, self.edges = None, [], {}     # id -> rest(blob); blob ids in order; key -> edge
+ 
+     def push(self, step):
+@@ -199,11 +262,17 @@ class Compactor:
+         ranks = [edge_key(e) for e in edges]
+         canonical = all(map(operator.lt, ranks, ranks[1:]))        # sorted, and no (a, b, kind) twice
+         ids = [b['id'] for b in blobs]
+-        if self.rest is None or not canonical or len(set(ids)) != len(ids):
++        sent = None
++        if self.rest is not None and canonical and len(set(ids)) == len(ids):
++            sent = [b for b in blobs if self.rest.get(b['id']) != b]
++            if self.schema >= 4:
++                sent = [_func_patch(b, self.rest.get(b['id'])) for b in sent]
++                if any(b is None for b in sent):
++                    sent = None
++        if sent is None:
+             out = dict(meta, full=True, blobs=blobs, edges=edges)
+         else:
+             now = set(ids)
+-            sent = [b for b in blobs if self.rest.get(b['id']) != b]
+             gone = [i for i in self.order if i not in now]
+             have = set(self.order) - set(gone)
+             expect = [i for i in self.order if i in now] + [b['id'] for b in sent if b['id'] not in have]
+@@ -221,17 +290,19 @@ class Compactor:
+         self.order, self.edges = ids, {(e['a'], e['b'], e['kind']): e for e in edges}
+         return out
+ 
+-def compact(steps):
+-    """Full-state steps -> schema v3 steps."""
+-    c = Compactor()
++def compact(steps, schema=SCHEMA):
++    """Full-state steps -> schema v4 steps (v3 with schema=3)."""
++    c = Compactor(schema)
+     return [c.push(s) for s in steps]
+ 
+ def expand(tl):
+     """A timeline (dict with 'steps', or the list of steps) -> the list of full-state steps, each shaped as
+     schema v2 writes them (META, blobs, edges, stats). A step is full when it is step 0, is marked `full`, or
+-    carries `edges` (v2 steps always do, v3 delta steps never do); a dict without "schema" >= 3 is all full."""
++    carries `edges` (v2 steps always do, v3 / v4 delta steps never do); a dict without "schema" >= 3 is all full.
++    A delta step's blobs carry function patches when the dict says "schema" >= 4, or for a bare list of steps."""
+     steps = tl['steps'] if isinstance(tl, dict) else tl
+     old = isinstance(tl, dict) and tl.get('schema', 2) < 3
++    v4 = not isinstance(tl, dict) or tl.get('schema', 2) >= 4
+     out, cur, order, edges = [], {}, [], {}
+     for st in steps:
+         if old or st.get('full') or 'edges' in st or not out:
+@@ -243,6 +314,9 @@ def expand(tl):
+         else:
+             gone = set(st.get('removed_blobs', ()))
+             sent = {b['id']: b for b in st['blobs']}
++            if v4:             # a patch's base: the blob as the previous state had it, deltas zeroed
++                sent = {i: _apply_func_patch(b, (rest(cur[i]) if i in fresh else cur[i]) if i in cur else None)
++                        for i, b in sent.items()}
+             have = [i for i in order if i not in gone]
+             cur = {i: sent[i] if i in sent else rest(cur[i]) if i in fresh else cur[i] for i in have}
+             order = have + [i for i in sent if i not in cur]
+@@ -264,7 +338,7 @@ def expand(tl):
+ 
+ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False):
+     """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
+-    replay.transcripts()): schema v3 (compacted) unless v2. steps: replay.steps() already run on path."""
++    replay.transcripts()): schema v4 (compacted) unless v2. steps: replay.steps() already run on path."""
+     files = replay.transcripts(path)
+     root = os.path.abspath(root or session_root(files[0]) or '.')
+     rs = steps if steps is not None else replay.steps(files, root, seed_git=seed_git, git_reconcile=git_reconcile)
+@@ -276,7 +350,7 @@ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False
+     if v2:
+         return {**head, 'steps': list(steps)}
+     c = Compactor()
+-    return {**head, 'schema': 3, 'steps': [c.push(s) for s in steps]}
++    return {**head, 'schema': SCHEMA, 'steps': [c.push(s) for s in steps]}
+ 
+ def main():
+     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+commit 8cfb649d8815ca9d82dfa554e35dda7bad612a21
+Date: 2026-11-08T02:42:20+01:00
+    feat(aiblob): app map analyzer and incremental timeline
+
+diff --git a/aiblob/timeline.py b/aiblob/timeline.py
+new file mode 100644
+index 0000000..d62e0c9
+--- /dev/null
++++ b/aiblob/timeline.py
+@@ -0,0 +1,320 @@
++"""Replay a session and write the per-step blob timeline the web page plays.
++
++    python timeline.py <session.jsonl|project-dir> [more ...] [--root DIR] [-o web/timeline.json] [--no-timings]
++                       [--full] [--v2] [--seed-git] [--git-reconcile] [--sessions-out sessions.json]
++
++Several transcripts and/or project directories are merged into one timeline (replay.steps(); a directory means
++all its sessions with their subagents); their steps then carry `session` and `agent`. --seed-git seeds missing
++bases and the files no step touches from root's git history, --git-reconcile adds a `git` step per commit of root
++from the first step up to HEAD that resets the snapshot to the commit (replay.py); --sessions-out writes the session list.
++
++Each step's state is the full blob/edge picture after that edit, with a `delta` per function and blob against
++the previous step (see SCHEMA.md), and `stats` of the analysis. Non-code files are `file` / `text` blobs with a
++whole-file delta. Parsed modules are cached by content hash, so a step only re-parses the file it changed, and
++analysis is incremental (analyze(memo=...)): a function's call resolution, data symbols and snippet are reused
++unless its module changed or a cross-module entry it looked up did. --full redoes all of it per step (same output).
++
++The file is schema v3: step 0 (and any step marked "full") carries the whole state, every other step only what
++changed (compact() / expand() below). --v2 writes every step in full instead. --no-timings writes 0 for
++parse_ms / analyze_ms, so two runs on the same session are byte-identical.
++"""
++import argparse, difflib, gc, glob, json, operator, os, sys, time
++
++import replay
++from analyze import analyze, _is_binary
++
++def session_file(path):
++    if os.path.isdir(path):
++        return sorted(glob.glob(os.path.join(path, '*.jsonl')), key=os.path.getmtime)[-1]
++    return path
++
++def session_root(path):
++    """The cwd replay.steps() falls back to: the first main-thread assistant message's."""
++    for o in replay.load_lines(path):
++        if o.get('type') == 'assistant' and not o.get('isSidechain') and o.get('cwd'):
++            return o['cwd']
++    return None
++
++def _line_delta(old, new):
++    add = rem = 0
++    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False).get_opcodes():
++        if tag in ('replace', 'delete'):
++            rem += i2 - i1
++        if tag in ('replace', 'insert'):
++            add += j2 - j1
++    return add, rem
++
++def _func_delta(f, body, prev, blob, prev_blob):
++    """prev: qual -> (hash, body, lines) and prev_blob: qual -> blob id, both of the previous step."""
++    old = prev.get(f['qual'])
++    if old is None:
++        return {'added': f['lines'], 'removed': 0, 'state': 'new'}
++    if old[0] == f['hash']:
++        moved = prev_blob.get(f['qual'], blob) != blob
++        return {'added': 0, 'removed': 0, 'state': 'moved' if moved else 'same'}
++    add, rem = _line_delta(old[1], body)
++    return {'added': add, 'removed': rem, 'state': 'changed'}
++
++ZERO = {'added': 0, 'removed': 0, 'state': 'same'}
++BLOB_ZERO = {'added': 0, 'removed': 0, 'moved': 0, 'state': 'same', 'removed_funcs': []}
++
++def _file_delta(path, text, prev_files):
++    """Whole-file delta of a non-code file against the previous analysed step; a binary file counts no lines."""
++    old = prev_files.get(path)
++    state = 'new' if old is None else 'same' if old == text else 'changed'
++    if state == 'same' or _is_binary(path, text):     # an unchanged file is never re-diffed
++        return {'added': 0, 'removed': 0, 'moved': 0, 'state': state}
++    add, rem = (len(text.splitlines()), 0) if old is None else _line_delta(old, text)
++    return {'added': add, 'removed': rem, 'moved': 0, 'state': state}
++
++def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
++    """Schema-shaped blobs + edges for one analysis, with deltas against the previous analysed step.
++
++    A function that kept its qual but sits in another blob than before has moved: it counts as
++    `moved` lines (not added/removed) in both blobs. Lines leave a blob as `removed` only when the
++    function is gone from the whole app; a function that moved and changed shows its diff in the new blob.
++    files / prev_files: {relpath: text} of this and the previous analysed step, for file / text blobs."""
++    bodies = result['bodies']
++    prev_blob = {q: bid for bid, members in prev_members.items() for q in members}
++    now = {f['qual'] for b in result['blobs'] for f in b['funcs']}
++    blobs = []
++    for b in result['blobs']:
++        if b['kind'] in ('file', 'text'):
++            blobs.append({'id': b['id'], 'name': b['name'], 'emoji': b['emoji'], 'kind': b['kind'], 'module': b['module'],
++                          'path': b['path'], 'size': b['size'], 'complexity': 0, 'errors': 0, 'data': [],
++                          'delta': dict(_file_delta(b['path'], (files or {}).get(b['path'], ''), prev_files or {}),
++                                        removed_funcs=[]), 'funcs': []})
++            continue
++        funcs = []
++        for f in b['funcs']:
++            d = _func_delta(f, bodies[f['qual']], prev_funcs, b['id'], prev_blob)
++            funcs.append({'qual': f['qual'], 'name': f['name'], 'file': f['file'], 'start': f['start'], 'end': f['end'],
++                          'lines': f['lines'], 'branches': f['branches'], 'errors': f['errors'], 'hash': f['hash'],
++                          'data': f['data'], 'snippet': f['snippet'], 'calls': f['calls'], 'refs': f['refs'], 'delta': d})
++        members = {f['qual'] for f in funcs}
++        gone = prev_members.get(b['id'], {}).keys() - members
++        added = sum(f['delta']['added'] for f in funcs)
++        removed = sum(f['delta']['removed'] for f in funcs) + sum(prev_members[b['id']][q] for q in gone if q not in now)
++        moved = sum(f['lines'] for f in funcs if f['qual'] in prev_blob and prev_blob[f['qual']] != b['id']) + \
++            sum(prev_members[b['id']][q] for q in gone if q in now)
++        if b['id'] not in prev_members:
++            state = 'new'
++        elif added or removed or gone or any(f['delta']['state'] != 'same' for f in funcs):
++            state = 'changed'
++        else:
++            state = 'same'
++        blobs.append({'id': b['id'], 'name': b['name'], 'emoji': b['emoji'], 'kind': b['kind'], 'module': b['module'],
++                      **({'depth': b['depth']} if 'depth' in b else {}),
++                      'size': b['size'], 'complexity': b['complexity'], 'errors': b['errors'], 'data': b['data'],
++                      'delta': {'added': added, 'removed': removed, 'moved': moved, 'state': state,
++                                'removed_funcs': sorted(q for q in gone if q not in now)}, 'funcs': funcs})
++    edges = [{k: e[k] for k in ('a', 'b', 'kind', 'n', 'via') if k in e} for e in result['edges']]
++    return blobs, edges
++
++def unchanged(blobs):
++    return [dict(b, delta=dict(BLOB_ZERO, removed_funcs=[]), funcs=[dict(f, delta=dict(ZERO)) for f in b['funcs']])
++            for b in blobs]
++
++META = ('idx', 'ts', 'tool', 'file', 'said', 'turn', 'added', 'removed', 'session', 'agent', 'applied', 'seeded',
++        'author', 'empty')
++EDGE_ORDER = {'main': 0, 'error': 1, 'data': 2, 'ref': 3}
++
++def edge_key(e):
++    """The order analyze() writes edges in, which expand() restores: kind, then a, then b."""
++    return (EDGE_ORDER.get(e['kind'], len(EDGE_ORDER)), e['a'], e['b'])
++
++def analyzed_steps(steps, full=False, timings=True):
++    """(replay.Step, {relpath: text}) pairs in order -> one full-state step dict per pair (schema v2 shape).
++
++    full: analyze every snapshot from scratch (no memo) instead of incrementally; the steps are the same."""
++    try:
++        yield from _steps(steps, {}, None if full else {}, timings)
++    finally:
++        gc.unfreeze()
++
++def _steps(steps, cache, memo, timings):
++    prev_funcs, prev_members = {}, {}      # qual -> (hash, body, lines); blob id -> {qual: lines}
++    prev_files = {}                        # relpath -> text of the last analysed step
++    blobs, edges, stats = [], [], {'calls': 0, 'unresolved': 0, 'parse_ms': 0, 'analyze_ms': 0}
++    for st, snap in steps:
++        try:
++            result = analyze(snap, cache, memo)
++        except Exception as e:   # a snapshot the analyzer cannot handle keeps the last good state
++            print(f'step {st.idx} ({st.file}): analyze failed: {e!r}', file=sys.stderr)
++            result = None
++        if result is not None:
++            blobs, edges = build_state(result, prev_funcs, prev_members, snap, prev_files)
++            prev_funcs = {f['qual']: (f['hash'], result['bodies'][f['qual']], f['lines'])
++                          for b in result['blobs'] for f in b['funcs']}
++            prev_members = {b['id']: {f['qual']: f['lines'] for f in b['funcs']} for b in result['blobs']}
++            prev_files = snap
++            stats = dict(result['stats'])
++            if not timings:
++                stats.update(parse_ms=0, analyze_ms=0)
++            step_blobs = blobs
++        else:
++            step_blobs = unchanged(blobs)
++        # Most of the heap lives for the whole session (parsed modules, memo, last state) and almost nothing a
++        # step leaves behind is cyclic, so after each step the young generations are collected and everything
++        # alive is frozen out of the cyclic GC's sight; otherwise full collections rescan it every step or two
++        # (~100 ms each on a 580-file tree). Refcounting still frees what later steps drop.
++        gc.collect(1)
++        gc.freeze()
++        yield {'idx': st.idx, 'ts': st.ts, 'tool': st.tool, 'file': st.file, 'said': st.said,
++               'turn': st.turn, 'added': st.added, 'removed': st.removed,
++               **{k: getattr(st, k) for k in ('session', 'agent') if getattr(st, k, '')},
++               **({} if getattr(st, 'applied', True) else {'applied': False}),
++               **({'seeded': True} if getattr(st, 'seeded', False) else {}),
++               **({'author': st.author} if getattr(st, 'session', '') else {}),   # merged / reconciled timelines
++               **({'empty': True} if getattr(st, 'empty', False) else {}),
++               'blobs': step_blobs, 'edges': edges, 'stats': stats}
++
++def _zero(d):
++    """A delta with every count 0, lists empty and state 'same' (the keys it has, in its order)."""
++    return {k: 'same' if k == 'state' else [] if isinstance(v, list) else 0 for k, v in d.items()}
++
++def rest(b):
++    """Blob b one step later when nothing touched it: the same object with zeroed deltas."""
++    if 'delta' not in b:
++        return b
++    return dict(b, delta=_zero(b['delta']), funcs=[dict(f, delta=_zero(f['delta'])) if 'delta' in f else f
++                                                   for f in b.get('funcs', [])])
++
++class Compactor:
++    """Full-state steps in, schema v3 steps out (one at a time, so a writer can stream).
++
++    A blob is left out of a step when it equals the previous step's blob with zeroed deltas (rest()): its delta
++    says `same` and nothing else about it changed. A blob whose delta is `same` but whose other fields changed
++    (a function's lines shifted, a call now resolves elsewhere) is sent again in full. `order` is written only
++    when the blob order is not the previous one minus removed_blobs, with new ids appended as they come in
++    `blobs`. A step whose edges are not in edge_key() order is written in full."""
++
++    def __init__(self):
++        self.rest, self.order, self.edges = None, [], {}     # id -> rest(blob); blob ids in order; key -> edge
++
++    def push(self, step):
++        meta = {k: step[k] for k in META if k in step}
++        blobs, edges = step['blobs'], step['edges']
++        keys = [(e['a'], e['b'], e['kind']) for e in edges]
++        ranks = [edge_key(e) for e in edges]
++        canonical = all(map(operator.lt, ranks, ranks[1:]))        # sorted, and no (a, b, kind) twice
++        ids = [b['id'] for b in blobs]
++        if self.rest is None or not canonical or len(set(ids)) != len(ids):
++            out = dict(meta, full=True, blobs=blobs, edges=edges)
++        else:
++            now = set(ids)
++            sent = [b for b in blobs if self.rest.get(b['id']) != b]
++            gone = [i for i in self.order if i not in now]
++            have = set(self.order) - set(gone)
++            expect = [i for i in self.order if i in now] + [b['id'] for b in sent if b['id'] not in have]
++            new_edges = dict(zip(keys, edges))
++            out = dict(meta, blobs=sent, removed_blobs=gone,
++                       edges_add=[e for k, e in new_edges.items() if self.edges.get(k) != e],
++                       edges_remove=[{'a': a, 'b': b, 'kind': k} for (a, b, k) in self.edges if (a, b, k) not in new_edges])
++            if expect != ids:
++                out['order'] = ids
++        if 'stats' in step:
++            out['stats'] = step['stats']
++        prev = self.rest or {}
++        sent_ids = {b['id'] for b in (blobs if out.get('full') else out['blobs'])}
++        self.rest = {b['id']: rest(b) if b['id'] in sent_ids else prev[b['id']] for b in blobs}
++        self.order, self.edges = ids, {(e['a'], e['b'], e['kind']): e for e in edges}
++        return out
++
++def compact(steps):
++    """Full-state steps -> schema v3 steps."""
++    c = Compactor()
++    return [c.push(s) for s in steps]
++
++def expand(tl):
++    """A timeline (dict with 'steps', or the list of steps) -> the list of full-state steps, each shaped as
++    schema v2 writes them (META, blobs, edges, stats). A step is full when it is step 0, is marked `full`, or
++    carries `edges` (v2 steps always do, v3 delta steps never do); a dict without "schema" >= 3 is all full."""
++    steps = tl['steps'] if isinstance(tl, dict) else tl
++    old = isinstance(tl, dict) and tl.get('schema', 2) < 3
++    out, cur, order, edges = [], {}, [], {}
++    for st in steps:
++        if old or st.get('full') or 'edges' in st or not out:
++            cur = {b['id']: b for b in st['blobs']}
++            order = [b['id'] for b in st['blobs']]
++            fresh = set(cur)                    # ids whose blob in cur still carries this step's deltas
++            edges = {(e['a'], e['b'], e['kind']): e for e in st['edges']}
++            st_edges = list(st['edges'])
++        else:
++            gone = set(st.get('removed_blobs', ()))
++            sent = {b['id']: b for b in st['blobs']}
++            have = [i for i in order if i not in gone]
++            cur = {i: sent[i] if i in sent else rest(cur[i]) if i in fresh else cur[i] for i in have}
++            order = have + [i for i in sent if i not in cur]
++            cur.update(sent)
++            fresh = set(sent)
++            if 'order' in st:
++                order = list(st['order'])
++            for e in st.get('edges_remove', ()):
++                edges.pop((e['a'], e['b'], e['kind']), None)
++            for e in st.get('edges_add', ()):
++                edges[(e['a'], e['b'], e['kind'])] = e
++            st_edges = sorted(edges.values(), key=edge_key)
++        step = {k: st[k] for k in META if k in st}
++        step.update(blobs=[cur[i] for i in order], edges=st_edges)
++        if 'stats' in st:
++            step['stats'] = st['stats']
++        out.append(step)
++    return out
++
++def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False):
++    """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
++    replay.transcripts()): schema v3 (compacted) unless v2. steps: replay.steps() already run on path."""
++    files = replay.transcripts(path)
++    root = os.path.abspath(root or session_root(files[0]) or '.')
++    rs = steps if steps is not None else replay.steps(files, root, seed_git=seed_git, git_reconcile=git_reconcile)
++    ids = list(dict.fromkeys(st.session for st in rs if st.session and st.author != 'git'))
++    session = ','.join(ids) if ids else os.path.splitext(os.path.basename(files[0]))[0]
++    sessions = replay.session_list(files, rs) if len(ids) > 1 else []
++    head = {'root': root, 'session': session, **({'sessions': sessions} if len(sessions) > 1 else {})}
++    steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings)
++    if v2:
++        return {**head, 'steps': list(steps)}
++    c = Compactor()
++    return {**head, 'schema': 3, 'steps': [c.push(s) for s in steps]}
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    ap.add_argument('session', nargs='+', help='session .jsonl files and/or ~/.claude/projects/<dir>s (all sessions '
++                    'with their subagents), merged by timestamp')
++    ap.add_argument('--root', help='app root the edits are relative to (default: session cwd)')
++    ap.add_argument('-o', '--out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web', 'timeline.json'))
++    ap.add_argument('--no-timings', action='store_true', help='write 0 for parse_ms / analyze_ms (byte-identical runs)')
++    ap.add_argument('--full', action='store_true', help='analyze every step from scratch instead of incrementally')
++    ap.add_argument('--v2', action='store_true', help='write every step with its full state (schema v2), for debugging')
++    ap.add_argument('--seed-git', action='store_true', help="seed missing bases and untouched files from root's git history")
++    ap.add_argument('--git-reconcile', action='store_true', help='a step per commit of root from the first step up to '
++                    'HEAD, setting the snapshot to the commit')
++    ap.add_argument('--sessions-out', help='also write the sessions with steps (id, start, end, steps, prompt) as JSON')
++    a = ap.parse_args()
++    t0 = time.perf_counter()
++    inputs = a.session if len(a.session) > 1 else a.session[0]
++    files = replay.transcripts(inputs)
++    rs = replay.steps(files, os.path.abspath(a.root or session_root(files[0]) or '.'), seed_git=a.seed_git,
++                     git_reconcile=a.git_reconcile)
++    tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs)
++    if a.sessions_out:
++        with open(a.sessions_out, 'w', encoding='utf-8') as fh:
++            json.dump(tl.get('sessions') or replay.session_list(files, rs), fh, ensure_ascii=False, indent=1)
++    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
++    with open(a.out, 'w', encoding='utf-8') as fh:
++        json.dump(tl, fh, ensure_ascii=False, separators=(',', ':'))
++    steps = expand(tl)
++    last = steps[-1] if steps else {'blobs': [], 'edges': [], 'stats': {'calls': 0, 'unresolved': 0}}
++    kinds = {k: sum(e['kind'] == k for e in last['edges']) for k in ('main', 'error', 'data', 'ref')}
++    st = last['stats']
++    parse = sum(s['stats']['parse_ms'] for s in steps)
++    an = sum(s['stats']['analyze_ms'] for s in steps)
++    print(f"{a.out}: {len(steps)} steps, {len(last['blobs'])} blobs at end, "
++          f"edges main={kinds['main']} error={kinds['error']} data={kinds['data']} ref={kinds['ref']}, "
++          f"{time.perf_counter() - t0:.2f}s (parse {parse:.0f}ms, analyze {an:.0f}ms), {os.path.getsize(a.out) / 1e6:.2f} MB\n"
++          f"unresolved calls at end: {st['unresolved']}/{st['calls']} ({st['unresolved'] / max(st['calls'], 1):.1%})",
++          file=sys.stderr)
++
++if __name__ == '__main__':
++    main()

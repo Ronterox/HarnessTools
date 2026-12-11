@@ -1,0 +1,1104 @@
+1fb59d0d53df072c7de504bec05a3c4642444fe3 2026-11-10T23:50:45+01:00 fix(aic): find the last newline in linear time on long JSON chunks
+
+M	aic/nvim/lua/aic/blame.lua
+M	aic/nvim/lua/aic/state.lua
+73a93362f3506dc66951ae4569bf39d653b64205 2026-11-10T23:50:45+01:00 feat(aic): compile --focus, with the file's uncommitted git diff in the prompt
+
+M	aic/README.md
+M	aic/aic/cli.py
+M	aic/aic/compiler_prompts.py
+M	aic/aic/sources.py
+M	aic/tests/test_sources.py
+5cdbbed94e4d7bc27b1ae91158d7451531d626d3 2026-11-10T23:50:45+01:00 data(aiblob): label the rebuilt aigource and aiblob maps after the analyzer and replay fixes
+
+M	aiblob/demo/label-runs/timeline-aiblob.jsonl
+M	aiblob/demo/label-runs/timeline-aigource.jsonl
+M	aiblob/demo/labels.aiblob.json
+M	aiblob/demo/labels.aigource.json
+9919ca467d1abdf520450040137187d2f29a1d48 2026-11-10T13:20:18+01:00 fix(aiblob): real SQL tables only, scoped Flask context, an entry per Python program
+
+M	aiblob/PLAN.md
+M	aiblob/SCHEMA.md
+M	aiblob/analyze.py
+M	aiblob/lang_go.py
+M	aiblob/lang_js.py
+A	aiblob/tests/fixtures/py-mains/cli.py
+A	aiblob/tests/fixtures/py-mains/core.py
+A	aiblob/tests/fixtures/py-mains/tests/check_core.py
+A	aiblob/tests/fixtures/py-mains/tool.py
+A	aiblob/tests/fixtures/py-mains/web.py
+M	aiblob/tests/test_go.py
+M	aiblob/tests/test_heuristics.py
+M	aiblob/tests/test_incremental.py
+M	aiblob/tests/test_js.py
+M	aiblob/tests/test_live.py
+M	aiblob/tests/test_sh.py
+b2ef786acb6427e721275f2dca5eadf17416b0cc 2026-11-10T13:14:30+01:00 fix(aiblob): git steps never undo edits; seed from the session's start
+
+M	aiblob/SCHEMA.md
+M	aiblob/live.py
+M	aiblob/replay.py
+M	aiblob/tests/test_formats.py
+A	aiblob/tests/test_git_reconcile.py
+M	aiblob/timeline.py
+c4b815c7d2b79e4b16394e203aa74fdb35c70b02 2026-11-10T12:18:18+01:00 test(aiblob): pin the badge tests' baseline page and drive the thumbnail retry clock
+
+M	aiblob/tests/test_formats_page.py
+07eb3538e71c29f54f4856920d344d7ea1116cf1 2026-11-10T05:33:05+01:00 data(aiblob): label the shell-script blobs of the aigource and aiblob maps
+
+M	aiblob/demo/label-runs/timeline-aiblob.jsonl
+M	aiblob/demo/label-runs/timeline-aigource.jsonl
+M	aiblob/demo/labels.aiblob.json
+M	aiblob/demo/labels.aigource.json
+22c2e6d9c77a9ec12a03a735f88f0f7c51e94166 2026-11-10T05:30:47+01:00 data(aiblob): rebuild the Flask demo map with fmt, clusters and the docs/files rule
+
+M	aiblob/web/timeline.json
+7d8f374a8f12c9990956fce2f4b09db985c6d555 2026-11-10T05:18:44+01:00 feat(aiblob): format badges and image thumbnails on the page
+
+M	aiblob/SCHEMA.md
+M	aiblob/tests/test_diffs_page.py
+M	aiblob/tests/test_formats.py
+A	aiblob/tests/test_formats_page.py
+M	aiblob/thumbs.py
+M	aiblob/web/index.html
+fa7d915bfc0ed8df46088deb7294388a135e00e4 2026-11-10T03:46:22+01:00 test(aiblob): the cluster overview merges hunks before raising the hair scale
+
+M	aiblob/tests/test_diffs_page.py
+4ac0d4c32f9efa115c0226fd23e5d30a59b64fce 2026-11-10T03:42:00+01:00 feat(aiblob): parse shell scripts; data, docs and asset formats
+
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/analyze.py
+M	aiblob/areas.py
+M	aiblob/diffs.py
+A	aiblob/lang_sh.py
+M	aiblob/live.py
+A	aiblob/requirements.txt
+A	aiblob/tests/fixtures/sh-mini/README.md
+A	aiblob/tests/fixtures/sh-mini/bin/deploy
+A	aiblob/tests/fixtures/sh-mini/config.toml
+A	aiblob/tests/fixtures/sh-mini/data/in.txt
+A	aiblob/tests/fixtures/sh-mini/data/table.csv
+A	aiblob/tests/fixtures/sh-mini/lib/common.sh
+A	aiblob/tests/fixtures/sh-mini/package.json
+A	aiblob/tests/fixtures/sh-mini/run.sh
+A	aiblob/tests/fixtures/sh-mini/scripts/build.sh
+A	aiblob/tests/fixtures/sh-mini/tests/test_run.sh
+A	aiblob/tests/fixtures/sh-mini/tools/gen.py
+A	aiblob/tests/fixtures/sh-mini/tools/report.py
+A	aiblob/tests/fixtures/sh-mini/tools/util.py
+A	aiblob/tests/fixtures/sh-mini/web/app.js
+A	aiblob/tests/fixtures/web-mini/.gitignore
+A	aiblob/tests/fixtures/web-mini/README.md
+A	aiblob/tests/fixtures/web-mini/css/base.css
+A	aiblob/tests/fixtures/web-mini/css/site.css
+A	aiblob/tests/fixtures/web-mini/data.json
+A	aiblob/tests/fixtures/web-mini/docs/guide.md
+A	aiblob/tests/fixtures/web-mini/img/logo.svg
+A	aiblob/tests/fixtures/web-mini/index.html
+A	aiblob/tests/fixtures/web-mini/js/app.js
+M	aiblob/tests/test_areas.py
+A	aiblob/tests/test_formats.py
+M	aiblob/tests/test_live_page.py
+A	aiblob/tests/test_sh.py
+A	aiblob/thumbs.py
+M	aiblob/timeline.py
+2fd80cf77f168351cd9dbdd11574169e7c979651 2026-11-10T03:41:20+01:00 feat(aiblob): show diffs inside blobs (Skins and Twins)
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+A	aiblob/tests/test_diffs_page.py
+M	aiblob/web/index.html
+5d580809b2f92ff5f0340019f94840a606b440f7 2026-11-10T03:22:56+01:00 data(aiblob): label the history of aiblob's own map
+
+A	aiblob/demo/aiblob-sessions.json
+A	aiblob/demo/label-runs/timeline-aiblob.jsonl
+A	aiblob/demo/labels.aiblob.json
+286ecf3c41e91488e230d847bba2bccffd7b60f7 2026-11-10T01:28:20+01:00 feat(aiblob): cluster any blob with 12+ functions in 3+ call groups
+
+M	aiblob/PLAN.md
+M	aiblob/SCHEMA.md
+M	aiblob/clusters.py
+M	aiblob/tests/test_clusters.py
+ee5ae8c59775a6113386cc6b054b5d449d0c5cc2 2026-11-09T23:51:34+01:00 data(aiblob): rebuild the Flask demo map at schema v6; ignore the demo maps' diffs layouts
+
+M	aiblob/.gitignore
+M	aiblob/web/timeline.json
+ede3b10ee83b72c257b668a3a177990d229e6b8a 2026-11-09T23:38:15+01:00 feat(aiblob): clusters inside big blobs (schema v6)
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/areas.py
+A	aiblob/clusters.py
+M	aiblob/live.py
+A	aiblob/tests/test_clusters.py
+A	aiblob/tests/test_clusters_page.py
+M	aiblob/tests/test_flask_golden.py
+M	aiblob/tests/test_incremental.py
+M	aiblob/timeline.py
+M	aiblob/web/index.html
+183fc1fd656804df11b96da7a20cf2c056505fc7 2026-11-09T22:42:17+01:00 feat(aiblob): store function and file texts for diffs inside blobs
+
+M	aiblob/.gitignore
+M	aiblob/Makefile
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+A	aiblob/diffs.py
+M	aiblob/live.py
+M	aiblob/liveserve.py
+M	aiblob/replay.py
+A	aiblob/tests/test_diffs.py
+M	aiblob/tests/test_live.py
+M	aiblob/tests/test_liveserve.py
+M	aiblob/timeline.py
+56345ba0eb276ee02e519151aa6293d2a506e4c3 2026-11-09T20:43:07+01:00 feat(aiblob): light up blobs created, modified or deleted at a step
+
+M	aiblob/tests/browser.py
+M	aiblob/tests/cdp_driver.js
+A	aiblob/tests/test_pulse_page.py
+M	aiblob/web/index.html
+20cfadd3cb316bf7ac03886ba3f9151349eb0455 2026-11-09T19:41:11+01:00 data(aiblob): label the 15 cut pieces of the aigource map
+
+M	aiblob/demo/label-runs/timeline-aigource.jsonl
+M	aiblob/demo/labels.aigource.json
+7cd4e298908da92dd392c629987e681e47cfef1c 2026-11-09T19:21:07+01:00 perf(aiblob): replay only the Keeper when the label cache changes
+
+M	aiblob/PLAN.md
+M	aiblob/label.py
+M	aiblob/liveserve.py
+M	aiblob/tests/test_liveserve.py
+c8d3dcd0d3ce55f53e7e5c0a8da80cb3862e6a06 2026-11-09T17:45:15+01:00 docs(aiblob): live mode outcome, quick start and residual risks (phase 5)
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/livelabel.py
+944656cdc9cbd036f29a649c9fb13c2666381529 2026-11-09T05:57:48+01:00 feat(aiblob): automatic labelling of new live steps (phase 4)
+
+M	aiblob/.gitignore
+M	aiblob/Makefile
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/label.py
+A	aiblob/livelabel.py
+M	aiblob/liveserve.py
+A	aiblob/tests/fakellama.py
+A	aiblob/tests/fakesmi.py
+M	aiblob/tests/test_live_e2e.py
+M	aiblob/tests/test_live_page.py
+A	aiblob/tests/test_livelabel.py
+M	aiblob/tests/test_liveserve.py
+M	aiblob/web/index.html
+3db55d01e006403657c8ce520983ac32a6d57b4f 2026-11-09T02:46:53+01:00 feat(aiblob): live server and page live mode (phase 3)
+
+M	aiblob/Makefile
+M	aiblob/README.md
+A	aiblob/liveserve.py
+A	aiblob/tests/browser.py
+A	aiblob/tests/cdp_driver.js
+A	aiblob/tests/livesim.py
+A	aiblob/tests/test_live_e2e.py
+A	aiblob/tests/test_live_page.py
+A	aiblob/tests/test_liveserve.py
+M	aiblob/web/index.html
+b5a5669015b98d5af370ae6b577105d01afcd3dd 2026-11-09T00:27:03+01:00 feat(aiblob): live writer that keeps the map up to date (phase 2)
+
+A	aiblob/.gitignore
+M	aiblob/Makefile
+M	aiblob/PLAN.md
+M	aiblob/README.md
+A	aiblob/live.py
+M	aiblob/replay.py
+A	aiblob/tests/randsession.py
+M	aiblob/tests/test_chunking.py
+A	aiblob/tests/test_live.py
+M	aiblob/timeline.py
+daeba17cab46e87e96ca8f9aaac25f943344a616 2026-11-08T18:49:15+01:00 refactor(aiblob): incremental replay engine for live mode
+
+M	aiblob/PLAN.md
+M	aiblob/replay.py
+A	aiblob/tests/test_chunking.py
+4d274201d438c777a0f70983a42a004d3d0eefd3 2026-11-08T16:59:09+01:00 feat(aiblob): keep a blob's label until 20% of it changed
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/label.py
+M	aiblob/tests/test_label_steps.py
+ccfec4648974fccdcef17922153d49ac66add59b 2026-11-08T16:25:46+01:00 feat(aiblob): areas zoom level, merges and cuts (schema v5)
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+A	aiblob/areas.py
+M	aiblob/label.py
+M	aiblob/perf.py
+M	aiblob/tests/golden/flask_final.json
+A	aiblob/tests/test_areas.py
+M	aiblob/tests/test_flask_golden.py
+M	aiblob/tests/test_func_patch.py
+M	aiblob/tests/test_incremental.py
+M	aiblob/timeline.py
+M	aiblob/web/index.html
+M	aiblob/web/timeline.json
+dc911cd4c5cf7fb91bd9db0266f031b57d6b745e 2026-11-08T16:25:45+01:00 feat(aiblob): measure how generic each blob's label is
+
+A	aiblob/specificity.py
+A	aiblob/tests/test_specificity.py
+82e334a44d019efdcc14921f7797345b02a7a6af 2026-11-08T03:37:31+01:00 feat(aiblob): per-function deltas (schema v4)
+
+M	aiblob/PLAN.md
+M	aiblob/README.md
+M	aiblob/SCHEMA.md
+M	aiblob/label.py
+M	aiblob/perf.py
+M	aiblob/tests/test_flask_golden.py
+A	aiblob/tests/test_func_patch.py
+M	aiblob/tests/test_incremental.py
+M	aiblob/timeline.py
+M	aiblob/web/index.html
+M	aiblob/web/timeline.json
+e819c0dd904abfe7ff1e3b1c474e0318e307d827 2026-11-08T02:42:20+01:00 docs(aiblob): plan, schema and usage
+
+A	aiblob/PLAN.md
+A	aiblob/README.md
+A	aiblob/SCHEMA.md
+180fab773fda4a453f1a7076a755024bf218ff60 2026-11-08T02:42:20+01:00 feat(aiblob): canvas page that replays the map
+
+A	aiblob/web/index.html
+A	aiblob/web/sample-timeline.json
+A	aiblob/web/screenshot-login-drill.png
+A	aiblob/web/screenshot-real-login-drill.png
+A	aiblob/web/screenshot-real-step09.png
+A	aiblob/web/screenshot-real-step10.png
+A	aiblob/web/screenshot-real-step18.png
+A	aiblob/web/screenshot-stain.png
+A	aiblob/web/screenshot.png
+A	aiblob/web/timeline.json
+7254ec8e318466b28d627606177ccfc66b08f1b9 2026-11-08T02:42:20+01:00 feat(aiblob): blob labels from a local model
+
+A	aiblob/demo/label-runs/timeline-aigource.jsonl
+A	aiblob/demo/labels.aigource.json
+A	aiblob/demo/labels.json
+A	aiblob/label.py
+A	aiblob/serve-llm.sh
+A	aiblob/tests/test_label.py
+A	aiblob/tests/test_label_steps.py
+3cc1e68628c0263d16a5535b78eef4d8f7597bbd 2026-11-08T02:42:20+01:00 feat(aiblob): JS/TS, C and Go analyzers
+
+A	aiblob/lang_c.py
+A	aiblob/lang_go.py
+A	aiblob/lang_js.py
+A	aiblob/tests/fixtures/c-mini/data/items.txt
+A	aiblob/tests/fixtures/c-mini/handlers.c
+A	aiblob/tests/fixtures/c-mini/main.c
+A	aiblob/tests/fixtures/c-mini/store.c
+A	aiblob/tests/fixtures/c-mini/store.h
+A	aiblob/tests/fixtures/c-mini/tests/test_store.c
+A	aiblob/tests/fixtures/c-mini/util.c
+A	aiblob/tests/fixtures/c-mini/util.h
+A	aiblob/tests/fixtures/go-mini/go.mod
+A	aiblob/tests/fixtures/go-mini/handlers/notes.go
+A	aiblob/tests/fixtures/go-mini/handlers/util.go
+A	aiblob/tests/fixtures/go-mini/main.go
+A	aiblob/tests/fixtures/go-mini/static/app.css
+A	aiblob/tests/fixtures/go-mini/store/store.go
+A	aiblob/tests/fixtures/go-mini/store/store_test.go
+A	aiblob/tests/fixtures/go-mini/templates/notes.html
+A	aiblob/tests/fixtures/js-mini/README.md
+A	aiblob/tests/fixtures/js-mini/public/index.html
+A	aiblob/tests/fixtures/js-mini/server.js
+A	aiblob/tests/fixtures/js-mini/store.js
+A	aiblob/tests/fixtures/js-mini/util.js
+A	aiblob/tests/fixtures/js-mini2/notes.js
+A	aiblob/tests/fixtures/js-mini2/server.js
+A	aiblob/tests/test_c.py
+A	aiblob/tests/test_go.py
+A	aiblob/tests/test_js.py
+1dea60ff4584ca723c741280ba88654966b4ee74 2026-11-08T02:42:20+01:00 feat(aiblob): replay transcripts with session attribution
+
+A	aiblob/demo/aigource-sessions.json
+A	aiblob/replay.py
+A	aiblob/tests/test_replay.py
+8cfb649d8815ca9d82dfa554e35dda7bad612a21 2026-11-08T02:42:20+01:00 feat(aiblob): app map analyzer and incremental timeline
+
+A	aiblob/Makefile
+A	aiblob/analyze.py
+A	aiblob/demo/SPEC.md
+A	aiblob/demo/perf/a-flask-r3-before.csv
+A	aiblob/demo/perf/a-flask-r3-before.summary.json
+A	aiblob/demo/perf/a-flask-r3-full.csv
+A	aiblob/demo/perf/a-flask-r3-full.summary.json
+A	aiblob/demo/perf/a-flask-r3.csv
+A	aiblob/demo/perf/a-flask-r3.summary.json
+A	aiblob/demo/perf/a-flask.csv
+A	aiblob/demo/perf/a-flask.summary.json
+A	aiblob/demo/perf/b-harness-seeded-before.csv
+A	aiblob/demo/perf/b-harness-seeded-before.summary.json
+A	aiblob/demo/perf/b-harness-seeded.csv
+A	aiblob/demo/perf/b-harness-seeded.summary.json
+A	aiblob/demo/perf/b-harness.csv
+A	aiblob/demo/perf/b-harness.summary.json
+A	aiblob/demo/perf/c-ta-seeded-before.csv
+A	aiblob/demo/perf/c-ta-seeded-before.summary.json
+A	aiblob/demo/perf/c-ta-seeded-r3-before.csv
+A	aiblob/demo/perf/c-ta-seeded-r3-before.summary.json
+A	aiblob/demo/perf/c-ta-seeded-r3-full.csv
+A	aiblob/demo/perf/c-ta-seeded-r3-full.summary.json
+A	aiblob/demo/perf/c-ta-seeded-r3-quiet.csv
+A	aiblob/demo/perf/c-ta-seeded-r3-quiet.summary.json
+A	aiblob/demo/perf/c-ta-seeded-r3.csv
+A	aiblob/demo/perf/c-ta-seeded-r3.summary.json
+A	aiblob/demo/perf/c-ta-seeded.csv
+A	aiblob/demo/perf/c-ta-seeded.summary.json
+A	aiblob/demo/perf/c-ta.csv
+A	aiblob/demo/perf/c-ta.summary.json
+A	aiblob/perf.py
+A	aiblob/record.sh
+A	aiblob/tests/conftest.py
+A	aiblob/tests/golden/flask_final.json
+A	aiblob/tests/test_flask_golden.py
+A	aiblob/tests/test_heuristics.py
+A	aiblob/tests/test_incremental.py
+A	aiblob/timeline.py
+6fe18f254d7e8be9b5d1c91c38fbb9e036e13739 2026-10-28T00:53:07+01:00 feat(aic): cursor-line blame shows what the agent said before the edit
+
+M	aic/README.md
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/blame.lua
+M	aic/nvim/tests/blame.lua
+M	aic/nvim/tests/blame_e2e.lua
+b306ba0a53b904be6980332c9403203434c63a6f 2026-10-28T00:53:07+01:00 feat(aigource): blame replies say what the agent said before each change
+
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/draft/build_data.py
+M	aigource/src/analysis.c
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/serve.c
+M	aigource/src/transcript.c
+A	aigource/tests/comment_parity.py
+A	aigource/tests/fixtures/comments/c1.jsonl
+A	aigource/tests/fixtures/comments/c1/subagents/agent-r1.jsonl
+A	aigource/tests/fixtures/comments/c1/subagents/agent-r1.meta.json
+A	aigource/tests/make_comment_fixture.py
+M	aigource/tests/run.sh
+M	aigource/tests/serve.py
+8b5ca369698a5a98c766b5a9a27115c9d39db2bc 2026-10-27T23:40:23+01:00 feat(aic): AI blame in Neovim from aigource --serve
+
+M	aic/README.md
+M	aic/nvim/README.md
+A	aic/nvim/lua/aic/blame.lua
+M	aic/nvim/lua/aic/config.lua
+M	aic/nvim/lua/aic/init.lua
+D	aic/nvim/lua/aic/signs.lua
+M	aic/nvim/plugin/aic.lua
+A	aic/nvim/tests/blame.lua
+A	aic/nvim/tests/blame_e2e.lua
+A	aic/nvim/tests/blame_fixture.py
+A	aic/nvim/tests/fake_aigource.py
+M	aic/nvim/tests/smoke.lua
+15d3aba5751baeca64edf4a341282339312bd4e1 2026-10-27T23:40:23+01:00 feat(aigource): serve answers detail for a blamed line
+
+M	aigource/README.md
+M	aigource/src/analysis.c
+M	aigource/src/analysis.h
+M	aigource/src/event.h
+M	aigource/src/serve.c
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+M	aigource/tests/serve.py
+1247f9db3a74e2fa2184162bdbfb2fa6c1b1e7fe 2026-10-27T22:04:06+01:00 feat(aigource): a GUI started with -a hosts the repo's blame server
+
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/src/engine.c
+M	aigource/src/engine.h
+M	aigource/src/main.c
+M	aigource/src/render.c
+M	aigource/src/render.h
+M	aigource/src/serve.c
+M	aigource/src/serve.h
+M	aigource/src/sview.c
+M	aigource/src/sview.h
+A	aigource/tests/host.py
+M	aigource/tests/run.sh
+M	aigource/tests/serve.py
+62fc575a090a6fe4a9add0b1a4c2aba9211d0602 2026-10-27T20:45:39+01:00 feat(aigource): a turn's blame color is a hash of its key
+
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/draft/build_data.py
+M	aigource/draft/structure.tpl.html
+M	aigource/src/analysis.c
+M	aigource/src/analysis.h
+M	aigource/src/metrics.c
+M	aigource/src/metrics.h
+M	aigource/src/serve.c
+M	aigource/src/sinsp.c
+M	aigource/tests/expected/structure-metrics.json
+A	aigource/tests/fixtures/titles/t1.jsonl
+A	aigource/tests/make_title_fixture.py
+M	aigource/tests/metrics_parity.js
+M	aigource/tests/run.sh
+M	aigource/tests/serve.py
+A	aigource/tests/slot_parity.js
+M	aigource/tests/test_metrics.c
+A	aigource/tests/title_parity.py
+d6fc6f70fb0ab0b3b99c534cd9df7efc8d1955e2 2026-10-27T16:27:34+01:00 feat(aigource): headless --serve answers per-file AI blame over a socket
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/src/analysis.c
+A	aigource/src/engine.c
+A	aigource/src/engine.h
+M	aigource/src/main.c
+A	aigource/src/serve.c
+A	aigource/src/serve.h
+M	aigource/src/sview.c
+M	aigource/src/sview.h
+M	aigource/src/util.c
+M	aigource/src/util.h
+M	aigource/tests/run.sh
+A	aigource/tests/serve.py
+6026302e55c3e5b3d796bdbe2765bc00500b9de2 2026-10-27T12:51:59+01:00 feat(aic): compile any file rustc-style; fix applies hunks via git's picker
+
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+M	aic/aic/compiler.py
+M	aic/aic/compiler_prompts.py
+A	aic/aic/sources.py
+A	aic/prompts/compiler/file.md
+A	aic/prompts/compiler/fixfile.md
+M	aic/tests/test_compiler_prompts.py
+A	aic/tests/test_sources.py
+9a801bac3cf00978115dd85e22f267e5ef37693f 2026-10-23T21:06:47+02:00 feat: investigation.md plus a test
+
+M	aigource/tests/test_nvim.c
+b8b4836b9545dd135c8fd719576fa66fe43f2461 2026-10-23T21:05:31+02:00 refactor(aigource): one copy of each helper, less code
+
+M	aigource/docs/CONTEXT.md
+M	aigource/src/analysis.c
+M	aigource/src/analysis.h
+M	aigource/src/clay.c
+M	aigource/src/clay.h
+M	aigource/src/cmdguess.c
+M	aigource/src/cmdguess.h
+M	aigource/src/context.c
+M	aigource/src/cview.c
+M	aigource/src/cview_int.h
+M	aigource/src/cwin.c
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/main.c
+M	aigource/src/metrics.c
+M	aigource/src/metrics.h
+M	aigource/src/model.c
+M	aigource/src/model.h
+M	aigource/src/nvim.c
+M	aigource/src/pyjson.c
+M	aigource/src/pyjson.h
+M	aigource/src/render.c
+M	aigource/src/sinsp.c
+M	aigource/src/slayout.c
+M	aigource/src/slayout.h
+M	aigource/src/ssearch.c
+M	aigource/src/sview.c
+M	aigource/src/sview_int.h
+M	aigource/src/syntax.c
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+M	aigource/src/turns.c
+M	aigource/src/ui.c
+M	aigource/src/ui.h
+M	aigource/src/util.c
+M	aigource/src/util.h
+M	aigource/src/watch.c
+M	aigource/tests/test_clay.c
+M	aigource/tests/test_context.c
+7d2d903ce0f991bfc7918e77c565878bf83c4566 2026-10-23T20:37:18+02:00 feat(aic): /aic-prompts turns repeated requests into templates; less code
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+M	aic/aic/compiler.py
+M	aic/aic/compiler_prompts.py
+M	aic/aic/docs.py
+M	aic/aic/fixes.py
+A	aic/aic/history.py
+M	aic/aic/hook.py
+M	aic/aic/paths.py
+M	aic/aic/prompts.py
+M	aic/aic/transcript.py
+M	aic/aic/usage.py
+M	aic/aic/watch.py
+M	aic/aic/worker.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/doc.lua
+M	aic/nvim/lua/aic/fix.lua
+M	aic/nvim/lua/aic/init.lua
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/lua/aic/usage.lua
+M	aic/nvim/lua/aic/util.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+A	aic/skills/aic-prompts/SKILL.md
+M	aic/tests/test_backend.py
+M	aic/tests/test_compiler_prompts.py
+M	aic/tests/test_fixes.py
+M	aic/tests/test_prompts.py
+M	aic/tests/test_submit_golden.py
+b5bf512533a79fe2d0e70c69aae2f4565489b977 2026-10-23T17:49:04+02:00 docs(aigource): context view docs checked against the code
+
+M	aigource/README.md
+M	aigource/docs/CONTEXT.md
+M	aigource/draft/context/PLAN.md
+ffbdbe0e3359854f7bcd7dc8d06e2ee56a343c9a 2026-10-23T02:25:01+02:00 fix(aigource): context reloads fall back where a fresh load would differ
+
+M	aigource/docs/CONTEXT.md
+M	aigource/draft/context/PLAN.md
+M	aigource/src/context.c
+M	aigource/tests/context_reload.py
+M	aigource/tests/ctx_reload.c
+497d7bf703fbca38f037e1cd96e95492261cf2a6 2026-10-23T01:57:14+02:00 feat(aigource): context view, an agent's exact context as floating windows
+
+M	aigource/Makefile
+M	aigource/README.md
+A	aigource/docs/CONTEXT.md
+A	aigource/src/clay.c
+A	aigource/src/clay.h
+A	aigource/src/context.c
+A	aigource/src/context.h
+A	aigource/src/cview.c
+A	aigource/src/cview.h
+A	aigource/src/cview_int.h
+A	aigource/src/cwin.c
+M	aigource/src/main.c
+A	aigource/src/pyjson.c
+A	aigource/src/pyjson.h
+M	aigource/src/render.c
+M	aigource/src/render.h
+M	aigource/src/slayout.c
+M	aigource/src/slayout.h
+M	aigource/src/turns.c
+M	aigource/src/ui.c
+M	aigource/src/util.h
+A	aigource/tests/context_parity.py
+A	aigource/tests/context_reload.py
+A	aigource/tests/ctx_reload.c
+A	aigource/tests/expected/context.ndjson
+A	aigource/tests/fixtures/context/odd/deep.jsonl
+A	aigource/tests/fixtures/context/odd/drops.jsonl
+A	aigource/tests/fixtures/context/proj/e1.jsonl
+A	aigource/tests/fixtures/context/proj/s1.jsonl
+A	aigource/tests/fixtures/context/proj/s1/subagents/agent-sub1.jsonl
+A	aigource/tests/fixtures/context/proj/s1/subagents/agent-sub1.meta.json
+A	aigource/tests/fixtures/context/proj/s1/subagents/agent-sub2.jsonl
+A	aigource/tests/fixtures/context/proj/s1/subagents/agent-sub2.meta.json
+A	aigource/tests/fixtures/context/proj/s2.jsonl
+A	aigource/tests/fixtures/context/proj/s3.jsonl
+A	aigource/tests/fixtures/context/s1-append.jsonl
+A	aigource/tests/make_context_fixture.py
+M	aigource/tests/run.sh
+A	aigource/tests/test_clay.c
+A	aigource/tests/test_context.c
+84fa42a237820b7d83d43407ca0138f052d1f3a8 2026-10-23T01:49:11+02:00 feat(aigource): context view draft, an agent's exact context as floating windows
+
+A	aigource/draft/context/PLAN.md
+A	aigource/draft/context/README.md
+A	aigource/draft/context/build.sh
+A	aigource/draft/context/build_ctx.py
+A	aigource/draft/context/context.tpl.html
+040da5903b6187aacc71c33c92250aa19621e309 2026-10-21T20:18:16+02:00 feat(aigource): search names and file content on the structure screen
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/src/main.c
+M	aigource/src/render.c
+M	aigource/src/render.h
+M	aigource/src/sinsp.c
+A	aigource/src/ssearch.c
+A	aigource/src/ssearch.h
+M	aigource/src/sview.c
+M	aigource/src/sview.h
+M	aigource/src/sview_int.h
+M	aigource/tests/run.sh
+A	aigource/tests/test_ssearch.c
+0f4bd5df5409cd262c4a6451478febc88448799e 2026-10-21T13:59:01+02:00 feat(aigource): click code to open it in nvim; unpausing live resumes where it paused
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/src/main.c
+A	aigource/src/nvim.c
+A	aigource/src/nvim.h
+M	aigource/src/render.c
+M	aigource/src/sinsp.c
+M	aigource/src/sview.c
+M	aigource/src/sview_int.h
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+M	aigource/src/ui.c
+M	aigource/src/ui.h
+M	aigource/tests/run.sh
+A	aigource/tests/test_detail.c
+A	aigource/tests/test_nvim.c
+d5a7f49d16256622ce5e8b173f4486a44a9eae44 2026-10-21T13:59:01+02:00 perf(aigource): in-memory caches make structure rebuilds cost what changed
+
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/draft/PLAN.md
+M	aigource/src/analysis.c
+M	aigource/src/analysis.h
+M	aigource/src/main.c
+M	aigource/tests/run.sh
+A	aigource/tests/test_rebuild.c
+M	aigource/tests/test_syntax.c
+96acb69af65bf7cf5738615ed3c3aae2244eb610 2026-10-20T20:06:42+02:00 feat(aigource): turn histogram on the stage and structure strip; fix merged bars
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/docs/STRUCTURE.md
+M	aigource/src/analysis.c
+M	aigource/src/analysis.h
+M	aigource/src/render.c
+M	aigource/src/sview.c
+A	aigource/src/turns.c
+A	aigource/src/turns.h
+M	aigource/src/ui.c
+M	aigource/src/ui.h
+M	aigource/tests/run.sh
+A	aigource/tests/test_turns.c
+7bb0b1ba0bf80f1ce9f2cf1ae8362dcacab11c91 2026-10-20T15:54:09+02:00 feat(aic): subagents in the history, with a live gs view
+
+M	aic/PROTOCOL.md
+M	aic/aic/transcript.py
+M	aic/aic/watch.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/ask.lua
+M	aic/nvim/lua/aic/state.lua
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/lua/aic/view.lua
+M	aic/nvim/tests/smoke.lua
+M	aic/tests/test_backend.py
+1fa62202d521559ffa5d88c7e7afc683d70c2184 2026-10-20T13:31:22+02:00 feat(aigource): wheel over the structure views scrolls the inspector
+
+M	aigource/README.md
+M	aigource/src/sview.c
+11e4aab40c0a33ca808968bbcec8b2e0060a650e 2026-10-20T13:31:22+02:00 fix(aigource): verification sees piped, rejected and other-tree runs; command-read ranges
+
+M	aigource/docs/STRUCTURE.md
+M	aigource/draft/PLAN.md
+M	aigource/draft/build_data.py
+M	aigource/src/analysis.c
+M	aigource/src/cmdguess.c
+M	aigource/src/cmdguess.h
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/transcript.c
+M	aigource/tests/expected/cmdread.ndjson
+M	aigource/tests/expected/detail.ndjson
+M	aigource/tests/expected/discover.ndjson
+M	aigource/tests/expected/parse.ndjson
+A	aigource/tests/expected/verify.ndjson
+M	aigource/tests/fixtures/structure/st1.jsonl
+M	aigource/tests/make_fixtures.py
+M	aigource/tests/run.sh
+M	aigource/tests/structure_parity.py
+M	aigource/tests/test_cmdguess.c
+2b5d2aa627bd878d8c4b0e8eef5a412782796a31 2026-10-20T03:23:50+02:00 docs(aigource): structure view spec
+
+A	aigource/docs/STRUCTURE.md
+41eeddf76b57169bc555957effb959406eee9e20 2026-10-20T03:23:50+02:00 feat(aigource): structure screen with AI blame, change metrics and live rebuilds
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/scripts/fetch-deps.sh
+A	aigource/src/analysis.c
+A	aigource/src/analysis.h
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/ingest.h
+M	aigource/src/main.c
+A	aigource/src/metrics.c
+A	aigource/src/metrics.h
+M	aigource/src/model.c
+M	aigource/src/render.c
+M	aigource/src/render.h
+A	aigource/src/sinsp.c
+A	aigource/src/slayout.c
+A	aigource/src/slayout.h
+A	aigource/src/sview.c
+A	aigource/src/sview.h
+A	aigource/src/sview_int.h
+M	aigource/src/syntax.c
+M	aigource/src/syntax.h
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+A	aigource/src/ui.c
+A	aigource/src/ui.h
+M	aigource/src/watch.c
+M	aigource/tests/expected/cmdread.ndjson
+M	aigource/tests/expected/detail.ndjson
+M	aigource/tests/expected/discover.ndjson
+M	aigource/tests/expected/parse.ndjson
+A	aigource/tests/expected/structure-metrics.json
+A	aigource/tests/expected/structure-nodefs.ndjson
+A	aigource/tests/expected/structure.ndjson
+M	aigource/tests/fixtures/detail/d1.jsonl
+M	aigource/tests/fixtures/proj/s1.jsonl
+M	aigource/tests/fixtures/proj/s1/subagents/agent-abc123def.meta.json
+A	aigource/tests/fixtures/proj/s2.jsonl
+A	aigource/tests/fixtures/structure/repo/after/README.md
+A	aigource/tests/fixtures/structure/repo/after/src/app.py
+A	aigource/tests/fixtures/structure/repo/after/src/lib.c
+A	aigource/tests/fixtures/structure/repo/after/src/new.py
+A	aigource/tests/fixtures/structure/repo/before/README.md
+A	aigource/tests/fixtures/structure/repo/before/src/app.py
+A	aigource/tests/fixtures/structure/repo/before/src/lib.c
+A	aigource/tests/fixtures/structure/st1.jsonl
+A	aigource/tests/fixtures/structure/st1/subagents/agent-sub1.jsonl
+A	aigource/tests/fixtures/structure/st1/subagents/agent-sub1.meta.json
+A	aigource/tests/fixtures/structure/st2.jsonl
+M	aigource/tests/make_fixtures.py
+A	aigource/tests/metrics_parity.js
+M	aigource/tests/run.sh
+A	aigource/tests/structure_parity.py
+A	aigource/tests/test_analysis.c
+A	aigource/tests/test_change.c
+A	aigource/tests/test_metrics.c
+A	aigource/tests/test_slayout.c
+M	aigource/tests/test_syntax.c
+M	aigource/tests/watch_test.sh
+3a85e500130085e0e53978c8d697995a855e0133 2026-10-20T03:23:42+02:00 feat(aigource): structure view draft, data builder and port plan
+
+A	aigource/draft/.gitignore
+A	aigource/draft/METHODS.md
+A	aigource/draft/PLAN.md
+A	aigource/draft/README.md
+A	aigource/draft/build.sh
+A	aigource/draft/build_data.py
+A	aigource/draft/structure.tpl.html
+3b9fd05e318e8357f242b4c52649c740f7882fb5 2026-10-19T05:58:57+02:00 feat(aigource): crossing-free folder layout, merged folder chains, command reads
+
+M	aigource/README.md
+M	aigource/src/cmdguess.c
+M	aigource/src/cmdguess.h
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/model.c
+M	aigource/src/model.h
+M	aigource/src/render.c
+M	aigource/src/transcript.c
+A	aigource/tests/expected/cmdread.ndjson
+M	aigource/tests/run.sh
+M	aigource/tests/test_cmdguess.c
+A	aigource/tests/test_layout.c
+c7dbbd6141c48e8dfade6ab8f055de2719d24bd8 2026-10-19T03:22:01+02:00 feat(aigource): change rings sized next to the file, lasting labels, folder sizes
+
+M	aigource/README.md
+M	aigource/src/model.c
+M	aigource/src/model.h
+M	aigource/src/render.c
+M	aigource/tests/run.sh
+A	aigource/tests/test_rings.c
+9234b56ffd77d74e88a8aa1dfc7da9b54bbc3468 2026-10-19T02:53:16+02:00 feat(aic): history turns start collapsed
+
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/config.lua
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/tests/smoke.lua
+23dd7345422e0838e15dcf3bda6f024addb1deb6 2026-10-19T02:48:53+02:00 fix(aic): history view: readable long lines, no `0` folds, <CR> marks read
+
+M	aic/PROTOCOL.md
+M	aic/aic/transcript.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/lua/aic/util.lua
+M	aic/nvim/tests/smoke.lua
+M	aic/tests/test_backend.py
+10ae19138fe4d943605317af8c56a4e1c0196384 2026-10-19T02:20:57+02:00 build(aigource): make asan target
+
+M	aigource/Makefile
+M	aigource/README.md
+c07cf524b97d89bf066d46a18ba2d1da195c24cc 2026-10-19T02:19:01+02:00 feat(aigource): readable detail window, tree-sitter syntax highlighting
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/scripts/fetch-deps.sh
+M	aigource/src/render.c
+A	aigource/src/syntax.c
+A	aigource/src/syntax.h
+M	aigource/tests/run.sh
+A	aigource/tests/test_syntax.c
+f3b04d1ec7e11b9b4b38942ade65a81efe5924e8 2026-10-19T02:13:23+02:00 feat(aic): compiler templates (P5)
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+M	aic/aic/compiler.py
+A	aic/aic/compiler_prompts.py
+M	aic/aic/docs.py
+M	aic/aic/fixes.py
+M	aic/aic/hook.py
+M	aic/aic/prompts.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/ask.lua
+M	aic/nvim/lua/aic/chat.lua
+M	aic/nvim/lua/aic/doc.lua
+M	aic/nvim/lua/aic/init.lua
+M	aic/nvim/lua/aic/submit.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+A	aic/prompts/compiler/ask.md
+A	aic/prompts/compiler/compile.md
+A	aic/prompts/compiler/fix.md
+A	aic/prompts/compiler/whatif.md
+A	aic/tests/compiler_golden.json
+M	aic/tests/test_backend.py
+A	aic/tests/test_compiler_golden.py
+A	aic/tests/test_compiler_prompts.py
+2a08d3381a8ace77578ab791fe6edf41c9686029 2026-10-19T01:12:20+02:00 feat(aic): :AicFix, the compiler proposes doc fixes you pick and apply
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+A	aic/aic/fixes.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/doc.lua
+A	aic/nvim/lua/aic/fix.lua
+M	aic/nvim/lua/aic/init.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+A	aic/tests/test_fixes.py
+48bc025b42c6bfc9828e8a75feb58210ead1105e 2026-10-19T00:34:51+02:00 feat(aic): keep the worker's file tools out of docs and prompt templates
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/hook.py
+M	aic/nvim/lua/aic/trace.lua
+M	aic/tests/test_backend.py
+6db0e30b01ac14caeeaa8265abcfe6e9d1a3c0a9 2026-10-19T00:12:13+02:00 fix(aic): bodies always arrive as pasted data; tmux on the worker's server
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/aic/hook.py
+M	aic/aic/worker.py
+M	aic/tests/test_backend.py
+M	aic/tests/test_prompts.py
+103f49cb7767514fefece77d37d77b731393dadd 2026-10-18T23:54:03+02:00 feat(aic): prompt templates for submits, with an editable preview
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+A	aic/aic/prompts.py
+M	aic/aic/worker.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/ask.lua
+M	aic/nvim/lua/aic/init.lua
+A	aic/nvim/lua/aic/submit.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+A	aic/prompts/message.md
+A	aic/prompts/review.md
+A	aic/prompts/selection.md
+A	aic/prompts/spec.md
+A	aic/tests/test_prompts.py
+9f1204bc52118bd25f15151fe6f5c09d5bb3e731 2026-10-18T23:30:00+02:00 feat(aic): multiple project-wide docs instead of one spec.md
+
+M	aic/DESIGN.md
+M	aic/PROTOCOL.md
+M	aic/README.md
+M	aic/aic/cli.py
+M	aic/aic/compiler.py
+A	aic/aic/docs.py
+M	aic/aic/worker.py
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/ask.lua
+M	aic/nvim/lua/aic/chat.lua
+M	aic/nvim/lua/aic/config.lua
+A	aic/nvim/lua/aic/doc.lua
+M	aic/nvim/lua/aic/init.lua
+D	aic/nvim/lua/aic/spec.lua
+M	aic/nvim/lua/aic/state.lua
+M	aic/nvim/lua/aic/status.lua
+M	aic/nvim/lua/aic/usage.lua
+M	aic/nvim/lua/aic/view.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+M	aic/tests/test_backend.py
+M	aic/tests/test_submit_golden.py
+dabec0a1b874d2835b7735a72f4219658fdb2d25 2026-10-18T23:12:20+02:00 feat(aic): single-window views, golden submit fixtures
+
+M	aic/DESIGN.md
+M	aic/README.md
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/anchors.lua
+M	aic/nvim/lua/aic/ask.lua
+M	aic/nvim/lua/aic/chat.lua
+M	aic/nvim/lua/aic/config.lua
+M	aic/nvim/lua/aic/init.lua
+D	aic/nvim/lua/aic/layout.lua
+M	aic/nvim/lua/aic/spec.lua
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/lua/aic/usage.lua
+M	aic/nvim/lua/aic/util.lua
+A	aic/nvim/lua/aic/view.lua
+M	aic/nvim/plugin/aic.lua
+M	aic/nvim/tests/smoke.lua
+A	aic/tests/submit_golden.json
+A	aic/tests/test_submit_golden.py
+7f22b5407dcfabc1e33a68e5788d7e1d906d1aa8 2026-10-15T21:07:46+02:00 feat(aigource): agent comments panel, failed-command guesses
+
+M	aigource/Makefile
+M	aigource/README.md
+A	aigource/src/cmdguess.c
+A	aigource/src/cmdguess.h
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/main.c
+M	aigource/src/render.c
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+M	aigource/tests/expected/detail.ndjson
+M	aigource/tests/fixtures/detail/d1.jsonl
+M	aigource/tests/make_fixtures.py
+M	aigource/tests/run.sh
+A	aigource/tests/test_cmdguess.c
+M	aigource/tests/watch_test.sh
+ffa747a261d515f03381a70b44c24483fc222bfd 2026-10-15T10:36:43+02:00 feat(aigource): turn window follows the actor, slower speeds, click a file
+
+M	aigource/README.md
+M	aigource/src/main.c
+M	aigource/src/render.c
+M	aigource/src/render.h
+32daa26c2e2cd7dadd5443fc771a0cd1eaf9ea93 2026-10-15T01:08:50+02:00 feat(aigource): click a turn step to see it in full
+
+M	aigource/README.md
+M	aigource/src/event.c
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/main.c
+M	aigource/src/model.c
+M	aigource/src/render.c
+M	aigource/src/render.h
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+A	aigource/tests/expected/detail.ndjson
+M	aigource/tests/expected/discover.ndjson
+M	aigource/tests/expected/parse.ndjson
+A	aigource/tests/fixtures/detail/d1.jsonl
+M	aigource/tests/make_fixtures.py
+M	aigource/tests/run.sh
+dda18dc9cf651e3c4adb68ce4897c3e643bfba22 2026-10-15T00:38:48+02:00 fix(aigource): watcher attribution and ignore handling from review
+
+M	aigource/src/event.h
+M	aigource/src/ingest.c
+M	aigource/src/render.c
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+M	aigource/src/watch.c
+M	aigource/src/watch.h
+M	aigource/tests/watch_test.sh
+5ad19029cec2fba98e8cb9a5c016d1cbeaba9cfa 2026-10-15T00:14:15+02:00 feat(aigource): heat by last action, turn window, opt-in --watch
+
+M	aigource/Makefile
+M	aigource/README.md
+M	aigource/src/ingest.c
+M	aigource/src/ingest.h
+M	aigource/src/main.c
+M	aigource/src/model.c
+M	aigource/src/model.h
+M	aigource/src/render.c
+M	aigource/src/render.h
+M	aigource/src/transcript.c
+M	aigource/src/transcript.h
+A	aigource/src/watch.c
+A	aigource/src/watch.h
+A	aigource/tests/watch_test.sh
+d9de73b793a6c6a74279b76d62460829bb70e076 2026-10-14T23:31:53+02:00 feat(aigource): gource for coding agents — watch Claude sessions work live
+
+A	aigource/.gitignore
+A	aigource/Makefile
+A	aigource/README.md
+A	aigource/scripts/fetch-deps.sh
+A	aigource/src/event.c
+A	aigource/src/event.h
+A	aigource/src/ingest.c
+A	aigource/src/ingest.h
+A	aigource/src/main.c
+A	aigource/src/model.c
+A	aigource/src/model.h
+A	aigource/src/render.c
+A	aigource/src/render.h
+A	aigource/src/timeline.c
+A	aigource/src/timeline.h
+A	aigource/src/transcript.c
+A	aigource/src/transcript.h
+A	aigource/src/util.c
+A	aigource/src/util.h
+A	aigource/tests/expected/discover.ndjson
+A	aigource/tests/expected/parse.ndjson
+A	aigource/tests/fixtures/proj/s1.jsonl
+A	aigource/tests/fixtures/proj/s1/subagents/agent-abc123def.jsonl
+A	aigource/tests/fixtures/proj/s1/subagents/agent-abc123def.meta.json
+A	aigource/tests/make_fixtures.py
+A	aigource/tests/run.sh
+A	aigource/tests/test_timeline.c
+9fd5bbcc2a92f511bb15ddfa732d1c6aa94fd5e8 2026-10-13T00:41:32+02:00 fix(aic): trace <CR> shows/hides a node's details, edits start hidden
+
+M	aic/DESIGN.md
+M	aic/README.md
+M	aic/nvim/README.md
+M	aic/nvim/lua/aic/trace.lua
+M	aic/nvim/tests/smoke.lua
+cd1236d16d70621e767ffad2f151db12e932dec0 2026-10-10T21:43:45+02:00 feat(aic): AI compiler — review a coding Claude from Neovim while it works
+
+A	aic/DESIGN.md
+A	aic/PROTOCOL.md
+A	aic/README.md
+A	aic/aic/__init__.py
+A	aic/aic/anchors.py
+A	aic/aic/cli.py
+A	aic/aic/compiler.py
+A	aic/aic/hook.py
+A	aic/aic/paths.py
+A	aic/aic/transcript.py
+A	aic/aic/usage.py
+A	aic/aic/watch.py
+A	aic/aic/worker.py
+A	aic/bin/aic
+A	aic/bin/aic-hook
+A	aic/nvim/README.md
+A	aic/nvim/lua/aic/anchors.lua
+A	aic/nvim/lua/aic/ask.lua
+A	aic/nvim/lua/aic/backend.lua
+A	aic/nvim/lua/aic/chat.lua
+A	aic/nvim/lua/aic/config.lua
+A	aic/nvim/lua/aic/human.lua
+A	aic/nvim/lua/aic/init.lua
+A	aic/nvim/lua/aic/layout.lua
+A	aic/nvim/lua/aic/signs.lua
+A	aic/nvim/lua/aic/spec.lua
+A	aic/nvim/lua/aic/state.lua
+A	aic/nvim/lua/aic/status.lua
+A	aic/nvim/lua/aic/trace.lua
+A	aic/nvim/lua/aic/usage.lua
+A	aic/nvim/lua/aic/util.lua
+A	aic/nvim/plugin/aic.lua
+A	aic/nvim/tests/smoke.lua
+A	aic/tests/anchor_cases.json
+A	aic/tests/test_backend.py
