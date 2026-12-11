@@ -5,6 +5,14 @@ See what an AI did to the *application*, not the code: a live map of blobs
 data) and hot spots sized to each edit, replayed from a Claude Code transcript.
 Design and decisions: PLAN.md. Data contract: SCHEMA.md.
 
+[Inside Todos · open the field guide](web/fieldguide/index.html) runs from disk or under `make serve` at `/fieldguide/`. Explore the real test-webapp at `92b79ca`, then try a fictional change to its Undo API. `node demo/fieldguide.mjs` rebuilds the offline evidence by running four variants in temporary directories against that revision. From `aiblob/`, run `python3 demo/fieldguide_live.py --example` for a live, verified Undo change, or omit `--example` to start clean. The URL opens a disposable checkout with a whole-tree inventory, exact text diffs and replayable HTTP checks. Use `--case list-order-shift` for the shared benchmark mutation. The copy stays on disk when the server stops. [Field Guide pilot results and reproduction](../docs/aiblob-fieldguide-smoke.md#live-change-evidence)
+
+[Try the test-webapp concept demo](web/atlas/index.html) at `/atlas/` under `make serve`, or open the file directly. Pick a control or API response, compare the resulting list with the file on disk, then open the supporting lines. For **Edit trial**, run `python3 aiblob/study_server.py --port 8799` from the repository root. The trial saves a scripted edit to a disposable fixture copy and exposes either Atlas or the plain Git diff for one second. It exports the locked predictions, evidence and timing. [Open the local edit trial](http://127.0.0.1:8799/atlas/#trial). The eight captured scenarios use the pinned fixture in a temporary directory. Rebuild them with `node demo/capture-atlas.mjs`. [Checklist coverage and pilot limits](demo/atlas-checklist.md)
+
+Open **Legend** (L) for the project’s symbol key, or expand **Project symbol key** inside Review. A combination reads left to right as an optional condition, an operation and a subject. For example, `−📄` marks a removed file and `−◇` a removed context field. Expand **Individual signs** for their meanings or **Map labels** to see what a particular emoji labels in this recording.
+
+[Browse the generated server.js summaries](web/server-branches.html) · [Regenerate for another JavaScript file](../docs/aiblob-branch-summaries.md)
+
 ```
 ./record.sh                      # claude -p (opus 5.5) builds demo/app from demo/SPEC.md
 make timeline                    # transcript -> web/timeline.json (replay.py, analyze.py, timeline.py), then the
@@ -13,6 +21,8 @@ make timeline                    # transcript -> web/timeline.json (replay.py, a
 .venv/bin/python label.py web/timeline.json   # optional: label new blobs with it, cached in demo/labels.json
 cd web && python3 -m http.server 8790         # open http://localhost:8790/?step=18
 ```
+
+Open **Review** on any snapshot to inspect the current turn, search symbols or recorded bodies, and compare stored file versions. In static exports, `timeline.py --review-prompts` includes main-session user requests. `--diffs web/NAME.diffs` supplies full bodies and file history for `web/NAME.json`. The bundled two-step comparison opens at `?src=connection-pair.json&review=1&resource=ctx%3Ag.db`. [Worked examples and reviewer trial](../docs/aiblob-review-prototype.md) · [ImageBreaker editing trial and CSV history examples](../docs/aiblob-edit-trial.md)
 
 The aigource map (`web/timeline-aigource.json`, 15 MB, gitignored) is built locally from the real sessions,
 then labelled from the committed cache `demo/labels.aigource.json` (no GPU needed); open `?src=timeline-aigource.json`:
