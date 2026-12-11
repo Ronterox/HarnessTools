@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create todo · Branch</title><style>
+:root {color-scheme:dark}
+body {margin:0;background:#172128;color:#d0d9df}
+pre {box-sizing:border-box;margin:0;padding:24px;overflow:auto;tab-size:4;font:16px/1.65 "IBM Plex Mono",ui-monospace,monospace}
+.var {color:#9dd8ff}.type {color:#a5dfaa}.fn {color:#f4cf88}.str {color:#f5bca2}.kw {color:#d3b7f6}.comment {color:#9aa8b3}
+</style></head><body><pre><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">'POST'</span>, <span class="var">pathname</span>: <span class="str">'/api/todos'</span>)  <span class="comment">// Create todo</span>
+				- <span class="var">body</span> → { <span class="var">title</span>?: <span class="type">string</span> }
+				- <span class="var">title</span> → <span class="type">string</span>
+				- <span class="var">todo</span> → <span class="type">Todo</span> = { <span class="var">id</span>: <span class="type">number</span>, <span class="var">title</span>: <span class="type">string</span>, <span class="var">done</span>: <span class="type">boolean</span> }
+				- <span class="var">todos</span> → <span class="type">Todo[]</span>
+				- <span class="var">nextId</span> → <span class="type">number</span>
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <span class="kw">await</span> <span class="fn">readBody</span>(<span class="var">req</span>) → <span class="var">rawBody</span>: <span class="type">string</span>
+				2. JSON.<span class="fn">parse</span>(<span class="var">rawBody</span>) → <span class="var">body</span>
+				   <span class="kw">catch</span>: <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">'invalid JSON'</span> });
+				3. <span class="var">body.title</span>.<span class="fn">trim</span>() <span class="kw">if typeof</span> <span class="var">body.title</span> === <span class="str">'string'</span>
+				4. <span class="kw">if</span> (!<span class="var">title</span>) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">'title required'</span> });
+				5. <span class="var">todos</span>.<span class="fn">push</span>(<span class="var">todo</span>)
+				6. <span class="fn">save</span>()
+				7. <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 201, <span class="var">todo</span>);</code></pre><p style="margin:0 24px 18px;font:14px system-ui"><a style="color:#9dd8ff" href="server-branches.html#route-66-2378">Explore all server.js summaries</a></p></body></html>

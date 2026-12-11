@@ -1,0 +1,817 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>server.js · Branch summaries</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#172128;color:#d0d9df;font:15px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:minmax(215px,24vw) minmax(0,1fr)}
+aside{height:100vh;overflow:auto;padding:18px 12px;background:#121b20;border-right:1px solid #34464f}h1{font:600 18px ui-monospace,monospace;margin:0 8px 12px}
+ul{list-style:none;padding:0;margin:0}ul ul{margin-left:7px;padding-left:5px;border-left:1px solid #36454c}
+a{color:inherit;text-decoration:none}nav a{display:block;padding:4px 5px;border-radius:4px;overflow-wrap:anywhere;font-size:13px}nav small,.location,.comment,summary{color:#a8b4bc}
+nav a[aria-current=page],nav a:hover{background:#283943;color:#eaf6ff}a:focus-visible,summary:focus-visible{outline:2px solid #9dd8ff}
+main{padding:22px;min-width:0}pre{margin:16px 0 24px;overflow:auto;tab-size:4;font:15px/1.65 "IBM Plex Mono",ui-monospace,monospace}code{font:inherit}
+.summary a{text-decoration:underline dotted #667983;text-underline-offset:3px}.location{font-size:13px}.location a:hover{text-decoration:underline}
+.var{color:#9dd8ff}.type{color:#a5dfaa}.fn{color:#f4cf88}.str{color:#f5bca2}.kw{color:#d3b7f6}
+details{border-top:1px solid #34464f;padding-top:10px}summary{cursor:pointer}
+@media(max-width:720px){body{display:block}aside{height:auto;max-height:27vh;border-right:0;border-bottom:1px solid #34464f}main{padding:12px}pre{font-size:13px;tab-size:2}}
+</style></head><body><aside><h1>server.js</h1><nav aria-label="Scopes"><ul><li><a href="#module-1-0">server.js <small>L1</small></a><ul><li><a href="#function-8-225">createServer({ dataFile = DATA_FILE } = {}) <small>L8</small></a><ul><li><a href="#try-12-336">try <small>L12</small></a></li><li><a href="#catch-14-391">catch (e) <small>L14</small></a><ul><li><a href="#if-14-403">if (e.code !== &#39;ENOENT&#39;) <small>L14</small></a></li></ul></li><li><a href="#if-15-441">if (raw !== null) <small>L15</small></a><ul><li><a href="#function-16-478">fail(why) <small>L16</small></a></li><li><a href="#try-18-584">try <small>L18</small></a></li><li><a href="#catch-20-626">catch (e) <small>L20</small></a></li><li><a href="#choice-24-737">if (Array.isArray(data)) <small>L24</small></a></li><li><a href="#if-25-783">if (!Array.isArray(list) || !list.every((t) ⇒ …)) <small>L25</small></a><ul><li><a href="#function-25-823">list.every callback(t) <small>L25</small></a></li></ul></li><li><a href="#function-29-1017">todos.reduce callback(max, t) <small>L29</small></a></li><li><a href="#choice-30-1087">if (Number.isInteger(data.nextId)) <small>L30</small></a></li></ul></li><li><a href="#function-36-1252">save() <small>L36</small></a></li><li><a href="#function-41-1470">send(res, status, body, type = &#39;application/json&#39;) <small>L41</small></a><ul><li><a href="#choice-43-1587">if (type === &#39;application/json&#39;) <small>L43</small></a></li></ul></li><li><a href="#function-46-1672">readBody(req) <small>L46</small></a><ul><li><a href="#function-47-1697">Promise callback(resolve, reject) <small>L47</small></a><ul><li><a href="#function-49-1762">req.on(&#39;data&#39;) callback(c) <small>L49</small></a></li><li><a href="#function-50-1803">req.on(&#39;end&#39;) callback() <small>L50</small></a></li></ul></li></ul></li><li><a href="#function-54-1892">http.createServer callback(req, res) <small>L54</small></a><ul><li><a href="#try-56-1995">try <small>L56</small></a><ul><li><a href="#route-57-2007">Serve root <small>L57</small></a></li><li><a href="#route-60-2152">Get health <small>L60</small></a></li><li><a href="#route-63-2269">Get todos <small>L63</small></a></li><li><a href="#route-66-2378">Create todo <small>L66</small></a><ul><li><a href="#try-68-2462">try <small>L68</small></a></li><li><a href="#catch-70-2528">catch <small>L70</small></a></li><li><a href="#choice-73-2628">if (typeof body?.title === &#39;string&#39;) <small>L73</small></a></li><li><a href="#if-74-2694">if (!title) <small>L74</small></a></li></ul></li><li><a href="#route-80-2910">route(method: &#39;DELETE&#39;, pathname: &#39;/api/todos&#39;) <small>L80</small></a><ul><li><a href="#if-82-3028">if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) <small>L82</small></a></li><li><a href="#function-83-3164">todos.filter callback(t) <small>L83</small></a></li><li><a href="#function-84-3218">todos.filter callback(t) <small>L84</small></a></li><li><a href="#if-86-3269">if (removed.length &gt; 0) <small>L86</small></a></li></ul></li><li><a href="#route-93-3471">Undo clear <small>L93</small></a><ul><li><a href="#if-94-3542">if (lastCleared.length === 0) <small>L94</small></a></li><li><a href="#function-95-3673">[...todos, ...lastCleared].sort callback(a, b) <small>L95</small></a></li></ul></li><li><a href="#route-102-3884">route(method: &#39;PATCH&#39; | &#39;DELETE&#39;, pathname: /^\/api\/todos\/([^/]+)$/) <small>L102</small></a><ul><li><a href="#if-103-3956">if (!/^\d+$/.test(m[1])) <small>L103</small></a></li><li><a href="#function-104-4065">todos.findIndex callback(t) <small>L104</small></a></li><li><a href="#if-105-4104">if (idx === -1) <small>L105</small></a></li><li><a href="#if-106-4175">if (req.method === &#39;DELETE&#39;) <small>L106</small></a></li></ul></li></ul></li><li><a href="#catch-117-4487">catch (err) <small>L117</small></a></li></ul></li></ul></li><li><a href="#if-123-4562">if (require.main === module) <small>L123</small></a><ul><li><a href="#try-126-4650">try <small>L126</small></a></li><li><a href="#catch-128-4689">catch (e) <small>L128</small></a></li><li><a href="#function-132-4790">server.listen callback() <small>L132</small></a></li></ul></li></ul></li></ul></nav></aside><main><section id="module-1-0"><div class="location">server.js · L1–135</div><pre class="summary"><code><span class="var">server</span>.<span class="var">js</span>
+				- <span class="var">INDEX</span> → <span class="type">string</span>
+				- <span class="var">DATA_FILE</span> → <span class="type">string</span>
+
+				1. <span class="kw">require</span>(<span class="str">&#39;node:http&#39;</span>) → <span class="var">http</span>
+				2. <span class="kw">require</span>(<span class="str">&#39;node:fs&#39;</span>) → <span class="var">fs</span>
+				3. <span class="kw">require</span>(<span class="str">&#39;node:path&#39;</span>) → <span class="var">path</span>
+				4. <span class="var">path</span>.<span class="fn">join</span>(<span class="var">__dirname</span>, <span class="str">&#39;public&#39;</span>, <span class="str">&#39;index.html&#39;</span>) → <span class="var">INDEX</span>
+				5. <span class="var">path</span>.<span class="fn">join</span>(<span class="var">__dirname</span>, <span class="str">&#39;data&#39;</span>, <span class="str">&#39;todos.json&#39;</span>) → <span class="var">DATA_FILE</span>
+				6. <a href="#function-8-225"><span class="var">define</span> <span class="fn">createServer</span>({ <span class="var">dataFile</span> = <span class="var">DATA_FILE</span> } = {})</a>
+				7. <a href="#if-123-4562"><span class="kw">if</span> (<span class="kw">require</span>.<span class="var">main</span> === <span class="kw">module</span>)</a>
+				8. <span class="kw">module</span>.<span class="var">exports</span> = { <span class="var">createServer</span> }
+				9. </code></pre><details><summary>Source · L1–135</summary><pre><code>const http = require(&#39;node:http&#39;);
+const fs = require(&#39;node:fs&#39;);
+const path = require(&#39;node:path&#39;);
+
+const INDEX = path.join(__dirname, &#39;public&#39;, &#39;index.html&#39;);
+const DATA_FILE = path.join(__dirname, &#39;data&#39;, &#39;todos.json&#39;);
+
+function createServer({ dataFile = DATA_FILE } = {}) {
+  let todos = [];
+  let nextId = 1;
+  let raw = null;
+  try {
+    raw = fs.readFileSync(dataFile, &#39;utf8&#39;);
+  } catch (e) { if (e.code !== &#39;ENOENT&#39;) throw e; }
+  if (raw !== null) {
+    const fail = (why) =&gt; new Error(`corrupt data file ${dataFile}: ${why}; fix or remove it to start`);
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      throw fail(e.message);
+    }
+    // legacy format was a bare array of todos
+    const list = Array.isArray(data) ? data : data?.todos;
+    if (!Array.isArray(list) || !list.every((t) =&gt; Number.isInteger(t?.id) &amp;&amp; typeof t.title === &#39;string&#39; &amp;&amp; typeof t.done === &#39;boolean&#39;)) {
+      throw fail(&#39;unexpected structure&#39;);
+    }
+    todos = list;
+    const maxId = todos.reduce((max, t) =&gt; Math.max(max, t.id), 0);
+    nextId = Math.max(maxId + 1, Number.isInteger(data.nextId) ? data.nextId : 1);
+  }
+
+  // in memory only: a restart drops it, the file format is unchanged
+  let lastCleared = [];
+
+  const save = () =&gt; {
+    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+		fs.writeFileSync(dataFile + &#39;.tmp&#39;, JSON.stringify({ nextId, todos }, null, 2)); fs.renameSync(dataFile + &#39;.tmp&#39;, dataFile)
+  };
+
+  const send = (res, status, body, type = &#39;application/json&#39;) =&gt; {
+    res.writeHead(status, { &#39;Content-Type&#39;: type });
+    res.end(type === &#39;application/json&#39; ? JSON.stringify(body) : body);
+  };
+
+  const readBody = (req) =&gt;
+    new Promise((resolve, reject) =&gt; {
+      let data = &#39;&#39;;
+      req.on(&#39;data&#39;, (c) =&gt; (data += c));
+      req.on(&#39;end&#39;, () =&gt; resolve(data));
+      req.on(&#39;error&#39;, reject);
+    });
+
+  return http.createServer(async (req, res) =&gt; {
+    const { pathname, searchParams } = new URL(req.url, &#39;http://localhost&#39;);
+    try {
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/&#39;) {
+        return send(res, 200, fs.readFileSync(INDEX), &#39;text/html; charset=utf-8&#39;);
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/health&#39;) {
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        return send(res, 200, todos);
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }
+        const title = typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;;
+        if (!title) return send(res, 400, { error: &#39;title required&#39; });
+        const todo = { id: nextId++, title, done: false };
+        todos.push(todo);
+        save();
+        return send(res, 201, todo);
+      }
+      if (req.method === &#39;DELETE&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        // a bare DELETE must never wipe the list
+        if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });
+        const remaining = todos.filter((t) =&gt; !t.done);
+        const removed = todos.filter((t) =&gt; t.done);
+        todos = remaining;
+        if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/undo-clear&#39;) {
+        if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });
+        todos = [...todos, ...lastCleared].sort((a, b) =&gt; a.id - b.id);
+        lastCleared = []; // one level only
+        save();
+        res.writeHead(204);
+        return res.end();
+      }
+      const m = pathname.match(/^\/api\/todos\/([^/]+)$/);
+      if (m &amp;&amp; (req.method === &#39;PATCH&#39; || req.method === &#39;DELETE&#39;)) {
+        if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });
+        const idx = todos.findIndex((t) =&gt; t.id === Number(m[1]));
+        if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });
+        if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }
+        todos[idx].done = !todos[idx].done;
+        save();
+        return send(res, 200, todos[idx]);
+      }
+      send(res, 404, { error: &#39;not found&#39; });
+    } catch (err) {
+      send(res, 500, { error: err.message });
+    }
+  });
+}
+
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  let server;
+  try {
+    server = createServer();
+  } catch (e) {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }
+  server.listen(port, () =&gt; console.log(`listening on http://localhost:${port}`));
+}
+
+module.exports = { createServer };
+</code></pre></details></section><section id="function-8-225" hidden><div class="location"><a href="#module-1-0">↑ server.js</a> · server.js · L8–121</div><pre class="summary"><code><span class="fn">createServer</span>({ <span class="var">dataFile</span> = <span class="var">DATA_FILE</span> } = {})
+				- <span class="var">dataFile</span> → <span class="type">string</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">nextId</span> → <span class="type">number</span>
+				- <span class="var">raw</span> → <span class="type">string</span> | <span class="type">null</span>
+				- <span class="var">e</span> → <span class="type">unknown</span>
+				- <span class="var">lastCleared</span> → <span class="type">Todo</span>[]
+				- <span class="var">DATA_FILE</span> → <span class="type">string</span>
+
+				1. <span class="var">fs</span>.<span class="fn">readFileSync</span>(<span class="var">dataFile</span>, <span class="str">&#39;utf8&#39;</span>) → <span class="var">raw</span>
+				   <a href="#catch-14-391"><span class="kw">catch</span></a>
+				2. <a href="#if-15-441"><span class="kw">if</span> (<span class="var">raw</span> !== <span class="kw">null</span>)</a>
+				3. <a href="#function-36-1252"><span class="var">define</span> <span class="fn">save</span>()</a>
+				4. <a href="#function-41-1470"><span class="var">define</span> <span class="fn">send</span>(<span class="var">res</span>, <span class="var">status</span>, <span class="var">body</span>, <span class="kw">type</span> = <span class="str">&#39;application/json&#39;</span>)</a>
+				5. <a href="#function-46-1672"><span class="var">define</span> <span class="fn">readBody</span>(<span class="var">req</span>)</a>
+				6. <a href="#function-54-1892"><span class="kw">return</span> <span class="var">http</span>.<span class="fn">createServer</span>((<span class="var">req</span>, <span class="var">res</span>) ⇒ …)</a></code></pre><details><summary>Source · L8–121</summary><pre><code>function createServer({ dataFile = DATA_FILE } = {}) {
+  let todos = [];
+  let nextId = 1;
+  let raw = null;
+  try {
+    raw = fs.readFileSync(dataFile, &#39;utf8&#39;);
+  } catch (e) { if (e.code !== &#39;ENOENT&#39;) throw e; }
+  if (raw !== null) {
+    const fail = (why) =&gt; new Error(`corrupt data file ${dataFile}: ${why}; fix or remove it to start`);
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      throw fail(e.message);
+    }
+    // legacy format was a bare array of todos
+    const list = Array.isArray(data) ? data : data?.todos;
+    if (!Array.isArray(list) || !list.every((t) =&gt; Number.isInteger(t?.id) &amp;&amp; typeof t.title === &#39;string&#39; &amp;&amp; typeof t.done === &#39;boolean&#39;)) {
+      throw fail(&#39;unexpected structure&#39;);
+    }
+    todos = list;
+    const maxId = todos.reduce((max, t) =&gt; Math.max(max, t.id), 0);
+    nextId = Math.max(maxId + 1, Number.isInteger(data.nextId) ? data.nextId : 1);
+  }
+
+  // in memory only: a restart drops it, the file format is unchanged
+  let lastCleared = [];
+
+  const save = () =&gt; {
+    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+		fs.writeFileSync(dataFile + &#39;.tmp&#39;, JSON.stringify({ nextId, todos }, null, 2)); fs.renameSync(dataFile + &#39;.tmp&#39;, dataFile)
+  };
+
+  const send = (res, status, body, type = &#39;application/json&#39;) =&gt; {
+    res.writeHead(status, { &#39;Content-Type&#39;: type });
+    res.end(type === &#39;application/json&#39; ? JSON.stringify(body) : body);
+  };
+
+  const readBody = (req) =&gt;
+    new Promise((resolve, reject) =&gt; {
+      let data = &#39;&#39;;
+      req.on(&#39;data&#39;, (c) =&gt; (data += c));
+      req.on(&#39;end&#39;, () =&gt; resolve(data));
+      req.on(&#39;error&#39;, reject);
+    });
+
+  return http.createServer(async (req, res) =&gt; {
+    const { pathname, searchParams } = new URL(req.url, &#39;http://localhost&#39;);
+    try {
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/&#39;) {
+        return send(res, 200, fs.readFileSync(INDEX), &#39;text/html; charset=utf-8&#39;);
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/health&#39;) {
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        return send(res, 200, todos);
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }
+        const title = typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;;
+        if (!title) return send(res, 400, { error: &#39;title required&#39; });
+        const todo = { id: nextId++, title, done: false };
+        todos.push(todo);
+        save();
+        return send(res, 201, todo);
+      }
+      if (req.method === &#39;DELETE&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        // a bare DELETE must never wipe the list
+        if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });
+        const remaining = todos.filter((t) =&gt; !t.done);
+        const removed = todos.filter((t) =&gt; t.done);
+        todos = remaining;
+        if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/undo-clear&#39;) {
+        if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });
+        todos = [...todos, ...lastCleared].sort((a, b) =&gt; a.id - b.id);
+        lastCleared = []; // one level only
+        save();
+        res.writeHead(204);
+        return res.end();
+      }
+      const m = pathname.match(/^\/api\/todos\/([^/]+)$/);
+      if (m &amp;&amp; (req.method === &#39;PATCH&#39; || req.method === &#39;DELETE&#39;)) {
+        if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });
+        const idx = todos.findIndex((t) =&gt; t.id === Number(m[1]));
+        if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });
+        if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }
+        todos[idx].done = !todos[idx].done;
+        save();
+        return send(res, 200, todos[idx]);
+      }
+      send(res, 404, { error: &#39;not found&#39; });
+    } catch (err) {
+      send(res, 500, { error: err.message });
+    }
+  });
+}</code></pre></details></section><section id="try-12-336" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L12–14</div><pre class="summary"><code><span class="kw">try</span>
+				- <span class="var">raw</span> → <span class="type">string</span> | <span class="type">null</span>
+				- <span class="var">dataFile</span> → <span class="type">string</span>
+
+				1. <span class="var">fs</span>.<span class="fn">readFileSync</span>(<span class="var">dataFile</span>, <span class="str">&#39;utf8&#39;</span>) → <span class="var">raw</span></code></pre><details><summary>Source · L12–14</summary><pre><code>try {
+    raw = fs.readFileSync(dataFile, &#39;utf8&#39;);
+  } catch (e) { if (e.code !== &#39;ENOENT&#39;) throw e; }</code></pre></details></section><section id="catch-14-391" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L14–14</div><pre class="summary"><code><span class="kw">catch</span> (<span class="var">e</span>)
+				- <span class="var">e</span> → <span class="type">unknown</span>
+
+				1. <a href="#if-14-403"><span class="kw">if</span> (<span class="var">e</span>.<span class="var">code</span> !== <span class="str">&#39;ENOENT&#39;</span>) <span class="kw">throw</span> <span class="var">e</span>;</a></code></pre><details><summary>Source · L14–14</summary><pre><code>catch (e) { if (e.code !== &#39;ENOENT&#39;) throw e; }</code></pre></details></section><section id="if-14-403" hidden><div class="location"><a href="#catch-14-391">↑ catch (e)</a> · server.js · L14–14</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">e</span>.<span class="var">code</span> !== <span class="str">&#39;ENOENT&#39;</span>)
+				- <span class="var">e</span> → <span class="type">unknown</span>
+
+				1. <span class="kw">throw</span> <span class="var">e</span></code></pre><details><summary>Source · L14–14</summary><pre><code>if (e.code !== &#39;ENOENT&#39;) throw e;</code></pre></details></section><section id="if-15-441" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L15–31</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">raw</span> !== <span class="kw">null</span>)
+				- <span class="var">data</span> → { <span class="var">nextId</span>?: <span class="type">number</span> }
+				- <span class="var">e</span> → <span class="type">unknown</span>
+				- <span class="var">list</span> → <span class="type">any</span>
+				- <span class="var">maxId</span> → <span class="type">any</span>
+				- <span class="var">raw</span> → <span class="type">string</span> | <span class="type">null</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">nextId</span> → <span class="type">number</span>
+
+				1. <a href="#function-16-478"><span class="var">define</span> <span class="fn">fail</span>(<span class="var">why</span>)</a>
+				2. <span class="var">JSON</span>.<span class="fn">parse</span>(<span class="var">raw</span>) → <span class="var">data</span>
+				   <a href="#catch-20-626"><span class="kw">catch</span>: <span class="kw">throw</span> <span class="fn">fail</span>(<span class="var">e</span>.<span class="var">message</span>);</a>
+				3. <a href="#choice-24-737"><span class="var">Array</span>.<span class="fn">isArray</span>(<span class="var">data</span>) ? <span class="var">data</span> : <span class="var">data</span>?.<span class="var">todos</span></a>
+				4. <a href="#if-25-783"><span class="kw">if</span> (!<span class="var">Array</span>.<span class="fn">isArray</span>(<span class="var">list</span>) || !<span class="var">list</span>.<span class="fn">every</span>((<span class="var">t</span>) ⇒ …)) <span class="kw">throw</span> <span class="fn">fail</span>(<span class="str">&#39;unexpected structure&#39;</span>);</a>
+				5. <span class="var">todos</span> = <span class="var">list</span>
+				6. <a href="#function-29-1017"><span class="var">todos</span>.<span class="fn">reduce</span>((<span class="var">max</span>, <span class="var">t</span>) ⇒ …, 0) → <span class="var">maxId</span></a>
+				7. <span class="var">Math</span>.<span class="fn">max</span>(<span class="var">maxId</span> + 1, <span class="var">Number</span>.<span class="fn">isInteger</span>(<span class="var">data</span>.<span class="var">nextId</span>) ? <span class="var">data</span>.<span class="var">nextId</span> : 1) → <span class="var">nextId</span></code></pre><details><summary>Source · L15–31</summary><pre><code>if (raw !== null) {
+    const fail = (why) =&gt; new Error(`corrupt data file ${dataFile}: ${why}; fix or remove it to start`);
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      throw fail(e.message);
+    }
+    // legacy format was a bare array of todos
+    const list = Array.isArray(data) ? data : data?.todos;
+    if (!Array.isArray(list) || !list.every((t) =&gt; Number.isInteger(t?.id) &amp;&amp; typeof t.title === &#39;string&#39; &amp;&amp; typeof t.done === &#39;boolean&#39;)) {
+      throw fail(&#39;unexpected structure&#39;);
+    }
+    todos = list;
+    const maxId = todos.reduce((max, t) =&gt; Math.max(max, t.id), 0);
+    nextId = Math.max(maxId + 1, Number.isInteger(data.nextId) ? data.nextId : 1);
+  }</code></pre></details></section><section id="function-16-478" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L16–16</div><pre class="summary"><code><span class="fn">fail</span>(<span class="var">why</span>)
+				- <span class="var">why</span> → <span class="type">string</span>
+				- <span class="var">dataFile</span> → <span class="type">string</span>
+
+				1. <span class="kw">new</span> <span class="fn">Error</span>(`corrupt data file ${<span class="var">dataFile</span>}: <span class="var">$</span>{<span class="var">why</span>}; <span class="var">fix</span> <span class="var">or</span> <span class="var">remove</span> <span class="var">it</span> <span class="var">to</span> <span class="var">start</span><span class="str">`)</span></code></pre><details><summary>Source · L16–16</summary><pre><code>(why) =&gt; new Error(`corrupt data file ${dataFile}: ${why}; fix or remove it to start`)</code></pre></details></section><section id="try-18-584" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L18–22</div><pre class="summary"><code><span class="kw">try</span>
+				- <span class="var">data</span> → <span class="type">any</span>
+				- <span class="var">raw</span> → <span class="type">string</span> | <span class="type">null</span>
+
+				1. <span class="var">JSON</span>.<span class="fn">parse</span>(<span class="var">raw</span>) → <span class="var">data</span></code></pre><details><summary>Source · L18–22</summary><pre><code>try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      throw fail(e.message);
+    }</code></pre></details></section><section id="catch-20-626" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L20–22</div><pre class="summary"><code><span class="kw">catch</span> (<span class="var">e</span>)
+				- <span class="var">e</span> → <span class="type">unknown</span>
+
+				1. <a href="#function-16-478"><span class="kw">throw</span> <span class="fn">fail</span>(<span class="var">e</span>.<span class="var">message</span>)</a></code></pre><details><summary>Source · L20–22</summary><pre><code>catch (e) {
+      throw fail(e.message);
+    }</code></pre></details></section><section id="choice-24-737" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L24–24</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">Array</span>.<span class="fn">isArray</span>(<span class="var">data</span>))
+				- <span class="var">data</span> → <span class="type">any</span>
+
+				1. <span class="var">then</span> <span class="var">data</span>
+				2. <span class="kw">else</span> <span class="var">data</span>?.<span class="var">todos</span></code></pre><details><summary>Source · L24–24</summary><pre><code>Array.isArray(data) ? data : data?.todos</code></pre></details></section><section id="if-25-783" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L25–27</div><pre class="summary"><code><span class="kw">if</span> (!<span class="var">Array</span>.<span class="fn">isArray</span>(<span class="var">list</span>) || !<span class="var">list</span>.<span class="fn">every</span>((<span class="var">t</span>) ⇒ …))
+				- <span class="var">list</span> → <span class="type">any</span>
+
+				1. <a href="#function-16-478"><span class="kw">throw</span> <span class="fn">fail</span>(<span class="str">&#39;unexpected structure&#39;</span>)</a></code></pre><details><summary>Source · L25–27</summary><pre><code>if (!Array.isArray(list) || !list.every((t) =&gt; Number.isInteger(t?.id) &amp;&amp; typeof t.title === &#39;string&#39; &amp;&amp; typeof t.done === &#39;boolean&#39;)) {
+      throw fail(&#39;unexpected structure&#39;);
+    }</code></pre></details></section><section id="function-25-823" hidden><div class="location"><a href="#if-25-783">↑ if (!Array.isArray(list) || !list.every((t) ⇒ …))</a> · server.js · L25–25</div><pre class="summary"><code><span class="var">list</span>.<span class="var">every</span> <span class="fn">callback</span>(<span class="var">t</span>)
+				- <span class="var">t</span> → { <span class="var">id</span>?: <span class="type">number</span>, <span class="var">title</span>?: <span class="type">string</span>, <span class="var">done</span>?: <span class="type">boolean</span> }
+
+				1. <span class="var">Number</span>.<span class="fn">isInteger</span>(<span class="var">t</span>?.<span class="var">id</span>) &amp;&amp; <span class="kw">typeof</span> <span class="var">t</span>.<span class="var">title</span> === <span class="str">&#39;string&#39;</span> &amp;&amp; <span class="kw">typeof</span> <span class="var">t</span>.<span class="var">done</span> === <span class="str">&#39;boolean&#39;</span></code></pre><details><summary>Source · L25–25</summary><pre><code>(t) =&gt; Number.isInteger(t?.id) &amp;&amp; typeof t.title === &#39;string&#39; &amp;&amp; typeof t.done === &#39;boolean&#39;</code></pre></details></section><section id="function-29-1017" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L29–29</div><pre class="summary"><code><span class="var">todos</span>.<span class="var">reduce</span> <span class="fn">callback</span>(<span class="var">max</span>, <span class="var">t</span>)
+				- <span class="var">max</span> → <span class="type">any</span>
+				- <span class="var">t</span> → <span class="type">Todo</span>
+
+				1. <span class="var">Math</span>.<span class="fn">max</span>(<span class="var">max</span>, <span class="var">t</span>.<span class="var">id</span>)</code></pre><details><summary>Source · L29–29</summary><pre><code>(max, t) =&gt; Math.max(max, t.id)</code></pre></details></section><section id="choice-30-1087" hidden><div class="location"><a href="#if-15-441">↑ if (raw !== null)</a> · server.js · L30–30</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">Number</span>.<span class="fn">isInteger</span>(<span class="var">data</span>.<span class="var">nextId</span>))
+				- <span class="var">data</span> → { <span class="var">nextId</span>?: <span class="type">number</span> }
+
+				1. <span class="var">then</span> <span class="var">data</span>.<span class="var">nextId</span>
+				2. <span class="kw">else</span> 1</code></pre><details><summary>Source · L30–30</summary><pre><code>Number.isInteger(data.nextId) ? data.nextId : 1</code></pre></details></section><section id="function-36-1252" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L36–39</div><pre class="summary"><code><span class="fn">save</span>()
+				- <span class="var">dataFile</span> → <span class="type">string</span>
+				- <span class="var">nextId</span> → <span class="type">number</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+
+				1. <span class="var">path</span>.<span class="fn">dirname</span>(<span class="var">dataFile</span>) → <span class="var">dirnameResult</span>: <span class="type">string</span>
+				2. <span class="var">fs</span>.<span class="fn">mkdirSync</span>(<span class="var">dirnameResult</span>, { <span class="var">recursive</span>: <span class="kw">true</span> })
+				3. <span class="var">fs</span>.<span class="fn">writeFileSync</span>(<span class="var">dataFile</span> + <span class="str">&#39;.tmp&#39;</span>, <span class="var">JSON</span>.<span class="fn">stringify</span>({ <span class="var">nextId</span>, <span class="var">todos</span> }, <span class="kw">null</span>, 2))
+				4. <span class="var">fs</span>.<span class="fn">renameSync</span>(<span class="var">dataFile</span> + <span class="str">&#39;.tmp&#39;</span>, <span class="var">dataFile</span>)</code></pre><details><summary>Source · L36–39</summary><pre><code>() =&gt; {
+    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+		fs.writeFileSync(dataFile + &#39;.tmp&#39;, JSON.stringify({ nextId, todos }, null, 2)); fs.renameSync(dataFile + &#39;.tmp&#39;, dataFile)
+  }</code></pre></details></section><section id="function-41-1470" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L41–44</div><pre class="summary"><code><span class="fn">send</span>(<span class="var">res</span>, <span class="var">status</span>, <span class="var">body</span>, <span class="kw">type</span> = <span class="str">&#39;application/json&#39;</span>)
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+				- <span class="var">status</span> → <span class="type">number</span>
+				- <span class="var">body</span> → <span class="type">NonSharedBuffer</span> | { <span class="var">ok</span>: <span class="type">boolean</span>; } | <span class="type">any</span>[] | { <span class="var">error</span>: <span class="type">string</span>; } | { <span class="var">id</span>: <span class="type">number</span>; <span class="var">title</span>: <span class="type">any</span>; <span class="var">done</span>: <span class="type">boolean</span>; } | { <span class="var">error</span>: <span class="type">any</span>; }
+				- <span class="var">type</span> → <span class="type">string</span>
+
+				1. <span class="var">res</span>.<span class="fn">writeHead</span>(<span class="var">status</span>, { <span class="str">&#39;Content-Type&#39;</span>: <span class="kw">type</span> })
+				2. <span class="var">res</span>.<span class="fn">end</span>(<span class="kw">type</span> === <span class="str">&#39;application/json&#39;</span> ? <span class="var">JSON</span>.<span class="fn">stringify</span>(<span class="var">body</span>) : <span class="var">body</span>)</code></pre><details><summary>Source · L41–44</summary><pre><code>(res, status, body, type = &#39;application/json&#39;) =&gt; {
+    res.writeHead(status, { &#39;Content-Type&#39;: type });
+    res.end(type === &#39;application/json&#39; ? JSON.stringify(body) : body);
+  }</code></pre></details></section><section id="choice-43-1587" hidden><div class="location"><a href="#function-41-1470">↑ send(res, status, body, type = &#39;application/json&#39;)</a> · server.js · L43–43</div><pre class="summary"><code><span class="kw">if</span> (<span class="kw">type</span> === <span class="str">&#39;application/json&#39;</span>)
+				- <span class="var">body</span> → <span class="type">NonSharedBuffer</span> | { <span class="var">ok</span>: <span class="type">boolean</span>; } | <span class="type">any</span>[] | { <span class="var">error</span>: <span class="type">string</span>; } | { <span class="var">id</span>: <span class="type">number</span>; <span class="var">title</span>: <span class="type">any</span>; <span class="var">done</span>: <span class="type">boolean</span>; } | { <span class="var">error</span>: <span class="type">any</span>; }
+				- <span class="var">type</span> → <span class="type">string</span>
+
+				1. <span class="var">then</span> <span class="var">JSON</span>.<span class="fn">stringify</span>(<span class="var">body</span>)
+				2. <span class="kw">else</span> <span class="var">body</span></code></pre><details><summary>Source · L43–43</summary><pre><code>type === &#39;application/json&#39; ? JSON.stringify(body) : body</code></pre></details></section><section id="function-46-1672" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L46–52</div><pre class="summary"><code><span class="fn">readBody</span>(<span class="var">req</span>)
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+
+				1. <a href="#function-47-1697"><span class="kw">new</span> <span class="fn">Promise</span>((<span class="var">resolve</span>, <span class="var">reject</span>) ⇒ …)</a></code></pre><details><summary>Source · L46–52</summary><pre><code>(req) =&gt;
+    new Promise((resolve, reject) =&gt; {
+      let data = &#39;&#39;;
+      req.on(&#39;data&#39;, (c) =&gt; (data += c));
+      req.on(&#39;end&#39;, () =&gt; resolve(data));
+      req.on(&#39;error&#39;, reject);
+    })</code></pre></details></section><section id="function-47-1697" hidden><div class="location"><a href="#function-46-1672">↑ readBody(req)</a> · server.js · L47–52</div><pre class="summary"><code><span class="var">Promise</span> <span class="fn">callback</span>(<span class="var">resolve</span>, <span class="var">reject</span>)
+				- <span class="var">resolve</span> → (<span class="var">value</span>: <span class="type">any</span>) =&gt; <span class="type">void</span>
+				- <span class="var">reject</span> → (<span class="var">reason</span>?: <span class="type">any</span>) =&gt; <span class="type">void</span>
+				- <span class="var">data</span> → <span class="type">string</span>
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+
+				1. <a href="#function-49-1762"><span class="var">req</span>.<span class="fn">on</span>(<span class="str">&#39;data&#39;</span>, (<span class="var">c</span>) ⇒ …)</a>
+				2. <a href="#function-50-1803"><span class="var">req</span>.<span class="fn">on</span>(<span class="str">&#39;end&#39;</span>, () ⇒ …)</a>
+				3. <span class="var">req</span>.<span class="fn">on</span>(<span class="str">&#39;error&#39;</span>, <span class="var">reject</span>)</code></pre><details><summary>Source · L47–52</summary><pre><code>(resolve, reject) =&gt; {
+      let data = &#39;&#39;;
+      req.on(&#39;data&#39;, (c) =&gt; (data += c));
+      req.on(&#39;end&#39;, () =&gt; resolve(data));
+      req.on(&#39;error&#39;, reject);
+    }</code></pre></details></section><section id="function-49-1762" hidden><div class="location"><a href="#function-47-1697">↑ Promise callback(resolve, reject)</a> · server.js · L49–49</div><pre class="summary"><code><span class="var">req</span>.<span class="fn">on</span>(<span class="str">&#39;data&#39;</span>) <span class="fn">callback</span>(<span class="var">c</span>)
+				- <span class="var">c</span> → <span class="type">any</span>
+				- <span class="var">data</span> → <span class="type">string</span>
+
+				1. (<span class="var">data</span> += <span class="var">c</span>)</code></pre><details><summary>Source · L49–49</summary><pre><code>(c) =&gt; (data += c)</code></pre></details></section><section id="function-50-1803" hidden><div class="location"><a href="#function-47-1697">↑ Promise callback(resolve, reject)</a> · server.js · L50–50</div><pre class="summary"><code><span class="var">req</span>.<span class="fn">on</span>(<span class="str">&#39;end&#39;</span>) <span class="fn">callback</span>()
+				- <span class="var">data</span> → <span class="type">string</span>
+				- <span class="var">resolve</span> → (<span class="var">value</span>: <span class="type">any</span>) =&gt; <span class="type">void</span>
+
+				1. <span class="fn">resolve</span>(<span class="var">data</span>)</code></pre><details><summary>Source · L50–50</summary><pre><code>() =&gt; resolve(data)</code></pre></details></section><section id="function-54-1892" hidden><div class="location"><a href="#function-8-225">↑ createServer({ dataFile = DATA_FILE } = {})</a> · server.js · L54–120</div><pre class="summary"><code><span class="var">http</span>.<span class="var">createServer</span> <span class="fn">callback</span>(<span class="var">req</span>, <span class="var">res</span>)
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+				- <span class="var">pathname</span> → <span class="type">string</span>
+				- <span class="var">searchParams</span> → <span class="type">URLSearchParams</span>
+				- <span class="var">err</span> → <span class="type">unknown</span>
+
+				1. <span class="kw">new</span> <span class="fn">URL</span>(<span class="var">req</span>.<span class="var">url</span>, <span class="str">&#39;http://localhost&#39;</span>) → { <span class="var">pathname</span>, <span class="var">searchParams</span> }
+				2. <a href="#try-56-1995"><span class="kw">try</span></a>
+				3. <a href="#catch-117-4487"><span class="kw">catch</span></a></code></pre><details><summary>Source · L54–120</summary><pre><code>async (req, res) =&gt; {
+    const { pathname, searchParams } = new URL(req.url, &#39;http://localhost&#39;);
+    try {
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/&#39;) {
+        return send(res, 200, fs.readFileSync(INDEX), &#39;text/html; charset=utf-8&#39;);
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/health&#39;) {
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        return send(res, 200, todos);
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }
+        const title = typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;;
+        if (!title) return send(res, 400, { error: &#39;title required&#39; });
+        const todo = { id: nextId++, title, done: false };
+        todos.push(todo);
+        save();
+        return send(res, 201, todo);
+      }
+      if (req.method === &#39;DELETE&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        // a bare DELETE must never wipe the list
+        if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });
+        const remaining = todos.filter((t) =&gt; !t.done);
+        const removed = todos.filter((t) =&gt; t.done);
+        todos = remaining;
+        if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/undo-clear&#39;) {
+        if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });
+        todos = [...todos, ...lastCleared].sort((a, b) =&gt; a.id - b.id);
+        lastCleared = []; // one level only
+        save();
+        res.writeHead(204);
+        return res.end();
+      }
+      const m = pathname.match(/^\/api\/todos\/([^/]+)$/);
+      if (m &amp;&amp; (req.method === &#39;PATCH&#39; || req.method === &#39;DELETE&#39;)) {
+        if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });
+        const idx = todos.findIndex((t) =&gt; t.id === Number(m[1]));
+        if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });
+        if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }
+        todos[idx].done = !todos[idx].done;
+        save();
+        return send(res, 200, todos[idx]);
+      }
+      send(res, 404, { error: &#39;not found&#39; });
+    } catch (err) {
+      send(res, 500, { error: err.message });
+    }
+  }</code></pre></details></section><section id="try-56-1995" hidden><div class="location"><a href="#function-54-1892">↑ http.createServer callback(req, res)</a> · server.js · L56–119</div><pre class="summary"><code><span class="kw">try</span>
+				- <span class="var">m</span> → <span class="type">RegExpMatchArray</span> | <span class="type">null</span>
+				- <span class="var">pathname</span> → <span class="type">string</span>
+				- <span class="var">INDEX</span> → <span class="type">string</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#route-57-2007"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/&#39;</span>)</a>
+				2. <a href="#route-60-2152"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/health&#39;</span>)</a>
+				3. <a href="#route-63-2269"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)</a>
+				4. <a href="#route-66-2378"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;POST&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)</a>
+				5. <a href="#route-80-2910"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;DELETE&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)</a>
+				6. <a href="#route-93-3471"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;POST&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/undo-clear&#39;</span>)</a>
+				7. <span class="var">pathname</span>.<span class="fn">match</span>(/^\/<span class="var">api</span>\/<span class="var">todos</span>\/([^/]+)<span class="var">$</span>/) → <span class="var">m</span>
+				8. <a href="#route-102-3884"><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;PATCH&#39;</span> | <span class="str">&#39;DELETE&#39;</span>, <span class="var">pathname</span>: /^\/<span class="var">api</span>\/<span class="var">todos</span>\/([^/]+)<span class="var">$</span>/)</a>
+				9. <a href="#function-41-1470"><span class="fn">send</span>(<span class="var">res</span>, 404, { <span class="var">error</span>: <span class="str">&#39;not found&#39;</span> })</a></code></pre><details><summary>Source · L56–119</summary><pre><code>try {
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/&#39;) {
+        return send(res, 200, fs.readFileSync(INDEX), &#39;text/html; charset=utf-8&#39;);
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/health&#39;) {
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        return send(res, 200, todos);
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }
+        const title = typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;;
+        if (!title) return send(res, 400, { error: &#39;title required&#39; });
+        const todo = { id: nextId++, title, done: false };
+        todos.push(todo);
+        save();
+        return send(res, 201, todo);
+      }
+      if (req.method === &#39;DELETE&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        // a bare DELETE must never wipe the list
+        if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });
+        const remaining = todos.filter((t) =&gt; !t.done);
+        const removed = todos.filter((t) =&gt; t.done);
+        todos = remaining;
+        if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/undo-clear&#39;) {
+        if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });
+        todos = [...todos, ...lastCleared].sort((a, b) =&gt; a.id - b.id);
+        lastCleared = []; // one level only
+        save();
+        res.writeHead(204);
+        return res.end();
+      }
+      const m = pathname.match(/^\/api\/todos\/([^/]+)$/);
+      if (m &amp;&amp; (req.method === &#39;PATCH&#39; || req.method === &#39;DELETE&#39;)) {
+        if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });
+        const idx = todos.findIndex((t) =&gt; t.id === Number(m[1]));
+        if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });
+        if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }
+        todos[idx].done = !todos[idx].done;
+        save();
+        return send(res, 200, todos[idx]);
+      }
+      send(res, 404, { error: &#39;not found&#39; });
+    } catch (err) {
+      send(res, 500, { error: err.message });
+    }</code></pre></details></section><section id="route-57-2007" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L57–59</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/&#39;</span>)  <span class="comment">// Serve root</span>
+				- <span class="var">INDEX</span> → <span class="type">string</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <span class="var">fs</span>.<span class="fn">readFileSync</span>(<span class="var">INDEX</span>) → <span class="var">rawFileSync</span>: <span class="type">NonSharedBuffer</span>
+				2. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 200, <span class="var">rawFileSync</span>, <span class="str">&#39;text/html; charset=utf-8&#39;</span>)</a></code></pre><details><summary>Source · L57–59</summary><pre><code>if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/&#39;) {
+        return send(res, 200, fs.readFileSync(INDEX), &#39;text/html; charset=utf-8&#39;);
+      }</code></pre></details></section><section id="route-60-2152" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L60–62</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/health&#39;</span>)  <span class="comment">// Get health</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 200, { <span class="var">ok</span>: <span class="kw">true</span> })</a></code></pre><details><summary>Source · L60–62</summary><pre><code>if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/health&#39;) {
+        return send(res, 200, { ok: true });
+      }</code></pre></details></section><section id="route-63-2269" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L63–65</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;GET&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)  <span class="comment">// Get todos</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 200, <span class="var">todos</span>)</a></code></pre><details><summary>Source · L63–65</summary><pre><code>if (req.method === &#39;GET&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        return send(res, 200, todos);
+      }</code></pre></details></section><section id="route-66-2378" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L66–79</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;POST&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)  <span class="comment">// Create todo</span>
+				- <span class="var">body</span> → { <span class="var">title</span>?: <span class="type">string</span> }
+				- <span class="var">title</span> → <span class="type">string</span>
+				- <span class="var">todo</span> → <span class="type">Todo</span> = { <span class="var">id</span>: <span class="type">number</span>, <span class="var">title</span>: <span class="type">string</span>, <span class="var">done</span>: <span class="type">boolean</span> }
+				- <span class="var">nextId</span> → <span class="type">number</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-46-1672"><span class="kw">await</span> <span class="fn">readBody</span>(<span class="var">req</span>) → <span class="var">rawBody</span>: <span class="type">string</span></a>
+				2. <span class="var">JSON</span>.<span class="fn">parse</span>(<span class="var">rawBody</span>) → <span class="var">body</span>
+				   <a href="#catch-70-2528"><span class="kw">catch</span>: <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;invalid JSON&#39;</span> });</a>
+				3. <a href="#choice-73-2628"><span class="var">body</span>.<span class="var">title</span>.<span class="fn">trim</span>() <span class="kw">if</span> <span class="kw">typeof</span> <span class="var">body</span>?.<span class="var">title</span> === <span class="str">&#39;string&#39;</span></a>
+				4. <a href="#if-74-2694"><span class="kw">if</span> (!<span class="var">title</span>) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;title required&#39;</span> });</a>
+				5. <span class="var">todos</span>.<span class="fn">push</span>(<span class="var">todo</span>)
+				6. <a href="#function-36-1252"><span class="fn">save</span>()</a>
+				7. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 201, <span class="var">todo</span>)</a></code></pre><details><summary>Source · L66–79</summary><pre><code>if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        let body;
+        try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }
+        const title = typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;;
+        if (!title) return send(res, 400, { error: &#39;title required&#39; });
+        const todo = { id: nextId++, title, done: false };
+        todos.push(todo);
+        save();
+        return send(res, 201, todo);
+      }</code></pre></details></section><section id="try-68-2462" hidden><div class="location"><a href="#route-66-2378">↑ Create todo</a> · server.js · L68–72</div><pre class="summary"><code><span class="kw">try</span>
+				- <span class="var">body</span> → <span class="type">any</span>
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+
+				1. <a href="#function-46-1672"><span class="kw">await</span> <span class="fn">readBody</span>(<span class="var">req</span>) → <span class="var">rawBody</span>: <span class="type">string</span></a>
+				2. <span class="var">JSON</span>.<span class="fn">parse</span>(<span class="var">rawBody</span>) → <span class="var">body</span></code></pre><details><summary>Source · L68–72</summary><pre><code>try {
+          body = JSON.parse(await readBody(req));
+        } catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }</code></pre></details></section><section id="catch-70-2528" hidden><div class="location"><a href="#route-66-2378">↑ Create todo</a> · server.js · L70–72</div><pre class="summary"><code><span class="kw">catch</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;invalid JSON&#39;</span> })</a></code></pre><details><summary>Source · L70–72</summary><pre><code>catch {
+          return send(res, 400, { error: &#39;invalid JSON&#39; });
+        }</code></pre></details></section><section id="choice-73-2628" hidden><div class="location"><a href="#route-66-2378">↑ Create todo</a> · server.js · L73–73</div><pre class="summary"><code><span class="kw">if</span> (<span class="kw">typeof</span> <span class="var">body</span>?.<span class="var">title</span> === <span class="str">&#39;string&#39;</span>)
+				- <span class="var">body</span> → { <span class="var">title</span>?: <span class="type">string</span> }
+
+				1. <span class="var">then</span> <span class="var">body</span>.<span class="var">title</span>.<span class="fn">trim</span>()
+				2. <span class="kw">else</span> <span class="str">&#39;&#39;</span></code></pre><details><summary>Source · L73–73</summary><pre><code>typeof body?.title === &#39;string&#39; ? body.title.trim() : &#39;&#39;</code></pre></details></section><section id="if-74-2694" hidden><div class="location"><a href="#route-66-2378">↑ Create todo</a> · server.js · L74–74</div><pre class="summary"><code><span class="kw">if</span> (!<span class="var">title</span>)
+				- <span class="var">title</span> → <span class="type">string</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;title required&#39;</span> })</a></code></pre><details><summary>Source · L74–74</summary><pre><code>if (!title) return send(res, 400, { error: &#39;title required&#39; });</code></pre></details></section><section id="route-80-2910" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L80–92</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;DELETE&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/todos&#39;</span>)
+				- <span class="var">remaining</span> → <span class="type">Todo</span>[]
+				- <span class="var">removed</span> → <span class="type">Todo</span>[]
+				- <span class="var">searchParams</span> → <span class="type">URLSearchParams</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#if-82-3028"><span class="kw">if</span> (<span class="var">searchParams</span>.<span class="kw">get</span>(<span class="str">&#39;done&#39;</span>) !== <span class="str">&#39;true&#39;</span>) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;done=true required&#39;</span> });</a>
+				2. <a href="#function-83-3164"><span class="var">todos</span>.<span class="fn">filter</span>((<span class="var">t</span>) ⇒ …) → <span class="var">remaining</span></a>
+				3. <a href="#function-84-3218"><span class="var">todos</span>.<span class="fn">filter</span>((<span class="var">t</span>) ⇒ …) → <span class="var">removed</span></a>
+				4. <span class="var">todos</span> = <span class="var">remaining</span>
+				5. <a href="#if-86-3269"><span class="kw">if</span> (<span class="var">removed</span>.<span class="var">length</span> &gt; 0)</a>
+				6. <span class="var">res</span>.<span class="fn">writeHead</span>(204)
+				7. <span class="kw">return</span> <span class="var">res</span>.<span class="fn">end</span>()</code></pre><details><summary>Source · L80–92</summary><pre><code>if (req.method === &#39;DELETE&#39; &amp;&amp; pathname === &#39;/api/todos&#39;) {
+        // a bare DELETE must never wipe the list
+        if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });
+        const remaining = todos.filter((t) =&gt; !t.done);
+        const removed = todos.filter((t) =&gt; t.done);
+        todos = remaining;
+        if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }
+        res.writeHead(204);
+        return res.end();
+      }</code></pre></details></section><section id="if-82-3028" hidden><div class="location"><a href="#route-80-2910">↑ route(method: &#39;DELETE&#39;, pathname: &#39;/api/todos&#39;)</a> · server.js · L82–82</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">searchParams</span>.<span class="kw">get</span>(<span class="str">&#39;done&#39;</span>) !== <span class="str">&#39;true&#39;</span>)
+				- <span class="var">searchParams</span> → <span class="type">URLSearchParams</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;done=true required&#39;</span> })</a></code></pre><details><summary>Source · L82–82</summary><pre><code>if (searchParams.get(&#39;done&#39;) !== &#39;true&#39;) return send(res, 400, { error: &#39;done=true required&#39; });</code></pre></details></section><section id="function-83-3164" hidden><div class="location"><a href="#route-80-2910">↑ route(method: &#39;DELETE&#39;, pathname: &#39;/api/todos&#39;)</a> · server.js · L83–83</div><pre class="summary"><code><span class="var">todos</span>.<span class="var">filter</span> <span class="fn">callback</span>(<span class="var">t</span>)
+				- <span class="var">t</span> → <span class="type">Todo</span>
+
+				1. !<span class="var">t</span>.<span class="var">done</span></code></pre><details><summary>Source · L83–83</summary><pre><code>(t) =&gt; !t.done</code></pre></details></section><section id="function-84-3218" hidden><div class="location"><a href="#route-80-2910">↑ route(method: &#39;DELETE&#39;, pathname: &#39;/api/todos&#39;)</a> · server.js · L84–84</div><pre class="summary"><code><span class="var">todos</span>.<span class="var">filter</span> <span class="fn">callback</span>(<span class="var">t</span>)
+				- <span class="var">t</span> → <span class="type">Todo</span>
+
+				1. <span class="var">t</span>.<span class="var">done</span></code></pre><details><summary>Source · L84–84</summary><pre><code>(t) =&gt; t.done</code></pre></details></section><section id="if-86-3269" hidden><div class="location"><a href="#route-80-2910">↑ route(method: &#39;DELETE&#39;, pathname: &#39;/api/todos&#39;)</a> · server.js · L86–89</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">removed</span>.<span class="var">length</span> &gt; 0)
+				- <span class="var">lastCleared</span> → <span class="type">Todo</span>[]
+				- <span class="var">removed</span> → <span class="type">Todo</span>[]
+
+				1. <span class="var">lastCleared</span> = <span class="var">removed</span>
+				2. <a href="#function-36-1252"><span class="fn">save</span>()</a></code></pre><details><summary>Source · L86–89</summary><pre><code>if (removed.length &gt; 0) {
+          lastCleared = removed; // a no-op clear must not wipe the undo buffer
+          save();
+        }</code></pre></details></section><section id="route-93-3471" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L93–100</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;POST&#39;</span>, <span class="var">pathname</span>: <span class="str">&#39;/api/undo-clear&#39;</span>)  <span class="comment">// Undo clear</span>
+				- <span class="var">lastCleared</span> → <span class="type">Todo</span>[]
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#if-94-3542"><span class="kw">if</span> (<span class="var">lastCleared</span>.<span class="var">length</span> === 0) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 409, { <span class="var">error</span>: <span class="str">&#39;nothing to undo&#39;</span> });</a>
+				2. <a href="#function-95-3673">[...<span class="var">todos</span>, ...<span class="var">lastCleared</span>].<span class="fn">sort</span>((<span class="var">a</span>, <span class="var">b</span>) ⇒ …) → <span class="var">todos</span></a>
+				3. <span class="var">lastCleared</span> = []
+				4. <a href="#function-36-1252"><span class="fn">save</span>()</a>
+				5. <span class="var">res</span>.<span class="fn">writeHead</span>(204)
+				6. <span class="kw">return</span> <span class="var">res</span>.<span class="fn">end</span>()</code></pre><details><summary>Source · L93–100</summary><pre><code>if (req.method === &#39;POST&#39; &amp;&amp; pathname === &#39;/api/undo-clear&#39;) {
+        if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });
+        todos = [...todos, ...lastCleared].sort((a, b) =&gt; a.id - b.id);
+        lastCleared = []; // one level only
+        save();
+        res.writeHead(204);
+        return res.end();
+      }</code></pre></details></section><section id="if-94-3542" hidden><div class="location"><a href="#route-93-3471">↑ Undo clear</a> · server.js · L94–94</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">lastCleared</span>.<span class="var">length</span> === 0)
+				- <span class="var">lastCleared</span> → <span class="type">Todo</span>[]
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 409, { <span class="var">error</span>: <span class="str">&#39;nothing to undo&#39;</span> })</a></code></pre><details><summary>Source · L94–94</summary><pre><code>if (lastCleared.length === 0) return send(res, 409, { error: &#39;nothing to undo&#39; });</code></pre></details></section><section id="function-95-3673" hidden><div class="location"><a href="#route-93-3471">↑ Undo clear</a> · server.js · L95–95</div><pre class="summary"><code>[...<span class="var">todos</span>, ...<span class="var">lastCleared</span>].<span class="var">sort</span> <span class="fn">callback</span>(<span class="var">a</span>, <span class="var">b</span>)
+				- <span class="var">a</span> → <span class="type">Todo</span>
+				- <span class="var">b</span> → <span class="type">Todo</span>
+
+				1. <span class="var">a</span>.<span class="var">id</span> - <span class="var">b</span>.<span class="var">id</span></code></pre><details><summary>Source · L95–95</summary><pre><code>(a, b) =&gt; a.id - b.id</code></pre></details></section><section id="route-102-3884" hidden><div class="location"><a href="#try-56-1995">↑ try</a> · server.js · L102–115</div><pre class="summary"><code><span class="fn">route</span>(<span class="var">method</span>: <span class="str">&#39;PATCH&#39;</span> | <span class="str">&#39;DELETE&#39;</span>, <span class="var">pathname</span>: /^\/<span class="var">api</span>\/<span class="var">todos</span>\/([^/]+)<span class="var">$</span>/)
+				- <span class="var">idx</span> → <span class="type">number</span>
+				- <span class="var">m</span> → <span class="type">RegExpMatchArray</span> | <span class="type">null</span>
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+
+				1. <a href="#if-103-3956"><span class="kw">if</span> (!/^\<span class="var">d</span>+<span class="var">$</span>/.<span class="fn">test</span>(<span class="var">m</span>[1])) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;invalid id&#39;</span> });</a>
+				2. <a href="#function-104-4065"><span class="var">todos</span>.<span class="fn">findIndex</span>((<span class="var">t</span>) ⇒ …) → <span class="var">idx</span></a>
+				3. <a href="#if-105-4104"><span class="kw">if</span> (<span class="var">idx</span> === -1) <span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 404, { <span class="var">error</span>: <span class="str">&#39;not found&#39;</span> });</a>
+				4. <a href="#if-106-4175"><span class="kw">if</span> (<span class="var">req</span>.<span class="var">method</span> === <span class="str">&#39;DELETE&#39;</span>)</a>
+				5. <span class="var">todos</span>[<span class="var">idx</span>].<span class="var">done</span> = !<span class="var">todos</span>[<span class="var">idx</span>].<span class="var">done</span>
+				6. <a href="#function-36-1252"><span class="fn">save</span>()</a>
+				7. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 200, <span class="var">todos</span>[<span class="var">idx</span>])</a></code></pre><details><summary>Source · L102–115</summary><pre><code>if (m &amp;&amp; (req.method === &#39;PATCH&#39; || req.method === &#39;DELETE&#39;)) {
+        if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });
+        const idx = todos.findIndex((t) =&gt; t.id === Number(m[1]));
+        if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });
+        if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }
+        todos[idx].done = !todos[idx].done;
+        save();
+        return send(res, 200, todos[idx]);
+      }</code></pre></details></section><section id="if-103-3956" hidden><div class="location"><a href="#route-102-3884">↑ route(method: &#39;PATCH&#39; | &#39;DELETE&#39;, pathname: /^\/api\/todos\/([^/]+)$/)</a> · server.js · L103–103</div><pre class="summary"><code><span class="kw">if</span> (!/^\<span class="var">d</span>+<span class="var">$</span>/.<span class="fn">test</span>(<span class="var">m</span>[1]))
+				- <span class="var">m</span> → <span class="type">RegExpMatchArray</span> | <span class="type">null</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 400, { <span class="var">error</span>: <span class="str">&#39;invalid id&#39;</span> })</a></code></pre><details><summary>Source · L103–103</summary><pre><code>if (!/^\d+$/.test(m[1])) return send(res, 400, { error: &#39;invalid id&#39; });</code></pre></details></section><section id="function-104-4065" hidden><div class="location"><a href="#route-102-3884">↑ route(method: &#39;PATCH&#39; | &#39;DELETE&#39;, pathname: /^\/api\/todos\/([^/]+)$/)</a> · server.js · L104–104</div><pre class="summary"><code><span class="var">todos</span>.<span class="var">findIndex</span> <span class="fn">callback</span>(<span class="var">t</span>)
+				- <span class="var">t</span> → <span class="type">Todo</span>
+				- <span class="var">m</span> → <span class="type">RegExpMatchArray</span> | <span class="type">null</span>
+
+				1. <span class="var">t</span>.<span class="var">id</span> === <span class="fn">Number</span>(<span class="var">m</span>[1])</code></pre><details><summary>Source · L104–104</summary><pre><code>(t) =&gt; t.id === Number(m[1])</code></pre></details></section><section id="if-105-4104" hidden><div class="location"><a href="#route-102-3884">↑ route(method: &#39;PATCH&#39; | &#39;DELETE&#39;, pathname: /^\/api\/todos\/([^/]+)$/)</a> · server.js · L105–105</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">idx</span> === -1)
+				- <span class="var">idx</span> → <span class="type">number</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="kw">return</span> <span class="fn">send</span>(<span class="var">res</span>, 404, { <span class="var">error</span>: <span class="str">&#39;not found&#39;</span> })</a></code></pre><details><summary>Source · L105–105</summary><pre><code>if (idx === -1) return send(res, 404, { error: &#39;not found&#39; });</code></pre></details></section><section id="if-106-4175" hidden><div class="location"><a href="#route-102-3884">↑ route(method: &#39;PATCH&#39; | &#39;DELETE&#39;, pathname: /^\/api\/todos\/([^/]+)$/)</a> · server.js · L106–111</div><pre class="summary"><code><span class="kw">if</span> (<span class="var">req</span>.<span class="var">method</span> === <span class="str">&#39;DELETE&#39;</span>)
+				- <span class="var">todos</span> → <span class="type">Todo</span>[]
+				- <span class="var">idx</span> → <span class="type">number</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+				- <span class="var">req</span> → <span class="type">IncomingMessage</span>
+
+				1. <span class="var">todos</span>.<span class="fn">splice</span>(<span class="var">idx</span>, 1)
+				2. <a href="#function-36-1252"><span class="fn">save</span>()</a>
+				3. <span class="var">res</span>.<span class="fn">writeHead</span>(204)
+				4. <span class="kw">return</span> <span class="var">res</span>.<span class="fn">end</span>()</code></pre><details><summary>Source · L106–111</summary><pre><code>if (req.method === &#39;DELETE&#39;) {
+          todos.splice(idx, 1);
+          save();
+          res.writeHead(204);
+          return res.end();
+        }</code></pre></details></section><section id="catch-117-4487" hidden><div class="location"><a href="#function-54-1892">↑ http.createServer callback(req, res)</a> · server.js · L117–119</div><pre class="summary"><code><span class="kw">catch</span> (<span class="var">err</span>)
+				- <span class="var">err</span> → <span class="type">unknown</span>
+				- <span class="var">res</span> → <span class="type">ServerResponse</span>
+
+				1. <a href="#function-41-1470"><span class="fn">send</span>(<span class="var">res</span>, 500, { <span class="var">error</span>: <span class="var">err</span>.<span class="var">message</span> })</a></code></pre><details><summary>Source · L117–119</summary><pre><code>catch (err) {
+      send(res, 500, { error: err.message });
+    }</code></pre></details></section><section id="if-123-4562" hidden><div class="location"><a href="#module-1-0">↑ server.js</a> · server.js · L123–133</div><pre class="summary"><code><span class="kw">if</span> (<span class="kw">require</span>.<span class="var">main</span> === <span class="kw">module</span>)
+				- <span class="var">port</span> → <span class="type">string</span> | <span class="type">number</span>
+				- <span class="var">server</span> → <span class="type">http</span>.<span class="type">Server</span>&lt;<span class="type">typeof</span> <span class="type">IncomingMessage</span>, <span class="type">typeof</span> <span class="type">http</span>.<span class="type">ServerResponse</span>&gt;
+
+				1. <span class="var">port</span> = <span class="var">process</span>.<span class="var">env</span>.<span class="var">PORT</span> || 3000
+				2. <a href="#function-8-225"><span class="fn">createServer</span>() → <span class="var">server</span></a>
+				   <a href="#catch-128-4689"><span class="kw">catch</span></a>
+				3. <a href="#function-132-4790"><span class="var">server</span>.<span class="fn">listen</span>(<span class="var">port</span>, () ⇒ …)</a></code></pre><details><summary>Source · L123–133</summary><pre><code>if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  let server;
+  try {
+    server = createServer();
+  } catch (e) {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }
+  server.listen(port, () =&gt; console.log(`listening on http://localhost:${port}`));
+}</code></pre></details></section><section id="try-126-4650" hidden><div class="location"><a href="#if-123-4562">↑ if (require.main === module)</a> · server.js · L126–131</div><pre class="summary"><code><span class="kw">try</span>
+				- <span class="var">server</span> → <span class="type">http</span>.<span class="type">Server</span>&lt;<span class="type">typeof</span> <span class="type">IncomingMessage</span>, <span class="type">typeof</span> <span class="type">http</span>.<span class="type">ServerResponse</span>&gt;
+
+				1. <a href="#function-8-225"><span class="fn">createServer</span>() → <span class="var">server</span></a></code></pre><details><summary>Source · L126–131</summary><pre><code>try {
+    server = createServer();
+  } catch (e) {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }</code></pre></details></section><section id="catch-128-4689" hidden><div class="location"><a href="#if-123-4562">↑ if (require.main === module)</a> · server.js · L128–131</div><pre class="summary"><code><span class="kw">catch</span> (<span class="var">e</span>)
+				- <span class="var">e</span> → <span class="type">unknown</span>
+
+				1. <span class="var">console</span>.<span class="fn">error</span>(`error: ${<span class="var">e</span>.<span class="var">message</span>}<span class="str">`)</span>
+				2. <span class="var">process</span>.<span class="fn">exit</span>(1)</code></pre><details><summary>Source · L128–131</summary><pre><code>catch (e) {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }</code></pre></details></section><section id="function-132-4790" hidden><div class="location"><a href="#if-123-4562">↑ if (require.main === module)</a> · server.js · L132–132</div><pre class="summary"><code><span class="var">server</span>.<span class="var">listen</span> <span class="fn">callback</span>()
+				- <span class="var">port</span> → <span class="type">string</span> | <span class="type">number</span>
+
+				1. <span class="var">console</span>.<span class="fn">log</span>(`listening on http://localhost:${<span class="var">port</span>}<span class="str">`)</span></code></pre><details><summary>Source · L132–132</summary><pre><code>() =&gt; console.log(`listening on http://localhost:${port}`)</code></pre></details></section></main><script>
+const panels=[...document.querySelectorAll('main section')];
+const links=[...document.querySelectorAll('nav a')];
+function show(){
+  const selected=panels.find(el=>'#'+el.id===location.hash)||panels[0];
+  for(const el of panels) el.hidden=el!==selected;
+  for(const a of links) if(a.hash==='#'+selected.id) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+}
+addEventListener('hashchange',show);show();
+</script></body></html>

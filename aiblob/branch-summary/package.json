@@ -1,0 +1,9 @@
+{
+  "name": "aiblob-branch-summary",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.9.3"
+  }
+}
