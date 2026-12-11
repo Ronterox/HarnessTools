@@ -10,3 +10,15 @@ aiblob/.venv/
 aiblob/web/timeline-aigource.json
 aiblob/web/timeline-aiblob.json
 .codex/
+
+# Local API keys
+.env
+
+# aiblob one-image renders: rebuilt by the src/ and gen/ scripts and blind.py
+docs/aiblob-one-image/**/*.png
+docs/aiblob-one-image/**/*.svg
+# hand-drawn figures, no generator
+!docs/aiblob-one-image/borders/*.svg
+!docs/aiblob-one-image/floorplan/*.svg
+!docs/aiblob-one-image/line/*.svg
+!docs/aiblob-one-image/machine/*.svg
