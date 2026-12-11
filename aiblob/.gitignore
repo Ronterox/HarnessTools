@@ -6,3 +6,7 @@ demo/label-runs/*.live.jsonl
 web/timeline-aigource.diffs/
 web/timeline-aiblob.diffs/
 web/timeline.diffs/
+
+# Local map review trials
+.study-runs/
+/branch-summary/node_modules/
