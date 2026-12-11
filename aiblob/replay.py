@@ -84,6 +84,8 @@ class Step:
     kept: list = None      # a git step: files whose commit conflicted with the snapshot, which kept its text
     reset: list = None     # a git step: files whose drift reset (a merge on a base not the parent's) dropped snapshot lines
 
+    prompt: str = ''        # originating user text; timeline exports it only on request
+
 HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
 HEREDOC = re.compile(r"cat\s*>\s*['\"]?([^\s'\"<>]+)['\"]?\s*<<-?\s*['\"]?(\w+)['\"]?\n(.*?)\n\2\s*$", re.S | re.M)
 
@@ -271,6 +273,7 @@ class OpReader:
     def __init__(self, root=None, sidechain=False):
         self.root, self.sidechain = root, sidechain
         self.box, self.turn = {'said': ''}, -1
+        self.prompt = ''
         self.results = {}     # tool_use_id -> is_error
         self.orig = {}        # Edit / Write tool_use_id -> the file's text before it (toolUseResult.originalFile)
         self.spatch = {}      # Edit tool_use_id -> its recorded hunks (toolUseResult.structuredPatch)
@@ -342,6 +345,11 @@ class OpReader:
             c = (o.get('message') or {}).get('content')
             if isinstance(c, str) or (isinstance(c, list) and any(b.get('type') == 'text' for b in c if isinstance(b, dict))):
                 self.turn += 1
+                text = c if isinstance(c, str) else '\n'.join(b.get('text', '') for b in c
+                                                            if isinstance(b, dict) and b.get('type') == 'text')
+                synthetic = o.get('isMeta') or o.get('isCompactSummary') or text.lstrip().startswith(
+                    ('<command-', '<local-command', '<system-reminder', '<task-notification', '<teammate-message'))
+                self.prompt = '' if synthetic else text.strip()
             if isinstance(c, list):
                 for b in c:
                     if isinstance(b, dict) and b.get('type') == 'tool_result':
@@ -368,7 +376,7 @@ class OpReader:
                                     self._add({'ts': o.get('timestamp') or call[2], 'tool': 'Bash', 'path': p, 'op': 'patch',
                                                'hunks': f.get('hunks') or [], 'created': bool(f.get('created')),
                                                'deleted': bool(f.get('deleted')), 'turn': call[0], 'said': call[1],
-                                               'tid': tid, 'start': call[2], 'cmd': call[4], 'cwd': call[5]}, out)
+                                               'tid': tid, 'prompt': call[6] if len(call) > 6 else '', 'start': call[2], 'cmd': call[4], 'cwd': call[5]}, out)
         if o.get('type') != 'assistant' or side:
             return out
         if self.root is None:
@@ -386,7 +394,7 @@ class OpReader:
             name, inp = b.get('name'), b.get('input') or {}
             ts = o.get('timestamp', '')
             self.open[b.get('id')] = mid
-            base = {'ts': ts, 'tool': name, 'turn': self.turn, 'said': box, 'tid': b.get('id')}
+            base = {'ts': ts, 'tool': name, 'turn': self.turn, 'prompt': getattr(self, 'prompt', ''), 'said': box, 'tid': b.get('id')}
             fp = inp.get('file_path')
             if name == 'Write' and fp:
                 self._add(dict(base, path=fp, op='write', text=inp.get('content', '')), out)
@@ -409,7 +417,7 @@ class OpReader:
                         continue            # a shell variable or ~ the transcript cannot expand
                     wrote.add(p)
                     self._add(dict(base, path=p, op='write', text=m.group(3) + '\n'), out)
-                self.calls[b.get('id')] = (self.turn, box, ts, wrote, cmd, o.get('cwd') or '')
+                self.calls[b.get('id')] = (self.turn, box, ts, wrote, cmd, o.get('cwd') or '', getattr(self, 'prompt', ''))
         return out
 
 class Lines:
@@ -858,7 +866,7 @@ class Merger:
         said = box['said'] if self._spend(box, op['tid']) else ''
         seed = {rel: base0} if seeded and applied and base0 is not None and base0 != snap0 else None
         return self._step(Step(self.n, op['ts'], op['tool'], rel, said, turn, a, r, op['ok'], dict(snap),
-                               op['session'], op['agent'], applied, seeded and applied, before=seed))
+                               op['session'], op['agent'], applied, seeded and applied, before=seed, prompt=op.get('prompt', '')))
 
     def _step(self, st):
         if self.rest is not None and not self.git_seen:
@@ -1221,6 +1229,6 @@ if __name__ == '__main__':
         i += 1
     for s in steps(args if len(args) > 1 else args[0], root, seed_git='--seed-git' in sys.argv,
                    git_reconcile='--git-reconcile' in sys.argv):
-        d = asdict(s); d.pop('content'); d.pop('before')
+        d = asdict(s); d.pop('content'); d.pop('before'); d.pop('prompt')
         d['files'] = len(s.content)
         print(json.dumps(d))

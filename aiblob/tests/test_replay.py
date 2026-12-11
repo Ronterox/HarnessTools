@@ -639,3 +639,18 @@ def test_a_retry_keeps_a_later_deletion_of_a_repeated_line(tmp_path):
     h3 = _retry(tmp_path, '    }\n    }\n    }\n', '    }\n    }\n    }', '    }\n    }',
                 [{'oldStart': 1, 'lines': ['     }', '+    log();', '     }', '     }', ' ']}])
     assert h3.applied and h3.content['f.py'] == '    }\n    log();\n    }\n'
+
+
+def test_review_export_binds_main_requests_to_edits_and_skips_metadata(tmp_path):
+    from timeline import timeline
+
+    lines = []
+    for i, user in enumerate([msg('user', 'Build the first page'), msg('user', 'internal text', isMeta=True),
+                              msg('user', [text('Change the page'), text('Keep the title')])]):
+        tid = f't{i}'
+        lines.extend([user, msg('assistant', [tool(tid, 'Write', file_path=f'{ROOT}/{i}.py', content='x = 1')]),
+                      result(tid)])
+    path = transcript(tmp_path, lines)
+    assert 'turn_prompts' not in timeline(path, ROOT, timings=False)
+    assert timeline(path, ROOT, timings=False, review_prompts=True)['turn_prompts'] == {
+        '0': 'Build the first page', '2': 'Change the page\nKeep the title'}

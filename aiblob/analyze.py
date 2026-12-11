@@ -14,6 +14,7 @@ form a hub blob per module. Unreached functions form an orphan blob per module.
 Edges: 'main' call, 'error' call (made inside except / abort / raise paths),
 'data' (two blobs touch the same data symbol).
 """
+import resource_facts
 import re, hashlib, collections, builtins, time, posixpath, urllib.parse
 from tree_sitter import Language, Parser, Query, QueryCursor
 import tree_sitter_python as tsp
@@ -267,6 +268,7 @@ def parse_module(rel, text):
         imp = {**info['imports'], **g.imports}
         local = (owners[id(g)].own if id(g) in owners else g.own) | rebound
         g.data = {d for d in g.data if not d.startswith('ctx:') or _ctx_import(d[4:].split('.')[0], imp, local)}
+    resource_facts.annotate(info, text, rebound)
     for g in info['funcs'] + [top]:
         g.__dict__.pop('own', None)
     info['top'] = top
@@ -1116,6 +1118,7 @@ def analyze(files, cache=None, memo=None):
             'lines': f.lines, 'branches': f.branches, 'errors': f.errors, 'hash': f.hash, 'data': fdata[q],
             'decos': [d for d, _ in f.decos], 'snippet': snippet(f),
             'calls': shown_calls[q],
+            **({'resources': f.resources} if getattr(f, 'resources', None) else {}),
         })
     for b in blobs.values():
         # a root blob belongs to its root's module, a hub/orphan/tests blob to the module in its id

@@ -636,3 +636,11 @@ from the store (only those not cached). `diffs.Reader.range_texts(a, b, B)` is t
 - Costs (aigource): PLAN.md "Diffs inside blobs, data side outcome". Provisional texts never committed stay in the
   live pack (each once); `live.py export --diffs` writes only what the steps name. 10-hex collisions (~7e-6 over the
   store) are the timeline's own blind spot.
+
+## Optional review evidence
+
+Static replay with `--review-prompts` adds a top-level `turn_prompts` dictionary keyed by the recorded turn number as a string. Its values are main-session user messages associated with an edit. Each appears once per turn. The turn’s individual steps retain their original `said` and `author` fields.
+
+An analyzed function may carry `resources`, an array of observed operations on resolved Flask context fields. Each entry records the existing data symbol in `field`, a `role` of `write`, `read` or `clear`, its one-based source `line` and the source line text. A writer can report `mode` as `when absent`, `direct assignment` or `unknown`. Optional guard, constructor and callback records identify the source of the corresponding claim. `secondCall` applies to the recognized SQLite getter shape for two successful calls in the same context with the field initially absent. Missing annotations leave the ordinary function and data-symbol links available. The existing v6 function patch rules carry these optional fields through time.
+
+A clear operation may include `closeLine`, the line where a recognized cleanup calls `close()` on the object it just popped. A registration records the callback site separately. The review connects these facts to the two-call example when both are available.

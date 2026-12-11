@@ -1,0 +1,315 @@
+{
+ "root": "connection-pair",
+ "session": "Synthetic comparison",
+ "schema": 6,
+ "steps": [
+  {
+   "idx": 0,
+   "ts": "2026-01-01T00:00:00Z",
+   "tool": "Write",
+   "file": "db.py",
+   "said": "",
+   "turn": 0,
+   "added": 18,
+   "removed": 0,
+   "full": true,
+   "blobs": [
+    {
+     "id": "db.close_db",
+     "name": "teardown appcontext",
+     "emoji": "\ud83e\ude9d",
+     "kind": "hook",
+     "module": "db",
+     "area": "a1",
+     "size": 10,
+     "complexity": 2,
+     "errors": 0,
+     "data": [
+      "ctx:g.db"
+     ],
+     "merged": [
+      {
+       "id": "orphan:db",
+       "name": "db",
+       "emoji": "\ud83d\uddc4\ufe0f",
+       "kind": "orphan",
+       "lines": 6,
+       "funcs": [
+        "db.get_db",
+        "db.init_app"
+       ]
+      }
+     ],
+     "delta": {
+      "added": 10,
+      "removed": 0,
+      "moved": 0,
+      "state": "new",
+      "removed_funcs": []
+     },
+     "funcs": [
+      {
+       "qual": "db.close_db",
+       "name": "close_db",
+       "file": "db.py",
+       "start": 11,
+       "end": 14,
+       "lines": 4,
+       "branches": 1,
+       "errors": 0,
+       "hash": "f05c5c71c8",
+       "data": [
+        "ctx:g.db"
+       ],
+       "snippet": [
+        "conn = g.pop(\"db\", None)",
+        "if conn is not None:",
+        "conn.close()"
+       ],
+       "calls": [],
+       "refs": [],
+       "delta": {
+        "added": 4,
+        "removed": 0,
+        "state": "new"
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "clear",
+         "line": 12,
+         "source": "conn = g.pop(\"db\", None)",
+         "closeLine": 14,
+         "registrations": [
+          {
+           "qual": "db.init_app",
+           "line": 18,
+           "source": "app.teardown_appcontext(close_db)"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "qual": "db.get_db",
+       "name": "get_db",
+       "file": "db.py",
+       "start": 5,
+       "end": 8,
+       "lines": 4,
+       "branches": 1,
+       "errors": 0,
+       "hash": "5a25fb62a6",
+       "data": [
+        "ctx:g.db"
+       ],
+       "snippet": [
+        "if \"db\" not in g:",
+        "g.db = sqlite3.connect(\":memory:\")",
+        "return g.db"
+       ],
+       "calls": [],
+       "refs": [],
+       "delta": {
+        "added": 4,
+        "removed": 0,
+        "state": "new"
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "write",
+         "line": 7,
+         "source": "g.db = sqlite3.connect(\":memory:\")",
+         "mode": "when absent",
+         "guard": "\"db\" not in g",
+         "guardLine": 6,
+         "factory": "sqlite3.connect",
+         "value": {
+          "type": "sqlite3.Connection",
+          "qual": "db.get_db",
+          "line": 7,
+          "source": "g.db = sqlite3.connect(\":memory:\")"
+         },
+         "secondCall": "reuse"
+        },
+        {
+         "field": "ctx:g.db",
+         "role": "read",
+         "line": 8,
+         "source": "return g.db"
+        }
+       ]
+      },
+      {
+       "qual": "db.init_app",
+       "name": "init_app",
+       "file": "db.py",
+       "start": 17,
+       "end": 18,
+       "lines": 2,
+       "branches": 0,
+       "errors": 0,
+       "hash": "7b3c84738e",
+       "data": [],
+       "snippet": [
+        "app.teardown_appcontext(close_db)"
+       ],
+       "calls": [
+        {
+         "to": "db.close_db",
+         "error": false,
+         "deferred": true
+        }
+       ],
+       "refs": [],
+       "delta": {
+        "added": 2,
+        "removed": 0,
+        "state": "new"
+       }
+      }
+     ]
+    }
+   ],
+   "edges": [],
+   "areas": [
+    {
+     "id": "a1",
+     "caption": "Appcontext \u00b7 Teardown",
+     "faces": [
+      "\ud83e\ude9d"
+     ]
+    }
+   ],
+   "stats": {
+    "calls": 0,
+    "unresolved": 0,
+    "parse_ms": 0,
+    "analyze_ms": 0
+   }
+  },
+  {
+   "idx": 1,
+   "ts": "2026-01-01T00:00:01Z",
+   "tool": "Edit",
+   "file": "db.py",
+   "said": "",
+   "turn": 1,
+   "added": 1,
+   "removed": 2,
+   "blobs": [
+    {
+     "id": "db.close_db",
+     "name": "teardown appcontext",
+     "emoji": "\ud83e\ude9d",
+     "kind": "hook",
+     "module": "db",
+     "area": "a1",
+     "size": 9,
+     "complexity": 1,
+     "errors": 0,
+     "data": [
+      "ctx:g.db"
+     ],
+     "merged": [
+      {
+       "id": "orphan:db",
+       "name": "db",
+       "emoji": "\ud83d\uddc4\ufe0f",
+       "kind": "orphan",
+       "lines": 5,
+       "funcs": [
+        "db.get_db",
+        "db.init_app"
+       ]
+      }
+     ],
+     "delta": {
+      "added": 1,
+      "removed": 2,
+      "moved": 0,
+      "state": "changed",
+      "removed_funcs": []
+     },
+     "funcs": [
+      {
+       "qual": "db.close_db",
+       "start": 10,
+       "end": 13,
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "clear",
+         "line": 11,
+         "source": "conn = g.pop(\"db\", None)",
+         "closeLine": 13,
+         "registrations": [
+          {
+           "qual": "db.init_app",
+           "line": 17,
+           "source": "app.teardown_appcontext(close_db)"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "qual": "db.get_db",
+       "end": 7,
+       "lines": 3,
+       "branches": 0,
+       "hash": "7b9f498197",
+       "snippet": [
+        "g.db = sqlite3.connect(\":memory:\")",
+        "return g.db"
+       ],
+       "delta": {
+        "added": 1,
+        "removed": 2,
+        "state": "changed"
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "write",
+         "line": 6,
+         "source": "g.db = sqlite3.connect(\":memory:\")",
+         "mode": "direct assignment",
+         "factory": "sqlite3.connect",
+         "value": {
+          "type": "sqlite3.Connection",
+          "qual": "db.get_db",
+          "line": 6,
+          "source": "g.db = sqlite3.connect(\":memory:\")"
+         },
+         "secondCall": "open again"
+        },
+        {
+         "field": "ctx:g.db",
+         "role": "read",
+         "line": 7,
+         "source": "return g.db"
+        }
+       ]
+      },
+      {
+       "qual": "db.init_app",
+       "start": 16,
+       "end": 17
+      }
+     ]
+    }
+   ],
+   "removed_blobs": [],
+   "edges_add": [],
+   "edges_remove": [],
+   "stats": {
+    "calls": 0,
+    "unresolved": 0,
+    "parse_ms": 0,
+    "analyze_ms": 0
+   }
+  }
+ ]
+}

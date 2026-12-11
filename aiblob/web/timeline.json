@@ -115,7 +115,23 @@
         "added": 4,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "clear",
+         "line": 54,
+         "source": "conn = g.pop(\"db\", None)",
+         "closeLine": 56,
+         "registrations": [
+          {
+           "qual": "db.init_app",
+           "line": 85,
+           "source": "app.teardown_appcontext(close_db)"
+          }
+         ]
+        }
+       ]
       }
      ],
      "label": {
@@ -205,7 +221,32 @@
         "added": 5,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "write",
+         "line": 49,
+         "source": "g.db = connect(current_app.config[\"DATABASE\"])",
+         "mode": "when absent",
+         "guard": "\"db\" not in g",
+         "guardLine": 48,
+         "factory": "connect",
+         "value": {
+          "type": "sqlite3.Connection",
+          "qual": "db.connect",
+          "line": 40,
+          "source": "conn = sqlite3.connect(path, detect_types=sqlite3.PARSE_DECLTYPES)"
+         },
+         "secondCall": "reuse"
+        },
+        {
+         "field": "ctx:g.db",
+         "role": "read",
+         "line": 50,
+         "source": "return g.db"
+        }
+       ]
       },
       {
        "qual": "db.init_db",
@@ -1044,7 +1085,22 @@
         "added": 4,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:session.user_id",
+         "role": "read",
+         "line": 84,
+         "source": "user_id = session.get(\"user_id\")"
+        },
+        {
+         "field": "ctx:g.user",
+         "role": "write",
+         "line": 85,
+         "source": "g.user = models.get_user(user_id) if user_id is not None else None",
+         "mode": "direct assignment"
+        }
+       ]
       }
      ],
      "label": {
@@ -1158,7 +1214,16 @@
         "added": 26,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:session.user_id",
+         "role": "write",
+         "line": 126,
+         "source": "session[\"user_id\"] = user.id",
+         "mode": "unknown"
+        }
+       ]
       }
      ],
      "label": {
@@ -1452,7 +1517,16 @@
         "added": 21,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:session.user_id",
+         "role": "write",
+         "line": 152,
+         "source": "session[\"user_id\"] = user.id",
+         "mode": "unknown"
+        }
+       ]
       },
       {
        "qual": "auth.hash_password",
@@ -1662,7 +1736,21 @@
         "added": 7,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 168,
+         "source": "models.regenerate_api_token(g.user)"
+        },
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 170,
+         "source": "return render_template(\"token.html\", token=g.user.api_token)"
+        }
+       ]
       }
      ],
      "label": {
@@ -1771,7 +1859,32 @@
         "added": 0,
         "removed": 0,
         "state": "moved"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.db",
+         "role": "write",
+         "line": 49,
+         "source": "g.db = connect(current_app.config[\"DATABASE\"])",
+         "mode": "when absent",
+         "guard": "\"db\" not in g",
+         "guardLine": 48,
+         "factory": "connect",
+         "value": {
+          "type": "sqlite3.Connection",
+          "qual": "db.connect",
+          "line": 40,
+          "source": "conn = sqlite3.connect(path, detect_types=sqlite3.PARSE_DECLTYPES)"
+         },
+         "secondCall": "reuse"
+        },
+        {
+         "field": "ctx:g.db",
+         "role": "read",
+         "line": 50,
+         "source": "return g.db"
+        }
+       ]
       },
       {
        "qual": "db.query",
@@ -2497,7 +2610,15 @@
         "added": 4,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 33,
+         "source": "return render_template(\"notes/index.html\", notes=models.list_notes(g.user.id))"
+        }
+       ]
       }
      ],
      "label": {
@@ -2623,7 +2744,15 @@
         "added": 11,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 42,
+         "source": "note = models.create_note(g.user.id, title, body)"
+        }
+       ]
       },
       {
        "qual": "notes.get_owned_note",
@@ -2654,7 +2783,15 @@
         "added": 7,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 14,
+         "source": "if note.user_id != g.user.id:"
+        }
+       ]
       },
       {
        "qual": "notes._read_form",
@@ -2910,7 +3047,15 @@
         "added": 7,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 74,
+         "source": "models.delete_note(note_id, g.user.id)"
+        }
+       ]
       }
      ],
      "label": {
@@ -4120,7 +4265,15 @@
         "added": 0,
         "removed": 0,
         "state": "moved"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.user",
+         "role": "read",
+         "line": 14,
+         "source": "if note.user_id != g.user.id:"
+        }
+       ]
       },
       {
        "qual": "notes._read_form",
@@ -4333,7 +4486,15 @@
         "added": 16,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.api_user",
+         "role": "read",
+         "line": 54,
+         "source": "note = models.create_note(g.api_user.id, title.strip(), body)"
+        }
+       ]
       },
       {
        "qual": "api._token_from_request",
@@ -4462,7 +4623,21 @@
         "added": 10,
         "removed": 0,
         "state": "new"
-       }
+       },
+       "resources": [
+        {
+         "field": "ctx:g.api_user",
+         "role": "read",
+         "line": 64,
+         "source": "if note.user_id != g.api_user.id:"
+        },
+        {
+         "field": "ctx:g.api_user",
+         "role": "read",
+         "line": 66,
+         "source": "models.delete_note(note_id, g.api_user.id)"
+        }
+       ]
       }
      ],
      "label": {
@@ -8113,5 +8288,8 @@
     "analyze_ms": 0
    }
   }
- ]
+ ],
+ "turn_prompts": {
+  "0": "Build a small Flask web application in this directory (it is empty). Python 3.10, stdlib + Flask only, SQLite via sqlite3.\n\nRequirements:\n- `app.py` is the entry point and creates the app; split the rest into modules: `auth.py` (register, login, logout, password hashing with hashlib+salt, session cookie), `db.py` (connection, schema init, query helpers), `models.py` (User, Note dataclasses and their load/save functions), `notes.py` (CRUD blueprint for notes owned by the logged-in user), `api.py` (JSON API blueprint: /api/notes GET/POST, /api/notes/<id> DELETE, token auth via header), `errors.py` (error handlers 404/403/500 that render JSON or HTML depending on Accept), `templates/` with simple Jinja pages.\n- Login must be rate-limited: after 5 failed attempts per username in 10 minutes, respond 429.\n- Notes can be shared read-only via a /share/<token> link.\n- Write `tests/test_app.py` with pytest covering register/login/notes CRUD/sharing/api token and rate-limit.\n- Create a venv-free setup: `requirements.txt` with flask and pytest.\nWork incrementally: create the files one at a time, then run the tests with `python3 -m pytest -q` (install with `pip3 install --user flask pytest` if missing) and fix whatever fails by editing the existing files. Do not create a git repo. Finish when the tests pass."
+ }
 }

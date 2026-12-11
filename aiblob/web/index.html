@@ -96,7 +96,13 @@ body.multi #empty { inset: 46px 0 138px; }
 #clsugg button i { font-style: normal; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 #legend { position: fixed; top: 56px; right: 16px; z-index: 4; width: 300px; padding: 12px 14px; border-radius: 10px; display: none;
           background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); font-size: 14px; }
-#legend.on { display: block; }
+#legend.on { display: block; max-height: calc(100dvh - 82px); overflow-y: auto; max-width: calc(100vw - 32px); box-sizing: border-box; }
+.project-legend { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
+.project-legend:empty { display: none; }
+.project-legend summary { cursor: pointer; }
+.project-legend .sign { display: inline-block; min-width: 3.2em; flex: none; font: 19px/1.4 var(--mono); }
+.project-legend .uses { margin: 2px 0 6px 1em; color: var(--mute); overflow-wrap: anywhere; }
+.project-legend .row { overflow-wrap: anywhere; }
 #legend h4 { margin: 8px 0 4px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--mute); }
 #legend h4:first-child { margin-top: 0; }
 #legend .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
@@ -195,8 +201,13 @@ body.multi #newPill { bottom: 148px; }
   </div>
   <button id="areasBtn" class="tog" aria-pressed="false" title="Areas: groups of blobs, one level above the blob map (A)">Areas <span class="k">A</span></button>
   <button id="followBtn" class="tog" aria-pressed="false" title="Follow: each step flies the camera to what it edits (F)">Follow <span class="k">F</span></button>
+  <button id="reviewBtn" disabled aria-haspopup="dialog">Review</button>
   <button id="legendBtn" aria-expanded="false" aria-controls="legend">Legend</button>
 </header>
+<dialog id="reviewPanel" aria-labelledby="reviewTitle">
+  <div class="review-head"><h2 id="reviewTitle">Review</h2><form method="dialog"><button aria-label="Close review">Close ×</button></form></div>
+  <div id="reviewBody"></div>
+</dialog>
 <aside id="legend" aria-label="Legend"></aside>
 <div id="empty">loading timeline…</div>
 <div id="tip" role="tooltip"></div>
@@ -688,7 +699,7 @@ function layout() {
    among the blobs of its region (else of its area, else those it calls or is called by, else past the right edge
    of the map) and is pushed clear of the others, which do not move. Re-layout (relayout()) starts over. */
 function layoutAdd(from) {
-  const fresh = [], regionMoved = new Set();
+  const fresh = [], enlarged = new Set(), regionMoved = new Set();
   for (let i = from; i < STEPS.length; i++) {
     for (const b of STEPS[i].blobs) {
       let u = U.get(b.id);
@@ -696,12 +707,14 @@ function layoutAdd(from) {
       else if (u.module !== b.region) regionMoved.add(b.id);
       u.module = b.region; u.kind = b.kind; u.max = Math.max(u.max, sizeOf(b)); u.raw = Math.max(u.raw || 1, b.size);
       u.stem = (b.module || '').replace(/_h$/, ''); if (b.area) u.area = b.area;
-      u.R = radius(u.max);
+      const nextRadius = radius(u.max);
+      if (nextRadius > u.R && Number.isFinite(u.x)) enlarged.add(u);
+      u.R = nextRadius;
     }
     for (const e of STEPS[i].edges) if (e.kind !== 'data') { const k = [e.a, e.b].sort().join('\n'); LINKS.set(k, Math.max(LINKS.get(k) || 0, e.n || 1)); }
   }
   for (let i = regionMoved.size ? 0 : from; i < STEPS.length; i++) for (const b of STEPS[i].blobs) b.region = U.get(b.id).module;
-  if (!fresh.length) return;
+  if (!fresh.length && !enlarged.size) return;
   const isNew = new Set(fresh), placed = [...U.values()].filter(u => !isNew.has(u));
   let x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const u of placed) { x1 = Math.max(x1, u.x + u.R); y0 = Math.min(y0, u.y); y1 = Math.max(y1, u.y); }
@@ -719,7 +732,7 @@ function layoutAdd(from) {
     } else { u.x = x1 + REGION_GAP + u.R; u.y = (y0 + y1) / 2 + (r() - 0.5) * 120; x1 = u.x + u.R; }
     placed.push(u);
   }
-  settle(fresh, [...U.values()], (a, b) => a.module === b.module ? 20 : REGION_GAP);
+  settle([...fresh, ...enlarged], [...U.values()], (a, b) => a.module === b.module ? 20 : REGION_GAP);
 }
 /* push `moving` clear of every node of `all` (pad(a, b) apart); only the moving ones move */
 function settle(moving, all, pad) {
@@ -734,7 +747,21 @@ function settle(moving, all, pad) {
       if (d >= min) continue;
       const p = (min - d) / d * (mov.has(b) ? 0.5 : 1); a.x += dx * p; a.y += dy * p; worst = Math.max(worst, min - d);
     }
-    if (worst < 0.5) break;
+    if (worst < 0.5) return;
+  }
+  // A circle surrounded by fixed neighbours can oscillate. Choose a free interval on its row.
+  const fixed = all.filter(b => !mov.has(b));
+  for (const a of moving) {
+    const spans = [];
+    for (const b of fixed) {
+      const r = a.R + b.R + pad(a, b), dy = a.y - b.y;
+      if (Math.abs(dy) >= r) continue;
+      const dx = Math.sqrt(r*r - dy*dy);
+      spans.push([b.x - dx, b.x + dx]);
+    }
+    for (const [left, right] of spans.sort((p, q) => p[0] - q[0]))
+      if (a.x > left && a.x < right) a.x = right;
+    fixed.push(a);
   }
 }
 function relayout() {
@@ -817,13 +844,22 @@ function areasAdd(from) {
     if (!b.area) continue;
     let a = AU.get(b.area);
     if (!a) { AU.set(b.area, a = { id: b.area, first: i, ids: new Set(), local: new Map() }); born.push(a); a.hue = FIXED_HUE[a.id] ?? AHUES[(AU.size - 1) % AHUES.length]; }
-    if (a.ids.has(b.id)) continue;
+    if (a.ids.has(b.id)) {
+      const local = a.local.get(b.id), r = U.get(b.id).R;
+      if (local && r > local.R) {
+        local.R = r;
+        if (!grown.has(a)) grown.set(a, []);
+        grown.get(a).push(b.id);
+      }
+      continue;
+    }
     a.ids.add(b.id);
     if (!born.includes(a)) { if (!grown.has(a)) grown.set(a, []); grown.get(a).push(b.id); }
   }
   for (const [a, ids] of grown) {
     const locals = [...a.local.values()], fresh = [];
-    for (const id of ids) {
+    for (const id of new Set(ids)) {
+      if (a.local.has(id)) { fresh.push(a.local.get(id)); continue; }
       const u = U.get(id), mod = u.stem || u.module, r = rng(hash(id)), same = locals.filter(n => n.mod === mod);
       const n = { id, R: u.R, mod, x: 0, y: 0 };
       if (same.length) { for (const o of same) { n.x += o.x / same.length; n.y += o.y / same.length; } n.x += (r() - 0.5) * 60; n.y += (r() - 0.5) * 60; }
@@ -834,7 +870,8 @@ function areasAdd(from) {
     for (const n of fresh) a.enc = Math.max(a.enc, Math.hypot(n.x, n.y) + n.R + 24);
     a.R = a.enc;
   }
-  if (!born.length) return;
+  if (!born.length && !grown.size) return;
+  if (grown.size) FACE_R.clear();
   const old = [...AU.values()].filter(a => !born.includes(a));
   const meanR = old.reduce((s, a) => s + a.R, 0) / Math.max(1, old.length), gap = 0.35 * meanR + 30;
   let far = old.reduce((m, a) => Math.max(m, Math.hypot(a.x, a.y) + a.R), 0);
@@ -843,7 +880,7 @@ function areasAdd(from) {
     const ang = rng(hash('area:' + a.id))() * TAU; far += gap + a.R;
     a.x = Math.cos(ang) * far; a.y = Math.sin(ang) * far * 0.66; far += a.R;
   }
-  settle(born, [...AU.values()], () => gap * 1.2);
+  settle([...born, ...grown.keys()], [...AU.values()], () => gap * 1.2);
 }
 /* an area's face at step i: big enough for the members present then, at their fixed places */
 function faceR(aid, i = cur) {
@@ -957,7 +994,7 @@ function drawAreaLayer(now, t, show, labels) {
       else faces.forEach((e, k) => { const n = faces.length, ang = -Math.PI / 2 + (k + 0.5) / n * TAU - (n === 2 ? Math.PI / 2 : 0), d = es * 0.62;
         drawEmoji(e, x + Math.cos(ang) * d, y + Math.sin(ang) * d, es * (k === 0 ? 1.1 : 0.85), alpha * face); });
       const fs = clamp(R * 0.17, 14, 26);
-      labels.push({ text: info?.caption || id, x, y: y + R + fs * 0.9, alt: y - R - fs * 0.9, fs, col: T.ink, alpha: alpha * face, big: 1e6 + R });
+      labels.push({ text: info?.caption || id, arriving: LIVE && a.first === cur, x, y: y + R + fs * 0.9, alt: y - R - fs * 0.9, fs, col: T.ink, alpha: alpha * face, big: 1e6 + R });
     }
     if (face < 0.98) labels.push({ text: (info?.caption || id).toUpperCase(), x, y: y - R - 14, fs: 12, col: c.cap, alpha: alpha * (1 - face) * 0.95, region: true });
     areaHits.push({ id, x, y, R, face });
@@ -1061,7 +1098,9 @@ const cv = $('#map'), tl = $('#tl'), tctx = tl.getContext('2d');
 let ctx = cv.getContext('2d');          // (diffs: pointed at an offscreen canvas while a cluster's skin is cached, skinCached)
 let VW = 0, VH = 0, DPR = 1, VIEW = { s: 1, ox: 0, oy: 0 };
 const region = document.createElement('canvas'), rctx = region.getContext('2d');
+let studySuspended = false;
 function resize() {
+  if (studySuspended) return;
   DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
   cv.width = VW * DPR; cv.height = VH * DPR; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
   region.width = Math.ceil(VW / 2); region.height = Math.ceil(VH / 2);
@@ -1454,7 +1493,7 @@ function placeLabels(labels) {
   for (const l of labels) {
     ctx.font = l.region ? `600 ${l.fs}px ${SANS}` : `${l.it || ''}600 ${l.fs}px ${SANS}`;
     const w = ctx.measureText(l.text).width * (l.region ? 1.35 : 1) + 4, h = l.fs + 2;
-    const cands = l.alt == null ? [l.y] : [l.y, l.alt];
+    const cands = l.alt == null ? [l.y] : l.arriving ? [l.y, l.alt, l.y + h, l.alt - h] : [l.y, l.alt];
     const y = l.force ? l.y : cands.find(y => !hit({ x0: l.x - w / 2, x1: l.x + w / 2, y0: y - h / 2, y1: y + h / 2 }));
     if (y == null) continue;
     placed.push({ x0: l.x - w / 2, x1: l.x + w / 2, y0: y - h / 2, y1: y + h / 2 });
@@ -1599,7 +1638,7 @@ function drawMap(now, t) {
     }
     const below = page ? R * 0.92 : R;
     if (inside) { ctx.fillText(label, x, y + es * 0.55 + 2); labels.push({ force: true, text: label, x, y: y + es * 0.55 + 2, fs }); }
-    else labels.push({ text: label, x, y: y + below + fs * 0.85, alt: y - below - fs * 0.8, fs, it, col: col.text, alpha: hover && !near.has(id) ? 0.2 * shown : alpha, big: R });
+    else labels.push({ text: label, arriving: LIVE && U.get(id)?.first === cur, x, y: y + below + fs * 0.85, alt: y - below - fs * 0.8, fs, it, col: col.text, alpha: hover && !near.has(id) ? 0.2 * shown : alpha, big: R });
     ctx.restore();
   }
   // blobs deleted by this step: a red fade where they were
@@ -1611,7 +1650,7 @@ function drawMap(now, t) {
     drawPulse(ctx, p, x, y, w.r * VIEW.s, r => shapePath(ctx, w.kind, x, y, r, seed, t), sh, false);
   }
   // region names first, then inside labels (as obstacles), then outside labels, hovered blob always wins
-  const order2 = l => l.region ? 0 : l.force ? 1 : 2;
+  const order2 = l => LIVE ? (l.force ? 0 : l.arriving ? 1 : l.region ? 2 : 3) : (l.region ? 0 : l.force ? 1 : 2);
   labels.sort((a, b) => order2(a) - order2(b) || (b.big || 0) - (a.big || 0));
   if (hover) { const v = VIS.get(hover), hy = sy(v.y) + v.r * VIEW.s; const i = labels.findIndex(l => !l.region && !l.force && Math.abs(l.y - hy) < 20 && Math.abs(l.x - sx(v.x)) < 1); if (i > 0) labels.unshift(...labels.splice(i, 1)); }
   placeLabels(labels.filter(l => l.force || l.alpha == null || l.alpha > 0.02));
@@ -1619,8 +1658,12 @@ function drawMap(now, t) {
 
 /* ───────────────────────── drill-down ───────────────────────── */
 let drill = null, cardFor = null;
+const openedWorktreeBlobs = new Map();
 const drillMem = new Map();          // blob id → Map(qual → {x,y}) so a revisit keeps its arrangement
 function openDrill(id) {
+  if (STEPS[cur]?.author === 'worktree' && IDX[cur].blobs.has(id)) {
+    openedWorktreeBlobs.set(id, Math.min(cur, openedWorktreeBlobs.get(id) ?? cur));
+  }
   const b = IDX[cur].blobs.get(id); if (b && PAGE(b.kind) && !DV.on) { showFileCard(id); return; }      // a page has no functions to open (with diffs: its lines)
   if (drill) DV.looked.set(drill.id, cur);
   hideCard(); diffOpen(); drill = { id, pos: drillMem.get(id) || new Map(), sel: null, hov: null, t0: performance.now(), chips: [] }; drillMem.set(id, drill.pos); hover = null; hideTip(); if (AREAS_ON) crumbs(); }
@@ -3621,7 +3664,10 @@ function showCard(n) {
   card.innerHTML = `<h3>${esc(f.name)}</h3><div class="loc">${esc(f.file)}:${f.start}-${f.end}</div>
     <div class="loc">${f.lines} lines · ${f.branches} branches · ${f.errors ?? 0} error exits ${d.added || d.removed ? `· <span class="add">+${d.added}</span> <span class="rem">−${d.removed}</span> this step` : ''}${d.state === 'new' ? ' · new' : d.state === 'moved' ? ' · moved here this step' : ''}</div>
     ${f.snippet.length ? `<pre>${f.snippet.slice(0, 3).map(esc).join('\n')}</pre>` : '<div class="loc" style="margin:8px 0">no snippet</div>'}
-    <div>${f.data.map(s => `<span class="sym">${esc(s)}</span>`).join('') || '<span class="loc">no data symbols</span>'}</div>`;
+    <div>${f.data.map(s => `<button class="sym" data-field="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <button data-source>Inspect function</button>`;
+  card.querySelector('[data-source]').onclick = () => openReview({ symbol: f.qual });
+  for (const item of card.querySelectorAll('[data-field]')) item.onclick = () => openReview({ resource: item.dataset.field });
   card.style.display = 'block'; hideTip();      // the tooltip would sit on the card until the mouse moved
   const w = card.offsetWidth, h = card.offsetHeight, { C, RR } = drillGeo();
   const right = C.x + RR + 40, left = C.x - RR - 40 - w;     // beside the drill circle, on the side nearer the function
@@ -3729,6 +3775,17 @@ function setStep(i, quiet) {          // quiet: shown again as it was, no highli
   let said = s.said, j = i;               // an edit with no text before it: show what the same agent last said, marked as earlier
   while (!said && j > 0 && !git) { const p = STEPS[--j]; if (!isGit(p) && p.session === s.session && p.agent === s.agent) said = p.said; }
   $('#said').textContent = git ? `git · ${s.said || '(no subject)'}` : said ? (s.said ? said : `(earlier, step ${j + 1}) ${said}`) : '(the agent said nothing before this edit)';
+  if (s.author === 'worktree' && i > 0) {
+    const hits = [];
+    for (const [id, openedAt] of openedWorktreeBlobs) {
+      if (openedAt >= i) continue;
+      const b = IDX[i].blobs.get(id), previous = IDX[i-1].blobs.get(id);
+      if (b && b.delta.state !== 'same') hits.push(b.title);
+      else if (!b && previous) hits.push(previous.title + ' (removed)');
+    }
+    $('#said').textContent = hits.length ? 'Opened on an earlier step and changed here · ' + hits.join(', ')
+      : s.tool === 'Changes already on disk' ? 'Baseline compared with files at watcher startup' : 'Saved working-tree change';
+  }
   $('#said').classList.toggle('dim', !s.said && !git); $('#said').classList.toggle('git', git); $('#said').title = (git ? s.said : said) || '';
   markSession();
   tl.setAttribute('aria-valuenow', i); tl.setAttribute('aria-valuetext', `step ${i + 1} of ${STEPS.length}: ${s.tool} ${s.file}${MULTI ? ' (' + (git ? 'git' : whoText(s)) + ')' : ''}${s.applied === false ? ', edit could not be applied' : ''}`);
@@ -3910,9 +3967,9 @@ $('#areasBtn').onclick = () => setAreas(!AREAS_ON);
 $('#followBtn').onclick = () => setFollow(!FOLLOW);
 $('#relayoutBtn').onclick = relayout;
 $('#newPill').onclick = () => { setPlaying(false); setStep(STEPS.length - 1); };
-$('#legendBtn').onclick = () => { const on = $('#legend').classList.toggle('on'); $('#legendBtn').setAttribute('aria-expanded', on); };
+$('#legendBtn').onclick = () => { const on = $('#legend').classList.toggle('on'); $('#legendBtn').setAttribute('aria-expanded', on); if (on) refreshProjectLegend(); };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT') return;
+  if ($('#reviewPanel').open || e.target.tagName === 'SELECT') return;
   if (e.target === $('#clq')) { clSearchKey(e); return; }
   if (diffKey(e)) return;              // in a drill-down with diffs: 1 / 2 looks, T / S / L scope, M morph, Esc closes a lens
   if (drill?.cv && !e.ctrlKey && !e.metaKey && !e.altKey) {      // the clusters view: / finds, Esc / Backspace go up a level
@@ -3920,7 +3977,7 @@ addEventListener('keydown', e => {
     if ((e.key === 'Escape' || e.key === 'Backspace') && drill.ca?.open != null) { e.preventDefault(); drill.ca.open = null; drill.ca.sel = null; hideTip(); return; }
     if (e.key === 'Backspace') { e.preventDefault(); closeDrill(); crumbs(); return; }
   }
-  if (e.key === 'Escape') { if (drill) { closeDrill(); crumbs(); } else if (fileCard) hideCard(); else if (!(AREAS_ON && areaUp())) $('#legend').classList.remove('on'); }
+  if (e.key === 'Escape') { if (drill) { closeDrill(); crumbs(); } else if (fileCard) hideCard(); else if (!(AREAS_ON && areaUp()) && $('#legend').classList.contains('on')) $('#legendBtn').click(); }
   else if (e.key === 'Backspace' && AREAS_ON) { e.preventDefault(); areaUp(); }
   else if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey && !e.altKey) $('#areasBtn').click();
   else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) $('#followBtn').click();
@@ -3942,13 +3999,99 @@ $('#sess').addEventListener('click', e => { const b = e.target.closest('button')
 addEventListener('resize', resize);
 lightQ.addEventListener('change', readTheme);
 
+// Each combination has one reading order: optional condition, operation, subject.
+// The same definition supplies the visible mark, accessible label and project key.
+const PROJECT_SIGNS = {
+  absent: ['∅', 'when absent'], create: ['+', 'create'], edit: ['~', 'modify'], remove: ['−', 'remove'],
+  read: ['👁', 'read'], write: ['✎', 'write'], field: ['◇', 'context field'],
+  file: ['📄', 'file'], blob: ['⬡', 'code blob'], connection: ['🗄️', 'SQLite connection'],
+  first: ['₁', 'first object'], second: ['₂', 'different object'], nextCall: [' → ', 'next call']
+};
+function projectPattern(parts) {
+  const words = parts.map(id => PROJECT_SIGNS[id][1]);
+  if (parts[0] === 'absent') words.push(words.shift());
+  return { parts, mark: parts.map(id => PROJECT_SIGNS[id][0]).join(''), meaning: words.join(' ') };
+}
+function changePattern(blob, gone) {
+  const action = gone ? 'remove' : blob.delta.state === 'new' ? 'create' : 'edit';
+  return projectPattern([action, PAGE(blob.kind) ? 'file' : 'blob']);
+}
+function fieldPattern(fact) {
+  if (fact.role === 'write') return projectPattern(fact.mode === 'when absent' ? ['absent', 'write', 'field'] : ['write', 'field']);
+  if (fact.role === 'clear') return projectPattern(['remove', 'field']);
+  if (fact.role === 'read') return projectPattern(['read', 'field']);
+  return null;
+}
+function connectionPattern(fact) {
+  if (fact.value?.type !== 'sqlite3.Connection' || !['reuse', 'open again'].includes(fact.secondCall)) return null;
+  const reuse = fact.secondCall === 'reuse';
+  const pattern = projectPattern(['connection','first','nextCall','connection',reuse ? 'first' : 'second']);
+  pattern.meaning = reuse ? 'Two calls return the same connection' : 'Two calls open different connections';
+  return pattern;
+}
+function refreshProjectLegend() {
+  if ($('#legend').classList.contains('on')) renderProjectLegend($('#projectLegend'));
+  if ($('#reviewPanel').open && $('#reviewKey')?.open) renderProjectLegend($('#reviewKey .project-legend'));
+}
+function renderProjectLegend(root) {
+  if (!root) return;
+  if (!STEPS.length) { root.replaceChildren(); root.legendHTML = null; return; }
+  const patterns = new Map(), faces = new Map(), seen = new Set(), parts = new Set();
+  function record(pattern) {
+    if (!pattern || patterns.has(pattern.mark)) return;
+    patterns.set(pattern.mark, pattern);
+    for (const id of pattern.parts) parts.add(id);
+  }
+  function face(mark, title) {
+    if (!mark || !title) return;
+    if (!faces.has(mark)) faces.set(mark, new Set());
+    faces.get(mark).add(title);
+  }
+  for (const [i, step] of STEPS.entries()) {
+    if (i) for (const b of STEPS[i-1].blobs) if (!IDX[i].blobs.has(b.id)) record(changePattern(b, true));
+    for (const b of step.blobs) {
+      if (seen.has(b)) continue;
+      seen.add(b);
+      if (b.delta.state !== 'same') record(changePattern(b, false));
+      face(b.face, b.title);
+      for (const m of b.merged || []) face(m.label?.emoji || m.emoji, m.label?.title || m.name);
+      for (const c of b.clusters || []) face(c.label?.emoji || c.emoji, c.label?.title || c.cap);
+      for (const f of b.funcs) for (const r of f.resources || []) {
+        record(fieldPattern(r)); record(connectionPattern(r));
+      }
+    }
+  }
+  const row = (mark, title) => `<div class="row"><span class="sign">${esc(mark)}</span><span>${esc(title)}</span></div>`;
+  const sorted = pairs => [...pairs].sort(([a], [b]) => a.localeCompare(b));
+  const signs = Object.entries(PROJECT_SIGNS).filter(([id]) => parts.has(id)).map(([, [mark, title]]) => row(mark, title)).join('');
+  const examples = [...patterns.values()].sort((a, b) =>
+    a.parts.at(-1).localeCompare(b.parts.at(-1)) || a.meaning.localeCompare(b.meaning))
+    .map(rule => row(rule.mark, rule.meaning)).join('');
+  const labels = sorted(faces).map(([mark, names]) => {
+    const titles = [...names].sort();
+    if (titles.length === 1) return row(mark, titles[0]);
+    return `<details data-group="face-${esc(mark)}"><summary><span class="sign">${esc(mark)}</span>${esc(titles[0])} · +${titles.length-1}</summary><div class="uses">${titles.map(esc).join('<br>')}</div></details>`;
+  }).join('');
+  const panel = (name, html) => html ? `<details data-group="${name}"><summary>${name}</summary>${html}</details>` : '';
+  const html = `<h4>${esc(APP_NAME || 'Project')} · symbol key</h4>${examples}${panel('Individual signs', signs)}${panel('Map labels', labels)}`;
+  if (root.legendHTML === html) return;
+  const open = new Set([...root.querySelectorAll('details[open]')].map(n => n.dataset.group));
+  const focus = root.contains(document.activeElement) ? document.activeElement.closest('details')?.dataset.group : null;
+  root.innerHTML = html;
+  root.legendHTML = html;
+  for (const n of root.querySelectorAll('[data-group]')) {
+    n.open = open.has(n.dataset.group);
+    if (n.dataset.group === focus) n.firstElementChild.focus({preventScroll: true});
+  }
+}
+
 function buildLegend() {
   const sw = k => { const c = kindColors(k, 'templates');
     return `<span class="sw${PAGE(k) ? ' pg' : ''}" style="background:${c.fill};border-color:${c.stroke}${k === 'orphan' ? ';border-style:dashed' : ''}"></span>`; };
   const kinds = Object.keys(KIND_LABEL).map(k => `<div class="row">${sw(k)}${KIND_LABEL[k]}</div>`).join('');
   const line = (dash, col, w) => `<svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${dash}"/></svg>`;
   const stain = c => `<span class="dot" style="background:radial-gradient(circle, ${c}2E 0 30%, ${c}A6 66%, transparent 70%);box-shadow:inset 0 0 0 1.5px ${c}"></span>`;
-  $('#legend').innerHTML = `<h4>blobs · area = lines, border = complexity</h4><div class="grid">${kinds}</div>
+  $('#legend').innerHTML = `<div id="projectLegend" class="project-legend"></div><h4>blobs · area = lines, border = complexity</h4><div class="grid">${kinds}</div>
     <h4>lines · width = count</h4>
     <div class="row">${line('', `rgb(${T.main})`, 2)} call on the main path</div>
     <div class="row">${line('7 5', T.err, 2)} call from an error branch</div>
@@ -3968,6 +4111,7 @@ function buildLegend() {
     <h4>areas (A) · above the blob map</h4>
     <div class="row" style="color:var(--mute)">blobs grouped by module and calls; size = their lines, 3 faces, a caption; lines sum the links between areas. An area edited this step pulses and carries its blobs' stains.</div>
     <div class="keys">pure additions leave no stain: the blob grows instead<br>click blob → functions · click page → file card<br>space play · ← → step · esc back · L legend<br>A areas: click / wheel into an area, esc · breadcrumb · backspace up, drag pans<br>F follow: each step flies to the edited ${AREAS_ON ? 'area' : 'blob'}${SESS_ON ? '<br>g / G next / previous git step · s / S next / previous session' : ''}</div>`;
+  refreshProjectLegend();
 }
 
 /* ───────────────────────── live mode ─────────────────────────
@@ -3989,6 +4133,7 @@ let LKS = null, LV = 0, OV = new Map(), LIDX = new Map(), PEND = new Set(), ASK 
 const lkState = () => ({ lk: new Map(), mk: new Map() });
 const lkFork = s => ({ lk: new Map(s.lk), mk: new Map(s.mk) });
 function liveStart(data) {
+  if (LHEAD && LHEAD.root !== data.root) openedWorktreeBlobs.clear();
   SESS_META = new Map((Array.isArray(data.sessions) ? data.sessions : []).map(m => [m.id, m]));
   LHEAD = data; EPOCH = data.live ? data.live.epoch : 0;
   const had = STEPS.length;
@@ -4118,7 +4263,7 @@ function liveApply(committed, tail, had) {
   }
   layoutAdd(fresh ? 0 : wasN); areasAdd(fresh ? 0 : wasN);
   VIEW0 = frameOf([...U.values()], 2.2);
-  buildSessions(); liveMeta();
+  buildSessions(); liveMeta(); refreshProjectLegend();
   // the viewer's step: clamped when the tail got shorter, shown again when it was provisional and changed
   const last = STEPS.length - 1;
   if (cur > last) liveShow(last, true);
@@ -4171,7 +4316,7 @@ function liveConnect() {
   });
   es.addEventListener('tail', e => { const d = JSON.parse(e.data); if (ours(d) && d.base === NCOMMIT) liveApply([], d.tail); });
   es.addEventListener('rebuild', () => liveReload());
-  es.addEventListener('labels', e => { const d = JSON.parse(e.data); if (!ours(d)) return; LV = d.lv; liveLabels(d.labels); });
+  es.addEventListener('labels', e => { const d = JSON.parse(e.data); if (!ours(d)) return; LV = d.lv; liveLabels(d.labels); refreshProjectLegend(); });
   es.addEventListener('ask', e => liveAsk(JSON.parse(e.data)));
   es.onopen = () => liveBadge(true);
   es.onerror = () => liveBadge(false);
@@ -4194,7 +4339,19 @@ async function liveReload() {
 
 /* ───────────────────────── loop & boot ───────────────────────── */
 let lastT = performance.now();
+let frameRequest, reviewPainted = false;
+const reviewPanel = $('#reviewPanel');
+reviewPanel.addEventListener('close', () => {
+  reviewPainted = false;
+  if (frameRequest === null && !studySuspended) {
+    lastT = performance.now();
+    frameRequest = requestAnimationFrame(frame);
+  }
+});
 function frame(now) {
+  // Keep the visible map beneath a static review, including its first paint on a deep link.
+  if (!LIVE && reviewPanel.open && reviewPainted) { frameRequest = null; return; }
+  reviewPainted = reviewPanel.open;
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   if (playing) { acc += dt * 1000 * speed; if (acc > 1100) { acc = 0; if (cur >= STEPS.length - 1) { if (!LIVE) setPlaying(false); } else if (!(LIVE && TRACK)) setStep(cur + 1); } }
   if (LIVE) liveTick(dt);
@@ -4209,9 +4366,45 @@ function frame(now) {
     if (FADE > 0.01) { ctx.save(); ctx.globalAlpha = 0.5 * FADE; ctx.fillStyle = T.bg; ctx.fillRect(0, 0, VW, VH); ctx.restore(); }   // a provisional step
     drawTimeline();
   }
-  requestAnimationFrame(frame);
+  frameRequest = requestAnimationFrame(frame);
 }
 /* the map once there are steps (live mode: maybe later, when the first ones come) */
+let reviewReady, reviewPrompts = {};
+async function openReview(target = {}) {
+  const dialog = reviewPanel, body = $('#reviewBody');
+  setPlaying(false);
+  if (!document.getElementById('reviewStyle')) {
+    const link = document.createElement('link');
+    Object.assign(link, { id: 'reviewStyle', rel: 'stylesheet', href: 'review.css' });
+    document.head.append(link);
+  }
+  if (!dialog.open) dialog.showModal();
+  body.textContent = 'Loading review…';
+  try {
+    const { renderReview } = await import('./review.js');
+    if (!dialog.open) return;
+    renderReview(body, { steps: STEPS, index: IDX, at: cur, prompts: reviewPrompts, changePattern, fieldPattern, connectionPattern, renderProjectLegend,
+      async texts(hashes) { await reviewReady; return DV.on ? diffGet(hashes) : new Map(); },
+      async fileHistory(i) {
+        await reviewReady;
+        if (!DV.on) return null;
+        const records = diffFvs();
+        return { before: diffFmap(records,i-1), entries: records[i]?.f || {}, after: diffFmap(records,i), records };
+      },
+      locate(i, id, qual) {
+        dialog.close(); closeDrill(); setStep(i); openDrill(id);
+        if (!qual || !drill) return;
+        const b = IDX[i].blobs.get(id);
+        if (b.clusters?.length) {
+          drill.cv = true;
+          const entry = clPrep(b).byQ.get(qual);
+          if (entry) clJump(entry);
+        } else drill.sel = qual;
+      }
+    }, target);
+  } catch (error) { body.textContent = 'Review unavailable. ' + error.message; }
+}
+$('#reviewBtn').onclick = () => openReview();
 function boot(data) {
   BOOTED = true;
   buildLegend(); buildSessions(); layout(); layoutAreas(); resize();
@@ -4230,11 +4423,53 @@ function boot(data) {
   if (AREAS_ON && qs.has('area') && AU.has(qs.get('area'))) openA = qs.get('area');
   for (const [id, v] of VIS) { const h = homeOf(id, v.blob); v.x = h.x; v.y = h.y; }
   VIEW = AREAS_ON ? areaCam() : camTarget(); CAM = null; crumbs();
-  diffInit().then(() => { if (qs.has('drill') && !drill) openDrill(qs.get('drill')); });
+  reviewReady = diffInit().then(() => { if (qs.has('drill') && !drill) openDrill(qs.get('drill')); });
   if (qs.has('drill')) openDrill(qs.get('drill'));
+  reviewPrompts = data.turn_prompts || {};
+  $('#reviewBtn').disabled = false;
+  if (qs.get('review') === '1') openReview({ resource: qs.get('resource'), symbol: qs.get('symbol'), fileHistory: qs.has('fileHistory'), path: qs.get('path'), search: qs.get('search') });
+}
+// Only the same-origin study wrapper reads this snapshot. Ordinary maps install no observer.
+if (window.parent !== window && new URLSearchParams(location.search).get('study') === '1') {
+  // Firefox cannot reliably draw canvas text in a display:none iframe.
+  window.aiblobStudySetVisible = visible => {
+    if (visible === !studySuspended) return;
+    studySuspended = !visible;
+    if (studySuspended) {
+      cancelAnimationFrame(frameRequest);
+    } else {
+      if (VW !== innerWidth || VH !== innerHeight || DPR !== Math.min(2, devicePixelRatio || 1)) resize();
+      lastT = performance.now();
+      frameRequest = requestAnimationFrame(frame);
+    }
+  };
+  window.aiblobStudyOverview = () => {
+    if ($('#reviewPanel').open) $('#reviewPanel').close();
+    setPlaying(false); setFollow(false); closeDrill(); openA = null;
+    $('#clq').value = ''; clSearch();
+    $('#legend').classList.remove('on'); $('#legendBtn').setAttribute('aria-expanded', 'false');
+    DV.scope = 'step'; DV.since.clear(); DV.looked.clear();
+    setStep(STEPS.length - 1); setAreas(true, true); hideTip();
+    AMIX = AREAS_ON ? 1 : 0; VIEW = AREAS_ON ? areaCam() : camTarget(); CAM = null;
+  };
+  window.aiblobStudyState = () => {
+    if (!BOOTED || !STEPS.length) return null;
+    const ca = drill?.ca;
+    const tipTitle = tip.style.display === 'block' ? tip.querySelector('b')?.textContent : null;
+    return {
+      src: SRC, steps: STEPS.length, step: cur + 1, areas: AREAS_ON, area: openA,
+      areaName: STEPS[cur].areaMap.get(openA)?.caption ?? null,
+      review: $('#reviewPanel').open ? { ...$('#reviewBody').dataset } : null,
+      follow: FOLLOW, legend: $('#legend').classList.contains('on'), hunk: DV.bloomK,
+      blob: drill?.id ?? null, cluster: ca?.open ?? null, func: ca?.sel ?? drill?.sel ?? null,
+      file: fileCard, card: cardFor, diff: DV.lensQ, scope: DV.scope, look: DV.look, playing,
+      hover: drill ? (drill.hov || (ca?.hovF != null && CS?.funcs[ca.hovF]?.q) || tipTitle || null)
+        : (hover || (hoverArea && (STEPS[cur].areaMap.get(hoverArea)?.caption || hoverArea)) || (hoverNode && hoverNode.syms.join(', ')) || (hoverEdge && [hoverEdge.a, hoverEdge.kind, hoverEdge.b].join(' ')) || tipTitle || null)
+    };
+  };
 }
 (async () => {
-  readTheme(); setPlaying(false); resize(); requestAnimationFrame(frame);
+  readTheme(); setPlaying(false); resize(); frameRequest = requestAnimationFrame(frame);
   try {
     const data = await load();
     if (LIVE) { liveStart(data); liveConnect(); return; }

@@ -98,7 +98,8 @@ def build_state(result, prev_funcs, prev_members, files=None, prev_files=None):
             d = _func_delta(f, bodies[f['qual']], prev_funcs, b['id'], prev_blob)
             funcs.append({'qual': f['qual'], 'name': f['name'], 'file': f['file'], 'start': f['start'], 'end': f['end'],
                           'lines': f['lines'], 'branches': f['branches'], 'errors': f['errors'], 'hash': f['hash'],
-                          'data': f['data'], 'snippet': f['snippet'], 'calls': f['calls'], 'refs': f['refs'], 'delta': d})
+                          'data': f['data'], 'snippet': f['snippet'], 'calls': f['calls'], 'refs': f['refs'], 'delta': d,
+                          **({'resources': f['resources']} if f.get('resources') else {})})
         members = {f['qual'] for f in funcs}
         gone = prev_members.get(b['id'], {}).keys() - members
         added = sum(f['delta']['added'] for f in funcs)
@@ -475,7 +476,7 @@ def expand(tl):
     return out
 
 def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False, steps=None, git_reconcile=False,
-             smart=True, diffs=None):
+             smart=True, diffs=None, review_prompts=False):
     """The timeline dict for a session, or several merged (path: a transcript, a directory or a list of them, see
     replay.transcripts()): schema v6 (compacted) unless v2. steps: replay.steps() already run on path. diffs: a
     diffs.Static that gets the texts as the steps are made (the dict is the same)."""
@@ -486,6 +487,9 @@ def timeline(path, root=None, timings=True, full=False, v2=False, seed_git=False
     session = ','.join(ids) if ids else os.path.splitext(os.path.basename(files[0]))[0]
     sessions = replay.session_list(files, rs) if len(ids) > 1 else []
     head = {'root': root, 'session': session, **({'sessions': sessions} if len(sessions) > 1 else {})}
+    if review_prompts:
+        head['turn_prompts'] = {str(st.turn): st.prompt for st in rs
+                                if st.prompt and st.agent in ('', 'main') and st.author != 'git'}
     steps = analyzed_steps(((st, st.content) for st in rs), full=full, timings=timings, smart=smart, diffs=diffs)
     if v2:
         return {**head, 'steps': list(steps)}
@@ -506,6 +510,7 @@ def main():
     ap.add_argument('--seed-git', action='store_true', help="seed missing bases and untouched files from root's git history")
     ap.add_argument('--git-reconcile', action='store_true', help='a step per commit of root from the first step up to '
                     'HEAD, setting the snapshot to the commit')
+    ap.add_argument('--review-prompts', action='store_true', help='include original main-session user requests in the static review, once per turn')
     ap.add_argument('--sessions-out', help='also write the sessions with steps (id, start, end, steps, prompt) as JSON')
     ap.add_argument('--diffs', metavar='DIR', help='also write the texts for diffs inside blobs (index.json.gz and '
                     's/<step>.json.gz, SCHEMA.md "Diffs") to DIR')
@@ -516,6 +521,8 @@ def main():
     inputs = a.session if len(a.session) > 1 else a.session[0]
     files = replay.transcripts(inputs)
     if a.checkpoint:
+        if a.review_prompts:
+            ap.error('--review-prompts is available on static replay exports')
         if not a.no_timings or a.full or a.v2:
             ap.error('--checkpoint needs --no-timings and takes no --full / --v2')
         import live
@@ -534,7 +541,7 @@ def main():
         if dw is not None:                            # raster thumbnails: their bytes from the root's git objects
             dw.sink.images = thumbs.images_for(os.path.abspath(a.root or session_root(files[0]) or '.'))
         tl = timeline(inputs, a.root, timings=not a.no_timings, full=a.full, v2=a.v2, steps=rs, smart=not a.no_smart,
-                      diffs=dw)
+                      diffs=dw, review_prompts=a.review_prompts)
         if dw is not None:
             dw.close()
     if a.sessions_out:
