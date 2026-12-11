@@ -5,7 +5,7 @@ small window, press save: the window closes and stdout gets the absolute PNG pat
 (first line) followed by an ASCII mask of the drawing. Python 3 stdlib + Pillow only.
 
 ```
-sketch [-o PATH] [--cols N] [--size WxH] [--from-json FILE]
+sketch [-o PATH] [--cols N] [--size WxH] [--light] [--clean] [--from-json FILE]
 ```
 
 - `-o PATH` output PNG. Default `${SKETCH_DIR:-~/Pictures/sketches}/sketch-YYYYmmdd-HHMMSS.png`
@@ -13,6 +13,10 @@ sketch [-o PATH] [--cols N] [--size WxH] [--from-json FILE]
 - `--cols N` mask width in characters (default 80). A very tall drawing is fitted into
   N x N instead, so the mask may be narrower than N.
 - `--size WxH` canvas size (default 640x420).
+- `--light` light theme. The default is dark (Excalidraw's dark mode). The PNG is
+  rendered in the theme on screen at save time (the toolbar can switch it).
+- `--clean` clean geometric strokes. The default is a hand-drawn look (rough.js style,
+  like Excalidraw). Only the GUI and the PNG change; the mask is the same either way.
 - `--from-json FILE` headless (no display needed): render the shapes in FILE.
 
 Exit codes: 0 saved, 1 quit without saving (no stdout), 2 error (message on stderr).
@@ -20,17 +24,72 @@ stdout only ever holds the path line and the mask; an empty canvas prints just t
 
 ## GUI
 
-Tools: `p` pen, `l` line, `a` arrow, `r` rectangle, `e` ellipse, `t` text (click, type,
-Enter), `x` eraser (click or drag over a shape to delete it). `Ctrl+Z` undo,
-`Ctrl+S` or `Enter` (when not typing text) save, `Esc` or closing the window quits
-without saving (Esc while typing text only cancels that text).
+Tools: `v` select, `p` pen, `l` line, `a` arrow, `r` rectangle, `e` ellipse, `t` text,
+`x` eraser (click or drag over a shape to delete it). `Ctrl+S` or `Enter` (when not
+typing text) save. `Esc` or closing the window quits without saving.
+
+Text: click, type. The box wraps at the canvas right edge as you type. `Enter` commits,
+`Shift+Enter` inserts a newline, `Esc` cancels the text.
+
+Select (`v`):
+- Click a shape to select it. `Shift`+click adds or removes a shape. Dragging on
+  empty canvas selects every shape the rectangle touches.
+- Drag a selected shape to move the whole selection.
+- With one shape selected, drag its handles to reshape it. Line and arrow: endpoints.
+  Rectangle and ellipse: corners. Pen: bounding-box corners, which scale the stroke.
+  Text: the right-edge handle sets the wrap width.
+- `Delete` / `BackSpace` removes the selection. `Esc` clears the selection; it only
+  quits when nothing is selected.
+- With any drawing tool, `Ctrl`+drag on a shape moves it.
+
+Style: keys `1` `2` `3` `4` set the stroke width to 1, 2, 3 or 5 px. `d` cycles
+solid, dashed, dotted. The toolbar has the same controls, plus 5 stroke colours and
+5 fills (Excalidraw's quick picks). New shapes use the current style. With a
+selection, changing a style changes the selected shapes.
+
+Stamps (saved shapes, shared by every sketch window):
+- `Ctrl+G` or "save stamp" saves the selection under a name. Saving under an existing
+  name overwrites it. "stretch to full width" / "stretch to full height" make the stamp
+  span the canvas on that axis when placed.
+- `s` opens the stamp menu at the mouse (also the "stamps" toolbar menu). Pick a stamp,
+  then click: it is placed centred on the click and stays selected, so it can be moved
+  at once. A stretched stamp spans the canvas and sits at the click's y (or x). `Esc`
+  disarms. "Delete stamp" in the menu removes a saved stamp.
+- Built-in stamps are always there: `hline (full width)`, `vline (full height)` and
+  `candle` (a body with a wick above and below).
+
+History is an undo tree kept in memory. `Ctrl+Z` undo, `Ctrl+Y` or `Ctrl+Shift+Z`
+redo (follows the branch you were last on). Drawing after an undo starts a new
+branch; the old one is kept, and `[` / `]` step back / forward through every state
+in the order it was made, across branches (like vim's `g-` / `g+`). Every change is
+one undo step: one stroke, one eraser drag, one move, one reshape, one style change,
+one stamp placement.
+
+## Stamp file
+
+`${XDG_CONFIG_HOME:-~/.config}/sketch/stamps.json`, one stamp per line:
+
+```json
+{"stamps": {
+ "flag": {"size": [60, 120], "full_width": false, "full_height": false,
+          "shapes": [{"type": "line", "points": [[0, 0], [0, 120]]},
+                     {"type": "rect", "points": [[0, 40], [60, 80]]}]}
+}}
+```
+
+`size` is the bounding box of the shapes. Their points are relative to its top-left.
+`shapes` uses the shape-list format below. A missing file means no saved stamps. A file
+that cannot be read is ignored with a warning on stderr. Saving a stamp then replaces
+it and keeps the bad copy as `stamps.json.bad`.
 
 ## ASCII mask
 
 Cropped to the ink bounding box plus a small margin, scaled to `--cols` wide with a 2:1
 character aspect. A cell is ink if any part of a stroke falls in it. Line `- | / \`,
-arrowheads `> < ^ v`, rectangle `+-|`, ellipse and pen `#`. Text is not rasterized: the
-literal string is written at the text's position (truncated at the right edge).
+arrowheads `> < ^ v`, rectangle `+-|`, ellipse and pen `#`. Dashed and dotted strokes
+leave every other cell blank. Width, colour, fill, theme and the hand-drawn look do not
+change the mask. Text is not rasterized: each wrapped line is written literally on its
+own row at its position (truncated at the right edge).
 
 ## Shape list (`--from-json`)
 
@@ -46,9 +105,28 @@ Coordinates are canvas pixels, origin top-left.
 | `ellipse` | 2: opposite corners of bbox  |        |
 | `text`    | 1: top-left of the text      | string |
 
+Optional keys. Without them a shape renders as before.
+
+| key     | applies to     | value                                                       |
+|---------|----------------|-------------------------------------------------------------|
+| `width` | strokes        | stroke width in px, > 0 (toolbar: 1, 2, 3, 5; default 2.5)  |
+| `dash`  | strokes        | `"solid"` (default), `"dashed"`, `"dotted"`                 |
+| `color` | all            | `#rrggbb`, light-theme colour (default `#000000`)           |
+| `fill`  | rect, ellipse  | `#rrggbb` or `"transparent"` (default)                      |
+| `w`     | text           | wrap width in px (default: up to the canvas right edge)     |
+| `seed`  | strokes        | integer for the hand-drawn wobble (default: from the points)|
+
+Colours are stored as light-theme values. Dark mode shows them through Excalidraw's
+canvas filter, `invert(93%) hue-rotate(180deg)`, so white becomes `#121212` and
+`#1e1e1e` becomes light grey.
+
 ```json
-{"shapes": [{"type": "rect", "points": [[40, 120], [200, 200]]},
-            {"type": "text", "points": [[98, 150]], "text": "Client"}]}
+{"shapes": [{"type": "rect", "points": [[40, 120], [200, 200]], "dash": "dashed",
+             "width": 2, "color": "#1971c2", "fill": "#a5d8ff"},
+            {"type": "text", "points": [[50, 130]], "text": "Client", "w": 140}]}
 ```
 
-Examples in `examples/` (`boxes-arrow.json`, `circle.json`, `squiggle.json`).
+Examples in `examples/`: `boxes-arrow.json`, `circle.json`, `squiggle.json`,
+`styles.json` (widths, dashes, wrapped text) and `colors.json`.
+
+Tests: `python3 sketch/test_sketch.py`.
