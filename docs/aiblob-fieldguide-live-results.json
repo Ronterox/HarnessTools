@@ -1,0 +1,208 @@
+{
+  "revision": "92b79ca3283b6d4d8653ea62f0b822c91dfa309e",
+  "measuredUtc": "2026-11-28T16:07:59Z",
+  "timer": "same-host save close to second foreground animation frame; replay wall time logged separately",
+  "browser": "agent-browser 0.21.4",
+  "node": "v25.9.0",
+  "results": [
+    {
+      "case": "list-order-shift",
+      "version": "ff0caeff2229fa095c2641d3c85fab5fb1c1ec1baa7f68ec2c8bf0abd41ecf72",
+      "savedAtMs": 1795882061387,
+      "visibleAtMs": 1795882061570,
+      "saveToVisibleMs": 183,
+      "verificationMs": 1082,
+      "paths": [
+        [
+          "server.js",
+          "modified"
+        ]
+      ],
+      "output": {
+        "before": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        },
+        "after": {
+          "status": 200,
+          "body": [
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            },
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            }
+          ]
+        }
+      },
+      "rule": "return send(res, 200, [...todos].reverse());",
+      "matchesSharedProbe": true
+    },
+    {
+      "case": "list-order-copy",
+      "version": "5d9569e87dd165b50344d20d7bcd99ff181e61530077705ad1b4b84af3247784",
+      "savedAtMs": 1795882064219,
+      "visibleAtMs": 1795882064254,
+      "saveToVisibleMs": 35,
+      "verificationMs": 941,
+      "paths": [
+        [
+          "server.js",
+          "modified"
+        ]
+      ],
+      "output": {
+        "before": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        },
+        "after": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        }
+      },
+      "rule": "return send(res, 200, [...todos]);",
+      "matchesSharedProbe": true
+    },
+    {
+      "case": "health-type-shift",
+      "version": "9c282c68f45813e9009c831d58fa667e8479af18f7ab884ca67a7bf43aea7e2f",
+      "savedAtMs": 1795882066887,
+      "visibleAtMs": 1795882066972,
+      "saveToVisibleMs": 85,
+      "verificationMs": 986,
+      "paths": [
+        [
+          "server.js",
+          "modified"
+        ]
+      ],
+      "output": {
+        "before": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        },
+        "after": {
+          "status": 200,
+          "body": {
+            "ok": "true"
+          }
+        }
+      },
+      "rule": "return send(res, 200, { ok: String(true) });",
+      "matchesSharedProbe": true
+    },
+    {
+      "case": "health-type-copy",
+      "version": "dbdbc493f8e9061f22a600ddca1dd9b7ffc4de60f8e48a23512cfc4ad8b326cd",
+      "savedAtMs": 1795882069611,
+      "visibleAtMs": 1795882069654,
+      "saveToVisibleMs": 43,
+      "verificationMs": 958,
+      "paths": [
+        [
+          "server.js",
+          "modified"
+        ]
+      ],
+      "output": {
+        "before": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        },
+        "after": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        }
+      },
+      "rule": "return send(res, 200, { ok: Boolean(1) });",
+      "matchesSharedProbe": true
+    },
+    {
+      "case": "undo-restart",
+      "version": "78e3fd14cc26e24ce03adad336014981b2dd6f716ad88d13ff0940a3bcf4bf0d",
+      "savedAtMs": 1795882072261,
+      "visibleAtMs": 1795882072353,
+      "saveToVisibleMs": 92,
+      "verificationMs": 1408,
+      "paths": [
+        [
+          "server.js",
+          "modified"
+        ]
+      ],
+      "status": [
+        409,
+        204,
+        409
+      ]
+    },
+    {
+      "case": "inventory-only",
+      "version": "93de47f2d9e7a1e5f4e5eb11bf5d0f040c03e457abf67aeee0370d19eea43037",
+      "savedAtMs": 1795882075256,
+      "visibleAtMs": 1795882075420,
+      "saveToVisibleMs": 164,
+      "verificationMs": 816,
+      "paths": [
+        [
+          ".gitignore",
+          "deleted"
+        ],
+        [
+          "outside/blob.bin",
+          "added"
+        ],
+        [
+          "outside/empty.txt",
+          "added"
+        ]
+      ]
+    }
+  ],
+  "brokenSource": "unknown",
+  "humanParticipants": 0
+}
