@@ -5,11 +5,15 @@ Opens a small window, you draw shapes, press save; stdout gets the saved PNG
 path (first line) and then an ASCII mask of the drawing.  See README.md.
 """
 import argparse
+import bisect
+import functools
 import json
 import math
 import os
+import random
 import re
 import sys
+import zlib
 from datetime import datetime
 
 # ---- constants shared by the GUI, the PNG renderer and the ASCII mask ------
@@ -23,9 +27,43 @@ MARGIN_PX = 6          # padding around the ink bounding box in the mask
 CHAR_ASPECT = 2.0      # a terminal cell is ~2x taller than wide
 DEFAULT_SIZE = (640, 420)
 TYPES = ("pen", "line", "arrow", "rect", "ellipse", "text")
-TOOLS = [("p", "pen"), ("l", "line"), ("a", "arrow"), ("r", "rect"),
+TOOLS = [("v", "select"), ("p", "pen"), ("l", "line"), ("a", "arrow"), ("r", "rect"),
          ("e", "ellipse"), ("t", "text"), ("x", "eraser")]
-HIT_TOL = 6            # eraser pick distance in pixels
+HIT_TOL = 6            # eraser / select pick distance in pixels
+WIDTHS = (1, 2, 3, 5)  # stroke widths offered by keys 1-4 (no "width" key = WIDTH)
+DASHES = ("solid", "dashed", "dotted")
+MIN_WRAP = 20          # smallest text wrap width a handle drag can set
+HANDLE = 4             # half size of a selection handle
+# Excalidraw's quick-pick palette (packages/common/src/colors.ts). Shapes store
+# these light-theme colours; dark mode filters them at display time.
+STROKES = ("#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00")
+FILLS = ("transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99")
+INK = "#000000"        # stroke/text colour of shapes without "color" (as before)
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+# Excalidraw toolbar "island" chrome (packages/excalidraw/css/theme.scss)
+CHROME = {True: {"bg": "#232329", "fg": "#e3e3e8", "hover": "#2e2d39", "sel": "#403e6a",
+                 "accent": "#a8a5ff", "muted": "#8e8d9c"},
+          False: {"bg": "#ffffff", "fg": "#1b1b1f", "hover": "#f1f0ff", "sel": "#e0dfff",
+                  "accent": "#6965db", "muted": "#767680"}}
+
+
+@functools.lru_cache(maxsize=256)
+def theme_color(c, dark):
+    """Colour c as shown in a theme. Dark mode is Excalidraw's canvas filter
+    `invert(93%) hue-rotate(180deg)`, computed the way its applyDarkModeFilter does."""
+    if not dark:
+        return c
+    p = 0.93
+    r, g, b = (math.floor(min(255, max(0, v * (1 - p) + (255 - v) * p)) + 0.5) / 255
+               for v in (int(c[i:i + 2], 16) for i in (1, 3, 5)))
+    co, si = math.cos(math.pi), math.sin(math.pi)
+    m = (0.213 + co * 0.787 - si * 0.213, 0.715 - co * 0.715 - si * 0.715,
+         0.072 - co * 0.072 + si * 0.928, 0.213 - co * 0.213 + si * 0.143,
+         0.715 + co * 0.285 + si * 0.14, 0.072 - co * 0.072 - si * 0.283,
+         0.213 - co * 0.213 - si * 0.787, 0.715 - co * 0.715 + si * 0.715,
+         0.072 + co * 0.928 + si * 0.072)
+    out = (r * m[k] + g * m[k + 1] + b * m[k + 2] for k in (0, 3, 6))
+    return "#%02x%02x%02x" % tuple(math.floor(max(0, min(1, v)) * 255 + 0.5) for v in out)
 
 
 # ---- shapes -----------------------------------------------------------------
@@ -52,10 +90,36 @@ def parse_doc(data):
             text = str(s.get("text", ""))
             if t == "text" and not text.strip():
                 continue
+            shape = {"type": t, "points": pts, "text": text}
+            for key in ("width", "w"):
+                if key in s:
+                    v = float(s[key])
+                    if not v > 0:
+                        raise ValueError("%s must be > 0" % key)
+                    shape[key] = v
+            if "dash" in s:
+                if s["dash"] not in DASHES:
+                    raise ValueError("dash must be one of %s" % ", ".join(DASHES))
+                shape["dash"] = s["dash"]
+            if "seed" in s:
+                shape["seed"] = int(s["seed"])
+            for key in ("color", "fill"):
+                if key in s:
+                    v = s[key]
+                    if not (isinstance(v, str) and HEX.fullmatch(v)
+                            or key == "fill" and v == "transparent"):
+                        raise ValueError("%s must look like #rrggbb" % key)
+                    if v != "transparent":
+                        shape[key] = v.lower()
         except (KeyError, TypeError, ValueError, IndexError) as e:
             raise ValueError("shape %d: %s" % (i, e))
-        shapes.append({"type": t, "points": pts, "text": text})
+        shapes.append(shape)
     return shapes, size
+
+
+def clone(shapes):
+    """Copy a shape list deep enough that editing a copy never touches the original."""
+    return [dict(s, points=list(s["points"])) for s in shapes]
 
 
 def box_of(p):
@@ -92,6 +156,141 @@ def polylines(s):
               cy + ry * math.sin(2 * math.pi * k / n)) for k in range(n + 1)]]
 
 
+def dash_runs(pl, dash, w):
+    """Split polyline pl into the pieces a dash style actually inks.
+
+    A dotted run is a single point (drawn as a round dot of the stroke width).
+    """
+    if dash not in ("dashed", "dotted") or len(pl) < 2:
+        return [pl]
+    on = max(6.0, 4 * w) if dash == "dashed" else 0.0
+    off = max(5.0, 2 * w + 3) if dash == "dashed" else max(4.0, 2 * w + 2)
+    cum = [0.0]
+    for a, b in zip(pl, pl[1:]):
+        cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    total = cum[-1]
+    if total == 0:
+        return [pl[:1]]
+
+    def at(d):
+        k = min(len(pl) - 2, max(0, bisect.bisect_right(cum, d) - 1))
+        seg = cum[k + 1] - cum[k]
+        t = 0 if seg == 0 else (d - cum[k]) / seg
+        a, b = pl[k], pl[k + 1]
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+    runs, d = [], 0.0
+    while d <= total + 1e-9:
+        if on:
+            e = min(d + on, total)
+            mid = pl[bisect.bisect_right(cum, d):bisect.bisect_left(cum, e)]
+            runs.append([at(d)] + mid + [at(e)])
+        else:
+            runs.append([at(d)])
+        d += on + off
+    return runs
+
+
+def _bezier(p0, p1, p2, p3, n):
+    return [tuple((1 - t) ** 3 * p0[i] + 3 * (1 - t) ** 2 * t * p1[i]
+                  + 3 * (1 - t) * t * t * p2[i] + t ** 3 * p3[i] for i in (0, 1))
+            for t in (j / n for j in range(n + 1))]
+
+
+def rough_polylines(s):
+    """Hand-drawn look of a non-text shape, after rough.js at Excalidraw's "artist"
+    roughness: for each polyline of polylines(s), a list of wobbly polylines.
+
+    Display only (GUI and PNG); the mask, hits and handles use the clean geometry.
+    All jitter comes from the shape's "seed" (else one derived from its points),
+    so redraws, moves and the PNG look the same.
+    """
+    t, p = s["type"], s["points"]
+    if t == "pen":
+        return [[p]]
+    seed = s.get("seed", zlib.crc32(repr((t, [(round(x, 1), round(y, 1))
+                                               for x, y in p])).encode()))
+    rng = random.Random(seed)
+    x0, y0, x1, y1 = shape_box(s, 0)
+    big, small = max(x1 - x0, y1 - y0), min(x1 - x0, y1 - y0)
+    # Excalidraw's adjustRoughness: small shapes wobble less, so they stay legible
+    keep = big >= 50 and (small >= 20 or t in ("line", "arrow"))
+    k = 1.0 if keep else 1 / (3 if big < 10 else 2)
+    k *= min(1.5, max(0.75, s.get("width", WIDTH) / 2))      # thicker strokes wobble more
+    passes = 2 if s.get("dash", "solid") == "solid" else 1   # dashes: one pass, as Excalidraw
+
+    def off(x):                                  # rough.js _offsetOpt: uniform in +-x
+        return k * x * (rng.random() * 2 - 1)
+
+    def line(a, b, over=0.0):                    # rough.js _doubleLine, bowed beziers
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L == 0:
+            return [[a]]
+        ux, uy = (b[0] - a[0]) / L * over, (b[1] - a[1]) / L * over
+        a, b = (a[0] - ux, a[1] - uy), (b[0] + ux, b[1] + uy)   # corner overshoot
+        gain = 1.0 if L < 200 else max(0.4, 1.233334 - 0.0016668 * L)
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        out = []
+        for n in range(passes):
+            o = gain * min(2.0, L / 10) / (1 + n)
+            dv = 0.2 + rng.random() * 0.2
+            bx, by = off(gain * dy / 100), off(-gain * dx / 100)
+            ctrl = [(a[0] + off(o), a[1] + off(o)),
+                    (bx + a[0] + dx * dv + off(o), by + a[1] + dy * dv + off(o)),
+                    (bx + a[0] + 2 * dx * dv + off(o), by + a[1] + 2 * dy * dv + off(o)),
+                    (b[0] + off(o), b[1] + off(o))]
+            out.append(_bezier(*ctrl, max(4, min(24, int(L / 8)))))
+        return out
+
+    if t in ("line", "arrow"):
+        out = [line(p[0], p[1])]
+        if t == "arrow":
+            out.append([pl for w in arrow_wings(p[0], p[1]) for pl in line(w, p[1])])
+        return out
+    if t == "rect":
+        c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        return [[pl for j in range(4)
+                 for pl in line(c[j], c[(j + 1) % 4], over=rng.uniform(0.5, 2) * k)]]
+    # ellipse: rough.js _computeEllipsePoints, a closed curve whose ends overlap
+    cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    steps = math.ceil(max(9, 9 / math.sqrt(200) * math.sqrt(
+        2 * math.pi * math.sqrt((rx * rx + ry * ry) / 2))))
+    inc = 2 * math.pi / steps
+    rx, ry = rx + off(rx * 0.05), ry + off(ry * 0.05)
+    out = []
+    for n in range(passes):
+        o, lap = (1.0, inc * rng.uniform(0.1, rng.uniform(0.4, 1))) if n == 0 else (1.5, 0)
+        a0 = rng.uniform(-0.5, 0.5) * k - math.pi / 2
+
+        def pt(ang, f=1.0):
+            return (cx + off(o) + f * rx * math.cos(ang), cy + off(o) + f * ry * math.sin(ang))
+        ps = ([pt(a0 - inc, 0.9)] + [pt(a0 + j * inc) for j in range(steps)]
+              + [pt(a0 + 2 * math.pi + lap / 2), pt(a0 + lap, 0.98), pt(a0 + lap / 2, 0.9)])
+        curve = [ps[1]]                          # Catmull-Rom through ps[1] .. ps[-2]
+        for i in range(1, len(ps) - 2):
+            b1 = tuple(ps[i][d] + (ps[i + 1][d] - ps[i - 1][d]) / 6 for d in (0, 1))
+            b2 = tuple(ps[i + 1][d] - (ps[i + 2][d] - ps[i][d]) / 6 for d in (0, 1))
+            curve += _bezier(ps[i], b1, b2, ps[i + 1], 6)[1:]
+        out.append(curve)
+    return [out]
+
+
+def fill_outline(s, rough=False):
+    """Polygon a rect/ellipse fill covers: a rough ellipse fills its own wobbly outline."""
+    return rough_polylines(s)[0][0] if rough and s["type"] == "ellipse" else polylines(s)[0]
+
+
+def stroke_runs(s, rough=False):
+    """Inked polylines of a non-text shape after its dash style (arrowheads stay solid)."""
+    w, dash = s.get("width", WIDTH), s.get("dash", "solid")
+    groups = rough_polylines(s) if rough else [[pl] for pl in polylines(s)]
+    out = []
+    for k, group in enumerate(groups):
+        for pl in group:
+            out += [pl] if s["type"] == "arrow" and k == 1 else dash_runs(pl, dash, w)
+    return out
+
+
 _fonts = {}
 
 
@@ -114,10 +313,54 @@ def text_width(line):
     return f.getlength(line) if hasattr(f, "getlength") else f.getsize(line)[0]
 
 
-def text_box(s):
-    lines = s["text"].split("\n")
+@functools.lru_cache(maxsize=512)
+def wrap_lines(text, width):
+    """Word-wrap text to width canvas px, measured with the shared PIL font.
+
+    Explicit newlines are kept; a word wider than a line breaks by character.
+    The GUI, the PNG and the ASCII mask all lay text out with this function.
+    """
+    out = []
+    for para in text.split("\n"):
+        line = None
+        for word in para.split(" "):
+            if line is not None:
+                if text_width(line + " " + word) <= width:
+                    line += " " + word
+                    continue
+                out.append(line)
+            while len(word) > 1 and text_width(word) > width:
+                k = 1
+                while k < len(word) and text_width(word[:k + 1]) <= width:
+                    k += 1
+                out.append(word[:k])
+                word = word[k:]
+            line = word
+        out.append(line)
+    return tuple(out)
+
+
+def wrap_width(s, canvas_w):
+    """A text's wrap width: its own "w", else up to the canvas right edge."""
+    return s.get("w") or max(1.0, canvas_w - s["points"][0][0])
+
+
+def text_lines(s, canvas_w):
+    return wrap_lines(s["text"], wrap_width(s, canvas_w))
+
+
+def text_box(s, canvas_w):
+    lines = text_lines(s, canvas_w)
     x, y = s["points"][0]
     return x, y, x + max(text_width(l) for l in lines), y + LINE_H * len(lines)
+
+
+def shape_box(s, canvas_w):
+    if s["type"] == "text":
+        return text_box(s, canvas_w)
+    pts = [p for pl in polylines(s) for p in pl]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 def seg_dist(px, py, a, b):
@@ -127,9 +370,9 @@ def seg_dist(px, py, a, b):
     return math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy))
 
 
-def hit(s, x, y):
+def hit(s, x, y, canvas_w):
     if s["type"] == "text":
-        x0, y0, x1, y1 = text_box(s)
+        x0, y0, x1, y1 = text_box(s, canvas_w)
         return x0 - 3 <= x <= x1 + 3 and y0 - 3 <= y <= y1 + 3
     for pl in polylines(s):
         if len(pl) == 1:
@@ -139,31 +382,182 @@ def hit(s, x, y):
     return False
 
 
+def touches(s, rect, canvas_w):
+    """True if any ink of s lies inside rect (x0, y0, x1, y1), for rubber-band select."""
+    x0, y0, x1, y1 = rect
+    if s["type"] == "text":
+        a0, b0, a1, b1 = text_box(s, canvas_w)
+        return a0 <= x1 and x0 <= a1 and b0 <= y1 and y0 <= b1
+    for pl in polylines(s):
+        for a, b in zip(pl, pl[1:] or pl):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2))
+            for k in range(n + 1):
+                px, py = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+                if x0 <= px <= x1 and y0 <= py <= y1:
+                    return True
+    return False
+
+
+def handles(s, canvas_w):
+    """Reshape handles of one selected shape, as a list of (x, y)."""
+    t, p = s["type"], s["points"]
+    if t in ("line", "arrow"):
+        return [p[0], p[1]]
+    if t == "text":
+        x0, y0, x1, y1 = text_box(s, canvas_w)
+        return [(min(x1, canvas_w - HANDLE), (y0 + y1) / 2)]
+    x0, y0, x1, y1 = box_of(p) if t in ("rect", "ellipse") else shape_box(s, canvas_w)
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def reshape(s, h, q, canvas_w):
+    """Return a copy of s with handle h (index into handles()) dragged to q."""
+    n = dict(s, points=list(s["points"]))
+    t = s["type"]
+    if t in ("line", "arrow"):
+        n["points"][h] = q
+    elif t == "text":
+        n["w"] = max(float(MIN_WRAP), q[0] - s["points"][0][0])
+    else:
+        hs = handles(s, canvas_w)
+        o, c = hs[(h + 2) % 4], hs[h]
+        if t in ("rect", "ellipse"):
+            n["points"] = [o, q]
+        else:                                   # pen: scale about the opposite corner
+            sx = (q[0] - o[0]) / (c[0] - o[0]) if c[0] != o[0] else 1.0
+            sy = (q[1] - o[1]) / (c[1] - o[1]) if c[1] != o[1] else 1.0
+            n["points"] = [(o[0] + (x - o[0]) * sx, o[1] + (y - o[1]) * sy)
+                           for x, y in s["points"]]
+    return n
+
+
+# ---- stamps (saved custom shapes) ---------------------------------------------
+def _builtin(size, full_width, full_height, shapes):
+    return {"size": size, "full_width": full_width, "full_height": full_height,
+            "shapes": parse_doc(shapes)[0]}
+
+
+BUILTIN_STAMPS = {
+    "hline (full width)": _builtin([100, 0], True, False,
+                                   [{"type": "line", "points": [[0, 0], [100, 0]]}]),
+    "vline (full height)": _builtin([0, 100], False, True,
+                                    [{"type": "line", "points": [[0, 0], [0, 100]]}]),
+    "candle": _builtin([20, 80], False, False,
+                       [{"type": "line", "points": [[10, 0], [10, 20]]},
+                        {"type": "rect", "points": [[0, 20], [20, 60]]},
+                        {"type": "line", "points": [[10, 60], [10, 80]]}]),
+}
+
+
+def stamps_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "sketch", "stamps.json")
+
+
+def load_stamps():
+    """User stamps {name: stamp}. A missing file is empty; a bad one warns on stderr."""
+    path = stamps_path()
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        print("sketch: ignoring stamp file %s: %s" % (path, e), file=sys.stderr)
+        return {}
+    raw = data.get("stamps") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        print("sketch: ignoring stamp file %s: no \"stamps\" object" % path, file=sys.stderr)
+        return {}
+    out = {}
+    for name, st in raw.items():
+        try:
+            w, h = (float(v) for v in st["size"])
+            out[name] = {"size": [w, h], "full_width": bool(st.get("full_width")),
+                         "full_height": bool(st.get("full_height")),
+                         "shapes": parse_doc(st["shapes"])[0]}
+        except (KeyError, TypeError, ValueError) as e:
+            print("sketch: skipping stamp %r: %s" % (name, e), file=sys.stderr)
+    return out
+
+
+def save_stamps(stamps):
+    """Write {name: stamp} to the stamp file (atomically). Raises OSError."""
+    path = stamps_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):                 # keep a copy of a file we cannot read
+        try:
+            with open(path) as f:
+                json.load(f)
+        except ValueError:
+            os.replace(path, path + ".bad")
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:                # one stamp per line
+        f.write('{"stamps": {\n%s\n}}\n' % ",\n".join(
+            " %s: %s" % (json.dumps(n), json.dumps(st)) for n, st in stamps.items()))
+    os.replace(tmp, path)
+
+
+def make_stamp(shapes, canvas_w, full_width=False, full_height=False):
+    """Stamp from shapes, coordinates relative to their bounding box's top-left."""
+    boxes = [shape_box(s, canvas_w) for s in shapes]
+    bx, by = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    out = []
+    for s in shapes:
+        n = dict(s, points=[(x - bx, y - by) for x, y in s["points"]])
+        n.pop("seed", None)                     # each placement gets its own wobble
+        if s["type"] == "text":
+            n["w"] = wrap_width(s, canvas_w)   # keep its line breaks wherever it lands
+        out.append(n)
+    return {"size": [max(b[2] for b in boxes) - bx, max(b[3] for b in boxes) - by],
+            "full_width": bool(full_width), "full_height": bool(full_height),
+            "shapes": out}
+
+
+def place_stamp(st, click, size):
+    """Shapes of stamp st placed centred on click; a stretched axis spans the canvas."""
+    (w, h), (cx, cy) = st["size"], click
+    fw, fh = st.get("full_width") and w > 0, st.get("full_height") and h > 0
+    sx, ox = (size[0] / w, 0.0) if fw else (1.0, cx - w / 2)
+    sy, oy = (size[1] / h, 0.0) if fh else (1.0, cy - h / 2)
+    out = []
+    for s in st["shapes"]:
+        n = dict(s, points=[(ox + x * sx, oy + y * sy) for x, y in s["points"]])
+        if "w" in n:
+            n["w"] = n["w"] * sx
+        out.append(n)
+    return out
+
+
 # ---- PNG rendering (PIL only) ------------------------------------------------
-def render_png(shapes, size):
+def render_png(shapes, size, dark=False, rough=False):
     from PIL import Image, ImageDraw
     w, h = size
-    img = Image.new("RGB", (w * SS, h * SS), "white")
+    img = Image.new("RGB", (w * SS, h * SS), theme_color("#ffffff", dark))
     d = ImageDraw.Draw(img)
-    lw = max(1, round(WIDTH * SS))
-    r = lw / 2
     font = pil_font(FONT_PX * SS)
     for s in shapes:
+        ink = theme_color(s.get("color", INK), dark)
         if s["type"] == "text":
             x, y = s["points"][0]
-            for k, line in enumerate(s["text"].split("\n")):
+            for k, line in enumerate(text_lines(s, w)):
                 xy = (x * SS, (y + k * LINE_H) * SS)
                 try:
-                    d.text(xy, line, fill="black", font=font, anchor="la")
+                    d.text(xy, line, fill=ink, font=font, anchor="la")
                 except ValueError:       # bitmap fallback font has no anchors
-                    d.text(xy, line, fill="black", font=font)
+                    d.text(xy, line, fill=ink, font=font)
             continue
-        for pl in polylines(s):
+        if "fill" in s and s["type"] in ("rect", "ellipse"):     # fill goes under the stroke
+            d.polygon([(x * SS, y * SS) for x, y in fill_outline(s, rough)],
+                      fill=theme_color(s["fill"], dark))
+        lw = max(1, round(s.get("width", WIDTH) * SS))
+        r = lw / 2
+        for pl in stroke_runs(s, rough):
             pts = [(x * SS, y * SS) for x, y in pl]
             if len(pts) > 1:
-                d.line(pts, fill="black", width=lw, joint="curve")
+                d.line(pts, fill=ink, width=lw, joint="curve")
             for x, y in (pts[:1] + pts[-1:]):
-                d.ellipse([x - r, y - r, x + r, y + r], fill="black")
+                d.ellipse([x - r, y - r, x + r, y + r], fill=ink)
     res = getattr(Image, "Resampling", Image)
     return img.resize((w, h), res.LANCZOS)
 
@@ -186,15 +580,9 @@ def head_char(a, b):
     return "v" if dy >= 0 else "^"
 
 
-def ascii_mask(shapes, cols):
-    boxes = []
-    for s in shapes:
-        if s["type"] == "text":
-            boxes.append(text_box(s))
-        else:
-            pts = [p for pl in polylines(s) for p in pl]
-            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-            boxes.append((min(xs), min(ys), max(xs), max(ys)))
+def ascii_mask(shapes, cols, canvas_w):
+    """ASCII picture of shapes; canvas_w is needed for the default text wrap."""
+    boxes = [shape_box(s, canvas_w) for s in shapes]
     if not boxes:
         return ""
     X0 = min(b[0] for b in boxes) - MARGIN_PX
@@ -233,6 +621,9 @@ def ascii_mask(shapes, cols):
             out += [c for c in seg_cells(a, b) if not out or out[-1] != c]
         return out
 
+    def inked(cells, s):        # dashed/dotted: every other cell stays blank
+        return cells if s.get("dash", "solid") == "solid" else cells[::2]
+
     grid = {}                   # (col,row) -> (char, owner index)
     arrows = {}                 # owner index -> (cells, head char)
 
@@ -241,28 +632,28 @@ def ascii_mask(shapes, cols):
         if s["type"] in ("line", "arrow"):
             a, b = s["points"][0], s["points"][1]
             cells = seg_cells(a, b)
-            for c in cells:
+            for c in inked(cells, s):
                 grid[c] = (dir_char(a, b), i)
             if s["type"] == "arrow":
                 arrows[i] = (cells, head_char(a, b))
     for i, s in enumerate(shapes):
         t = s["type"]
         if t in ("pen", "ellipse"):
-            for c in path_cells(polylines(s)[0]):
+            for c in inked(path_cells(polylines(s)[0]), s):
                 grid[c] = ("#", i)
         elif t == "rect":
             x0, y0, x1, y1 = box_of(s["points"])
             for a, b, ch_ in (((x0, y0), (x1, y0), "-"), ((x0, y1), (x1, y1), "-"),
                               ((x0, y0), (x0, y1), "|"), ((x1, y0), (x1, y1), "|")):
-                for c in seg_cells(a, b):
+                for c in inked(seg_cells(a, b), s):
                     grid[c] = (ch_, i)
             for c in (cell(x0, y0), cell(x1, y0), cell(x0, y1), cell(x1, y1)):
                 grid[c] = ("+", i)
-    # pass 3: arrowheads, on the last cell the arrow still owns
+    # pass 3: arrowheads, on the last cell no other shape took
     for i, (cells, hc) in arrows.items():
-        own = [c for c in cells if grid.get(c, (None, None))[1] == i]
+        own = [c for c in cells if grid.get(c, (None, i))[1] == i]
         grid[own[-1] if own else cells[-1]] = (hc, i)
-    # pass 4: text, literal at its position
+    # pass 4: text, literal at its position, each wrapped line on its own row
     out = [[" "] * cols for _ in range(rows)]
     for c, (ch_, _) in grid.items():
         out[c[1]][c[0]] = ch_
@@ -270,8 +661,12 @@ def ascii_mask(shapes, cols):
         if s["type"] != "text":
             continue
         x, y = s["points"][0]
-        for k, line in enumerate(s["text"].split("\n")):
+        prev = -1
+        for k, line in enumerate(text_lines(s, canvas_w)):
             c0, r = cell(x, y + k * LINE_H + LINE_H / 2)
+            r = prev = max(r, prev + 1)
+            while r >= len(out):
+                out.append([" "] * cols)
             for j, chr_ in enumerate(line):
                 if c0 + j >= cols:
                     break
@@ -286,8 +681,8 @@ def ascii_mask(shapes, cols):
 
 
 # ---- GUI -------------------------------------------------------------------------
-def run_gui(size):
-    """Open the drawing window; return the shape list on save, None on quit."""
+def run_gui(size, dark=True, rough=True):
+    """Open the drawing window; return (shapes, dark) on save, None on quit."""
     import tkinter as tk
     from tkinter import font as tkfont
 
@@ -295,88 +690,470 @@ def run_gui(size):
     root.title("sketch")
     root.resizable(False, False)
     font = tkfont.Font(family="DejaVu Sans", size=-FONT_PX)
+    cw = size[0]
     state = {"shapes": [], "cur": None, "entry": None, "win": None, "pos": None,
-             "result": None}
+             "result": None, "node": 0, "erased": False,
+             "sel": [],          # indices into shapes
+             "drag": None,       # select-tool drag: move / reshape / band
+             "stamp": None,      # armed stamp (name, stamp) waiting for a click
+             "mouse": None, "dark": dark}
+    # Undo tree: every change is a node holding a snapshot of the shapes.
+    # Undo -> parent, redo -> the child last visited; branches are kept,
+    # and [ / ] step through all nodes in the order they were made.
+    hist = [{"shapes": [], "parent": None, "child": None}]
     tool = tk.StringVar(value="pen")
+    width_var = tk.IntVar(value=0)          # 0 = default width (no "width" key)
+    dash_var = tk.StringVar(value="solid")
+    color_var = tk.StringVar(value=STROKES[0])
+    fill_var = tk.StringVar(value=FILLS[0])
+    status_var = tk.StringVar(value="")
+    flat = {"padx": 5, "pady": 2, "takefocus": 0}
 
-    bar = tk.Frame(root)
+    bar = tk.Frame(root, padx=4, pady=2)
     bar.pack(fill="x")
     for key, name in TOOLS:
-        tk.Radiobutton(bar, text="%s (%s)" % (name, key), variable=tool, value=name,
-                       indicatoron=0, padx=4, pady=1, takefocus=0).pack(side="left")
-    canvas = tk.Canvas(root, width=size[0], height=size[1], bg="white",
-                       highlightthickness=0, cursor="crosshair")
+        tk.Radiobutton(bar, text="%s %s" % (name, key), variable=tool, value=name,
+                       indicatoron=0, **flat).pack(side="left", padx=1)
+    bar2 = tk.Frame(root, padx=4, pady=2)
+    bar2.pack(fill="x")
+    for k, wv in enumerate(WIDTHS):
+        tk.Radiobutton(bar2, text="%dpx" % wv, variable=width_var, value=wv,
+                       indicatoron=0, command=lambda: restyle("width"),
+                       **flat).pack(side="left", padx=1)
+    tk.Label(bar2, text=" ").pack(side="left")
+    for dv in DASHES:
+        tk.Radiobutton(bar2, text=dv, variable=dash_var, value=dv, indicatoron=0,
+                       command=lambda: restyle("dash"), **flat).pack(side="left", padx=1)
+    stamp_btn = tk.Menubutton(bar2, text="stamps s", **flat)
+    stamp_btn.pack(side="left", padx=(10, 1))
+    bar3 = tk.Frame(root, padx=4, pady=2)
+    bar3.pack(fill="x")
+    swatches = {}                            # swatch Label -> (variable, colour)
+
+    def swatch_row(var, colors, key):
+        for c in colors:
+            sw = tk.Label(bar3, width=2, text="", bd=0, highlightthickness=2,
+                          cursor="hand2")
+            sw.pack(side="left", padx=1)
+            sw.bind("<Button-1>", lambda ev, c=c: (var.set(c), restyle(key), paint_chrome()))
+            swatches[sw] = (var, c)
+
+    tk.Label(bar3, text="stroke").pack(side="left")
+    swatch_row(color_var, STROKES, "color")
+    tk.Label(bar3, text="  fill").pack(side="left")
+    swatch_row(fill_var, FILLS, "fill")
+    theme_btn = tk.Button(bar3, command=lambda: toggle_theme(), **flat)
+    theme_btn.pack(side="right")
+    tk.Label(bar3, textvariable=status_var).pack(side="left", padx=8)
+    canvas = tk.Canvas(root, width=size[0], height=size[1], highlightthickness=0,
+                       cursor="crosshair")
     canvas.pack()
 
-    def draw(s):
+    def show(c):                             # a stored (light) colour as displayed
+        return theme_color(c, state["dark"])
+
+    def paint_chrome(w=root):
+        """Excalidraw-island colours on every Tk widget: flat, no 3D relief."""
+        c = CHROME[state["dark"]]
+        if w is root:
+            canvas.configure(bg=show("#ffffff"))
+            theme_btn.configure(text="light mode" if state["dark"] else "dark mode")
+            for sw, (var, col) in swatches.items():
+                on = var.get() == col
+                sw.configure(bg=c["bg"] if col == "transparent" else show(col),
+                             text="\u2205" if col == "transparent" else "", fg=c["muted"],
+                             highlightbackground=c["accent"] if on else c["bg"])
+        button = {"bg": c["bg"], "fg": c["fg"], "activebackground": c["hover"],
+                  "activeforeground": c["fg"], "relief": "flat", "bd": 0,
+                  "highlightthickness": 0}
+        opts = {"Tk": {"bg": c["bg"]}, "Toplevel": {"bg": c["bg"]}, "Frame": {"bg": c["bg"]},
+                "Label": {"bg": c["bg"], "fg": c["fg"]}, "Button": button,
+                "Menubutton": button, "Radiobutton": dict(button, selectcolor=c["sel"]),
+                "Checkbutton": dict(button, selectcolor=c["hover"]),
+                "Menu": {"bg": c["bg"], "fg": c["fg"], "activebackground": c["sel"],
+                         "activeforeground": c["fg"], "relief": "flat", "bd": 1},
+                "Entry": {"bg": c["hover"], "fg": c["fg"], "insertbackground": c["fg"],
+                          "relief": "flat", "highlightthickness": 1,
+                          "highlightbackground": c["muted"], "highlightcolor": c["accent"]},
+                }.get(w.winfo_class())
+        if opts and w not in swatches:
+            w.configure(**opts)
+        for ch in w.winfo_children():
+            paint_chrome(ch)
+
+    def toggle_theme():
+        state["dark"] = not state["dark"]
+        paint_chrome()
+        redraw()
+
+    def status(msg):
+        status_var.set(msg)
+
+    def draw(s, color=None):
+        ink = color or show(s.get("color", INK))
         if s["type"] == "text":
             x, y = s["points"][0]
-            for k, line in enumerate(s["text"].split("\n")):
+            for k, line in enumerate(text_lines(s, cw)):
                 canvas.create_text(x, y + k * LINE_H, text=line, anchor="nw",
-                                   font=font, fill="black")
+                                   font=font, fill=ink)
             return
-        for pl in polylines(s):
+        if "fill" in s and s["type"] in ("rect", "ellipse") and not color:
+            canvas.create_polygon(*[v for p in fill_outline(s, rough) for v in p],
+                                  fill=show(s["fill"]), outline="")
+        w = s.get("width", WIDTH)
+        for pl in stroke_runs(s, rough):
             if len(pl) == 1 or pl[0] == pl[-1] and len(pl) == 2:
                 x, y = pl[0]
-                r = WIDTH / 2
-                canvas.create_oval(x - r, y - r, x + r, y + r, fill="black", outline="black")
+                r = w / 2
+                canvas.create_oval(x - r, y - r, x + r, y + r, fill=ink, outline=ink)
             else:
-                canvas.create_line(*[v for p in pl for v in p], width=WIDTH, fill="black",
+                canvas.create_line(*[v for p in pl for v in p], width=w, fill=ink,
                                    capstyle="round", joinstyle="round")
+
+    def draw_selection():
+        sel, acc = state["sel"], CHROME[state["dark"]]["accent"]
+        for i in sel:
+            s = state["shapes"][i]
+            x0, y0, x1, y1 = shape_box(s, cw)
+            pad = 4 + s.get("width", WIDTH) / 2
+            canvas.create_rectangle(x0 - pad, y0 - pad, x1 + pad, y1 + pad,
+                                    outline=acc, dash=(4, 3))
+        if len(sel) == 1:
+            for x, y in handles(state["shapes"][sel[0]], cw):
+                canvas.create_rectangle(x - HANDLE, y - HANDLE, x + HANDLE, y + HANDLE,
+                                        outline=acc, fill=show("#ffffff"))
+        d = state["drag"]
+        if d and d["mode"] == "band":
+            canvas.create_rectangle(*d["p"], *d["q"], outline=acc, dash=(2, 2))
 
     def redraw():
         canvas.delete("all")
         for s in state["shapes"] + ([state["cur"]] if state["cur"] else []):
             draw(s)
+        if state["stamp"] and state["mouse"]:
+            for s in place_stamp(state["stamp"][1], state["mouse"], size):
+                draw(s, CHROME[state["dark"]]["muted"])
+        draw_selection()
         if state["entry"] is not None:
-            x, y = state["pos"]
-            state["win"] = canvas.create_window(x, y, anchor="nw", window=state["entry"])
+            place_entry()
 
-    def finish_text(commit):
+    def commit():
+        n = state["node"]
+        hist.append({"shapes": clone(state["shapes"]), "parent": n, "child": None})
+        hist[n]["child"] = state["node"] = len(hist) - 1
+
+    def goto(n):
+        if n is None or not 0 <= n < len(hist) or state["entry"] is not None \
+                or state["cur"] is not None or state["drag"] is not None:
+            return
+        m = state["node"] = n
+        while hist[m]["parent"] is not None:     # make redo lead back here
+            hist[hist[m]["parent"]]["child"] = m
+            m = hist[m]["parent"]
+        state["shapes"] = clone(hist[n]["shapes"])
+        state["sel"] = []
+        redraw()
+
+    # ---- text entry: multi-line, wraps at the canvas right edge as you type
+    def place_entry():
+        x, y = state["pos"]
+        e = state["entry"]
+        lines = e.count("1.0", "end", "displaylines")
+        n = max(1, lines[0] if isinstance(lines, tuple) else (lines or 1))
+        state["win"] = canvas.create_window(
+            x, y, anchor="nw", window=e, width=max(40, cw - x),
+            height=n * font.metrics("linespace") + 4)
+
+    def fit_entry(ev=None):
+        if state["entry"] is not None:
+            canvas.delete(state["win"])
+            place_entry()
+
+    def finish_text(keep):
         e = state["entry"]
         if e is None:
             return
-        txt = e.get()
+        txt = e.get("1.0", "end-1c")
         state["entry"] = None
         canvas.delete(state["win"])
         e.destroy()
-        if commit and txt.strip():
-            state["shapes"].append({"type": "text", "points": [state["pos"]], "text": txt})
+        if keep and txt.strip():
+            state["shapes"].append({"type": "text", "points": [state["pos"]], "text": txt,
+                                    "color": color_var.get()})
+            commit()
         redraw()
         canvas.focus_set()
 
+    def newline(ev):
+        ev.widget.insert("insert", "\n")
+        return "break"
+
     def open_entry(x, y):
-        e = tk.Entry(canvas, font=font, bd=0, highlightthickness=1, width=20)
+        ink = show(color_var.get())
+        e = tk.Text(canvas, font=font, bd=0, highlightthickness=1, wrap="word",
+                    width=1, height=1, padx=0, pady=0, undo=False, bg=show("#ffffff"),
+                    fg=ink, insertbackground=ink,
+                    highlightbackground=CHROME[state["dark"]]["accent"])
         state["entry"], state["pos"] = e, (x, y)
-        state["win"] = canvas.create_window(x, y, anchor="nw", window=e)
+        place_entry()
         e.bind("<Return>", lambda ev: (finish_text(True), "break")[1])
         e.bind("<KP_Enter>", lambda ev: (finish_text(True), "break")[1])
+        e.bind("<Shift-Return>", newline)
         e.bind("<Escape>", lambda ev: (finish_text(False), "break")[1])
+        e.bind("<KeyRelease>", lambda ev: e.after_idle(fit_entry))
         e.focus_set()
 
     def erase(x, y):
         for i in range(len(state["shapes"]) - 1, -1, -1):
-            if hit(state["shapes"][i], x, y):
+            if hit(state["shapes"][i], x, y, cw):
                 del state["shapes"][i]
+                state["erased"] = True
                 redraw()
                 return
 
+    # ---- selection, move, reshape
+    def pick(x, y):
+        """Index of the shape under (x, y): selected shapes first, then topmost."""
+        for i in reversed(state["sel"]):
+            if hit(state["shapes"][i], x, y, cw):
+                return i
+        for i in range(len(state["shapes"]) - 1, -1, -1):
+            if hit(state["shapes"][i], x, y, cw):
+                return i
+        return None
+
+    def start_move(x, y):
+        state["drag"] = {"mode": "move", "p": (x, y), "moved": False,
+                         "orig": {i: list(state["shapes"][i]["points"])
+                                  for i in state["sel"]}}
+
+    def select_press(x, y, shift):
+        sel = state["sel"]
+        if len(sel) == 1:
+            s = state["shapes"][sel[0]]
+            for h, (hx, hy) in enumerate(handles(s, cw)):
+                if abs(x - hx) <= HANDLE + 2 and abs(y - hy) <= HANDLE + 2:
+                    state["drag"] = {"mode": "reshape", "i": sel[0], "h": h,
+                                     "orig": s, "moved": False}
+                    return
+        i = pick(x, y)
+        if i is not None and shift:
+            state["sel"] = [j for j in sel if j != i] if i in sel else sel + [i]
+        elif i is not None:
+            if i not in sel:
+                state["sel"] = [i]
+            start_move(x, y)
+        else:
+            if not shift:
+                state["sel"] = []
+            state["drag"] = {"mode": "band", "p": (x, y), "q": (x, y), "add": shift}
+
+    def drag_to(x, y):
+        d = state["drag"]
+        if d["mode"] == "move":
+            dx, dy = x - d["p"][0], y - d["p"][1]
+            for i, pts in d["orig"].items():
+                state["shapes"][i]["points"] = [(px + dx, py + dy) for px, py in pts]
+            d["moved"] = (dx, dy) != (0, 0)
+        elif d["mode"] == "reshape":
+            n = reshape(d["orig"], d["h"], (x, y), cw)
+            state["shapes"][d["i"]] = n
+            d["moved"] = n != d["orig"]
+        else:
+            d["q"] = (x, y)
+
+    def drag_end():
+        d, state["drag"] = state["drag"], None
+        if d["mode"] in ("move", "reshape"):
+            if d["moved"]:
+                commit()
+            return
+        (x0, y0), (x1, y1) = d["p"], d["q"]
+        rect = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        got = [i for i, s in enumerate(state["shapes"]) if touches(s, rect, cw)]
+        state["sel"] = sorted(set(state["sel"]) | set(got)) if d["add"] else got
+
+    def delete_sel(ev=None):
+        if state["entry"] is not None or state["drag"] or not state["sel"]:
+            return
+        drop = set(state["sel"])
+        state["shapes"] = [s for i, s in enumerate(state["shapes"]) if i not in drop]
+        state["sel"] = []
+        commit()
+        redraw()
+
+    # ---- stroke style
+    def style(t):
+        """Style keys a new shape of type t gets from the toolbar."""
+        st = {"color": color_var.get()}
+        if width_var.get() and t != "text":
+            st["width"] = float(width_var.get())
+        if dash_var.get() != "solid" and t != "text":
+            st["dash"] = dash_var.get()
+        if fill_var.get() != "transparent" and t in ("rect", "ellipse"):
+            st["fill"] = fill_var.get()
+        return st
+
+    def restyle(key):
+        """Apply the current width/dash/color/fill to the selection, as one undo step."""
+        if state["entry"] is not None or state["drag"]:
+            return
+        changed = False
+        for i in state["sel"]:
+            s = state["shapes"][i]
+            if key in ("width", "dash") and s["type"] == "text" \
+                    or key == "fill" and s["type"] not in ("rect", "ellipse"):
+                continue
+            n = dict(s)
+            n.pop(key, None)
+            n.update({k: v for k, v in style(s["type"]).items() if k == key})
+            if n != s:
+                state["shapes"][i], changed = n, True
+        if changed:
+            commit()
+            redraw()
+
+    # ---- stamps
+    stamp_menu = tk.Menu(stamp_btn, tearoff=0)
+    del_menu = tk.Menu(stamp_menu, tearoff=0)
+    stamp_btn["menu"] = stamp_menu
+
+    def fill_stamp_menu():
+        user = load_stamps()
+        stamp_menu.delete(0, "end")
+        del_menu.delete(0, "end")
+        stamp_menu.add_command(label="Save selection as stamp... (Ctrl+G)",
+                               command=save_stamp_dialog)
+        stamp_menu.add_separator()
+        for name, st in list(BUILTIN_STAMPS.items()) + sorted(user.items()):
+            if name in user and st is BUILTIN_STAMPS.get(name):
+                continue                       # a user stamp of that name wins
+            stamp_menu.add_command(label=name, command=lambda n=name, s=st: arm(n, s))
+        for name in sorted(user):
+            del_menu.add_command(label=name, command=lambda n=name: delete_stamp(n))
+        if user:
+            stamp_menu.add_separator()
+            stamp_menu.add_cascade(label="Delete stamp", menu=del_menu)
+
+    stamp_menu.configure(postcommand=fill_stamp_menu)
+
+    def arm(name, st):
+        finish_text(True)
+        state["stamp"] = (name, st)
+        status("click to place '%s' (Esc cancels)" % name)
+        canvas.focus_set()
+        redraw()
+
+    def place_armed(x, y):
+        new = [dict(s, seed=random.randrange(1 << 31))
+               for s in place_stamp(state["stamp"][1], (x, y), size)]
+        n = len(state["shapes"])
+        state["shapes"] += new
+        state["sel"] = list(range(n, n + len(new)))
+        state["stamp"] = None
+        status("")
+        tool.set("select")
+        commit()
+
+    def delete_stamp(name):
+        user = load_stamps()
+        if user.pop(name, None) is None:
+            return
+        try:
+            save_stamps(user)
+            status("deleted stamp '%s'" % name)
+        except OSError as e:
+            print("sketch: cannot write %s: %s" % (stamps_path(), e), file=sys.stderr)
+            status("could not delete stamp (see stderr)")
+
+    def save_stamp_dialog(ev=None):
+        if state["entry"] is not None or state["drag"]:
+            return
+        if not state["sel"]:
+            status("select shapes first, then save them as a stamp")
+            return
+        shapes = [state["shapes"][i] for i in sorted(state["sel"])]
+        dlg = tk.Toplevel(root)
+        dlg.title("Save stamp")
+        dlg.transient(root)
+        dlg.resizable(False, False)
+        tk.Label(dlg, text="Name").grid(row=0, column=0, padx=6, pady=6, sticky="w")
+        name = tk.Entry(dlg, width=24)
+        name.grid(row=0, column=1, padx=6, pady=6)
+        fw, fh = tk.BooleanVar(value=False), tk.BooleanVar(value=False)
+        tk.Checkbutton(dlg, text="stretch to full width", variable=fw).grid(
+            row=1, column=1, sticky="w", padx=6)
+        tk.Checkbutton(dlg, text="stretch to full height", variable=fh).grid(
+            row=2, column=1, sticky="w", padx=6)
+
+        def close(ev=None):
+            dlg.destroy()
+            canvas.focus_force()           # give the keyboard back to the canvas
+
+        def ok(ev=None):
+            n = name.get().strip()
+            if not n:
+                return
+            user = load_stamps()
+            user[n] = make_stamp(shapes, cw, fw.get(), fh.get())
+            try:
+                save_stamps(user)
+                status("saved stamp '%s'" % n)
+            except OSError as e:
+                print("sketch: cannot write %s: %s" % (stamps_path(), e), file=sys.stderr)
+                status("could not save stamp (see stderr)")
+            close()
+
+        btns = tk.Frame(dlg)
+        btns.grid(row=3, column=0, columnspan=2, pady=6)
+        tk.Button(btns, text="Save", command=ok).pack(side="left", padx=4)
+        tk.Button(btns, text="Cancel", command=close).pack(side="left", padx=4)
+        name.bind("<Return>", ok)
+        name.bind("<KP_Enter>", ok)
+        dlg.bind("<Escape>", close)
+        dlg.protocol("WM_DELETE_WINDOW", close)
+        paint_chrome(dlg)
+        name.focus_set()
+        dlg.grab_set()
+
+    def popup_stamps():
+        x, y = root.winfo_pointerxy()
+        stamp_menu.tk_popup(x, y)
+
+    # ---- mouse
     def on_press(ev):
         finish_text(True)
-        t = tool.get()
         canvas.focus_set()
-        if t == "text":
-            open_entry(ev.x, ev.y)
-        elif t == "eraser":
-            erase(ev.x, ev.y)
+        x, y = float(ev.x), float(ev.y)
+        t = tool.get()
+        if state["stamp"]:
+            place_armed(x, y)
+        elif t == "select":
+            select_press(x, y, ev.state & 0x1)
+        elif ev.state & 0x4 and pick(x, y) is not None:      # Ctrl+drag: quick move
+            state["sel"] = [pick(x, y)]
+            start_move(x, y)
         else:
-            p = (float(ev.x), float(ev.y))
-            state["cur"] = {"type": t, "points": [p] if t == "pen" else [p, p], "text": ""}
+            state["sel"] = []
+            if t == "text":
+                open_entry(x, y)
+            elif t == "eraser":
+                erase(x, y)
+            else:
+                p = (x, y)
+                state["cur"] = dict({"type": t, "points": [p] if t == "pen" else [p, p],
+                                     "text": "", "seed": random.randrange(1 << 31)},
+                                    **style(t))
+        redraw()
 
     def on_move(ev):
         cur = state["cur"]
         p = (float(ev.x), float(ev.y))
-        if tool.get() == "eraser":
+        state["mouse"] = p
+        if state["drag"]:
+            drag_to(*p)
+            redraw()
+        elif tool.get() == "eraser":
             erase(ev.x, ev.y)
         elif cur:
             if cur["type"] == "pen":
@@ -386,46 +1163,92 @@ def run_gui(size):
                 cur["points"][1] = p
             redraw()
 
+    def on_hover(ev):
+        state["mouse"] = (float(ev.x), float(ev.y))
+        if state["stamp"]:
+            redraw()
+
     def on_release(ev):
         cur = state["cur"]
         state["cur"] = None
+        if state["drag"]:
+            drag_end()
         if cur:
             a, b = cur["points"][0], cur["points"][-1]
             if cur["type"] == "pen" or math.hypot(b[0] - a[0], b[1] - a[1]) >= 3:
                 state["shapes"].append(cur)
+                commit()
+        if state["erased"]:                      # one undo step per eraser drag
+            state["erased"] = False
+            commit()
         redraw()
 
     def undo(ev=None):
-        if state["entry"] is None and state["shapes"]:
-            state["shapes"].pop()
-            redraw()
+        goto(hist[state["node"]]["parent"])
+
+    def redo(ev=None):
+        goto(hist[state["node"]]["child"])
 
     def save(ev=None):
         finish_text(True)
-        state["result"] = list(state["shapes"])
+        state["result"] = (list(state["shapes"]), state["dark"])
         root.destroy()
 
     def quit_(ev=None):
         root.destroy()
 
+    def on_escape(ev=None):
+        if state["stamp"]:
+            state["stamp"] = None
+            status("")
+            redraw()
+        elif state["sel"]:
+            state["sel"] = []
+            redraw()
+        elif not state["drag"]:
+            quit_()
+
     def on_key(ev):
-        if state["entry"] is None:
+        if state["entry"] is not None:
+            return
+        c = ev.char
+        if c in ("[", "]"):
+            goto(state["node"] + (1 if c == "]" else -1))
+        elif c in ("1", "2", "3", "4"):
+            width_var.set(WIDTHS[int(c) - 1])
+            restyle("width")
+        elif c in ("d", "D"):
+            dash_var.set(DASHES[(DASHES.index(dash_var.get()) + 1) % len(DASHES)])
+            restyle("dash")
+        elif c in ("s", "S"):
+            popup_stamps()
+        else:
             for key, name in TOOLS:
-                if ev.char == key or ev.char == key.upper():
+                if c in (key, key.upper()):
                     tool.set(name)
 
     canvas.bind("<ButtonPress-1>", on_press)
     canvas.bind("<B1-Motion>", on_move)
+    canvas.bind("<Motion>", on_hover)
     canvas.bind("<ButtonRelease-1>", on_release)
     root.bind("<Key>", on_key)
     root.bind("<Control-z>", undo)
+    root.bind("<Control-y>", redo)
+    root.bind("<Control-Z>", redo)
     root.bind("<Control-s>", save)
+    root.bind("<Control-g>", save_stamp_dialog)
+    root.bind("<Delete>", delete_sel)
+    root.bind("<BackSpace>", delete_sel)
     root.bind("<Return>", save)
     root.bind("<KP_Enter>", save)
-    root.bind("<Escape>", quit_)
+    root.bind("<Escape>", on_escape)
     root.protocol("WM_DELETE_WINDOW", quit_)
-    tk.Button(bar, text="Undo", command=undo, padx=4, pady=1, takefocus=0).pack(side="right")
-    tk.Button(bar, text="Save", command=save, padx=4, pady=1, takefocus=0).pack(side="right")
+    tk.Button(bar, text="redo", command=redo, **flat).pack(side="right", padx=1)
+    tk.Button(bar, text="undo", command=undo, **flat).pack(side="right", padx=1)
+    tk.Button(bar, text="save", command=save, **flat).pack(side="right", padx=1)
+    tk.Button(bar2, text="save stamp", command=save_stamp_dialog, **flat).pack(side="right")
+    paint_chrome()
+    redraw()
 
     def raise_window():
         try:
@@ -472,6 +1295,10 @@ def main(argv=None):
                     "(default ${SKETCH_DIR:-~/Pictures/sketches}/sketch-YYYYmmdd-HHMMSS.png)")
     ap.add_argument("--cols", type=int, default=80, help="ASCII mask width (default 80)")
     ap.add_argument("--size", help="canvas size WxH (default 640x420)")
+    ap.add_argument("--light", action="store_true",
+                    help="light theme (default dark, like Excalidraw's dark mode)")
+    ap.add_argument("--clean", action="store_true",
+                    help="clean geometric strokes instead of the hand-drawn look")
     ap.add_argument("--from-json", metavar="FILE",
                     help="headless: render shapes from FILE instead of opening the GUI")
     args = ap.parse_args(argv)
@@ -483,18 +1310,20 @@ def main(argv=None):
             with open(args.from_json) as f:
                 shapes, file_size = parse_doc(json.load(f))
             size = size or file_size or DEFAULT_SIZE
+            dark = not args.light
         else:
             size = size or DEFAULT_SIZE
             import tkinter
             try:
-                shapes = run_gui(size)
+                got = run_gui(size, dark=not args.light, rough=not args.clean)
             except tkinter.TclError as e:
                 raise RuntimeError("cannot open window: %s" % e)
-            if shapes is None:
+            if got is None:
                 return 1
+            shapes, dark = got              # the PNG uses the theme the user saw
         path = out_path(args.output)
-        render_png(shapes, size).save(path, format="PNG")
-        mask = ascii_mask(shapes, args.cols)
+        render_png(shapes, size, dark, not args.clean).save(path, format="PNG")
+        mask = ascii_mask(shapes, args.cols, size[0])
         with open(os.path.splitext(path)[0] + ".txt", "w") as f:
             f.write(mask + "\n" if mask else "")
     except (OSError, ValueError, RuntimeError, ImportError) as e:

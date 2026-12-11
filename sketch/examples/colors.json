@@ -1,0 +1,11 @@
+{"size": [640, 420],
+ "shapes": [
+  {"type": "rect", "points": [[40, 60], [220, 170]], "color": "#1971c2", "fill": "#a5d8ff", "width": 2},
+  {"type": "text", "points": [[70, 102]], "text": "Client", "color": "#1971c2"},
+  {"type": "ellipse", "points": [[400, 50], [600, 180]], "color": "#2f9e44", "fill": "#b2f2bb", "width": 2},
+  {"type": "text", "points": [[465, 102]], "text": "Server", "color": "#2f9e44"},
+  {"type": "arrow", "points": [[220, 115], [400, 115]], "color": "#e03131", "width": 3},
+  {"type": "rect", "points": [[220, 250], [420, 360]], "fill": "#ffec99", "color": "#f08c00", "dash": "dashed"},
+  {"type": "text", "points": [[240, 290]], "text": "Default stroke #1e1e1e", "color": "#1e1e1e"},
+  {"type": "line", "points": [[40, 220], [600, 220]]}
+ ]}

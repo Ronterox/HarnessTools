@@ -1,0 +1,13 @@
+{"size": [640, 420],
+ "shapes": [
+  {"type": "rect",  "points": [[40, 40], [260, 160]], "width": 3},
+  {"type": "text",  "points": [[52, 52]], "w": 196,
+   "text": "This note wraps inside its box because it has a wrap width"},
+  {"type": "rect",  "points": [[380, 40], [600, 160]], "dash": "dashed", "width": 2},
+  {"type": "text",  "points": [[392, 90]], "text": "dashed box"},
+  {"type": "arrow", "points": [[260, 100], [380, 100]], "dash": "dotted", "width": 5},
+  {"type": "line",  "points": [[40, 220], [600, 220]], "dash": "dashed", "width": 1},
+  {"type": "ellipse", "points": [[60, 250], [240, 390]], "dash": "dotted", "width": 3},
+  {"type": "text",  "points": [[300, 260]],
+   "text": "Text without a w wraps at the right edge of the canvas, so this long sentence breaks onto several rows."}
+ ]}
