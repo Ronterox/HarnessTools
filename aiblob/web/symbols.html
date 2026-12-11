@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ImageBreaker · Behavior symbols</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#182823;font:16px/1.45 "DM Sans",system-ui,sans-serif}main{max-width:980px;margin:48px auto;padding:0 24px}
+header,.heading,.rule,.example{display:flex;align-items:center;gap:12px}header{justify-content:space-between;border-bottom:1px solid #b8c2b3;padding-bottom:18px}h1{font-size:clamp(1.5rem,5vw,2.4rem);line-height:1.1;letter-spacing:-.045em;margin:0}header small,.path{color:#4d6257}h2{margin:0;font-size:1.15rem}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px;align-items:start}details.card{background:#fff;border:1px solid #bac7bd;border-radius:12px;overflow:hidden}
+summary{cursor:pointer}summary:focus-visible{outline:3px solid #24664e;outline-offset:-3px}.card>summary{display:block;padding:12px;list-style:none}.card>summary::-webkit-details-marker{display:none}
+.rule{background:#f1e3aa;border-radius:6px;min-height:104px;justify-content:center;color:#403112;font:600 38px/1.2 ui-monospace,monospace}.tile .rule{background:#dce8e7;color:#244748}
+.heading{justify-content:space-between;padding:12px 4px 2px}.heading::after{content:'⌄'}.card[open] .heading::after{content:'⌃'}
+.cases{padding:0 16px 16px}.example{justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid #e1e7e0;flex-wrap:wrap}.result{white-space:nowrap;font-family:ui-monospace,monospace}.path{font-size:13px}.key{padding:10px 0}.key dl{display:grid;grid-template-columns:max-content 1fr;column-gap:15px;row-gap:5px}.key dt,.key dd{margin:0}.key dt{font:600 18px ui-monospace,monospace}.evidence{margin:10px 0 0}.evidence pre{overflow:auto;max-height:250px;background:#192b25;color:#eaf3e9;padding:12px;border-radius:6px;font-size:12px}.evidence p{margin-bottom:4px}
+@media(max-width:610px){main{margin:22px auto;padding:0 14px}#cards{gap:9px}.rule{font-size:29px;min-height:80px}.heading{gap:3px}h2{font-size:1rem}.cases{padding:0 9px 9px}.card:has(.evidence[open]){grid-column:1/-1}}
+</style></head><body><main><header><div><small>ImageBreaker</small><h1>Behavior symbols</h1></div></header>
+<details class="key"><summary>Project symbol key</summary><dl id="key"></dl></details>
+<div id="cards" aria-label="Game rules">Loading game rules…</div></main><script type="module" src="symbols.js"></script></body></html>

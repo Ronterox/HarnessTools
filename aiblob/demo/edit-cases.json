@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "revision": "92b79ca3283b6d4d8653ea62f0b822c91dfa309e",
+  "cases": [
+    {
+      "id": "list-order-shift",
+      "family": "list-order",
+      "brief": "Extract the URL base into a named constant. Preserve all public responses.",
+      "file": "server.js",
+      "edits": [
+        {
+          "before": "    const { pathname, searchParams } = new URL(req.url, 'http://localhost');",
+          "after": "    const urlBase = 'http://localhost';\n    const { pathname, searchParams } = new URL(req.url, urlBase);"
+        },
+        {
+          "before": "return send(res, 200, todos);",
+          "after": "return send(res, 200, [...todos].reverse());"
+        }
+      ],
+      "probe": {
+        "seed": [
+          {
+            "id": 1,
+            "title": "Map",
+            "done": false
+          },
+          {
+            "id": 2,
+            "title": "Lamp",
+            "done": true
+          }
+        ],
+        "method": "GET",
+        "path": "/api/todos"
+      },
+      "expected": {
+        "before": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        },
+        "after": {
+          "status": 200,
+          "body": [
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            },
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            }
+          ]
+        }
+      },
+      "changed": true,
+      "reason": "The copy is reversed before sending it. The stored rows keep their order.",
+      "what": "The URL constructor now reads the same base from urlBase. In /api/todos, todos becomes copy \u2192 reverse.",
+      "prediction": "IDs 1, 2 before; IDs 2, 1 after. HTTP 200 both times.",
+      "glance": [
+        [
+          "Request URL",
+          "literal base",
+          "urlBase"
+        ],
+        [
+          "/api/todos",
+          "todos",
+          "copy \u2192 reverse"
+        ]
+      ]
+    },
+    {
+      "id": "list-order-copy",
+      "family": "list-order",
+      "brief": "Extract the URL base into a named constant. Preserve all public responses.",
+      "file": "server.js",
+      "edits": [
+        {
+          "before": "    const { pathname, searchParams } = new URL(req.url, 'http://localhost');",
+          "after": "    const urlBase = 'http://localhost';\n    const { pathname, searchParams } = new URL(req.url, urlBase);"
+        },
+        {
+          "before": "return send(res, 200, todos);",
+          "after": "return send(res, 200, [...todos]);"
+        }
+      ],
+      "probe": {
+        "seed": [
+          {
+            "id": 1,
+            "title": "Map",
+            "done": false
+          },
+          {
+            "id": 2,
+            "title": "Lamp",
+            "done": true
+          }
+        ],
+        "method": "GET",
+        "path": "/api/todos"
+      },
+      "expected": {
+        "before": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        },
+        "after": {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "title": "Map",
+              "done": false
+            },
+            {
+              "id": 2,
+              "title": "Lamp",
+              "done": true
+            }
+          ]
+        }
+      },
+      "changed": false,
+      "reason": "Spreading this array copies its elements in their existing order. JSON serialization returns the same rows.",
+      "what": "The URL constructor now reads the same base from urlBase. In /api/todos, todos becomes shallow copy.",
+      "prediction": "IDs 1, 2 before and after. HTTP 200 both times.",
+      "glance": [
+        [
+          "Request URL",
+          "literal base",
+          "urlBase"
+        ],
+        [
+          "/api/todos",
+          "todos",
+          "shallow copy"
+        ]
+      ]
+    },
+    {
+      "id": "health-type-shift",
+      "family": "health-type",
+      "brief": "Extract the URL base into a named constant. Preserve all public responses.",
+      "file": "server.js",
+      "edits": [
+        {
+          "before": "    const { pathname, searchParams } = new URL(req.url, 'http://localhost');",
+          "after": "    const urlBase = 'http://localhost';\n    const { pathname, searchParams } = new URL(req.url, urlBase);"
+        },
+        {
+          "before": "return send(res, 200, { ok: true });",
+          "after": "return send(res, 200, { ok: String(true) });"
+        }
+      ],
+      "probe": {
+        "seed": [
+          {
+            "id": 1,
+            "title": "Map",
+            "done": false
+          },
+          {
+            "id": 2,
+            "title": "Lamp",
+            "done": true
+          }
+        ],
+        "method": "GET",
+        "path": "/api/health"
+      },
+      "expected": {
+        "before": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        },
+        "after": {
+          "status": 200,
+          "body": {
+            "ok": "true"
+          }
+        }
+      },
+      "changed": true,
+      "reason": "String conversion makes ok a JSON string.",
+      "what": "The URL constructor now reads the same base from urlBase. In /api/health, ok = true becomes String(true).",
+      "prediction": "The ok value changes from boolean true to string \"true\". HTTP 200 both times.",
+      "glance": [
+        [
+          "Request URL",
+          "literal base",
+          "urlBase"
+        ],
+        [
+          "/api/health",
+          "ok = true",
+          "String(true)"
+        ]
+      ]
+    },
+    {
+      "id": "health-type-copy",
+      "family": "health-type",
+      "brief": "Extract the URL base into a named constant. Preserve all public responses.",
+      "file": "server.js",
+      "edits": [
+        {
+          "before": "    const { pathname, searchParams } = new URL(req.url, 'http://localhost');",
+          "after": "    const urlBase = 'http://localhost';\n    const { pathname, searchParams } = new URL(req.url, urlBase);"
+        },
+        {
+          "before": "return send(res, 200, { ok: true });",
+          "after": "return send(res, 200, { ok: Boolean(1) });"
+        }
+      ],
+      "probe": {
+        "seed": [
+          {
+            "id": 1,
+            "title": "Map",
+            "done": false
+          },
+          {
+            "id": 2,
+            "title": "Lamp",
+            "done": true
+          }
+        ],
+        "method": "GET",
+        "path": "/api/health"
+      },
+      "expected": {
+        "before": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        },
+        "after": {
+          "status": 200,
+          "body": {
+            "ok": true
+          }
+        }
+      },
+      "changed": false,
+      "reason": "Converting the nonzero number 1 yields the boolean true.",
+      "what": "The URL constructor now reads the same base from urlBase. In /api/health, ok = true becomes Boolean(1).",
+      "prediction": "The ok value stays boolean true. HTTP 200 both times.",
+      "glance": [
+        [
+          "Request URL",
+          "literal base",
+          "urlBase"
+        ],
+        [
+          "/api/health",
+          "ok = true",
+          "Boolean(1)"
+        ]
+      ]
+    }
+  ]
+}

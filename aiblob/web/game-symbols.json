@@ -1,0 +1,161 @@
+{
+  "project": "ImageBreaker",
+  "signs": {
+    "initial": [
+      "[1]",
+      "initial value"
+    ],
+    "gain": [
+      "+",
+      "add"
+    ],
+    "spend": [
+      "−",
+      "subtract"
+    ],
+    "floor": [
+      "≥",
+      "lower bound"
+    ],
+    "missing": [
+      "∅",
+      "no saved profile"
+    ],
+    "result": [
+      "→",
+      "observed result"
+    ],
+    "gold": [
+      "🪙",
+      "gold"
+    ],
+    "blocked": [
+      "⬛",
+      "blocked tile"
+    ]
+  },
+  "cards": [
+    {
+      "parts": [
+        "initial",
+        "gold"
+      ],
+      "title": "Starting gold",
+      "source": [
+        {
+          "file": "game/progress.ts",
+          "hash": "a28844b9added843608db8ad10d9083ddad63f33d1569ea6f7faa87519fbfcc1",
+          "name": "loadProgress",
+          "start": 79,
+          "end": 125
+        },
+        {
+          "file": "game/progress.ts",
+          "hash": "a28844b9added843608db8ad10d9083ddad63f33d1569ea6f7faa87519fbfcc1",
+          "name": "emptyData",
+          "start": 49,
+          "end": 56
+        }
+      ],
+      "cases": [
+        {
+          "label": "First launch",
+          "input": null,
+          "output": 0
+        },
+        {
+          "label": "Saved player",
+          "input": 2,
+          "output": 2
+        }
+      ]
+    },
+    {
+      "parts": [
+        "gain",
+        "gold"
+      ],
+      "title": "Gain gold",
+      "source": [
+        {
+          "file": "game/progress.ts",
+          "hash": "a28844b9added843608db8ad10d9083ddad63f33d1569ea6f7faa87519fbfcc1",
+          "name": "addGold",
+          "start": 170,
+          "end": 172
+        }
+      ],
+      "cases": [
+        {
+          "input": 2,
+          "argument": 1,
+          "output": 3
+        },
+        {
+          "input": 2,
+          "argument": 2.7,
+          "output": 4
+        }
+      ]
+    },
+    {
+      "parts": [
+        "spend",
+        "gold"
+      ],
+      "title": "Spend gold",
+      "source": [
+        {
+          "file": "game/progress.ts",
+          "hash": "a28844b9added843608db8ad10d9083ddad63f33d1569ea6f7faa87519fbfcc1",
+          "name": "spendGold",
+          "start": 175,
+          "end": 177
+        }
+      ],
+      "cases": [
+        {
+          "input": 2,
+          "argument": 1,
+          "output": 1
+        },
+        {
+          "input": 2,
+          "argument": 5,
+          "output": 0
+        }
+      ]
+    },
+    {
+      "parts": [
+        "floor",
+        "blocked"
+      ],
+      "literal": "1",
+      "title": "Minimum blocked tiles",
+      "source": [
+        {
+          "file": "game/config.ts",
+          "hash": "fbc58cc5d1bb42ce9bf04bbb9b3748050190271ab45d48fc8f8ea7f6cdbf59e8",
+          "name": "blockedCountForSize",
+          "start": 78,
+          "end": 80
+        }
+      ],
+      "cases": [
+        {
+          "input": 1,
+          "output": 1
+        },
+        {
+          "input": 4,
+          "output": 1
+        },
+        {
+          "input": 10,
+          "output": 3
+        }
+      ]
+    }
+  ]
+}
