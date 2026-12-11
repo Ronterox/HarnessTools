@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""sketch - tiny drawing tool whose result an LLM can read.
+
+Opens a small window, you draw shapes, press save; stdout gets the saved PNG
+path (first line) and then an ASCII mask of the drawing.  See README.md.
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+from datetime import datetime
+
+# ---- constants shared by the GUI, the PNG renderer and the ASCII mask ------
+WIDTH = 2.5            # stroke width in canvas pixels
+FONT_PX = 16           # text size in canvas pixels
+LINE_H = 20            # text line pitch in canvas pixels
+SS = 4                 # PNG supersampling factor (anti-aliasing)
+HEAD_LEN = 14          # arrowhead wing length
+HEAD_ANG = math.radians(28)
+MARGIN_PX = 6          # padding around the ink bounding box in the mask
+CHAR_ASPECT = 2.0      # a terminal cell is ~2x taller than wide
+DEFAULT_SIZE = (640, 420)
+TYPES = ("pen", "line", "arrow", "rect", "ellipse", "text")
+TOOLS = [("p", "pen"), ("l", "line"), ("a", "arrow"), ("r", "rect"),
+         ("e", "ellipse"), ("t", "text"), ("x", "eraser")]
+HIT_TOL = 6            # eraser pick distance in pixels
+
+
+# ---- shapes -----------------------------------------------------------------
+def parse_doc(data):
+    """Return (shapes, size_or_None) from a decoded JSON document."""
+    size = None
+    if isinstance(data, dict):
+        if "size" in data:
+            w, h = data["size"]
+            size = (int(w), int(h))
+        data = data.get("shapes", [])
+    if not isinstance(data, list):
+        raise ValueError("expected a list of shapes or {\"shapes\": [...]}")
+    shapes = []
+    for i, s in enumerate(data):
+        try:
+            t = s["type"]
+            if t not in TYPES:
+                raise ValueError("unknown type %r" % (t,))
+            pts = [(float(p[0]), float(p[1])) for p in s.get("points", [])]
+            need = 1 if t in ("pen", "text") else 2
+            if len(pts) < need:
+                raise ValueError("%s needs at least %d point(s)" % (t, need))
+            text = str(s.get("text", ""))
+            if t == "text" and not text.strip():
+                continue
+        except (KeyError, TypeError, ValueError, IndexError) as e:
+            raise ValueError("shape %d: %s" % (i, e))
+        shapes.append({"type": t, "points": pts, "text": text})
+    return shapes, size
+
+
+def box_of(p):
+    (x0, y0), (x1, y1) = p[0], p[1]
+    return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+
+def arrow_wings(a, b):
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    if L < 1e-6:
+        return [b, b]
+    ang = math.atan2(b[1] - a[1], b[0] - a[0])
+    n = min(HEAD_LEN, L * 0.5)
+    return [(b[0] - n * math.cos(ang + s * HEAD_ANG),
+             b[1] - n * math.sin(ang + s * HEAD_ANG)) for s in (1, -1)]
+
+
+def polylines(s):
+    """Stroked geometry of a non-text shape: a list of point lists."""
+    t, p = s["type"], s["points"]
+    if t == "pen":
+        return [p]
+    if t == "line":
+        return [[p[0], p[1]]]
+    if t == "arrow":
+        w1, w2 = arrow_wings(p[0], p[1])
+        return [[p[0], p[1]], [w1, p[1], w2]]
+    x0, y0, x1, y1 = box_of(p)
+    if t == "rect":
+        return [[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]]
+    cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    n = max(24, min(360, int(math.pi * (rx + ry) / 3)))
+    return [[(cx + rx * math.cos(2 * math.pi * k / n),
+              cy + ry * math.sin(2 * math.pi * k / n)) for k in range(n + 1)]]
+
+
+_fonts = {}
+
+
+def pil_font(px):
+    from PIL import ImageFont
+    if px not in _fonts:
+        f = None
+        for name in ("DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf"):
+            try:
+                f = ImageFont.truetype(name, px)
+                break
+            except OSError:
+                pass
+        _fonts[px] = f or ImageFont.load_default()
+    return _fonts[px]
+
+
+def text_width(line):
+    f = pil_font(FONT_PX)
+    return f.getlength(line) if hasattr(f, "getlength") else f.getsize(line)[0]
+
+
+def text_box(s):
+    lines = s["text"].split("\n")
+    x, y = s["points"][0]
+    return x, y, x + max(text_width(l) for l in lines), y + LINE_H * len(lines)
+
+
+def seg_dist(px, py, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    d2 = dx * dx + dy * dy
+    t = 0 if d2 == 0 else max(0, min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / d2))
+    return math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy))
+
+
+def hit(s, x, y):
+    if s["type"] == "text":
+        x0, y0, x1, y1 = text_box(s)
+        return x0 - 3 <= x <= x1 + 3 and y0 - 3 <= y <= y1 + 3
+    for pl in polylines(s):
+        if len(pl) == 1:
+            pl = pl * 2
+        if any(seg_dist(x, y, a, b) <= HIT_TOL for a, b in zip(pl, pl[1:])):
+            return True
+    return False
+
+
+# ---- PNG rendering (PIL only) ------------------------------------------------
+def render_png(shapes, size):
+    from PIL import Image, ImageDraw
+    w, h = size
+    img = Image.new("RGB", (w * SS, h * SS), "white")
+    d = ImageDraw.Draw(img)
+    lw = max(1, round(WIDTH * SS))
+    r = lw / 2
+    font = pil_font(FONT_PX * SS)
+    for s in shapes:
+        if s["type"] == "text":
+            x, y = s["points"][0]
+            for k, line in enumerate(s["text"].split("\n")):
+                xy = (x * SS, (y + k * LINE_H) * SS)
+                try:
+                    d.text(xy, line, fill="black", font=font, anchor="la")
+                except ValueError:       # bitmap fallback font has no anchors
+                    d.text(xy, line, fill="black", font=font)
+            continue
+        for pl in polylines(s):
+            pts = [(x * SS, y * SS) for x, y in pl]
+            if len(pts) > 1:
+                d.line(pts, fill="black", width=lw, joint="curve")
+            for x, y in (pts[:1] + pts[-1:]):
+                d.ellipse([x - r, y - r, x + r, y + r], fill="black")
+    res = getattr(Image, "Resampling", Image)
+    return img.resize((w, h), res.LANCZOS)
+
+
+# ---- ASCII mask ---------------------------------------------------------------
+def dir_char(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ang = math.degrees(math.atan2(abs(dy), abs(dx)))
+    if ang < 22.5:
+        return "-"
+    if ang > 67.5:
+        return "|"
+    return "/" if dx * dy < 0 else "\\"
+
+
+def head_char(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if abs(dx) >= abs(dy):
+        return ">" if dx >= 0 else "<"
+    return "v" if dy >= 0 else "^"
+
+
+def ascii_mask(shapes, cols):
+    boxes = []
+    for s in shapes:
+        if s["type"] == "text":
+            boxes.append(text_box(s))
+        else:
+            pts = [p for pl in polylines(s) for p in pl]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            boxes.append((min(xs), min(ys), max(xs), max(ys)))
+    if not boxes:
+        return ""
+    X0 = min(b[0] for b in boxes) - MARGIN_PX
+    Y0 = min(b[1] for b in boxes) - MARGIN_PX
+    W = max(b[2] for b in boxes) + MARGIN_PX - X0
+    H = max(b[3] for b in boxes) + MARGIN_PX - Y0
+    cw = W / cols
+    ch = cw * CHAR_ASPECT
+    rows = max(1, math.ceil(H / ch - 1e-9))
+    if rows > cols:             # very tall drawing: fit it in cols x cols instead
+        rows, ch = cols, H / cols
+        cw = ch / CHAR_ASPECT
+        cols = max(1, math.ceil(W / cw - 1e-9))
+
+    def cell(x, y):
+        return (min(cols - 1, max(0, int((x - X0) / cw))),
+                min(rows - 1, max(0, int((y - Y0) / ch))))
+
+    step = min(cw, ch) / 2
+
+    def seg_cells(a, b):
+        n = max(1, math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+        out = []
+        for i in range(n + 1):
+            t = i / n
+            c = cell(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            if not out or out[-1] != c:
+                out.append(c)
+        return out
+
+    def path_cells(pl):
+        if len(pl) == 1:
+            return [cell(*pl[0])]
+        out = []
+        for a, b in zip(pl, pl[1:]):
+            out += [c for c in seg_cells(a, b) if not out or out[-1] != c]
+        return out
+
+    grid = {}                   # (col,row) -> (char, owner index)
+    arrows = {}                 # owner index -> (cells, head char)
+
+    # pass 1: lines and arrows; pass 2: rect/ellipse/pen draw over them
+    for i, s in enumerate(shapes):
+        if s["type"] in ("line", "arrow"):
+            a, b = s["points"][0], s["points"][1]
+            cells = seg_cells(a, b)
+            for c in cells:
+                grid[c] = (dir_char(a, b), i)
+            if s["type"] == "arrow":
+                arrows[i] = (cells, head_char(a, b))
+    for i, s in enumerate(shapes):
+        t = s["type"]
+        if t in ("pen", "ellipse"):
+            for c in path_cells(polylines(s)[0]):
+                grid[c] = ("#", i)
+        elif t == "rect":
+            x0, y0, x1, y1 = box_of(s["points"])
+            for a, b, ch_ in (((x0, y0), (x1, y0), "-"), ((x0, y1), (x1, y1), "-"),
+                              ((x0, y0), (x0, y1), "|"), ((x1, y0), (x1, y1), "|")):
+                for c in seg_cells(a, b):
+                    grid[c] = (ch_, i)
+            for c in (cell(x0, y0), cell(x1, y0), cell(x0, y1), cell(x1, y1)):
+                grid[c] = ("+", i)
+    # pass 3: arrowheads, on the last cell the arrow still owns
+    for i, (cells, hc) in arrows.items():
+        own = [c for c in cells if grid.get(c, (None, None))[1] == i]
+        grid[own[-1] if own else cells[-1]] = (hc, i)
+    # pass 4: text, literal at its position
+    out = [[" "] * cols for _ in range(rows)]
+    for c, (ch_, _) in grid.items():
+        out[c[1]][c[0]] = ch_
+    for s in shapes:
+        if s["type"] != "text":
+            continue
+        x, y = s["points"][0]
+        for k, line in enumerate(s["text"].split("\n")):
+            c0, r = cell(x, y + k * LINE_H + LINE_H / 2)
+            for j, chr_ in enumerate(line):
+                if c0 + j >= cols:
+                    break
+                if chr_ != " ":
+                    out[r][c0 + j] = chr_
+    lines = ["".join(r).rstrip() for r in out]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+# ---- GUI -------------------------------------------------------------------------
+def run_gui(size):
+    """Open the drawing window; return the shape list on save, None on quit."""
+    import tkinter as tk
+    from tkinter import font as tkfont
+
+    root = tk.Tk()
+    root.title("sketch")
+    root.resizable(False, False)
+    font = tkfont.Font(family="DejaVu Sans", size=-FONT_PX)
+    state = {"shapes": [], "cur": None, "entry": None, "win": None, "pos": None,
+             "result": None}
+    tool = tk.StringVar(value="pen")
+
+    bar = tk.Frame(root)
+    bar.pack(fill="x")
+    for key, name in TOOLS:
+        tk.Radiobutton(bar, text="%s (%s)" % (name, key), variable=tool, value=name,
+                       indicatoron=0, padx=4, pady=1, takefocus=0).pack(side="left")
+    canvas = tk.Canvas(root, width=size[0], height=size[1], bg="white",
+                       highlightthickness=0, cursor="crosshair")
+    canvas.pack()
+
+    def draw(s):
+        if s["type"] == "text":
+            x, y = s["points"][0]
+            for k, line in enumerate(s["text"].split("\n")):
+                canvas.create_text(x, y + k * LINE_H, text=line, anchor="nw",
+                                   font=font, fill="black")
+            return
+        for pl in polylines(s):
+            if len(pl) == 1 or pl[0] == pl[-1] and len(pl) == 2:
+                x, y = pl[0]
+                r = WIDTH / 2
+                canvas.create_oval(x - r, y - r, x + r, y + r, fill="black", outline="black")
+            else:
+                canvas.create_line(*[v for p in pl for v in p], width=WIDTH, fill="black",
+                                   capstyle="round", joinstyle="round")
+
+    def redraw():
+        canvas.delete("all")
+        for s in state["shapes"] + ([state["cur"]] if state["cur"] else []):
+            draw(s)
+        if state["entry"] is not None:
+            x, y = state["pos"]
+            state["win"] = canvas.create_window(x, y, anchor="nw", window=state["entry"])
+
+    def finish_text(commit):
+        e = state["entry"]
+        if e is None:
+            return
+        txt = e.get()
+        state["entry"] = None
+        canvas.delete(state["win"])
+        e.destroy()
+        if commit and txt.strip():
+            state["shapes"].append({"type": "text", "points": [state["pos"]], "text": txt})
+        redraw()
+        canvas.focus_set()
+
+    def open_entry(x, y):
+        e = tk.Entry(canvas, font=font, bd=0, highlightthickness=1, width=20)
+        state["entry"], state["pos"] = e, (x, y)
+        state["win"] = canvas.create_window(x, y, anchor="nw", window=e)
+        e.bind("<Return>", lambda ev: (finish_text(True), "break")[1])
+        e.bind("<KP_Enter>", lambda ev: (finish_text(True), "break")[1])
+        e.bind("<Escape>", lambda ev: (finish_text(False), "break")[1])
+        e.focus_set()
+
+    def erase(x, y):
+        for i in range(len(state["shapes"]) - 1, -1, -1):
+            if hit(state["shapes"][i], x, y):
+                del state["shapes"][i]
+                redraw()
+                return
+
+    def on_press(ev):
+        finish_text(True)
+        t = tool.get()
+        canvas.focus_set()
+        if t == "text":
+            open_entry(ev.x, ev.y)
+        elif t == "eraser":
+            erase(ev.x, ev.y)
+        else:
+            p = (float(ev.x), float(ev.y))
+            state["cur"] = {"type": t, "points": [p] if t == "pen" else [p, p], "text": ""}
+
+    def on_move(ev):
+        cur = state["cur"]
+        p = (float(ev.x), float(ev.y))
+        if tool.get() == "eraser":
+            erase(ev.x, ev.y)
+        elif cur:
+            if cur["type"] == "pen":
+                if math.hypot(p[0] - cur["points"][-1][0], p[1] - cur["points"][-1][1]) >= 1.5:
+                    cur["points"].append(p)
+            else:
+                cur["points"][1] = p
+            redraw()
+
+    def on_release(ev):
+        cur = state["cur"]
+        state["cur"] = None
+        if cur:
+            a, b = cur["points"][0], cur["points"][-1]
+            if cur["type"] == "pen" or math.hypot(b[0] - a[0], b[1] - a[1]) >= 3:
+                state["shapes"].append(cur)
+        redraw()
+
+    def undo(ev=None):
+        if state["entry"] is None and state["shapes"]:
+            state["shapes"].pop()
+            redraw()
+
+    def save(ev=None):
+        finish_text(True)
+        state["result"] = list(state["shapes"])
+        root.destroy()
+
+    def quit_(ev=None):
+        root.destroy()
+
+    def on_key(ev):
+        if state["entry"] is None:
+            for key, name in TOOLS:
+                if ev.char == key or ev.char == key.upper():
+                    tool.set(name)
+
+    canvas.bind("<ButtonPress-1>", on_press)
+    canvas.bind("<B1-Motion>", on_move)
+    canvas.bind("<ButtonRelease-1>", on_release)
+    root.bind("<Key>", on_key)
+    root.bind("<Control-z>", undo)
+    root.bind("<Control-s>", save)
+    root.bind("<Return>", save)
+    root.bind("<KP_Enter>", save)
+    root.bind("<Escape>", quit_)
+    root.protocol("WM_DELETE_WINDOW", quit_)
+    tk.Button(bar, text="Undo", command=undo, padx=4, pady=1, takefocus=0).pack(side="right")
+    tk.Button(bar, text="Save", command=save, padx=4, pady=1, takefocus=0).pack(side="right")
+
+    def raise_window():
+        try:
+            root.attributes("-topmost", True)
+            root.after(300, lambda: root.attributes("-topmost", False))
+        except tk.TclError:
+            pass
+        root.lift()
+        root.focus_force()
+        canvas.focus_set()
+
+    root.after(50, raise_window)
+    root.mainloop()
+    return state["result"]
+
+
+# ---- CLI ---------------------------------------------------------------------------
+def out_path(arg):
+    if arg:
+        path = os.path.realpath(os.path.expanduser(arg))
+    else:
+        base = os.path.expanduser(os.environ.get("SKETCH_DIR") or "~/Pictures/sketches")
+        stem = os.path.join(os.path.realpath(base),
+                            datetime.now().strftime("sketch-%Y%m%d-%H%M%S"))
+        path, n = stem + ".png", 1
+        while os.path.exists(path):
+            path, n = "%s-%d.png" % (stem, n), n + 1
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
+
+
+def parse_size(txt):
+    m = re.fullmatch(r"(\d+)[xX](\d+)", txt)
+    if not m or not (20 <= int(m[1]) <= 4000 and 20 <= int(m[2]) <= 4000):
+        raise ValueError("--size must look like 640x420 (20..4000 each)")
+    return int(m[1]), int(m[2])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="sketch",
+        description="Draw in a small window; prints the saved PNG path, then an ASCII mask.")
+    ap.add_argument("-o", "--output", help="output PNG path "
+                    "(default ${SKETCH_DIR:-~/Pictures/sketches}/sketch-YYYYmmdd-HHMMSS.png)")
+    ap.add_argument("--cols", type=int, default=80, help="ASCII mask width (default 80)")
+    ap.add_argument("--size", help="canvas size WxH (default 640x420)")
+    ap.add_argument("--from-json", metavar="FILE",
+                    help="headless: render shapes from FILE instead of opening the GUI")
+    args = ap.parse_args(argv)
+    try:
+        if args.cols < 1:
+            raise ValueError("--cols must be >= 1")
+        size = parse_size(args.size) if args.size else None
+        if args.from_json:
+            with open(args.from_json) as f:
+                shapes, file_size = parse_doc(json.load(f))
+            size = size or file_size or DEFAULT_SIZE
+        else:
+            size = size or DEFAULT_SIZE
+            import tkinter
+            try:
+                shapes = run_gui(size)
+            except tkinter.TclError as e:
+                raise RuntimeError("cannot open window: %s" % e)
+            if shapes is None:
+                return 1
+        path = out_path(args.output)
+        render_png(shapes, size).save(path, format="PNG")
+        mask = ascii_mask(shapes, args.cols)
+        with open(os.path.splitext(path)[0] + ".txt", "w") as f:
+            f.write(mask + "\n" if mask else "")
+    except (OSError, ValueError, RuntimeError, ImportError) as e:
+        print("sketch: %s" % e, file=sys.stderr)
+        return 2
+    sys.stdout.write(path + "\n")
+    if mask:
+        sys.stdout.write(mask + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

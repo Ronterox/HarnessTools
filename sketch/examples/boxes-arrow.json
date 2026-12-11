@@ -1,0 +1,9 @@
+{"size": [640, 420],
+ "shapes": [
+  {"type": "rect",  "points": [[40, 120], [200, 200]]},
+  {"type": "text",  "points": [[98, 150]], "text": "Client"},
+  {"type": "rect",  "points": [[440, 120], [600, 200]]},
+  {"type": "text",  "points": [[498, 150]], "text": "Server"},
+  {"type": "arrow", "points": [[200, 160], [440, 160]]},
+  {"type": "text",  "points": [[290, 130]], "text": "HTTP"}
+ ]}
