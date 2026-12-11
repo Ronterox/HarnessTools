@@ -7,17 +7,37 @@ and spoken replies for any harness.
   `notify-send` popup with the session's badge icon, plays a sound from
   `~/.claude/sounds/<finished|error|attention>/`, and queues the pane for
   `tmux-notifications.sh`.
-- `speak`: reads text from stdin aloud with Piper. It shows a popup (closing it
-  stops the speech and says "oh."), plays a tone from `~/.claude/sounds/<category>/`,
-  then speaks sentence by sentence with an `aosd_cat` caption. It skips code
+- `speak`: reads text from stdin aloud with Piper. It shows a popup with the
+  text it will say, highlighting the sentence being read, in the category's
+  colour (closing it, or pressing Super+Shift+X anywhere, stops the speech and
+  says "oh."; with several popups open, each press closes the oldest;
+  Super+Shift+S skips to the next sentence), plays a tone from
+  `~/.claude/sounds/<category>/`, then speaks sentence by sentence with a
+  caption at the bottom of the monitor you're working on: the current sentence
+  (up to 80% of the monitor's width and 40% of its height; a longer one is
+  paged, breaking after a comma where it can) with the word being spoken
+  highlighted, the previous sentence dimmed above it, and a bar filling as it
+  plays. Neither voice reports when words start, so the worker estimates it:
+  each word's share of the sentence's sounds (phonemes, vowels counting
+  double), with every comma or full stop pinned to the matching pause found
+  in the rendered audio. Against renders cut after each word that is off by
+  about 0.1 s on average, half the error of counting letters. Without the
+  worker it falls back to counting letters. The caption
+  never takes focus, and clicks go through it. Without GTK it falls back to
+  `aosd_cat`. One resident Piper (`speak-worker.py`) loads the voice
+  during the tone and renders three sentences at a time, so there are no gaps
+  between them; without it, each sentence falls back to its own `piper`. It skips code
   blocks and reads paths, URLs and ids the way a person would. Flags:
   `--voice MODEL.onnx`, `--title`, `--category finished|error|attention`,
   `--tempo` (speed, pitch kept), `--rate` (playback Hz, default the voice's
   own), `--filter AF` (extra ffmpeg audio filter, e.g. EQ), `--length`,
   `--noise`, `--noise-w` (Piper's scales, default the voice's own), `--id KEY`
   (speak once per key across processes), `--no-popup`, `--no-caption`,
-  `--no-tone`. It needs `bun`, `piper`, `ffplay`, `yad` and
-  `aosd_cat`. `speak-popup.sh` is its popup.
+  `--no-tone`. It needs `bun`, `piper` (piper-tts), `ffplay`,
+  `aosd_cat`, and for the popup the system `python3` with GTK 3 (PyGObject),
+  python-xlib (the hotkey), pycairo (the click-through caption) and `xdotool`. `speak-popup.py` is its popup;
+  `SPEAK_HOTKEY` and `SPEAK_SKIP_HOTKEY` (GTK accelerator syntax, e.g.
+  `<Ctrl><Alt>x`) change the keys. They are grabbed only while a popup is open.
   - Claude Code: on Stop, `notify.sh` passes `last_assistant_message` to
     `speak` with the Kasane Teto v6 voice from
     `~/Documents/Projects/PythonProjects/tts/` instead of playing a sound.
@@ -27,6 +47,12 @@ and spoken replies for any harness.
     passes the last reply with the amy voice, `--tempo 1.25 --rate 24000`.
   - Per-voice defaults for all of these live in `~/.config/speak/voices.json`,
     keyed by model file name. Flags and `SPEAK_*` variables override them.
+    Add a `pronunciations` object inside a voice's entry to give Piper explicit
+    phonemes for a word or phrase, for example `{"Teto": "tˈɛtoʊ"}`.
+    A key may include its trailing comma, for example `{"Ooh,": "ˈu,"}`,
+    to keep that pause in the phonemes.
+    The longest matching phrase wins, case-insensitively. Captions keep the
+    written words, and the overrides apply to playback and file output.
 - `speak-voices [VOICE.onnx] [TEXT]`: a terminal picker for a voice (Teto by
   default). Browse presets, play them, open one in the tuner (`t`) to move
   fixed-step sliders (speed, pitch, expressiveness, rhythm, brightness, de-ess,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
-// Read an assistant reply aloud with Piper: a popup you can dismiss to stop it,
-// a notification tone, then sentence by sentence speech with an on-screen
-// caption. Harness-agnostic: the text comes as arguments or on stdin, everything
+// Read an assistant reply aloud with Piper: a popup showing the text (close it
+// to stop), a notification tone, then sentence by sentence speech with an
+// on-screen caption. Harness-agnostic: the text comes as arguments or on stdin, everything
 // else is flags.
 //
 //   speak [--voice MODEL.onnx] [--title TEXT] [--category finished|error|attention]
@@ -27,7 +27,15 @@ const home = os.homedir()
 // Harness hooks often run with a minimal PATH; piper and friends live here.
 process.env.PATH = [path.join(home, ".local/bin"), path.join(home, ".bun/bin"), process.env.PATH].join(":")
 
-const POPUP = path.join(import.meta.dir, "speak-popup.sh")
+const POPUP = path.join(import.meta.dir, "speak-popup.py")
+// The popup needs GTK through PyGObject, which the system Python has; a uv or
+// pyenv python3 earlier in PATH usually doesn't.
+const POPUP_PYTHON = fs.existsSync("/usr/bin/python3") ? "/usr/bin/python3" : "python3"
+const WORKER = path.join(import.meta.dir, "speak-worker.py")
+// Sentences rendered at once. ONNX Runtime already spreads one render over the
+// cores, so past 3 it stops paying (measured: 5 sentences 2.2 s serial, 1.4 s
+// with 3 threads, 1.3 s with 5).
+const WORKER_THREADS = 3
 // Fallback cue when the sound library is empty.
 const FALLBACK_TONE = path.join(home, ".opencode/plugins/teto.mp3")
 
@@ -66,7 +74,10 @@ function voiceRate(model: string): number {
 }
 
 // Per-voice defaults, so a voice keeps its tuning whoever calls speak.
-type VoiceDefaults = { tempo?: string; rate?: string; filter?: string; length?: string; noise?: string; noise_w?: string }
+type VoiceDefaults = {
+	tempo?: string; rate?: string; filter?: string; length?: string; noise?: string; noise_w?: string
+	pronunciations?: Record<string, string>
+}
 function voiceDefaults(model: string): VoiceDefaults {
 	const config = path.join(process.env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "speak/voices.json")
 	try {
@@ -217,6 +228,29 @@ function humanize(sentence: string): string {
 		.trim()
 }
 
+// Compile a voice's exact-word and phrase overrides once. Longer entries
+// win at the same position, so "Kasane Teto" precedes individual words.
+const pronunciations = new Map<string, string>()
+for (const [word, phonemes] of Object.entries(VOICE_DEFAULTS.pronunciations ?? {})) {
+	const key = word.trim().replace(/\s+/g, " ").toLowerCase()
+	if (/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*,?$/u.test(key)
+		&& typeof phonemes === "string" && phonemes.trim() && !/[\[\]\r\n]/.test(phonemes)) {
+		pronunciations.set(key, phonemes.trim().normalize("NFD"))
+	}
+}
+const pronunciationWords = [...pronunciations.keys()].sort((a, b) => b.length - a.length)
+const pronunciationPattern = pronunciationWords.length
+	? new RegExp("(?<![\\p{L}\\p{N}_])(?:" + pronunciationWords.join("|") + ")(?![\\p{L}\\p{N}_])", "giu")
+	: undefined
+
+function pronounced(text: string): string {
+	if (!pronunciationPattern) return text
+	return text.replace(pronunciationPattern, (word) => {
+		const phonemes = pronunciations.get(word.toLowerCase())
+		return phonemes ? "[[" + phonemes + "]]" : word
+	})
+}
+
 const quiet = { stdout: "ignore", stderr: "ignore" } as const
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -262,8 +296,20 @@ async function waitFor(proc: Child): Promise<boolean> {
 	return false
 }
 
+// What is playing right now (tone or sentence), for the skip hotkey.
+let playing: Child
+
+// Skip hotkey: cut the current tone or sentence short; the loop goes on with
+// the next one.
+function skipCurrent(): void {
+	try {
+		playing?.kill()
+	} catch {}
+}
+
 async function playFile(file: string): Promise<boolean> {
-	return waitFor(track(Bun.spawn(["ffplay", "-v", "error", "-nodisp", "-autoexit", file], quiet)))
+	playing = track(Bun.spawn(["ffplay", "-v", "error", "-nodisp", "-autoexit", file], quiet))
+	return waitFor(playing)
 }
 
 // One random clip from the matching category, so the same cue doesn't play
@@ -284,7 +330,7 @@ async function generateAudio(sentence: string, force = false): Promise<Uint8Arra
 	if (stopped && !force) return undefined
 	const proc = track(Bun.spawn(["piper", "-m", opt.voice!, ...PIPER_ARGS, "--output-raw"], { stdin: "pipe", stdout: "pipe", stderr: "ignore" }))
 	try {
-		proc.stdin.write(sentence)
+		proc.stdin.write(pronounced(sentence))
 		await proc.stdin.end()
 	} catch {}
 	if (stopped && !force) {
@@ -298,12 +344,165 @@ async function generateAudio(sentence: string, force = false): Promise<Uint8Arra
 	return stopped && !force ? undefined : audio
 }
 
+// FileSink flush()/end() may return a promise that rejects when the reader has
+// gone (EPIPE); unhandled, that would kill speak mid-announcement.
+function ignoreRejection(result: unknown): void {
+	if (result && typeof (result as Promise<unknown>).then === "function") (result as Promise<unknown>).catch(() => {})
+}
+
+// The interpreter piper-tts was installed into, read from the `piper` shebang.
+function piperPython(): string | undefined {
+	const bin = Bun.which("piper")
+	if (!bin) return undefined
+	try {
+		const head = Buffer.alloc(256)
+		const fd = fs.openSync(bin, "r")
+		fs.readSync(fd, head, 0, 256, 0)
+		fs.closeSync(fd)
+		return head.toString("utf8").match(/^#!\s*(\S*python[\w.]*)/)?.[1]
+	} catch {
+		return undefined
+	}
+}
+
+// One resident Piper (speak-worker.py) for the whole announcement. A `piper`
+// launch reloads the model every time (~5 s), longer than most sentences take
+// to say, which left gaps between them; this loads it once, during the tone,
+// and renders every sentence on parallel threads, in order. Not tracked in
+// `children`: a dismissal still needs it for the farewell.
+type Worker = {
+	synth(id: string, text: string): Promise<Uint8Array | undefined>
+	// When each word starts, in seconds of the rendered audio (speak-worker.py).
+	starts(id: string): number[] | undefined
+	done(): void
+	kill(): void
+}
+function startWorker(): Worker | undefined {
+	const python = piperPython()
+	if (!python || !fs.existsSync(WORKER)) return undefined
+	const runtime = process.env.XDG_RUNTIME_DIR ?? os.tmpdir()
+	// Dirs left by a speak that was SIGKILLed; none lives anywhere near an hour.
+	try {
+		const hourAgo = Date.now() - 3_600_000
+		for (const name of fs.readdirSync(runtime)) {
+			const entry = path.join(runtime, name)
+			if (/^speak-[\w]{6}$/.test(name) && fs.statSync(entry).mtimeMs < hourAgo) fs.rmSync(entry, { recursive: true, force: true })
+		}
+	} catch {}
+	let dir: string
+	try {
+		dir = fs.mkdtempSync(path.join(runtime, "speak-"))
+	} catch {
+		return undefined
+	}
+	const cleanup = () => fs.rmSync(dir, { recursive: true, force: true })
+	const scales = [opt.length ?? VOICE_DEFAULTS.length, opt.noise ?? VOICE_DEFAULTS.noise, opt["noise-w"] ?? VOICE_DEFAULTS.noise_w]
+	let proc: Child
+	try {
+		proc = Bun.spawn([python, "-I", WORKER, opt.voice!, dir, String(WORKER_THREADS), ...scales.map((v) => v ?? "")], {
+			stdin: "pipe",
+			stdout: "pipe",
+			stderr: "ignore",
+		})
+	} catch {
+		// The shebang's interpreter is gone (piper-tts reinstalled, Python
+		// upgraded): plain `piper` for every sentence still works.
+		cleanup()
+		return undefined
+	}
+	const pending = new Map<string, (ok: boolean) => void>()
+	// A worker that stops answering (stuck loading, stuck rendering) is killed,
+	// so its sentences fall back to `piper` instead of hanging speak. Loading
+	// gets longer: a cold model load from disk can be slow, and killing it then
+	// would only make `piper` load the same model again.
+	const LOAD_STALL_MS = 120_000
+	const STALL_MS = 30_000
+	let ready = false
+	let watchdog: ReturnType<typeof setTimeout> | undefined
+	const feed = () => {
+		clearTimeout(watchdog)
+		watchdog = pending.size > 0 ? setTimeout(() => proc.kill(), ready ? STALL_MS : LOAD_STALL_MS) : undefined
+	}
+	;(async () => {
+		const decoder = new TextDecoder()
+		let buffer = ""
+		try {
+			for await (const chunk of proc.stdout) {
+				buffer += decoder.decode(chunk, { stream: true })
+				for (let i = buffer.indexOf("\n"); i >= 0; i = buffer.indexOf("\n")) {
+					const [id, status] = buffer.slice(0, i).split(" ")
+					buffer = buffer.slice(i + 1)
+					if (id === "ready") ready = true
+					pending.get(id)?.(status === "ok")
+					pending.delete(id)
+				}
+				feed()
+			}
+		} catch {}
+		// Exited, stalled or failed to start: what is left falls back to `piper`.
+		clearTimeout(watchdog)
+		for (const resolve of pending.values()) resolve(false)
+		pending.clear()
+	})()
+	return {
+		synth(id, text) {
+			const ok = new Promise<boolean>((resolve) => pending.set(id, resolve))
+			if (!watchdog) feed()
+			try {
+				proc.stdin.write(`${JSON.stringify({ id, text: pronounced(text), caption: text })}\n`)
+				ignoreRejection(proc.stdin.flush())
+			} catch {
+				pending.get(id)?.(false)
+				pending.delete(id)
+			}
+			return ok.then((ok) => {
+				if (!ok) return undefined
+				try {
+					return new Uint8Array(fs.readFileSync(path.join(dir, `${id}.raw`)))
+				} catch {
+					return undefined
+				}
+			})
+		},
+		starts(id) {
+			try {
+				return JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), "utf8")).starts
+			} catch {
+				return undefined
+			}
+		},
+		// No more jobs: it exits once the queued ones are rendered.
+		done() {
+			try {
+				ignoreRejection(proc.stdin.end())
+			} catch {}
+		},
+		kill() {
+			try {
+				proc.kill()
+			} catch {}
+			cleanup()
+		},
+	}
+}
+
+let worker: Worker | undefined
+
+// Rendered by the worker, or by a `piper` of its own if the worker is missing
+// or failed.
+async function sentenceAudio(rendered: Promise<Uint8Array | undefined> | undefined, sentence: string, force = false) {
+	// Empty but rendered (nothing pronounceable) stays empty: piper would agree.
+	return (await rendered) ?? generateAudio(sentence, force)
+}
+
 async function playAudio(sentence: string, audio: Uint8Array | undefined, force = false): Promise<void> {
 	if (!audio || audio.length === 0) return
 	if (stopped && !force) return
 
 	let caption: Child
-	if (SHOW_CAPTION) {
+	// aosd_cat only when the UI process isn't showing captions (no GTK), and
+	// not for the farewell: after a dismissal nothing more goes on screen.
+	if (SHOW_CAPTION && !popupOpen() && !force) {
 		caption = track(
 			Bun.spawn(
 				[
@@ -332,13 +531,13 @@ async function playAudio(sentence: string, audio: Uint8Array | undefined, force 
 		return
 	}
 
-	const player = track(
+	const player = (playing = track(
 		Bun.spawn(["ffplay", ...FILTER_ARGS, "-v", "error", "-nodisp", "-autoexit", "-f", "s16le", "-ar", RATE, "-i", "pipe:0"], {
 			stdin: audio,
 			stdout: "ignore",
 			stderr: "ignore",
 		}),
-	)
+	))
 
 	if (force) {
 		// The farewell phrase must be allowed to finish even though the
@@ -364,14 +563,29 @@ async function playAudio(sentence: string, audio: Uint8Array | undefined, force 
 
 let popup: Child
 
-// Close our popup. Match yad by its parent (our popup script), so titles with
-// regex characters can't misfire. Retry briefly: the script runs xrandr and
-// xdotool before yad appears, and a short announcement can finish first.
+const popupOpen = () => popup && popup.exitCode === null && popup.signalCode === null
+
+// One command to the popup (see speak-popup.py for the protocol).
+function tellPopup(line: string): void {
+	if (!popupOpen()) return
+	try {
+		popup.stdin.write(`${line}\n`)
+		ignoreRejection(popup.stdin.flush())
+	} catch {}
+}
+
+// Ask the popup to close, and kill it if it doesn't within a moment.
 async function closePopup(): Promise<void> {
-	if (!popup) return
-	for (let i = 0; i < 20 && popup.exitCode === null && popup.signalCode === null; i++) {
-		await Bun.spawn(["pkill", "-P", String(popup.pid), "-x", "yad"], quiet).exited.catch(() => {})
-		await Promise.race([popup.exited.catch(() => {}), Bun.sleep(150)])
+	if (!popupOpen()) return
+	tellPopup("quit")
+	try {
+		ignoreRejection(popup.stdin.end())
+	} catch {}
+	await Promise.race([popup.exited.catch(() => {}), Bun.sleep(1500)])
+	if (popupOpen()) {
+		try {
+			popup.kill()
+		} catch {}
 	}
 }
 
@@ -409,18 +623,43 @@ async function main(): Promise<void> {
 		return
 	}
 
+	// Start the voice loading now, so it is ready by the time the tone ends. The
+	// farewell goes first, so after the model has loaded it is ready at once.
+	worker = startWorker()
+	// The UI process shows the card, the captions or both; the hotkey works with either.
+	const SHOW_UI = SHOW_POPUP || SHOW_CAPTION
+	const goodbye = SHOW_UI ? worker?.synth("bye", "oh.") : undefined
+	const rendered = sentences.map((sentence, i) => worker?.synth(String(i), sentence))
+	worker?.done()
+
 	let farewell: Promise<void> | undefined
-	if (SHOW_POPUP) {
-		popup = Bun.spawn(["bash", POPUP, opt.title!], quiet)
-		// Dismissing the popup silences the announcement immediately: kill the
-		// tone/speech/caption in flight, then acknowledge with a short "oh.".
+	if (SHOW_UI) {
+		popup = Bun.spawn([POPUP_PYTHON, POPUP], { stdin: "pipe", stdout: "pipe", stderr: "ignore" })
+		// The popup reports the skip hotkey on its stdout.
+		;(async () => {
+			const decoder = new TextDecoder()
+			let buffer = ""
+			try {
+				for await (const chunk of popup.stdout) {
+					buffer += decoder.decode(chunk, { stream: true })
+					for (let i = buffer.indexOf("\n"); i >= 0; i = buffer.indexOf("\n")) {
+						if (buffer.slice(0, i).trim() === "skip" && !stopped) skipCurrent()
+						buffer = buffer.slice(i + 1)
+					}
+				}
+			} catch {}
+		})()
+		tellPopup(JSON.stringify({ title: opt.title, category: opt.category, sentences, card: SHOW_POPUP, caption: SHOW_CAPTION }))
+		// Closing the popup silences the announcement immediately: kill the
+		// tone/speech/caption in flight, then acknowledge with a short "oh.". Only
+		// exit code 0 is the user; a crash or missing GTK just loses the popup.
 		popup.exited.then(
-			() => {
-				if (stopped) return
+			(code: number) => {
+				if (stopped || code !== 0) return
 				interrupt()
 				farewell = (async () => {
 					await clearCaptions()
-					await playAudio("oh.", await generateAudio("oh.", true), true)
+					await playAudio("oh.", await sentenceAudio(goodbye, "oh.", true), true)
 				})()
 			},
 			() => {},
@@ -429,11 +668,20 @@ async function main(): Promise<void> {
 
 	const heardTone = opt["no-tone"] ? true : await playFile(pickSound(opt.category!))
 	if (heardTone) {
-		let nextAudio = generateAudio(sentences[0])
+		// Ask for the next sentence before playing this one: free with the
+		// worker, and the look-ahead that hides most of a `piper` launch without.
+		let next = sentenceAudio(rendered[0], sentences[0])
 		for (let i = 0; i < sentences.length && !stopped; i++) {
-			const audio = await nextAudio
-			if (i + 1 < sentences.length) nextAudio = generateAudio(sentences[i + 1])
+			const audio = await next
+			if (i + 1 < sentences.length) next = sentenceAudio(rendered[i + 1], sentences[i + 1])
 			if (stopped) break
+			// How long it plays: s16le mono at RATE, sped up by TEMPO; and when each
+			// word starts, scaled the same way from the voice's own rate. The
+			// caption times its word highlighting from these.
+			const speed = Number(RATE) / voiceRate(opt.voice!) * Number(TEMPO)
+			const ms = audio ? Math.round((audio.length / 2 / Number(RATE) / Number(TEMPO)) * 1000) : 0
+			const starts = worker?.starts(String(i))?.map((s) => Math.round((s * 1000) / speed))
+			tellPopup(`at ${i} ${ms}${starts ? ` ${starts.join(",")}` : ""}`)
 			await playAudio(sentences[i], audio)
 		}
 	}
@@ -447,6 +695,7 @@ async function main(): Promise<void> {
 for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
 	process.on(signal, async () => {
 		interrupt()
+		worker?.kill()
 		await closePopup()
 		process.exit(0)
 	})
@@ -457,7 +706,9 @@ try {
 } catch (error) {
 	console.error("[speak]", error)
 	interrupt()
+	worker?.kill()
 	await closePopup()
 	process.exit(1)
 }
+worker?.kill()
 process.exit(0)

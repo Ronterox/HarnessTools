@@ -230,7 +230,7 @@ function savedPreset(): Preset | undefined {
 
 function save(name: string, t: Tune): void {
 	const all = readConfig()
-	all[VOICE_NAME] = { ...settingsOf(t), preset: name, tune: t }
+	all[VOICE_NAME] = { ...all[VOICE_NAME], ...settingsOf(t), preset: name, tune: t }
 	fs.mkdirSync(path.dirname(CONFIG), { recursive: true })
 	fs.writeFileSync(`${CONFIG}.tmp`, `${JSON.stringify(all, null, 2)}\n`)
 	fs.renameSync(`${CONFIG}.tmp`, CONFIG)
