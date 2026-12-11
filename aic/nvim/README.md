@@ -17,6 +17,7 @@ lazy.nvim (local dir):
       -- prefix = '<leader>z',         -- default prefix
       -- keymaps = true,               -- install the default keys below
       -- winbar = true,               -- usage winbar on the aic views
+      -- live = true,                 -- model-call progress in the echo area, then its summary
       -- history_turns = 'closed',    -- history: turns start collapsed ('open': expanded)
       -- aigource = 'aigource',       -- AI blame's engine (see AI blame)
       -- blame_max_lines = 50000,     -- AI blame skips longer buffers
@@ -38,7 +39,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
   `.aic/` or `.aic/workers/` changes, after `:AicAttach`, and on `R`.
 - **One window, one tab.** aic's views are buffers shown in the current
   window: **history** (`aic://trace`), **questions** (`aic://questions`) and the
-  **docs** (`.aic/docs/*.md`). aic never creates a tab or a split and never opens the
+  **docs** (`.aic/docs/*.md`, `*.aic`). aic never creates a tab or a split and never opens the
   quickfix window. Jumps to code (`<CR>`/`gf` in the history, `gd` on anchors)
   open in the same window; `<C-o>` / `<C-^>` bring you back. Window options a
   view needs (folds, wrap, winbar) are set buffer-locally, so code buffers
@@ -135,6 +136,22 @@ buffer, else the last doc you entered: submit, ask, `:AicCompile`,
   (`prompt=<template>` may follow, for the submit picker). New docs ask
   (config `new_doc_compile = 'ask' | true | false`; a doc made implicitly,
   e.g. the first `:AicDoc`, gets the marker unless it is `false`).
+- A **concept doc** is `<name>.aic` (`:AicDocNew name.aic` makes an empty one;
+  see DESIGN.md "Concept programming"). It always compiles on `:w`, and `gd`
+  on a concept line jumps to its code. It has filetype `aic` (registered by
+  the plugin only for `.aic/docs/*.aic`; it needs `filetype plugin on` and
+  `syntax on`, Neovim's defaults): concept names coloured by depth (`Function`,
+  `Type`, `Statement`, cycling every three levels), `// note` as
+  `Comment`, the `>` expand marker as `Special`, `{ field, … }` as
+  `Delimiter` + `Identifier`. A level is the doc's own indentation unit (a
+  tab, or its smallest indent; re-read on save) and a name runs up to `//`,
+  `>` or `{`. Its ftplugin sets `commentstring=// %s`, `expandtab`,
+  `shiftwidth=4` and indent folds, open in a new window (folds you close
+  stay closed). `name.md` and `name.aic` both existing is an error for that
+  name, not a silent pick; `:AicDocNew name.aic` refuses when `name.md`
+  exists. Ask answers (`P`, `F`, `S`) are never appended to a concept doc
+  (they stay in `chat.md`). A `.md` still marked `concepts` is not compiled
+  on `:w`: aic says to rename it to `.aic`.
 - If a compile is already running, the backend queues one more pass of that
   doc (`aic: compile queued`; the statusline shows `compiling+queued`). When
   it finishes, the quickfix list (title `aic compile <doc>`, never opened) and
@@ -368,7 +385,17 @@ on its own.
 
 `require('aic').status()` returns a cached string, e.g. `aic 3● 2E held`
 (unseen count, compile errors, `held`/`compiling`/`no-worker`). It returns `""`
-when aic is inactive and never does IO.
+when aic is inactive and never does IO. While aic calls the model (a compile
+on `:w`, an ask, a fix...) it says what the call does now, e.g.
+`aic compiling flask · 12s · Read auth.py`.
+
+**Live progress** (`live = true`, the default): the same line, with the model
+and the text or thinking streaming in, is echoed in normal mode while the call
+runs, then its summary once (`aic: Finished compile flask in 3.4s · 12.4k in /
+380 out · cache 9.1k · $0.02`, kept in `:messages`). No window is opened.
+It reads `.aic/progress/` (PROTOCOL.md "Progress"), so calls started from a
+terminal in the project show too. `live = false` keeps only the statusline.
+Highlights: `AicLive`, `AicLiveText`, `AicLiveDone`.
 
 lualine:
 
@@ -381,7 +408,7 @@ sections = { lualine_x = { function() return require('aic').status() end, 'filet
 All are defined with `default = true` links, so you can override them:
 `AicUnseen` `AicSeen` `AicTurn` `AicPrompt` `AicTime` `AicTitle` `AicWhy` `AicHunk`
 `AicHuman` `AicSubmit` `AicHold` `AicCompact` `AicText` `AicError` `AicAnchor`
-`AicUsageOk` (Comment) `AicUsageWarn` (WarningMsg) `AicUsageHot` (ErrorMsg).
+`AicUsageOk` (Comment) `AicUsageWarn` (WarningMsg) `AicUsageHot` (ErrorMsg) `AicLive` (Identifier) `AicLiveText` (Comment) `AicLiveDone` (MoreMsg).
 `AicTurn1`…`AicTurn8` are colours (aigource's blame palette), also `default = true`.
 
 ## AI blame
@@ -506,7 +533,9 @@ refetches only the files it names), human-edit hunks, the
 statusline, hold/continue, submit (picker order, broken templates, input,
 preview header flag, `:w` sends the edited text with its receipt, leaving
 cancels, render errors, `:AicPrompts` copy/new), docs (new doc with/without the compile
-marker, per-doc diagnostics and statusline, picker, `--doc` on submit/ask),
+marker, a new `.aic` doc, per-doc diagnostics and statusline, picker, `--doc` on submit/ask),
+concept docs (filetype, syntax groups, ftplugin options, `gd` to code, `:w`
+compiles, diagnostics, a name in both kinds refused),
 compile on `:w` (and queued compiles),
 ask/what-if floats (`P` `F` `S` `Y` `gd`), chat, and usage: the three
 winbars (plus null ctx window, null quota, gone with the view, back with it), the 80% hint, the `:AicUsage` float and its `c`/`R`/`w` actions

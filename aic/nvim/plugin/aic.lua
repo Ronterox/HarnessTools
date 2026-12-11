@@ -4,6 +4,10 @@ if vim.g.loaded_aic then
 end
 vim.g.loaded_aic = 1
 
+-- Concept docs (.aic/docs/<name>.aic): only there, as that is the only place
+-- aic gives a .aic file a meaning (compile, gd, diagnostics).
+vim.filetype.add({ pattern = { ['.*/%.aic/docs/[^/]+%.aic'] = 'aic' } })
+
 local function aic()
   return require('aic')
 end

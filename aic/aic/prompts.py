@@ -32,7 +32,7 @@ from . import anchors, docs, paths
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts")
 KEYS = {"description", "header", "requires", "marks_sent", "input"}
 VARS = ["doc", "doc.name", "selection", "selection.lines", "content", "previous", "changed", "diff",
-        "anchors", "hand_edits", "diagnostics", "input"]
+        "anchors", "hand_edits", "diagnostics", "input", "concept"]
 TAG = re.compile(r"\\\{\{|\{\{([#^/]?)\s*([\w.]+)\s*\}\}")
 STANDALONE = re.compile(r"[ \t]*\{\{[#^/]\s*[\w.]+\s*\}\}[ \t]*\n?\Z")
 # Typed as the human: no digits (a dialog could take them as menu choices),
@@ -338,11 +338,12 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
     from . import worker  # (worker imports this module)
     t = find(root, prompt, builtin_only)
     meta = t["meta"]
-    sdir = paths.session_dir(root, sid)
+    # no worker yet (sid None): nothing was sent and nothing edited since, so render from the doc alone
+    sdir = paths.session_dir(root, sid) if sid else None
     raw = docs.read(root, doc)
     text = docs.strip_marker(raw)
-    previous = paths.read_text(docs.sent_path(sdir, doc))
-    st = paths.read_json(os.path.join(sdir, "state.json"), {}) or {}
+    previous = paths.read_text(docs.sent_path(sdir, doc)) if sdir else ""
+    st = (paths.read_json(os.path.join(sdir, "state.json"), {}) or {}) if sdir else {}
     selection, sel_lines = "", ""
     if line_from:
         lines = raw.splitlines()
@@ -356,13 +357,20 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
     if previous.strip() and previous != text:
         diff = "".join(difflib.unified_diff(previous.splitlines(True), text.splitlines(True),
                                             "spec (last submit)", "spec (now)"))
-    edits = worker._human_edits_since(sdir, st.get("submit_seq", 0))
+    edits = worker._human_edits_since(sdir, st.get("submit_seq", 0)) if sdir else []
+    concept = ""
+    # a concept doc's diagnostics are the project's (.aic/concepts/), not a worker's
+    is_concept = docs.is_concept(root, doc)
+    ddir = docs.diag_dir(root, sdir, doc)
+    if line_from and _uses(meta["header"] + t["body"], "concept") and is_concept:
+        from . import concepts  # (concepts imports this module)
+        concept = concepts.brief(root, doc, line_from)
     values = {
         "doc": text.strip(), "doc.name": doc, "selection": selection, "selection.lines": sel_lines,
         "content": selection if line_from else text.strip(), "previous": previous,
         "changed": "yes" if text != previous else "", "diff": diff, "anchors": "",
-        "hand_edits": ", ".join(edits), "diagnostics": _diagnostics_text(sdir, doc),
-        "input": input_text or "",
+        "hand_edits": ", ".join(edits), "diagnostics": _diagnostics_text(ddir, doc) if ddir else "",
+        "input": input_text or "", "concept": concept,
     }
     if meta.get("input") is not None or _uses(meta["header"] + t["body"], "input"):
         if _empty(input_text):
@@ -370,7 +378,8 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
     for r in meta["requires"]:
         if _empty(values.get(r)):
             why = {"changed": "the doc is unchanged since it was last sent",
-                   "selection": "select lines in the doc first", "diff": "nothing changed since the last send"}
+                   "selection": "select lines in the doc first", "diff": "nothing changed since the last send",
+                   "concept": "pick a concept line (--from N) in a concept doc"}
             raise PromptError("%s: nothing to send: {{%s}} is empty%s" % (
                 prompt, r, (" (%s)" % why[r]) if r in why else ""))
 
@@ -403,7 +412,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
                "sent": text if meta["marks_sent"] else None, "previous_hash": _hash(previous),
                # a diff/previous in the body goes stale like a marks_sent send does
                "uses_previous": bool(placed & {"diff", "previous", "changed"}),
-               "edits_sent": bool(edits), "seq": paths.last_seq(sdir)}
+               "edits_sent": bool(edits), "seq": paths.last_seq(sdir) if sdir else 0}
     return {"header": header, "body": body, "receipt": receipt}
 
 

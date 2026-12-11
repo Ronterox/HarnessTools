@@ -879,6 +879,126 @@ gd_on('@src/')
 ok(at(root .. '/src'), 'gd dir -> directory buffer')
 gd_on('plain words', 4)
 ok(vim.api.nvim_get_current_buf() == sb, 'gd off an anchor stays (default gd)')
+-- a concept doc is .aic/docs/<name>.aic: filetype aic (syntax + ftplugin, as a user's config with
+-- `filetype plugin on` / `syntax on` loads them), :w compiles it with no marker, and a concept line
+-- leads to its code, from aic's concept index (matched by the line's text)
+vim.cmd('filetype plugin on')
+vim.cmd('syntax on')
+local demo = root .. '/.aic/docs/demo.aic'
+write(demo, 'app\n    open_app // starts it\n    export_notes >\n        { title, body }\n')
+write(root .. '/.aic/concepts/demo.index.json', vim.json.encode({ concepts = {
+  { line = 2, text = 'open_app // starts it', spans = { { file = 'src/app.js', start = 4, ['end'] = 6 } } },
+  { line = 3, text = 'export_notes >', spans = {} },
+} }))
+vim.cmd('AicDoc demo')
+local db = vim.api.nvim_get_current_buf()
+ok(vim.api.nvim_buf_get_name(db) == demo and spec.name_of(db) == 'demo' and vim.b[db].aic_doc == true,
+  ':AicDoc demo opens demo.aic as a doc')
+ok(vim.bo[db].filetype == 'aic' and vim.b[db].current_syntax == 'aic', 'a .aic doc has filetype aic and its syntax')
+local function syn(l, c)
+  return vim.fn.synIDattr(vim.fn.synID(l, c, 1), 'name')
+end
+ok(syn(1, 1) == 'aicName0' and syn(2, 5) == 'aicName1' and syn(4, 9) == 'aicBrace' and syn(2, 14) == 'aicNote'
+  and syn(3, 18) == 'aicExpand' and syn(4, 11) == 'aicField',
+  'syntax: names by depth, // note, > marker, { shape }: ' .. table.concat({ syn(1, 1), syn(2, 5), syn(4, 9),
+    syn(2, 14), syn(3, 18), syn(4, 11) }, ' '))
+ok(vim.bo[db].commentstring == '// %s' and vim.bo[db].expandtab and vim.bo[db].shiftwidth == 4
+  and vim.wo.foldmethod == 'indent' and vim.wo.foldlevel == 99 and vim.fn.foldclosed(2) == -1,
+  'ftplugin: // comments, 4-space levels, indent folds left open')
+vim.cmd('normal! zM')
+vim.cmd('AicDoc spec')
+vim.cmd('AicDoc demo')
+ok(vim.fn.foldclosed(2) == 2, 'folds closed with zM stay closed after leaving the doc and coming back')
+vim.cmd('normal! zR')
+vim.cmd('enew')
+vim.wo.foldmethod = 'manual'
+vim.cmd('setlocal filetype=aic')
+ok(vim.wo.foldmethod == 'indent', ':setlocal ft=aic on a shown buffer folds it by indent')
+vim.cmd('bwipeout!')
+-- depth follows the doc's own indentation unit (2 spaces here); a name runs up to //, > or {
+local two = root .. '/.aic/docs/two.aic'
+write(two, 'app\n  log in>\n    count it // per user\n')
+vim.cmd.edit(vim.fn.fnameescape(two))
+ok(syn(2, 3) == 'aicName1' and syn(2, 6) == 'aicName1' and syn(2, 9) == 'aicExpand' and syn(3, 5) == 'aicName2'
+  and syn(3, 11) == 'aicName2' and syn(3, 14) == 'aicNote',
+  'syntax with 2-space levels, multi-word names, name>: ' .. table.concat({ syn(2, 3), syn(2, 6), syn(2, 9),
+    syn(3, 5), syn(3, 11), syn(3, 14) }, ' '))
+vim.cmd('bwipeout!')
+os.remove(two)
+vim.cmd('AicDoc demo')
+ok(vim.filetype.match({ filename = root .. '/notes.aic' }) == nil, 'a .aic file outside .aic/docs is not claimed')
+vim.api.nvim_win_set_cursor(0, { 2, 6 })
+vim.api.nvim_feedkeys('gd', 'x', false)
+ok(at(root .. '/src/app.js', 4) and vim.fn.line('v') == 6, 'gd on a concept line -> its code span, selected')
+vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'x', false)
+vim.cmd('AicDoc demo')
+vim.api.nvim_win_set_cursor(0, { 3, 6 })
+vim.api.nvim_feedkeys('gd', 'x', false)
+ok(vim.api.nvim_get_current_buf() == db and vim.tbl_contains(notes, 'aic: no code for this concept yet (to build)'),
+  'gd on a concept with no code stays and says so')
+local n_demo = count(read(log), 'compile %-%-doc demo')
+vim.cmd('silent write')
+ok(wait(3000, function()
+  return count(read(log), 'compile %-%-doc demo') > n_demo
+end), ':w on a .aic doc runs `aic compile --doc demo` (no marker)')
+write(root .. '/.aic/concepts/diagnostics.demo.json', vim.json.encode({ doc = 'demo', compiled_at = 5, summary = 'one to build',
+  items = { { kind = 'mismatch', severity = 'info', file = 'doc', line = 3, message = 'to build: no export' } } }))
+state.refresh_concepts()
+local dd = vim.diagnostic.get(db, { namespace = spec.ns })
+ok(#dd == 1 and dd[1].lnum == 2 and dd[1].message:find('to build', 1, true) ~= nil,
+  'concept diagnostics land on the .aic buffer')
+-- diagnostics by doc kind: a .aic doc's only from .aic/concepts/, a .md doc's only from the session
+write(dir .. '/diagnostics.demo.json', vim.json.encode({ doc = 'demo', compiled_at = 6, summary = 'worker side', items = {} }))
+state.refresh()
+ok(state.diagnostics.demo.summary == 'one to build' and #vim.diagnostic.get(db, { namespace = spec.ns }) == 1,
+  'a session diagnostics.demo.json is ignored for demo.aic')
+os.remove(dir .. '/diagnostics.demo.json')
+state.refresh()
+local spec_summary = state.diagnostics.spec and state.diagnostics.spec.summary
+write(root .. '/.aic/concepts/diagnostics.spec.json', vim.json.encode({ doc = 'spec', summary = 'not mine', items = {} }))
+state.refresh_concepts()
+ok(spec_summary ~= nil and (state.diagnostics.spec or {}).summary == spec_summary,
+  'a .aic/concepts/diagnostics.spec.json is ignored for spec.md')
+os.remove(root .. '/.aic/concepts/diagnostics.spec.json')
+state.refresh_concepts()
+-- ask answers are never appended into a concept doc
+ok(spec.append_section('## Notes', { 'an answer' }, true, 'demo') == nil
+  and vim.tbl_contains(notes, 'aic: demo is a concept doc: answers are not appended to it (the answer is in chat.md)')
+  and vim.api.nvim_buf_line_count(db) == 4, 'answers are not appended to a .aic doc')
+-- a directory is not a doc
+vim.fn.mkdir(root .. '/.aic/docs/dirdoc.aic', 'p')
+ok(spec.path('dirdoc') == root .. '/.aic/docs/dirdoc.md', 'a directory named dirdoc.aic is not the doc dirdoc')
+vim.fn.delete(root .. '/.aic/docs/dirdoc.aic', 'd')
+os.remove(root .. '/.aic/concepts/diagnostics.demo.json')
+state.refresh_concepts()
+-- a name is one doc: demo.md next to demo.aic is refused, not picked
+write(root .. '/.aic/docs/demo.md', '# demo\n')
+local p_demo, why = spec.path('demo')
+ok(p_demo == nil and why:find('both demo.md and demo.aic', 1, true) ~= nil, 'demo.md + demo.aic: the name is refused')
+os.remove(root .. '/.aic/docs/demo.md')
+-- in a .md doc a line is never a concept, even with an index of that name
+write(root .. '/.aic/concepts/spec.index.json', vim.json.encode({ concepts = {
+  { line = 1, text = '- open_app', spans = { { file = 'src/app.js', start = 4, ['end'] = 6 } } },
+} }))
+vim.cmd('AicDoc spec')
+gd_on('open_app', 4)
+ok(vim.api.nvim_get_current_buf() == sb, 'gd on a concept-like line of a .md doc stays (default gd)')
+os.remove(root .. '/.aic/concepts/spec.index.json')
+vim.cmd('bwipeout! ' .. db)
+os.remove(demo)
+os.remove(root .. '/.aic/concepts/demo.index.json')
+vim.cmd('AicDoc spec')
+-- a concept doc's diagnostics load from .aic/concepts/, whatever the session
+write(root .. '/.aic/docs/concepts_demo.aic', 'app\n')
+write(root .. '/.aic/concepts/diagnostics.concepts_demo.json', vim.json.encode({ doc = 'concepts_demo',
+  summary = 'from the index', items = {} }))
+state.refresh_concepts()
+ok(type(state.diagnostics.concepts_demo) == 'table' and state.diagnostics.concepts_demo.summary == 'from the index',
+  'concept diagnostics load from .aic/concepts/')
+os.remove(root .. '/.aic/concepts/diagnostics.concepts_demo.json')
+state.refresh_concepts()
+ok(state.diagnostics.concepts_demo == nil, 'a removed concept diagnostics file is dropped')
+os.remove(root .. '/.aic/docs/concepts_demo.aic')
 gd_on('@diff')
 ok(wait(3000, function()
   return vim.bo.filetype == 'diff'
@@ -1465,6 +1585,30 @@ do
   vim.cmd('bwipeout! ' .. doc.bufnr('scratch'))
   os.remove(root .. '/.aic/docs/scratch.md')
   ok(doc.last == 'scratch' and doc.current() == 'spec', 'the last doc deleted: the current doc falls back to spec')
+  -- a typed .aic makes an (empty) concept doc, listed by its name
+  vim.cmd('AicDocNew tree.aic')
+  ok(read(root .. '/.aic/docs/tree.aic') == '' and not vim.uv.fs_stat(root .. '/.aic/docs/tree.md')
+    and doc.name_of(0) == 'tree' and vim.tbl_contains(doc.names(), 'tree'), ':AicDocNew tree.aic makes the concept doc tree.aic')
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
+  vim.cmd('bwipeout! ' .. doc.bufnr('tree'))
+  os.remove(root .. '/.aic/docs/tree.aic')
+  -- a typed .aic never opens a .md of that name
+  write(root .. '/.aic/docs/clash.md', '# clash\n')
+  vim.cmd('AicDocNew clash.aic')
+  ok(notes[#notes]:find('already clash.md', 1, true) ~= nil and not vim.uv.fs_stat(root .. '/.aic/docs/clash.aic')
+    and doc.name_of(0) ~= 'clash', ':AicDocNew clash.aic with clash.md there is refused')
+  os.remove(root .. '/.aic/docs/clash.md')
+  -- the old concept marker in a .md: named on :w, never compiled
+  write(root .. '/.aic/docs/old.md', '<!-- aic: compile concepts -->\nserver_app\n')
+  vim.cmd('AicDoc old')
+  local n_old = count(read(log), 'compile %-%-doc old')
+  vim.cmd('silent write')
+  vim.wait(300)
+  ok(count(read(log), 'compile %-%-doc old') == n_old and notes[#notes]:find('concept docs are now old.aic', 1, true) ~= nil,
+    ':w on a .md with the old concepts marker says to rename it and does not compile')
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
+  vim.cmd('bwipeout! ' .. doc.bufnr('old'))
+  os.remove(root .. '/.aic/docs/old.md')
   -- removing a doc's diagnostics file clears them
   os.remove(dir .. '/diagnostics.notes.json')
   ok(wait(3000, function()
@@ -2128,6 +2272,119 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- live model-call progress: .aic/progress/*.json -> statusline + echo area, then the summary once
+do
+  local live = require('aic.live')
+  local aic = require('aic')
+  local echoes = {}
+  local real_echo = vim.api.nvim_echo
+  vim.api.nvim_echo = function(chunks, history, opts)
+    local s = ''
+    for _, c in ipairs(chunks) do
+      s = s .. c[1]
+    end
+    table.insert(echoes, { text = s, history = history })
+    return real_echo(chunks, history, opts)
+  end
+  local columns = vim.o.columns
+  vim.o.columns = 200 -- (the echo is cut to the echo area's width)
+  ok(live.root == root, 'live progress watches the project: ' .. tostring(live.root))
+  local s, us = vim.uv.gettimeofday()
+  local p = root .. '/.aic/progress/' .. vim.fn.getpid() .. '-1.json'
+  local call = {
+    pid = vim.fn.getpid(), task = 'concepts', doc = 'flask', verb = 'Compiling', model = 'claude-sonnet-5-5',
+    started = s + us / 1e6 - 12, updated = s + us / 1e6, state = 'running', doing = 'Read auth.py',
+    text = 'checking the login path', tools = 1,
+  }
+  write(p, vim.json.encode(call))
+  ok(wait(3000, function()
+    return aic.status():find('compiling flask · 12s · Read auth.py', 1, true) ~= nil
+  end), 'statusline shows the running call: ' .. aic.status())
+  ok(wait(3000, function()
+    for _, e in ipairs(echoes) do
+      if e.text == 'aic: compiling flask · sonnet-5-5 · Read auth.py  checking the login path' and not e.history then
+        return true
+      end
+    end
+  end), 'echo area shows it with the model and the streaming text')
+  local n_echo = #echoes
+  vim.wait(700, function()
+    return false
+  end)
+  ok(#echoes == n_echo, 'the echo is redrawn only when its text changes: ' .. (#echoes - n_echo))
+  call.state, call.summary = 'done', 'Finished compile flask in 3.4s · 12.4k in / 380 out · cache 9.1k · $0.02'
+  call.updated = call.started + 15.4
+  write(p, vim.json.encode(call))
+  ok(wait(3000, function()
+    return vim.fn.filereadable(p) == 0
+  end), 'a finished call is collected (its file deleted)')
+  local last = echoes[#echoes]
+  ok(last and last.history and last.text == 'aic: ' .. call.summary, 'then its summary, once: ' .. vim.inspect(last))
+  ok(not aic.status():find('compiling flask', 1, true), 'and the statusline lets it go: ' .. aic.status())
+  -- a summary left from before (e.g. a terminal run an hour ago) is collected without an echo
+  local n = #echoes
+  write(p, vim.json.encode(vim.tbl_extend('force', call, { updated = call.started - 3600 })))
+  ok(wait(3000, function()
+    return vim.fn.filereadable(p) == 0
+  end) and #vim.tbl_filter(function(e)
+    return e.text:find('Finished', 1, true) ~= nil
+  end, vim.list_slice(echoes, n + 1)) == 0, 'an old summary is not echoed')
+  -- a running file with a live pid (reused) but no update for over 10s is dropped
+  call.state, call.summary, call.updated = 'running', nil, call.started - 30
+  write(p, vim.json.encode(call))
+  ok(wait(3000, function()
+    return vim.fn.filereadable(p) == 0
+  end) and next(live.calls) == nil, 'a running call not updated for 10s is dropped')
+  -- a call whose process died mid-way is dropped
+  call.pid, call.state = 999999999, 'running'
+  write(p, vim.json.encode(call))
+  ok(wait(3000, function()
+    return vim.fn.filereadable(p) == 0
+  end) and next(live.calls) == nil, 'a dead running call is dropped')
+  vim.api.nvim_echo = real_echo
+  vim.o.columns = columns
+  -- Neovim quitting kills the aic commands still running (they kill their claude)
+  do
+    local backend = require('aic.backend')
+    local cfg0 = require('aic.config').options
+    local bin0, done = cfg0.bin, nil
+    cfg0.bin = 'sh'
+    backend.run({ '-c', 'sleep 30' }, root, function(_, _, _, code)
+      done = code
+    end)
+    cfg0.bin = bin0
+    ok(next(backend.runs) ~= nil, 'a running aic command is tracked')
+    backend.stop_runs()
+    ok(wait(3000, function()
+      return done ~= nil
+    end) and next(backend.runs) == nil, 'stop_runs (VimLeavePre) ends it: ' .. tostring(done))
+  end
+  -- every aic run asks for progress files (AIC_PROGRESS)
+  local cfg = require('aic.config').options
+  local bin, got = cfg.bin, nil
+  cfg.bin = 'sh'
+  vim.env.FORCE_COLOR = '1'
+  require('aic.backend').run({ '-c', 'printf %s,%s "$AIC_PROGRESS" "$NO_COLOR"' }, root, function(_, out)
+    got = out
+  end)
+  ok(wait(3000, function()
+    return got ~= nil
+  end) and got == '1,1', 'backend runs aic with AIC_PROGRESS=1 and NO_COLOR=1: ' .. tostring(got))
+  vim.env.FORCE_COLOR = nil
+  -- the real aic, as the plugin runs it, with FORCE_COLOR in the editor's environment: plain
+  cfg.bin = vim.fn.fnamemodify(plugin_dir, ':h') .. '/bin/aic'
+  got = nil
+  vim.env.FORCE_COLOR = '1'
+  require('aic.backend').run({ 'docs' }, root, function(_, out)
+    got = out
+  end)
+  ok(wait(5000, function()
+    return got ~= nil
+  end) and got:find('spec', 1, true) and not got:find('\27[', 1, true), 'aic output stays plain in Neovim: ' .. vim.inspect(got))
+  vim.env.FORCE_COLOR = nil
+  cfg.bin = bin
+end
+
 -- `aic watch` per project root; all stopped on exit
 do
   local backend = require('aic.backend')

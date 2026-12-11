@@ -241,11 +241,51 @@ function M.follow(a)
   end
 end
 
--- Follow the anchor under the cursor. fallback=true: plain `gd` otherwise.
+-- In a concept doc, a concept line leads to its code: aic's index
+-- (.aic/concepts/<doc>.index.json, rewritten by every compile of the doc)
+-- lists each concept's code spans. Matched by the line's text, so it still
+-- holds while lines move between compiles. -> true when handled.
+function M.follow_concept()
+  local doc = api.nvim_buf_get_name(0):match('/%.aic/docs/([^/]+)%.aic$')
+  local f = doc and io.open(root() .. '/.aic/concepts/' .. doc .. '.index.json', 'rb')
+  if not f then
+    return false
+  end
+  local okj, idx = pcall(vim.json.decode, f:read('*a'))
+  f:close()
+  if not okj or type(idx) ~= 'table' or type(idx.concepts) ~= 'table' then
+    return false
+  end
+  local text, lnum, hit = vim.trim(api.nvim_get_current_line()), api.nvim_win_get_cursor(0)[1], nil
+  for _, c in ipairs(idx.concepts) do
+    if type(c) == 'table' and c.text == text and (not hit or c.line == lnum) then
+      hit = c
+    end
+  end
+  if not hit then
+    return false
+  end
+  local s = type(hit.spans) == 'table' and hit.spans[1]
+  if type(s) ~= 'table' then
+    util.notify('aic: no code for this concept yet (to build)')
+    return true
+  end
+  M.follow({ kind = 'range', abs = vim.fs.normalize(root() .. '/' .. s.file), line = s.start, ['end'] = s['end'] })
+  if #hit.spans > 1 then
+    util.notify(('aic: code span 1 of %d (aic touch %d lists them all)'):format(#hit.spans, hit.line))
+  end
+  return true
+end
+
+-- Follow the anchor under the cursor (in a concept doc: else the concept's
+-- code). fallback=true: plain `gd` otherwise.
 function M.follow_cursor(fallback)
   local a = M.anchor_at(api.nvim_get_current_line(), api.nvim_win_get_cursor(0)[2])
   if a then
     return M.follow(a)
+  end
+  if M.follow_concept() then
+    return
   end
   if fallback then
     -- the `gd` mapping this one replaced (see M.attach), else the builtin

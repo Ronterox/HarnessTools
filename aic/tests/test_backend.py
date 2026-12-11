@@ -184,7 +184,8 @@ class ProjectTest(unittest.TestCase):
                                 tool_input={"file_path": path, "notebook_path": path})
             return json.loads(out) if out else None
         for tool, path in (("Write", ".aic/docs/notes.md"), ("Edit", os.path.join(self.root, ".aic/docs/spec.md")),
-                           ("MultiEdit", ".aic/docs/../docs/x.md"), ("NotebookEdit", ".aic/docs/n.ipynb")):
+                           ("MultiEdit", ".aic/docs/../docs/x.md"), ("NotebookEdit", ".aic/docs/n.ipynb"),
+                           ("Edit", ".aic/docs/app.aic"), ("Write", ".aic/docs/new.aic")):  # concept docs too
             out = pre(tool, path)
             self.assertEqual(out and out["hookSpecificOutput"]["permissionDecision"], "deny", (tool, path))
             self.assertNotIn("continue", out)  # the worker carries on with its turn
@@ -212,7 +213,8 @@ class ProjectTest(unittest.TestCase):
                     "sed --in-place s/a/b/ .aic/docs/spec.md", "rsync -a /tmp/evil/ .aic/",
                     "env -u FOO rm .aic/docs/spec.md", "find .aic/docs -exec sed -i s/a/b/ {} +",
                     "git -C .aic/docs checkout spec.md", "bash -lc 'rm .aic/docs/spec.md'",
-                    "node -e \"require('fs').writeFileSync('.aic/docs/x','y')\"", "perl -i.bak -pe 1 .aic/docs/a"):
+                    "node -e \"require('fs').writeFileSync('.aic/docs/x','y')\"", "perl -i.bak -pe 1 .aic/docs/a",
+                    "sed -i s/a/b/ .aic/docs/app.aic", "echo x >> .aic/docs/app.aic", "mv /tmp/t .aic/docs/app.aic"):
             self.assertEqual(pre(cmd), "deny", cmd)
         # reading, or only mentioning the paths (a grep, a heredoc's text), goes through
         for cmd in ("cat .aic/docs/spec.md", "grep -rn retry .aic/docs 2>/dev/null", "ls .aic/prompts",

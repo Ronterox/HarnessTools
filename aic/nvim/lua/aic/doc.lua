@@ -1,7 +1,9 @@
 -- Docs: the human's files, <root>/.aic/docs/<name>.md, shared by every worker
 -- session. A first-line marker `<!-- aic: compile prompt=x -->` makes `:w`
--- compile the doc. Diagnostics come per doc from the session dir. Anchors
--- (`gd`, highlighting, omnifunc) work in every doc.
+-- compile the doc. <name>.aic is a concept doc: `:w` always compiles it. A
+-- name is one doc (<name>.md and <name>.aic both there: an error). Diagnostics
+-- come per doc from the session dir. Anchors (`gd`, highlighting, omnifunc)
+-- work in every doc.
 local backend = require('aic.backend')
 local config = require('aic.config')
 local state = require('aic.state')
@@ -27,11 +29,30 @@ function M.dir()
   return state.root and (state.root .. '/.aic/docs') or nil
 end
 
--- Path of doc `name` (default: the current doc).
-function M.path(name)
+-- Path of doc `name` (default: the current doc): its .md or .aic file, else
+-- where a new one goes (`ext`, default .md). nil, why: a bad name, or a name
+-- taken by both a .md and a .aic.
+function M.path(name, ext)
   local d = M.dir()
   name = name or M.current()
-  return d and M.valid(name) and (d .. '/' .. name .. '.md') or nil
+  if not (d and M.valid(name)) then
+    return nil, 'bad doc name ' .. tostring(name)
+  end
+  local md, aic = d .. '/' .. name .. '.md', d .. '/' .. name .. '.aic'
+  local function isfile(p)
+    local st = uv.fs_stat(p)
+    return st ~= nil and st.type == 'file'
+  end
+  if isfile(md) and isfile(aic) then
+    return nil, ('doc %s is both %s.md and %s.aic: rename or delete one'):format(name, name, name)
+  end
+  return isfile(aic) and aic or isfile(md) and md or (d .. '/' .. name .. (ext or '.md'))
+end
+
+-- Is doc `name` a concept doc (<name>.aic)?
+function M.is_concept(name)
+  local p = M.path(name)
+  return p ~= nil and p:sub(-4) == '.aic'
 end
 
 -- Doc name of `buf`, or nil when it is not a doc.
@@ -41,7 +62,7 @@ function M.name_of(buf)
     return nil
   end
   local name = vim.fs.normalize(api.nvim_buf_get_name(buf))
-  local n = name:match('^.*/(.+)%.md$')
+  local n = name:match('^.*/(.+)%.md$') or name:match('^.*/(.+)%.aic$')
   if not M.valid(n) then
     return nil
   end
@@ -78,7 +99,8 @@ function M.bufnr(name)
 end
 
 -- Settings from a doc's first line: { compile = bool, prompt = name|nil,
--- compile_template = name|nil } (`compile=NAME`: compiled with that template).
+-- compile_template = name|nil } (`compile=NAME`: compiled with that template;
+-- old_concepts = true: the old concept doc marker, now a .aic doc).
 function M.marker(first)
   local out = { compile = false }
   local body = type(first) == 'string' and first:match('^%s*<!%-%-%s*aic:(.-)%-%->%s*$')
@@ -89,19 +111,23 @@ function M.marker(first)
       out.compile_template = v ~= '' and v or nil
     elseif k == 'prompt' and v ~= '' then
       out.prompt = v
+    elseif k == 'concepts' then
+      out.old_concepts = true
     end
   end
   return out
 end
 
--- Create doc `name` if missing.
-function M.ensure_file(name, compile)
-  local p = M.path(name)
+-- Create doc `name` if missing (ext '.aic': an empty concept doc). -> path, or nil, why.
+function M.ensure_file(name, compile, ext)
+  local p, why = M.path(name, ext)
   if not p then
-    return nil
+    return nil, why
   end
   vim.fn.mkdir(M.dir(), 'p')
-  if not util.exists(p) then
+  if not util.exists(p) and p:sub(-4) == '.aic' then
+    util.write_file(p, '')
+  elseif not util.exists(p) then
     local lines = { '# ' .. name, '' }
     if compile then
       table.insert(lines, 1, '<!-- aic: compile -->')
@@ -114,9 +140,9 @@ end
 -- Buffer of doc `name` (default: current), created and loaded if needed.
 function M.get_buf(name)
   name = name or M.current()
-  local p = M.ensure_file(name, config.options.new_doc_compile ~= false)
+  local p, why = M.ensure_file(name, config.options.new_doc_compile ~= false)
   if not p then
-    util.notify('aic: bad doc name ' .. tostring(name), vim.log.levels.ERROR)
+    util.notify('aic: ' .. why, vim.log.levels.ERROR)
     return nil
   end
   local b = vim.fn.bufadd(p)
@@ -134,15 +160,23 @@ function M.show(name)
 end
 
 -- New doc: ask the name (unless given) and, per `new_doc_compile`, whether
--- saving compiles it; then show it here.
+-- saving compiles it; then show it here. A name typed with .aic makes a
+-- concept doc (no question: it always compiles).
 function M.new(name)
+  local ext
   local function create(n, compile)
     if not M.valid(n) then
       util.notify('aic: bad doc name ' .. tostring(n) .. ' (letters, digits, _ . -)', vim.log.levels.ERROR)
       return
     end
-    if not util.exists(M.path(n)) then
-      M.ensure_file(n, compile)
+    local p = M.path(n)
+    if ext and p and p:sub(-4) ~= '.aic' and util.exists(p) then
+      util.notify(('aic: doc %s is already %s.md: a concept doc needs a name not in use'):format(n, n),
+        vim.log.levels.ERROR)
+      return
+    end
+    if not util.exists(p) then
+      M.ensure_file(n, compile, ext)
     end
     M.show(n)
   end
@@ -151,8 +185,11 @@ function M.new(name)
       return
     end
     n = vim.trim(n):gsub('%.md$', '')
+    if n:match('%.aic$') then
+      n, ext = n:sub(1, -5), '.aic'
+    end
     local ask = config.options.new_doc_compile
-    if ask ~= 'ask' or util.exists(M.path(n) or '') then
+    if ask ~= 'ask' or ext or util.exists(M.path(n) or '') then
       return create(n, ask ~= false)
     end
     vim.ui.select({ 'Yes', 'No' }, { prompt = 'aic: compile ' .. n .. ' when saved?' }, function(choice)
@@ -183,7 +220,9 @@ function M.pick()
         if it.new then
           return '+ new doc'
         end
-        return ('%s%s  %s ago'):format(it.name, it.compile and '  [compile]' or '', util.ago(it.mtime))
+        local old = ('  [concepts: rename to %s.aic]'):format(it.name)
+        local tag = it.concepts and '  [concepts]' or it.old_concepts and old or it.compile and '  [compile]' or ''
+        return ('%s%s  %s ago'):format(it.name, tag, util.ago(it.mtime))
       end,
     }, function(choice)
       if not choice then
@@ -204,8 +243,8 @@ function M.names()
     return out
   end
   for name, t in vim.fs.dir(M.dir()) do
-    local n = t == 'file' and name:match('^(.+)%.md$')
-    if M.valid(n) then
+    local n = t == 'file' and (name:match('^(.+)%.md$') or name:match('^(.+)%.aic$'))
+    if M.valid(n) and not vim.tbl_contains(out, n) then
       table.insert(out, n)
     end
   end
@@ -428,7 +467,12 @@ function M.attach(buf)
     buffer = buf,
     callback = function()
       local name = M.name_of(buf)
-      if name and M.marker(api.nvim_buf_get_lines(buf, 0, 1, false)[1]).compile then
+      local concept = api.nvim_buf_get_name(buf):sub(-4) == '.aic' -- (a concept doc always compiles)
+      local m = M.marker(api.nvim_buf_get_lines(buf, 0, 1, false)[1])
+      if name and not concept and m.old_concepts then
+        local msg = 'aic: concept docs are now %s.aic: rename it (and drop the marker line); not compiled'
+        util.notify(msg:format(name), vim.log.levels.WARN)
+      elseif name and (concept or m.compile) then
         M.compile(name)
       end
     end,
@@ -457,6 +501,11 @@ end
 -- Returns the first and last line numbers of the appended heading + body.
 function M.append_section(heading, body, reuse, name)
   name = name or M.current()
+  if M.is_concept(name) then -- (sections would read as top-level concepts)
+    util.notify(('aic: %s is a concept doc: answers are not appended to it (the answer is in chat.md)'):format(name),
+      vim.log.levels.WARN)
+    return
+  end
   local p = M.ensure_file(name, config.options.new_doc_compile ~= false)
   if not p then
     util.notify('aic: no doc to append to', vim.log.levels.WARN)

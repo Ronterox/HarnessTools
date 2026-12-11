@@ -10,7 +10,7 @@ import json
 import os
 from datetime import datetime
 
-from . import paths
+from . import live, paths, style
 
 MAX_CALLS = 30
 OMC_CACHE = os.path.expanduser("~/.claude/plugins/oh-my-claudecode/.usage-cache-anthropic.json")
@@ -64,8 +64,11 @@ def modify(sdir, fn):
         return data
 
 
-def record_call(root, sdir, key, out, note):
-    """After a compiler call: context from its transcript, cost from the result."""
+def record_call(root, sdir, key, out, note, task=None, doc=None, stats=None, extra=None):
+    """After a compiler call: context from its transcript, cost from the result.
+    task, doc: what it was for; stats: {tools, seconds} when it was streamed (live.Call);
+    extra: merged into the call's record (run_claude's usage_extra: a concept compile's
+    {"concepts": n, "units": n, "files": {file: units}})."""
     sid = out.get("session_id")
     model, u = last_assistant_usage(os.path.join(paths.claude_project_dir(root), "%s.jsonl" % sid))
     mu = out.get("modelUsage") if isinstance(out.get("modelUsage"), dict) else {}
@@ -86,14 +89,27 @@ def record_call(root, sdir, key, out, note):
         if u:
             e["ctx_tokens"] = ctx_tokens(u)
         e["ctx_window"] = d["windows"].get(model) or e.get("ctx_window")
-        e["calls"] = (e.get("calls") or [])[-(MAX_CALLS - 1):] + [{
+        call = {
             "ts": paths.now(), "note": note, "cost": round(cost, 4),
             "in": int(total.get("input_tokens") or 0),
             "cache_read": int(total.get("cache_read_input_tokens") or 0),
             "cache_write": int(total.get("cache_creation_input_tokens") or 0),
-            "out": int(total.get("output_tokens") or 0)}]
+            "out": int(total.get("output_tokens") or 0),
+            "task": task or key.partition(".")[0], "doc": doc or key.partition(".")[2] or None,
+            "model": model, "turns": out.get("num_turns"),
+            "seconds": (stats or {}).get("seconds") or _s(out.get("duration_ms")),
+            "api_seconds": _s(out.get("duration_api_ms"))}
+        if stats and stats.get("tools") is not None:
+            call["tools"] = stats["tools"]
+        if isinstance(extra, dict):
+            call.update({k: v for k, v in extra.items() if k not in call})
+        e["calls"] = (e.get("calls") or [])[-(MAX_CALLS - 1):] + [call]
         d[key] = e
     return modify(sdir, upd)
+
+
+def _s(ms):
+    return round(ms / 1000.0, 1) if isinstance(ms, (int, float)) and not isinstance(ms, bool) else None
 
 
 def restart(sdir, key, old_sid):
@@ -151,31 +167,127 @@ def quota():
 
 
 def report(root, sid):
-    return {"sessions": paths.read_json(_path(paths.session_dir(root, sid)), {}) or {}, "quota": quota()}
+    """sid: the worker session (None: none attached; its sessions are then empty)."""
+    return {"sessions": paths.read_json(_path(paths.session_dir(root, sid)), {}) or {} if sid else {},
+            "quota": quota(), "calls": calls(root, sid)}
+
+
+def calls(root, sid=None):
+    """Every recorded model call of the project, oldest first: the worker session's
+    compile/ask, the concept doc calls (.aic/concepts) and `aic compile FILE` (.aic/files)."""
+    aic = paths.aic_dir(root)
+    where = [(_path(paths.session_dir(root, sid)), "session")] if sid else []
+    where.append((os.path.join(aic, "concepts", "usage.json"), "concepts"))
+    for d, _, names in os.walk(os.path.join(aic, "files")):
+        if "usage.json" in names:
+            where.append((os.path.join(d, "usage.json"), "file"))
+    out = []
+    for p, source in where:
+        data = paths.read_json(p, {}) or {}
+        for key, e in data.items() if isinstance(data, dict) else ():
+            for c in (e.get("calls") or []) if isinstance(e, dict) and key not in ("worker", "windows") else ():
+                if isinstance(c, dict):
+                    c = dict(c, source=source, key=key)
+                    if not c.get("task"):  # (recorded before calls had a task)
+                        c["task"] = "compact" if c.get("note") == "handoff" else key.partition(".")[0]
+                        c["doc"] = key.partition(".")[2] or None
+                    out.append(c)
+    return sorted(out, key=lambda c: c.get("ts") or 0)
 
 
 def _k(n):
     return "%dk" % round((n or 0) / 1000.0) if (n or 0) >= 1000 else str(n or 0)
 
 
-def text(rep):
+def _dur(sec):
+    sec = float(sec or 0)
+    return "%.1fs" % sec if sec < 60 else "%dm%02ds" % (sec // 60, sec % 60)
+
+
+def _prompt(c):
+    return int(c.get("in") or 0) + int(c.get("cache_read") or 0) + int(c.get("cache_write") or 0)
+
+
+def text(rep, st=style.PLAIN, recent=15):
+    """Sessions (context, cost), quota, then the recent calls and their totals by task, doc and file."""
     lines = []
     for key in ("compile", "ask", "worker"):
         e = rep["sessions"].get(key)
         if not isinstance(e, dict):
-            lines.append("%-8s (no session yet)" % key)
+            lines.append("%s %s" % (st.pad("head", key, 8), st("dim", "(no session yet)")))
             continue
         win = e.get("ctx_window")
-        ctx = "%s/%s (%d%%)" % (_k(e.get("ctx_tokens")), _k(win), 100 * (e.get("ctx_tokens") or 0) // win) \
-            if win else _k(e.get("ctx_tokens"))
+        pct = 100 * (e.get("ctx_tokens") or 0) // win if win else None
+        ctx = "%s/%s (%d%%)" % (_k(e.get("ctx_tokens")), _k(win), pct) if win else _k(e.get("ctx_tokens"))
+        hot = "bad" if pct is not None and pct >= 80 else "yellow" if pct is not None and pct >= 50 else None
         if key == "worker":
             extra = "turn %s" % e.get("turn")
         else:
             extra = "%s calls  $%.2f" % (e.get("turns", 0), e.get("cost_usd") or 0)
-        lines.append("%-8s %-20s ctx %-18s %s" % (key, e.get("model") or "?", ctx, extra))
+        lines.append("%s %s %s %s %s" % (st.pad("head", key, 8), st.pad("bold", e.get("model") or "?", 20),
+                                         st("dim", "ctx"), st.pad(hot, ctx, 18) if hot else st.figures("%-18s" % ctx),
+                                         st.figures(extra)))
     q = rep.get("quota")
     if q:
-        lines.append("quota    5h %s%%  weekly %s%%%s" % (
-            q.get("five_hour"), q.get("weekly"),
-            "".join("  %s %s%%" % (b["label"], b["percent"]) for b in q["buckets"])))
+        lines.append("%s %s" % (st.pad("head", "quota", 8), st.figures("5h %s%%  weekly %s%%%s" % (
+            q.get("five_hour"), q.get("weekly"), "".join("  %s %s%%" % (b["label"], b["percent"])
+                                                         for b in q["buckets"])))))
+    calls = rep.get("calls") or []
+    if not calls:
+        return "\n".join(lines)
+    lines += ["", st("head", "recent calls") + st("dim", " (last %d of %d; time = wall clock, api = model time)"
+                                                  % (min(recent, len(calls)), len(calls)))]
+    lines.append(st("dim", "  %-5s  %-8s %-18s %-12s %7s %7s %7s %6s %7s %6s %5s" % (
+        "time", "task", "doc / file", "model", "time", "api", "in", "out", "cache", "cost", "tools")))
+    for c in calls[-recent:]:
+        doc = c.get("doc") or "-"
+        lines.append("  %s  %s %s %s %s" % (
+            st("dim", datetime.fromtimestamp(c.get("ts") or 0).strftime("%H:%M")), st.pad("cyan", c["task"][:8], 8),
+            st.pad("bold", doc if len(doc) <= 18 else "…" + doc[-17:], 18),
+            st.pad("dim", (c.get("model") or "?").replace("claude-", "")[:12], 12), st.figures(
+                "%7s %7s %7s %6s %7s %6s %5s" % (
+                    _dur(c.get("seconds")) if c.get("seconds") is not None else "-",
+                    _dur(c.get("api_seconds")) if c.get("api_seconds") is not None else "-",
+                    live.k(_prompt(c)), live.k(c.get("out")), live.k(c.get("cache_read")),
+                    "$%.2f" % (c.get("cost") or 0), c["tools"] if c.get("tools") is not None else "-"))))
+
+    def group(name, keyf):
+        g = {}
+        for c in calls:
+            kk = keyf(c)
+            if kk:
+                x = g.setdefault(kk, [0, None, 0, 0, 0.0])
+                x[0] += 1
+                if c.get("seconds") is not None:  # (calls recorded before aic timed them have none)
+                    x[1] = (x[1] or 0) + float(c["seconds"])
+                x[2] += _prompt(c)
+                x[3] += int(c.get("out") or 0)
+                x[4] += float(c.get("cost") or 0)
+        lines.extend(["", st("head", name)])
+        for kk, (n, sec, i, o, cost) in sorted(g.items(), key=lambda kv: -kv[1][4]):
+            lines.append("  %s %s" % (st.pad("bold", kk if len(kk) <= 24 else "…" + kk[-23:], 24), st.figures(
+                "%3d call%s %8s  %7s in / %6s out  $%.2f" % (n, " " if n == 1 else "s", "-" if sec is None else _dur(sec),
+                                                            live.k(i), live.k(o), cost))))
+
+    group("by task", lambda c: c["task"])
+    group("by doc / file", lambda c: c.get("doc"))
+    files = {}
+    for c in calls:
+        for f, n in (c.get("files") or {}).items():
+            x = files.setdefault(f, [0, 0, 0.0])
+            x[0] += 1
+            x[1] += n
+            x[2] += float(c.get("seconds") or 0)
+    if files:
+        lines += ["", st("head", "concept compiles by file") + st(
+            "dim", " (the units of each file whose code was in the call; one call's time is not split by file)")]
+        for f, (n, u, sec) in sorted(files.items(), key=lambda kv: -kv[1][1]):
+            lines.append("  %s %s  %s" % (
+                st.pad("bold", f if len(f) <= 32 else "…" + f[-31:], 32), st.figures("%3d call%s %4d unit%s" % (
+                    n, " " if n == 1 else "s", u, " " if u == 1 else "s")),
+                st("dim", "in calls of %s together" % _dur(sec))))
+    tot = [len(calls), sum(float(c.get("seconds") or 0) for c in calls), sum(_prompt(c) for c in calls),
+           sum(int(c.get("out") or 0) for c in calls), sum(float(c.get("cost") or 0) for c in calls)]
+    lines += ["", "%s %s" % (st("head", "total"), st.figures("%d calls  %s  %s in / %s out  $%.2f" % (
+        tot[0], _dur(tot[1]), live.k(tot[2]), live.k(tot[3]), tot[4])))]
     return "\n".join(lines)

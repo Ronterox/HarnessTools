@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 
-from . import compiler, compiler_prompts, fixes, paths, prompts
+from . import compiler, compiler_prompts, fixes, live, paths, prompts, style
 
 EDITS = {"type": "array", "items": {
     "type": "object",
@@ -173,7 +173,7 @@ def compile_file(path, reset=False, dry=False, progress=None, focus=None):
     if reset:
         compiler._set_state(ctx.sdir, compile=None)
     out = compiler.run_claude(ctx.root, ctx.sdir, "compile", c["model"], c["prompt"], schema=SCHEMA, note=c["note"],
-                              progress=progress and progress(ctx))
+                              progress=progress and progress(ctx), task="compile", doc=ctx.rel)
     res = compiler.structured(out)
     if res is None:
         raise compiler.CompilerError("compiler returned no diagnostics")
@@ -239,7 +239,7 @@ def suggest_warnings(ctx, diag, progress=None):
     out = compiler.run_claude(ctx.root, ctx.sdir, "compile", compiler_prompts.model(t, compiler.COMPILE_MODEL),
                               compiler_prompts.render(t, values), schema=WARNINGS_SCHEMA,
                               note="fix warnings " + ctx.rel + compiler_prompts.tag(t, "fixfile"),
-                              progress=progress and progress(ctx))
+                              progress=progress and progress(ctx), task="fix", doc=ctx.rel)
     res = compiler.structured(out)
     if res is None:
         raise compiler.CompilerError("compiler returned no fixes")
@@ -452,18 +452,7 @@ def _git_pick(ctx, cur, target):
 
 
 # -- rustc-style output -------------------------------------------------------
-COLORS = {"error": "1;38;5;9", "warning": "1;38;5;11", "note": "1;38;5;10", "help": "1;38;5;14",
-          "blue": "1;38;5;12", "bold": "1", "red": "38;5;9", "green": "38;5;10"}
-
-
-class Style:
-    def __init__(self, on):
-        if not isinstance(on, bool):  # a stream: color when it is a terminal
-            on = hasattr(on, "isatty") and on.isatty() and not os.environ.get("NO_COLOR")
-        self.on = on
-
-    def __call__(self, name, s):
-        return "\x1b[%sm%s\x1b[0m" % (COLORS[name], s) if self.on and s else s
+COLORS, Style = style.COLORS, style.Style  # (shared by every command: style.py)
 
 
 class Progress:
@@ -501,8 +490,8 @@ class Progress:
                                                                     if isinstance(x, dict))
                     self.step("Failed", fixes._oneline(msg)[:160], "warning")
         elif t == "result":
-            self.step("Finished", "%s in %.1fs ($%.2f, %d turns)" % (
-                self.ctx.rel, time.time() - self.t0, float(ev.get("total_cost_usd") or 0), ev.get("num_turns") or 0))
+            self.step("Finished", "%s · %d turns" % (live.summary(ev, time.time() - self.t0, self.ctx.rel),
+                                                     ev.get("num_turns") or 0))
         self.out.flush()
 
     def _tool(self, name, i):

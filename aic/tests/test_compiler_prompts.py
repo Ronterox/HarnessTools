@@ -38,7 +38,7 @@ class CompilerTemplatesTest(unittest.TestCase):
         paths.write_text(os.path.join(d, "compiler", name + ".md"), text)
 
     def fake(self):
-        def run(root, sdir, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None):
+        def run(root, sdir, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None, **kw):
             self.calls.append({"key": key, "model": model, "prompt": prompt, "add_dirs": list(add_dirs), "note": note})
             paths.update_json(os.path.join(sdir, "state.json"), **{key: "C"})
             if schema is compiler.SCHEMA:
@@ -168,7 +168,8 @@ class CompilerTemplatesTest(unittest.TestCase):
         self.put("project", "ask", "---\ntask: ask\n---\n{{question}}\n")
         self.put("user", "nokey", bad["nokey"][0])
         ls = {t["name"]: t for t in compiler_prompts.listing(self.root)}
-        self.assertEqual(sorted(ls), ["ask", "compile", "file", "fix", "fixfile", "nokey", "whatif"])
+        self.assertEqual(sorted(ls), ["ask", "compile", "concepts", "expand", "file", "find", "fix", "fixfile", "nokey",
+                                  "outline", "whatif"])
         self.assertEqual((ls["ask"]["source"], ls["ask"]["overrides"], ls["ask"]["task"]), ("project", ["built-in"], "ask"))
         self.assertEqual(ls["whatif"]["task"], "whatif")
         self.assertIn("unknown key", ls["nokey"]["error"])

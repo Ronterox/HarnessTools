@@ -15,7 +15,7 @@ import sys
 import time
 from datetime import datetime
 
-from . import paths, usage
+from . import paths, style, usage
 from .transcript import Parser
 
 POLL = 0.3
@@ -29,7 +29,8 @@ AGENT_STUCK = 1800  # ...even with a call in flight (its process was killed mid-
 
 
 def log(msg):
-    sys.stdout.write("aic watch: %s\n" % msg)
+    st = style.Style(sys.stdout)
+    sys.stdout.write("%s %s\n" % (st("head", "aic watch:"), st.auto(msg)))
     sys.stdout.flush()
 
 
@@ -513,7 +514,7 @@ def main(root):
     pidfile = os.path.join(paths.aic_dir(root), "watch.pid")
     old = paths.read_text(pidfile).strip()
     if old and old != str(os.getpid()) and paths.pid_alive(old):
-        sys.stderr.write("aic watch: already running (pid %s)\n" % old)
+        sys.stderr.write("%s already running (pid %s)\n" % (style.Style(sys.stderr)("warning", "aic watch:"), old))
         return 1
     paths.write_text(pidfile, str(os.getpid()))
     parent = os.getppid()

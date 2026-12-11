@@ -5,6 +5,7 @@ Both are persistent headless Claude Code sessions resumed by id, restricted to
 read-only tools, run with project settings disabled so the worker's hooks never
 fire for them.
 """
+import contextlib
 import fcntl
 import json
 import os
@@ -14,7 +15,7 @@ import tempfile
 import threading
 import uuid
 
-from . import anchors, compiler_prompts, docs, paths, prompts, usage
+from . import anchors, compiler_prompts, docs, live, paths, prompts, usage
 
 COMPILE_MODEL = os.environ.get("AIC_COMPILE_MODEL", "sonnet")
 ASK_MODEL = os.environ.get("AIC_ASK_MODEL", "opus")
@@ -120,12 +121,17 @@ def _set_state(sdir, **changes):
     paths.update_json(os.path.join(sdir, "state.json"), **changes)
 
 
-def run_claude(root, sdir, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None, progress=None):
+def run_claude(root, sdir, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None, progress=None,
+               fresh=False, task=None, doc=None, usage_extra=None):
     """Run one turn of the persistent compiler session `key`; returns the result JSON.
     Turns of one session are serialized (a second ask waits for the first).
-    progress: called with each stream-json event as it happens (the last is the result)."""
+    progress: called with each stream-json event as it happens (the last is the result).
+    fresh: a new session for this one call, not kept (the concept index carries the memory).
+    task, doc: what the call is for (live feedback, usage); default from key `<task>[.<doc>]`.
+    usage_extra: merged into the call's usage record (a concept compile: {"concepts", "units", "files"})."""
     with paths.locked(os.path.join(sdir, "claude-" + key)):
-        return _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note or key, progress)
+        return _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note or key, progress, fresh,
+                           task, doc, usage_extra)
 
 
 def _kill_group(p):
@@ -138,7 +144,7 @@ def _kill_group(p):
 def _stream(cmd, prompt, root, env, timeout, progress):
     """claude with --output-format stream-json: each event to progress(); -> (result line, stderr)."""
     i = cmd.index("--output-format")
-    cmd = cmd[:i + 1] + ["stream-json"] + cmd[i + 2:] + ["--verbose"]
+    cmd = cmd[:i + 1] + ["stream-json"] + cmd[i + 2:] + ["--verbose", "--include-partial-messages"]
     with tempfile.TemporaryFile("w+") as err:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd=root,
                              env=env, text=True, start_new_session=True)
@@ -176,8 +182,65 @@ def _stream(cmd, prompt, root, env, timeout, progress):
         return result, err.read()
 
 
-def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress=None):
-    st = _state(sdir)
+def _what(key, note, task, doc):
+    """(task, doc) of a call: given, else from its key (`find.app`: find, app; a compact's note is "handoff")."""
+    if task:
+        return task, doc
+    if note == "handoff":
+        return "compact", key
+    name, _, d = key.partition(".")
+    return name, doc or d or None
+
+
+def _safe(fn, *args):
+    """Live feedback never breaks a call (a paid one, at that)."""
+    try:
+        return fn(*args)
+    except Exception:
+        return None
+
+
+@contextlib.contextmanager
+def _exit_on_hangup():
+    """While claude runs, SIGHUP/SIGTERM to aic raise SystemExit, so the way out kills claude's
+    process group (a streamed claude has its own session: it would run on, and keep spending)."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def bye(sig, _frame):
+        raise SystemExit(128 + sig)
+    old = {sig: signal.signal(sig, bye) for sig in (signal.SIGHUP, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        for sig, h in old.items():
+            signal.signal(sig, h if h is not None else signal.SIG_DFL)
+
+
+def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress=None, fresh=False,
+                task=None, doc=None, usage_extra=None):
+    task, doc = _what(key, note, task, doc)
+    # streamed when someone watches (a terminal, an editor, -v); else one JSON at the end
+    stream = bool(progress) or live.wanted()
+    call = _safe(live.Call, task, doc, model, root, None, None if not progress else False) if stream else None
+    try:
+        with _exit_on_hangup():
+            out = _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress, fresh, call, task,
+                        doc, stream, usage_extra)
+    except BaseException as e:
+        if call:
+            _safe(call.fail, e if isinstance(e, Exception) else "interrupted")
+        raise
+    finally:
+        if call:
+            _safe(call.close)
+    return out
+
+
+def _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress, fresh, call, task, doc, stream,
+          usage_extra):
+    st = {} if fresh else _state(sdir)
     sid = st.get(key)
     seed = None if sid else st.get(key + "_seed")
     if seed:  # first call after a compact: carry the handoff summary over
@@ -200,9 +263,15 @@ def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note,
         if os.path.isdir(paths.aic_dir(root)):  # (aic compile FILE outside a project writes nothing there)
             paths.add_compiler_id(root, sid)
     env = dict(os.environ, AIC_ROLE="compiler")
-    try:
+
+    def on_event(ev):
+        if call:
+            call(ev)
         if progress:
-            stdout, stderr = _stream(cmd, prompt, root, env, timeout, progress)
+            progress(ev)
+    try:
+        if stream:
+            stdout, stderr = _stream(cmd, prompt, root, env, timeout, on_event)
         else:
             p = subprocess.run(cmd, input=prompt, cwd=root, env=env, capture_output=True,
                                text=True, timeout=timeout)
@@ -220,12 +289,21 @@ def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note,
     changes = {key: out.get("session_id") or sid}
     if seed:
         changes[key + "_seed"] = None
-    _set_state(sdir, **changes)
+    if not fresh:
+        _set_state(sdir, **changes)
     out.setdefault("session_id", sid)
+    if call:
+        _safe(call.finish, out)
     try:
-        usage.record_call(root, sdir, key, out, note)
+        usage.record_call(root, sdir, key, out, note, task=task, doc=doc, stats=call.stats() if call else None,
+                          extra=usage_extra)
     except Exception:  # usage display must never break a compile/ask
         pass
+    if fresh:  # a one-off session: nothing will resume it, so keep neither its id nor its transcript
+        try:
+            paths.forget_compiler(root, out["session_id"] if isinstance(out.get("session_id"), str) else sid)
+        except OSError:  # (cleanup never costs a paid call its result)
+            pass
     return out
 
 
@@ -270,11 +348,11 @@ def compact(root, sid, key, reset=False):
 
 
 # -- commands -----------------------------------------------------------------
-def _try_lock(sdir):
-    """Kernel lock on compiling.lock: released automatically if we die, so a
+def _try_lock(sdir, name="compiling.lock"):
+    """Kernel lock on sdir/name: released automatically if we die, so a
     crash or reboot can never leave a stale "compiling" state behind."""
     os.makedirs(sdir, exist_ok=True)
-    fd = os.open(os.path.join(sdir, "compiling.lock"), os.O_CREAT | os.O_RDWR, 0o644)
+    fd = os.open(os.path.join(sdir, name), os.O_CREAT | os.O_RDWR, 0o644)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return fd
@@ -326,13 +404,12 @@ def compile_spec(root, sid, doc=docs.DEFAULT):
     again = os.path.join(sdir, "compile.again")
     marker = os.path.join(sdir, "compiling")  # pid, for editors to watch
     last, queued, err = None, False, None
+    concept_docs = []  # (renamed to .aic after they were queued): run after the lock, on their own
     while True:
         fd = _try_lock(sdir)
         if fd is None:
-            if last is not None or err is not None:
-                break  # another process took over the queued runs
-            if queued:
-                return None
+            if last is not None or err is not None or queued or doc in concept_docs:
+                break  # another process took over the queued runs (concept docs taken still run below)
             _queue(sdir, add=doc)
             queued = True
             continue
@@ -343,9 +420,13 @@ def compile_spec(root, sid, doc=docs.DEFAULT):
                 todo.insert(0, doc)
             paths.write_text(marker, str(os.getpid()))
             for d in todo:
-                if d != doc and not os.path.isfile(docs.path(root, d)):
-                    continue  # queued, then renamed or deleted
                 try:
+                    if d != doc and not os.path.isfile(docs.path(root, d)):
+                        continue  # queued, then renamed or deleted
+                    if docs.is_concept(root, d):
+                        if d not in concept_docs:
+                            concept_docs.append(d)
+                        continue
                     res = _compile_once(root, sid, d)
                 except Exception as e:  # one doc's failure never costs the others their run
                     _record_error(sdir, d, e)
@@ -362,6 +443,18 @@ def compile_spec(root, sid, doc=docs.DEFAULT):
             os.close(fd)  # releases the lock
         if not os.path.exists(again):
             break
+    if concept_docs:
+        from . import concepts
+        for d in concept_docs:
+            try:
+                res = concepts.compile(root, d)
+            except Exception as e:  # recorded where its diagnostics live
+                _record_error(concepts.cdir(root), d, e)
+                if d == doc:
+                    last, err = None, e
+                continue
+            if d == doc:
+                last, err = res, None
     if err is not None:
         raise err
     return last
@@ -399,13 +492,15 @@ def compile_prompt(root, sid, doc=docs.DEFAULT):
     new = [e for e in trace if e.get("seq", 0) > upto]
     first = not st.get("compile")
     text = docs.read(root, doc)
+    docs.check_not_old_concepts(doc, text)
     t = _template(root, docs.marker(text).get("compile_template") or "compile", "compile")
     prev = paths.read_json(docs.diag_path(sdir, doc), {}) or {}
     anchored = anchors.blocks(text, root, sid)
     own, own_dirs = compiler_prompts.own_anchors(t, root, sid)
     values = {
         "doc.name": doc,
-        "doc": "== THIS COMPILE IS FOR DOC `%s` (.aic/docs/%s.md, with line numbers) ==\n%s" % (doc, doc, numbered(text)),
+        "doc": "== THIS COMPILE IS FOR DOC `%s` (%s, with line numbers) ==\n%s" % (
+            doc, os.path.relpath(docs.path(root, doc), root), numbered(text)),
         "previous_items": "== YOUR PREVIOUS ITEMS FOR DOC `%s` (your new list replaces exactly these) ==\n%s" % (
             doc, json.dumps(prev.get("items"), ensure_ascii=False)[:8000] if prev.get("items") else "(none)"),
         "anchors": "\n\n".join(x for x in (
@@ -434,7 +529,7 @@ def _compile_once(root, sid, doc=docs.DEFAULT):
     sdir = paths.session_dir(root, sid)
     c = compile_prompt(root, sid, doc)
     out = run_claude(root, sdir, "compile", c["model"], c["prompt"], schema=SCHEMA,
-                     add_dirs=c["add_dirs"], note=c["note"])
+                     add_dirs=c["add_dirs"], note=c["note"], task="compile", doc=doc)
     res = structured(out)
     if res is None:
         raise CompilerError("compiler returned no diagnostics")
@@ -467,7 +562,7 @@ def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, te
     new = [e for e in trace if e.get("seq", 0) > seen_upto]
     task = "whatif" if whatif else "ask"
     t = _template(root, template or task, task)
-    diag = paths.read_json(docs.diag_path(sdir, doc), {}) or {}
+    diag = paths.read_json(docs.diag_path(docs.diag_dir(root, sdir, doc), doc), {}) or {}
     spec = docs.read(root, doc)
     pointing = []
     if ctx:
@@ -484,7 +579,8 @@ def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, te
     own, own_dirs = compiler_prompts.own_anchors(t, root, sid)
     values = {
         "doc.name": doc,
-        "doc": ("== THE HUMAN'S CURRENT DOC `%s` (.aic/docs/%s.md) ==\n%s" % (doc, doc, numbered(spec))
+        "doc": ("== THE HUMAN'S CURRENT DOC `%s` (%s) ==\n%s" % (
+            doc, os.path.relpath(docs.path(root, doc), root), numbered(spec))
                 if os.path.isfile(docs.path(root, doc)) else "== THE HUMAN'S CURRENT DOC ==\n(none yet)"),
         "diagnostics": ("== LATEST COMPILE DIAGNOSTICS OF THAT DOC ==\n"
                         + json.dumps(diag["items"], ensure_ascii=False)[:8000]) if diag.get("items") else "",
@@ -505,7 +601,8 @@ def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, te
 def ask(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, template=None):
     sdir = paths.session_dir(root, sid)
     a = ask_prompt(root, sid, question, ctx, whatif, doc, template)
-    out = run_claude(root, sdir, "ask", a["model"], a["prompt"], add_dirs=a["add_dirs"], note=a["note"])
+    out = run_claude(root, sdir, "ask", a["model"], a["prompt"], add_dirs=a["add_dirs"], note=a["note"],
+                     task="whatif" if whatif else "ask", doc=doc)
     answer = (out.get("result") or "").strip()
 
     _set_state(sdir, ask_upto_seq=a["seq"])

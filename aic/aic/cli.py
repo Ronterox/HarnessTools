@@ -5,7 +5,8 @@ import os
 import signal
 import sys
 
-from . import anchors, compiler, compiler_prompts, docs, fixes, history, hook, paths, prompts, sources, usage, watch, worker
+from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, history, hook, live, paths, prompts,
+               sources, style, usage, watch, worker)
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -25,6 +26,41 @@ def _sid(root):
     return sid
 
 
+def _quiet(p):
+    p.add_argument("-q", "--quiet", action="store_true", help="no live progress or Finished line on stderr")
+
+
+def _for_terminal(x):
+    """Model-written text, as printed to a terminal: no control characters (no escape sequences it
+    could send to the terminal). Elsewhere (a pipe, Neovim) it is printed as it is."""
+    if not live.tty(sys.stdout):
+        return x
+    if isinstance(x, str):
+        return style.printable(x)
+    if isinstance(x, list):
+        return [_for_terminal(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _for_terminal(v) for k, v in x.items()}
+    return x
+
+
+def _md(text, st):
+    return st.md(text)
+
+
+def _counts(doc, d, so):
+    """"compiled D: 1 errors, 2 warnings, 0 info": the counts coloured when not zero."""
+    n = {s: sum(it.get("severity") == s for it in d["items"]) for s in ("error", "warning", "info")}
+    return "%s %s: %s, %s, %s" % (so("ok", "compiled"), so("bold", doc), *(
+        so(name, "%d %s" % (n[sev], word)) if n[sev] else "%d %s" % (n[sev], word)
+        for sev, word, name in (("error", "errors", "error"), ("warning", "warnings", "warning"),
+                                ("info", "info", "cyan"))))
+
+
+def _dry(r, so):
+    return "%s\n%s" % (so("dim", "(model %s)" % r["model"]), r["prompt"])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="aic", description="AI compiler: review a coding AI while it works")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -40,6 +76,7 @@ def main(argv=None):
     p = sub.add_parser("docs", help="list docs")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("compile", help="compile FILE, answered like rustc (or --doc: a doc against worker activity)")
+    _quiet(p)
     p.add_argument("file", nargs="?", help="any file; its context (compiler session, diagnostics) is kept per file")
     p.add_argument("--doc")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
@@ -48,6 +85,7 @@ def main(argv=None):
     p.add_argument("--color", choices=["auto", "always", "never"], default="auto")
     p.add_argument("-v", "--verbose", action="store_true", help="FILE: show what the compiler reads and says as it works")
     p = sub.add_parser("ask", help="ask the compiler")
+    _quiet(p)
     p.add_argument("--doc", default=docs.DEFAULT)
     p.add_argument("--template", help="a `task: ask` compiler template (with --whatif: `task: whatif`)")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
@@ -55,6 +93,7 @@ def main(argv=None):
     p.add_argument("--whatif", action="store_true")
     p.add_argument("question", nargs="+")
     p = sub.add_parser("fix", help="apply FILE's suggestions hunk by hunk (or --doc: propose doc edits, never applied here)")
+    _quiet(p)
     p.add_argument("file", nargs="?", help="a file compiled with `aic compile FILE`")
     p.add_argument("--all", dest="apply_all", action="store_true", help="FILE: apply every suggestion, no questions")
     p.add_argument("--warnings", action="store_true",
@@ -66,6 +105,31 @@ def main(argv=None):
     p.add_argument("--content-file", help="the doc's text as the editor has it (default: the saved doc)")
     p.add_argument("--json", action="store_true")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
+    p = sub.add_parser("concepts", help="write the app's first concept doc from the code (then it is yours)")
+    _quiet(p)
+    p.add_argument("--doc", default=concepts.DEFAULT_DOC)
+    p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
+    p = sub.add_parser("find", help="concepts that answer a plain-language question, with their code")
+    _quiet(p)
+    p.add_argument("--doc", help="the concept doc (default: the only one)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
+    p.add_argument("question", nargs="+")
+    p = sub.add_parser("touch", help="what changing a concept touches: code, concepts sharing it, tests")
+    p.add_argument("--doc", help="the concept doc (default: the only one)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("concept", help="a doc line (L12), a name, or a path like notes/share")
+    p = sub.add_parser("graph", help="the code graph, no model: entry points, calls, error paths, data, refs")
+    p.add_argument("--unit", help="one unit's facts: an id like auth.py:login, or a symbol naming one unit")
+    p.add_argument("--concept", help="the facts of a concept's code (a doc line, a name or a path)")
+    p.add_argument("--doc", help="the concept doc, for --concept (default: the only one)")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("expand", help="propose a concept's children from its code (never applied here)")
+    _quiet(p)
+    p.add_argument("--doc", help="the concept doc (default: the only one)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
+    p.add_argument("concept", help="a doc line (L12), a name, or a path like notes/share")
     p = sub.add_parser("prompts", help="list prompt templates (--compiler: the compiler's)")
     p.add_argument("--compiler", action="store_true")
     p.add_argument("--json", action="store_true")
@@ -91,6 +155,7 @@ def main(argv=None):
     p = sub.add_parser("usage", help="context/cost per session and account quota")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("compact", help="summarize-and-restart a compiler session (or --reset)")
+    _quiet(p)
     p.add_argument("which", choices=["compile", "ask", "worker"])
     p.add_argument("--reset", action="store_true")
     p = sub.add_parser("anchor", help="resolve @anchors in TEXT")
@@ -102,8 +167,12 @@ def main(argv=None):
     sub.add_parser("hook", help="(internal) Claude Code hook entry point")
     a = ap.parse_args(argv)
 
-    if a.cmd == "hook":
+    if a.cmd == "hook":  # (Claude Code parses its output: never coloured)
         return hook.main()
+    live.QUIET = getattr(a, "quiet", False)
+    when = live.COLOR = getattr(a, "color", "auto")
+    so = style.Style(False if getattr(a, "json", False) else sys.stdout, when)  # stdout: plain for --json
+    se = style.Style(sys.stderr, when)
     if a.cmd in ("compile", "fix"):
         if a.file and a.doc:
             ap.error("%s: FILE or --doc, not both" % a.cmd)
@@ -123,8 +192,8 @@ def main(argv=None):
         if a.cmd == "init":  # (WorkerError on a broken settings file is reported below)
             root = paths.init_root()
             sp = worker.init(root, BIN)
-            print("aic initialized in %s/.aic (hooks: %s). Restart running claude sessions there "
-                  "so they load the hooks." % (root, os.path.relpath(sp, root)))
+            print(so.say("initialized aic in %s/.aic (hooks: %s)" % (root, os.path.relpath(sp, root))))
+            print("%s: restart running claude sessions there so they load the hooks" % so("note", "note"))
             return 0
         root = _root()
         if a.cmd == "sessions":
@@ -133,59 +202,88 @@ def main(argv=None):
                 print(json.dumps(ss))
             else:
                 for s in ss:
-                    print("%s %s %-5s %s" % ("*" if s["attached"] else " ", s["session_id"],
-                                             s["state"] or "-", s["title"]))
+                    state = s["state"] or "-"
+                    print("%s %s %s %s" % (so("ok", "*") if s["attached"] else " ", so("dim", s["session_id"]),
+                                           so.pad({"busy": "yellow", "idle": "green", "held": "red", "asking": "red"}
+                                                  .get(state, "dim"), state, 5), so("bold", s["title"])))
         elif a.cmd == "attach":
-            print("attached:", worker.attach(root, None if a.auto else a.sid))
+            print(so.say("attached: %s" % worker.attach(root, None if a.auto else a.sid)))
         elif a.cmd == "status":
             st = worker.status(root)
-            print(json.dumps(st) if a.json else "\n".join("%s: %s" % kv for kv in st.items()))
+            print(json.dumps(st) if a.json else "\n".join("%s: %s" % (so("cyan", k), so.value(v)) for k, v in st.items()))
         elif a.cmd == "usage":
-            rep = usage.report(root, _sid(root))
-            print(json.dumps(rep) if a.json else usage.text(rep))
+            rep = usage.report(root, paths.attached(root))  # (concept and file calls need no worker)
+            print(json.dumps(rep) if a.json else usage.text(rep, so))
         elif a.cmd == "compact":
-            print(compiler.compact(root, _sid(root), a.which, a.reset))
+            print(so.say(compiler.compact(root, _sid(root), a.which, a.reset)))
         elif a.cmd == "anchor":
             text = " ".join(a.text)
             if a.json:
                 sid = paths.attached(root)
                 print(json.dumps([anchors.resolve(x, root, sid) for x in anchors.parse(text, root)]))
             else:
-                print(anchors.blocks(text, root, paths.attached(root)) or "(no anchors)")
+                print(_md(anchors.blocks(text, root, paths.attached(root)), so) or so("dim", "(no anchors)"))
         elif a.cmd == "docs":
             ds = docs.listing(root)
             if a.json:
                 print(json.dumps(ds))
             else:
                 for d in ds:
-                    print("%-20s %s" % (d["name"], "compile" if d["compile"] else ""))
+                    print(("%s %s" % (so.pad("bold", d["name"], 20), so("cyan", "concepts" if d["concepts"] else
+                                                                          "compile" if d["compile"] else ""))).rstrip())
+                    if d["old_concepts"]:
+                        print("  " + so("warning", docs.OLD_CONCEPTS % (d["name"], d["name"])))
         elif a.cmd == "watch":
             return watch.main(root)
-        elif a.cmd == "compile":
-            sid = _sid(root)
-            docs.resolve(root, a.doc)
+        elif a.cmd == "concepts":
             if a.dry:
-                c = compiler.compile_prompt(root, sid, a.doc)
-                print("(model %s)\n%s" % (c["model"], c["prompt"]))
+                print(_dry(concepts.new_doc(root, a.doc, dry=True), so))
+                return 0
+            print(so.say("wrote %s: it is yours now; `aic compile --doc %s` indexes the code against it"
+                         % (os.path.relpath(concepts.new_doc(root, a.doc), root), a.doc)))
+        elif a.cmd == "graph":
+            r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc)
+            print(json.dumps({k: v for k, v in r.items() if k != "graph"}) if a.json else graph.view_text(r, so))
+        elif a.cmd in ("find", "touch", "expand"):
+            doc = a.doc or concepts.default_doc(root)
+            docs.resolve(root, doc)
+            if a.cmd == "touch":
+                r = concepts.touch(root, doc, a.concept)
+                print(json.dumps(r) if a.json else concepts.touch_text(r, so))
+                return 0
+            r = concepts.find(root, doc, " ".join(a.question), a.dry) if a.cmd == "find" else \
+                concepts.expand(root, doc, a.concept, a.dry)
+            if a.dry:
+                print(_dry(r, so))
+            elif a.json:
+                print(json.dumps(r))
+            else:
+                r = _for_terminal(r)
+                print(concepts.find_text(r, so) if a.cmd == "find" else fixes.describe(r, so))
+        elif a.cmd == "compile":
+            docs.resolve(root, a.doc)
+            if docs.is_concept(root, a.doc):
+                return _concepts_compile(root, a, so)
+            docs.check_not_old_concepts(a.doc, docs.read(root, a.doc))
+            sid = _sid(root)
+            if a.dry:
+                print(_dry(compiler.compile_prompt(root, sid, a.doc), so))
                 return 0
             d = compiler.compile_spec(root, sid, a.doc)
             if d is None:
-                print("compile queued: %s runs again, as saved, when the current compile finishes" % a.doc)
+                print("%s: %s runs again, as saved, when the current compile finishes" % (
+                    so("warning", "compile queued"), so("bold", a.doc)))
                 return 0
-            counts = {}
-            for it in d["items"]:
-                counts[it["severity"]] = counts.get(it["severity"], 0) + 1
-            print("compiled %s: %d errors, %d warnings, %d info — %s" % (
-                a.doc, counts.get("error", 0), counts.get("warning", 0), counts.get("info", 0), d["summary"]))
+            print("%s — %s" % (_counts(a.doc, d, so), d["summary"]))
         elif a.cmd == "ask":
             sid = _sid(root)
             ctx = paths.read_json(a.context_file) if a.context_file else None
             docs.check_name(a.doc)  # a question needs no doc file: it may not exist yet
             if a.dry:
-                q = compiler.ask_prompt(root, sid, " ".join(a.question), ctx, a.whatif, a.doc, a.template)
-                print("(model %s)\n%s" % (q["model"], q["prompt"]))
+                print(_dry(compiler.ask_prompt(root, sid, " ".join(a.question), ctx, a.whatif, a.doc, a.template), so))
                 return 0
-            print(compiler.ask(root, sid, " ".join(a.question), ctx, a.whatif, a.doc, a.template))
+            print(_md(_for_terminal(compiler.ask(root, sid, " ".join(a.question), ctx, a.whatif, a.doc, a.template)),
+                      so))
         elif a.cmd == "fix":
             sid = _sid(root)
             docs.resolve(root, a.doc)
@@ -198,47 +296,69 @@ def main(argv=None):
                     raise docs.DocError("can't read %s: %s" % (a.content_file, e))
             r = fixes.propose(root, sid, a.doc, content, a.line_from, a.line_to, a.dry)
             if a.dry:
-                print(json.dumps(r) if a.json else "(model %s)\n%s" % (r["model"], r["prompt"]))
+                print(json.dumps(r) if a.json else _dry(r, so))
                 return 0
-            print(json.dumps(r) if a.json else fixes.describe(r))
+            print(json.dumps(r) if a.json else fixes.describe(_for_terminal(r), so))
         elif a.cmd == "submit":
             sid = _sid(root)
             if a.rendered:
                 r = paths.read_json(a.rendered)
                 if not isinstance(r, dict) or not isinstance(r.get("receipt"), dict):
                     raise worker.WorkerError("%s is not a rendered prompt (aic render --json)" % a.rendered)
-                print(worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"], a.now))
+                print(so.say(worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"],
+                                                  a.now)))
             else:
                 docs.resolve(root, a.doc)
-                print(worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text))
+                print(so.say(worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text)))
         elif a.cmd == "prompts":
             ps = compiler_prompts.listing(root) if a.compiler else prompts.listing(root)
             if a.json:
                 print(json.dumps(ps))
             else:
                 for t in ps:
-                    print("%-14s %-9s %-8s %s" % (t["name"], t["source"], t.get("task", ""),
-                                                  t.get("error") or t.get("description", "")))
+                    print("%s %s %s %s" % (so.pad("bold", t["name"], 14), so.pad("dim", t["source"], 9),
+                                           so.pad("cyan", t.get("task", ""), 8),
+                                           so("error", t["error"]) if t.get("error") else
+                                           so.auto(t.get("description", ""))))
         elif a.cmd == "render":
-            sid = _sid(root)
+            sid = paths.attached(root)  # (none yet: rendered from the doc alone)
             docs.resolve(root, a.doc)
             r = prompts.render(root, sid, a.prompt, a.doc, a.line_from, a.line_to, a.input_text)
-            print(json.dumps(r) if a.json else "%s\n----\n%s" % (r["header"], r["body"]))
+            # (a preview for a person: coloured only on a terminal; what is sent is the JSON's plain text)
+            print(json.dumps(r) if a.json else "%s\n%s\n%s" % (so("bold", r["header"]), so("dim", "----"), so.md(r["body"])))
         elif a.cmd == "skill":
             sp = worker.install_skill(root, BIN)
-            print("installed %s: run /aic-prompts in the worker (restart it if /aic-prompts isn't listed)"
-                  % os.path.relpath(sp, root))
+            print(so.say("installed %s: run /aic-prompts in the worker (restart it if /aic-prompts isn't listed)"
+                         % os.path.relpath(sp, root)))
         elif a.cmd == "history":
             signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `aic history | head` just stops
             items = history.prompts(root) + history.questions(root)
-            print(json.dumps(items) if a.json else history.text(items))
+            print(json.dumps(items) if a.json else history.text(items, st=so))
         elif a.cmd == "hold":
-            print(worker.hold(root, _sid(root)))
+            print(so.say(worker.hold(root, _sid(root))))
         elif a.cmd == "continue":
-            print(worker.cont(root, _sid(root), " ".join(a.message) or None))
+            print(so.say(worker.cont(root, _sid(root), " ".join(a.message) or None)))
     except (worker.WorkerError, compiler.CompilerError, docs.DocError, prompts.PromptError) as e:
-        sys.stderr.write("aic: %s\n" % e)
+        sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(str(e))))
         return 1
+    return 0
+
+
+def _concepts_compile(root, a, so):
+    """aic compile --doc D on a concept doc: re-index, then match (no worker needed)."""
+    if a.dry:
+        c = concepts.compile_prompt(root, a.doc)
+        print(_dry(c, so) if c["prompt"] else so("dim", "(nothing changed since the last index: no model call)"))
+        return 0
+    d = concepts.compile(root, a.doc)
+    if d is None:
+        print("%s: %s runs again, as saved, when the current compile finishes" % (so("warning", "compile queued"),
+                                                                                 so("bold", a.doc)))
+        return 0
+    ix = d["index"]
+    head, counts = _counts(a.doc, d, so).split(": ", 1)
+    print("%s: %s — %s — %s" % (head, so.auto("asked about %d concepts and %d code units in %d model call(s), %.1fs" % (
+        len(ix["asked"]["concepts"]), len(ix["asked"]["code"]), ix["calls"], ix["seconds"])), counts, d["summary"]))
     return 0
 
 
@@ -251,16 +371,17 @@ def _file_cmd(a):
 
 
 def _file_cmd_run(a):
-    st = sources.Style({"always": True, "never": False}.get(getattr(a, "color", "auto"), sys.stderr))
+    st = style.Style(sys.stderr, getattr(a, "color", "auto"))
     progress = (lambda ctx: sources.Progress(ctx, st)) if a.verbose else None
     if a.cmd == "fix":
         return sources.fix_file(a.file, a.apply_all, warnings=a.warnings, progress=progress)
     if a.dry:
-        c = sources.compile_file(a.file, a.reset, dry=True, focus=a.focus)
-        print("(model %s)\n%s" % (c["model"], c["prompt"]))
+        print(_dry(sources.compile_file(a.file, a.reset, dry=True, focus=a.focus),
+                   style.Style(sys.stdout, getattr(a, "color", "auto"))))
         return 0
-    sys.stderr.write("%s %s\n" % (st("note", "   Compiling"), a.file))
-    sys.stderr.flush()
+    if a.verbose or not live.showing():  # (on a terminal the live line says it)
+        sys.stderr.write("%s %s\n" % (st("note", "   Compiling"), a.file))
+        sys.stderr.flush()
     d = sources.compile_file(a.file, a.reset, progress=progress, focus=a.focus)
     sys.stderr.write(sources.render(d, a.file, st))
     return 1 if any(it["severity"] == "error" for it in d["items"]) else 0

@@ -8,7 +8,7 @@ import glob
 import os
 import re
 
-from . import paths
+from . import paths, style
 from .transcript import Parser
 
 QUESTION = re.compile(r"^## You([^\n]*)\n(.*?)\n\n## Compiler\n", re.M | re.S)
@@ -41,10 +41,11 @@ def questions(root):
     return out
 
 
-def text(items, width=300):
+def text(items, width=300, st=style.PLAIN):
     """One line per item: kind, session, the start of what was asked."""
     lines = []
     for it in items:
         s = " ".join(it["text"].split())
-        lines.append("%-8s %s  %s" % (it["kind"], it["session"][:8], s if len(s) <= width else s[:width - 1] + "…"))
-    return "\n".join(lines) or "(nothing asked yet)"
+        lines.append("%s %s  %s" % (st.pad("cyan", it["kind"], 8), st("dim", it["session"][:8]),
+                                    st.anchors(s if len(s) <= width else s[:width - 1] + "…")))
+    return "\n".join(lines) or st("dim", "(nothing asked yet)")

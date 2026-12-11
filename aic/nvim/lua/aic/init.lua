@@ -31,6 +31,9 @@ local highlights = {
   AicUsageOk = 'Comment',
   AicUsageWarn = 'WarningMsg',
   AicUsageHot = 'ErrorMsg',
+  AicLive = 'Identifier',
+  AicLiveText = 'Comment',
+  AicLiveDone = 'MoreMsg',
 }
 
 local function define_highlights()
@@ -54,12 +57,14 @@ local function wire()
     mod('usage').on_usage()
   end)
   state.on('session', function()
+    mod('live').start(state.root)
     mod('usage').update()
     mod('view').on_session()
     mod('trace').render()
     mod('chat').render()
   end)
   state.on('refresh', function()
+    mod('live').start(state.root) -- (also with no worker: concept docs compile without one)
     mod('status').update()
   end)
 end
@@ -85,7 +90,7 @@ local function setup_autocmds()
         return
       end
       local name = api.nvim_buf_get_name(a.buf)
-      if name:match('/%.aic/docs/[^/]+%.md$') then
+      if name:match('/%.aic/docs/[^/]+%.md$') or name:match('/%.aic/docs/[^/]+%.aic$') then
         mod('doc').attach(a.buf)
       end
       mod('human').snapshot(a.buf, a.event == 'BufNewFile')
@@ -115,6 +120,7 @@ local function setup_autocmds()
   api.nvim_create_autocmd('VimLeavePre', {
     group = g,
     callback = function()
+      backend.stop_runs()
       backend.stop_watch()
     end,
   })

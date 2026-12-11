@@ -50,11 +50,14 @@ function M.update()
       elseif w.state == 'busy' then
         table.insert(parts, '⚙')
       end
-      if state.compile_queued then
-        table.insert(parts, 'compiling+queued')
-      elseif state.compiling or state.local_compiling then
-        table.insert(parts, 'compiling')
-      end
+    end
+    local live = require('aic.live').text() -- a model call running: what it does now
+    if state.compile_queued then
+      table.insert(parts, live ~= '' and live .. ' +queued' or 'compiling+queued')
+    elseif live ~= '' then
+      table.insert(parts, live)
+    elseif state.dir and (state.compiling or state.local_compiling) then
+      table.insert(parts, 'compiling')
     end
     if not state.dir or (state.status and state.status.worker == nil) then
       table.insert(parts, 'no-worker')

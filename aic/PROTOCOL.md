@@ -16,11 +16,14 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   compilers.json          ["<sid>", ...]  claude sessions owned by aic (excluded from pickers)
   watch.pid               pid of the running `aic watch`
   docs/<name>.md          the human's docs, shared by all worker sessions (editor writes; see Docs)
+  docs/<name>.aic         a concept doc (see Concepts)
   prompts/<name>.md       project prompt templates (see Prompt templates)
   prompts/compiler/<name>.md  project compiler templates (see Compiler templates)
   files/<path>/           one file's context for `aic compile FILE` (see Files)
+  concepts/               concept docs (see Concepts): <doc>.index.json, diagnostics.<doc>.json, graph.json, usage.json, locks
+  progress/<pid>-<n>.json a model call running now, or just finished (see Progress)
   sessions/<sid>/
-    sent.<doc>.md         what this worker last received of doc <doc> as work (marker stripped): set by a `marks_sent` send
+    sent.<doc>.md         what this worker last received of doc <doc> (either kind: the name is the key) as work (marker stripped): set by a `marks_sent` send
     trace.jsonl           normalized events (written ONLY by `aic watch`)
     human.jsonl           human code-save events (appended ONLY by the editor)
     seen.json             {"seen": ["<event id>", ...]}  (written by editor)
@@ -114,13 +117,23 @@ Ranges are in **current** file coordinates (later edits shift earlier ranges).
 
 ## Docs
 
-- `.aic/docs/<name>.md`; name `[A-Za-z_][A-Za-z0-9_.-]*`, no `/`, no `..`
-  (checked on every `--doc`).
-- Optional first-line marker: `<!-- aic: compile prompt=<template> -->`.
+- `.aic/docs/<name>.md`, or `.aic/docs/<name>.aic` for a concept doc (see
+  Concepts); name `[A-Za-z_][A-Za-z0-9_.-]*`, no `/`, no `..` (checked on
+  every `--doc`). A name is one doc: when `<name>.md` and `<name>.aic` both
+  exist, every command given that name fails with `doc '<name>' is both …:
+  rename or delete one`. `aic docs --json` lists both, each with its `path`;
+  `concepts` is true for a `.aic`. A `.md` whose marker still has the old
+  `concepts` word is never compiled: `compile` fails with `… concept docs are
+  now <name>.aic: rename it`, and `aic docs` says so (`old_concepts: true`).
+- A concept doc's diagnostics are read from `.aic/concepts/` by every reader
+  (`fix`, `ask`, `render`); any other doc's from the worker session.
+- Optional first-line marker in a `.md` doc: `<!-- aic: compile prompt=<template> -->`.
   `compile=<name>` instead of `compile`: compiled with compiler template
   `<name>` (a `task: compile` one, see Compiler templates). `aic docs --json`
   reports it as `compile_template`.
-  `compile` = the editor runs `aic compile --doc <name>` on save. The marker
+  `compile` = the editor runs `aic compile --doc <name>` on save (a `.aic`
+  doc has no marker and always compiles; `aic docs --json` says
+  `compile: true`). The marker
   is never sent to the worker; compile numbers the file as it is (marker
   line included), so line numbers are always file lines.
 - Submit: range lines (`--from/--to`) are file lines, but the marker line is
@@ -131,7 +144,7 @@ Ranges are in **current** file coordinates (later edits shift earlier ranges).
 What a submit sends. Lookup, first match wins: `.aic/prompts/<name>.md`
 (project), `$XDG_CONFIG_HOME/aic/prompts/<name>.md` (user, default
 `~/.config/aic/prompts`), `aic/prompts/<name>.md` (built-in: `spec`,
-`selection`, `message`, `review`).
+`selection`, `message`, `review`, `build`).
 
 ```markdown
 ---
@@ -178,6 +191,7 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
 | `hand_edits` | the human's code saves since the last submit (`file:N-M, …`) |
 | `diagnostics` | the doc's last compile items, one per line |
 | `input` | text asked for at submit (`--input`) |
+| `concept` | in a concept doc with a range: the concept on (or above) `--from`, its place in the tree and what it touches (see Concepts); else empty |
 
 - **Anchors** are resolved from: the body's own text, `input`, the selection,
   and the doc, except that when `diff` is sent (and non-empty) only the
@@ -205,14 +219,15 @@ What compile, ask, what-if, fix and `aic compile FILE` tell the compiler (`aic/c
 Same language as prompt templates, in a `compiler/` subdirectory of the same
 three places: `.aic/prompts/compiler/` (project),
 `$XDG_CONFIG_HOME/aic/prompts/compiler/` (user), `aic/prompts/compiler/`
-(built-in: `compile`, `ask`, `whatif`, `fix`, `file`, `fixfile`). The compiler's role (system
+(built-in: `compile`, `ask`, `whatif`, `fix`, `file`, `fixfile`, `concepts`, `outline`, `find`,
+`expand`). The compiler's role (system
 prompt: read-only, never edits files, never talks to the worker) is not a
 template.
 
 ```markdown
 ---
 description: one line for the pickers
-task: ask        # compile | ask | whatif | fix | file | fixfile (a built-in name implies it)
+task: ask        # compile | ask | whatif | fix | file | fixfile | concepts | outline | find | expand (a built-in name implies it)
 model: haiku     # optional, user/built-in templates only: overrides AIC_COMPILE_MODEL / AIC_ASK_MODEL / AIC_FIX_MODEL
 ---
 instructions, with the data placed anywhere: {{doc}} … {{activity}}
@@ -224,6 +239,7 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
   - what-if: `whatif`.
   - fix: `fix`.
   - `aic compile FILE`: `file`; `aic fix --warnings FILE`: `fixfile`.
+  - concept docs: compile `concepts`, `aic concepts` `outline`, `aic find` `find`, `aic expand` `expand`.
   - A same-named project or user file overrides a built-in. A template whose
     `task` is not the one asked for is an error (for a compile, it is recorded
     in that doc's diagnostics).
@@ -240,6 +256,10 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
 | fix | `doc` (numbered, as the editor has it), `items` |
 | file | `file` (numbered), `previous_items`, `changes` (diff since the last compile of it) |
 | fixfile | `items` (the warnings to fix, numbered; the file is already in the session) |
+| concepts | `doc` (numbered), `known` (every code unit: id, lines, what it does, the concept lines covering it), `changed` (the concept lines and the source of the units to map now) |
+| outline | `code` (the source of every non-test unit) |
+| find | `index` (the concept tree with each concept's units, then what each unit does), `question` |
+| expand | `doc` (numbered), `concept` (the concept, its children, the source of its code) |
 
 - **A template places the data; it can't drop it.** Every non-empty data
   variable the template doesn't emit is appended after it, in the order above
@@ -318,6 +338,255 @@ On compile failure: the previous content plus `{"error": "message", "compiled_at
 One compiler session serves every doc: worker activity is sent once
 (`compile_upto_seq` in state.json), and each compile replaces only that
 doc's items.
+
+## Concepts
+
+A **concept doc** is `.aic/docs/<name>.aic` (the extension makes it one; it
+has no marker line): the whole app as one tree of concepts. The human owns it;
+aic writes it only once, when `aic concepts` creates it from the code (it
+refuses when `<name>.md` or `<name>.aic` exists, also one made during the
+model call; the file is created `O_EXCL`).
+
+- **Tree:** the non-blank lines, from line 1. A line's parent is the nearest
+  line above it with less indentation (tabs count 4). A line starting with
+  `//` is a note of that parent, not a concept. Everything else on a line
+  (`// note`, `>`, `{ fields }`, any syntax) is the human's and read by the
+  model only. A concept's **name** is its first word without trailing
+  `: , ; .` (or its `{ … }`); its **key** is the names from the root, joined
+  by `/` (`notes_app/log_in`), with `#2`, `#3` for repeats. Commands take a
+  concept as a doc line (`L12`, the concept on or above it), a key, a key's
+  ending (`log_in/start_session`) or a name; a name that is not unique is an
+  error that lists the candidates. All-digit text is a name first, a line
+  only when no concept has that name.
+- **Identity across compiles:** a concept matches its entry in the last index
+  when the parent matches and the line's text is the same (whitespace
+  collapsed); else when the key is the same, the entry's old text is no
+  longer in the doc (an edited line), and as many concepts share that path
+  (key without `#n`) as before. Each entry matches once.
+- **Code units** (scanned on every compile, no model). Files: in a git
+  repo, `git ls-files -co --exclude-standard`, else a walk. Either way,
+  hidden files and directories, `__pycache__`, `node_modules`, `venv`, `env`,
+  `instance`, `build` and `dist` are left out, and so are binaries, files over
+  200 kB and credential-like paths. Each `.py` file is split by Python's
+  `ast`: top-level functions, classes, their methods, module-level names and
+  the `__main__` block, decorators included. Its other module-level
+  statements (not imports, not the docstring) are one `file:<module>` unit.
+  Same-named definitions are one unit. A unit made of several pieces (those,
+  or `<module>`) keeps each piece's own lines: the model sees them with their
+  real line numbers and `…` between them. Its `start`/`end` are the first
+  piece's; only such a unit has `pieces: [[start, end], …]` in the index (`symbols`, `spans`). Every other text
+  file is one unit, except an extensionless script whose first line is a
+  python shebang (`bin/aic`), split like a `.py` file, and files in aiblob's
+  languages (below).
+- **Other languages** (C, JS/TS, Go, shell: by extension, or a shebang
+  naming sh, bash, dash, zsh or ksh; `aic/foreign.py`): aiblob's analyzer runs
+  as a subprocess, `<aiblob>/.venv/bin/python <aiblob>/export_graph.py ROOT
+  --files-json - --cache <parse cache>`, with those files' texts as JSON on
+  stdin (what aic hashed is what is analyzed), plus the Python files, pages,
+  `package.json` and `go.mod` that tell it how they run (never split by it).
+  It runs with only PATH, HOME, LANG, LC_*, TMPDIR, TZ, USER, LOGNAME set, for
+  at most 120 s. Nothing aiblob-related is kept in, or read from, a project:
+  the export (`<key>.json`) and aiblob's parse cache (a pickle, `.parse`) are
+  `${XDG_CACHE_HOME:-~/.cache}/aic/aiblob/<sha256 of the project's real
+  path>.*` (a relative XDG_CACHE_HOME is ignored), directory 0700, files 0600.
+  Both are opened without following symlinks and read only when the open file
+  is a regular file owned by the user and writable by no one else (the
+  exporter also refuses a cache inside the analyzed project, or one whose
+  first line is another version). Cache files nobody used for 30 days are
+  removed when one is saved. aiblob is
+  `$AIC_AIBLOB` (its python: `$AIC_AIBLOB_PYTHON`, else its `.venv`), else
+  `aiblob/` beside aic. Its output (format: the docstring of
+  `aiblob/export_graph.py`) lists each function's id (`file:symbol`, the same
+  scheme), pieces (real lines; a file's `<module>` is every line no function
+  holds), entry, resolved calls / error calls / callbacks, data and file refs.
+  Each function is a unit (`kind` `def`, or `module`), with the same ids for
+  `gd`, touch and the index; a file with no functions stays one unit. A file
+  is a test file by aic's path rule or when aiblob finds tests in it. The
+  export is cached there, keyed by the files sent (path and content hash),
+  the exporter's version (computed by aic from
+  `export_graph.py`'s VERSION and SOURCES, read with `ast`) and the
+  tree-sitter packages in aiblob's venv; an export of another version is a
+  failure. aiblob absent, or its export failing (the failure is kept under
+  the same key for 10 minutes, so a hanging export does not hold every
+  command): those
+  files stay one unit each, and every command that reads the code (compile,
+  `aic graph`, touch, find, expand, `aic concepts`) prints one line on stderr,
+  once, `aic: N files in other languages stay one unit each: <why>`. Two
+  functions on one line are one unit (aiblob's `also`); files sharing a
+  module name get no facts (aiblob's `ambiguous`). Id: `file:symbol` (`auth.py:login`,
+  `models.py:Note.to_dict`) or `file`. A unit under a `tests`/`test` dir, or
+  in `test_*.py`, `*_test.py`, `conftest.py`, is a test.
+- **Code graph** (`aic/graph.py`, built with the units, no model; Python by
+  `ast`, other files are leaves except templates). One graph per project,
+  keyed by the same unit ids. Each file's facts (what its code does, names
+  unresolved) are cached by content hash in `concepts/graph.json`
+  (`{"version": "<graph signature>", "files": {path: {"hash", "facts"}}}`;
+  the signature is graph.VERSION plus a hash of graph.py's source, so a new
+  reader never uses old facts; a cache that is not that shape is ignored);
+  resolving names across files and the derived fields are redone every time.
+  A unit from aiblob takes its facts from the export: its entry (aiblob's
+  `entry` → `main`: `main <file>` for a C main, `run <file>` for file-level
+  code; `route`, `hook`, `command`, `test` as they are), `calls` /
+  `error_calls`, callbacks as `refs`, `data` (aiblob's symbols:
+  `global:<file>:NAME`, `env:`, `file:`, `table:`) and file `refs`; a call
+  into a Python file's file-level code is its `__main__` unit. No status codes:
+  aiblob has none. Per unit (empty fields left out):
+  - `entry`: `{kind, label}`, kind `route` (`label` `GET,POST /auth/login`:
+    methods, and the URL with the blueprint's `url_prefix`; also `routes:
+    [[methods, url]]`, `endpoint`), `error-handler` (`codes`; from
+    `@errorhandler` or `register_error_handler`, also in a loop over a
+    module constant), `hook` (`before_request` … `teardown_appcontext`, as a
+    decorator or a registration call), `command` (click/typer `command`,
+    argparse `add_parser` + `set_defaults(func=)`; the function that declares
+    `add_parser("x")` subcommands is `commands x, y`; `if a.cmd == "x":`
+    branches are not split out), `main` (`__main__` block, `__main__.py`, a
+    python script: `run bin/aic`), `factory` (`create_app`/`make_app`), `test`
+    (a `test*` function or method in a test file). Routes defined inside a
+    function (`@app.route` in `create_app`) are routes of that function: its
+    label gets them (`app factory; POST /ping`).
+  - `calls` / `error_calls`: app units it calls on the normal path / on an
+    error path (in an `except`, in a `raise`, as `abort`/`flash`…, or in an
+    if/else block that ends in `abort`/`raise`/a 4xx-5xx return, after its
+    last statement that can still leave normally). Resolved: local defs,
+    `import x [as y]`, `from x import y` (also relative, inside functions,
+    where they shadow the module's names, and inside module-level try/if
+    blocks; a module's names resolve to their last binding in source order,
+    `from m import *` included; a module is found by its path from the root,
+    else under the importer's directory or an ancestor), `self.m()`/`cls.m()` (and base
+    classes), `Cls(...)` (the class and its `__init__`), `x = Cls(); x.m()`,
+    `self.a = Cls()` then `self.a.m()`, `Cls(...).m()`, a decorator (a call
+    of it), and `obj.m()` on an unknown object when `m` is the one app method
+    of that name and its module is imported (never for generic names like
+    `get`, `save`, `delete`, `commit`, `execute`); such edges are also in
+    `guessed`, and touch marks them `(guessed)`. A test's `client.get/post(…)("/url")` (f-strings too) calls the
+    route with that URL; a test or fixture's parameters call the pytest
+    fixtures of that name (same file, else a `conftest.py` above). Calls the
+    project cannot place (stdlib, packages) are not edges.
+  - `refs`: functions passed as values, `url_for` endpoints (routes),
+    string literals naming project files (`render_template("notes/view.html")`
+    → `templates/notes/view.html`: the path, the path below `templates/` or
+    `static/`, or a unique basename), and a template's `{% extends/include/
+    import/from %}` and `url_for(...)`.
+  - `uses`: module-level names (unit ids) it reads or writes, also through
+    `NAME.method()` and `NAME.attr.method()`; not framework objects (`Blueprint(...)`, `Flask(...)`).
+  - `data`: `table:x` (SQL-looking string literals, aiblob's rule; also the
+    tables of a module-level SQL string it uses), `env:X` (`os.environ`,
+    `getenv`), `session:k` / `session` (`clear()`), `g:k` (Flask's, only when
+    imported from flask/quart), `config:K`, `file:path` (`open("…")`).
+  - `codes`: status codes it can produce (`abort(429)`, `return x, 401`,
+    `redirect` → 302, `make_response`/`Response(x, N)`, werkzeug exceptions);
+    `aborts`: those raised (`abort`, `raise NotFound`), so `handled_by`: the
+    error handlers for them.
+  - Derived: `called_by`, `used_by`, `refd_by`, `test` (a test unit),
+    `reached_from: {entry id: hops}`, entries other than tests (walking
+    calls, error calls, refs and uses from each entry; a reference or a use
+    never enters another entry: linking to a route or registering a handler
+    does not run it; a unit reached only as a use is not walked on from).
+    The tests that reach some units (`graph.tests_reaching`) are found by the
+    same rules walked backwards from those units, when asked (touch, the
+    index's `tests`), not stored per unit; what one test exercises likewise.
+- **Compile** (`aic compile --doc D`, no worker needed) asks the model, in one
+  call in a fresh session (template `concepts`), about:
+  - the concepts that are new, or whose line, note, ancestors' lines and
+    notes, children or code changed;
+  - every to-build concept, when any unit changed;
+  - the app units (not tests) whose content hash changed;
+  - the concepts whose code's graph facts changed (`symbols[].graph`, a hash
+    of the unit's entry and outgoing edges and facts, not of who calls it),
+    with that code's source; the unit itself is not asked again. These
+    hashes are compared only when the index's `graph_version` is the graph's
+    signature: an index from before the graph, or from another version of
+    graph.py, takes the new hashes as its baseline and asks nothing for them.
+
+  The prompt gives each unit's source with a `graph:` line of its facts, and
+  each CODE INDEX line an entry's `[label]`. Tests are neither sent nor
+  mapped by the model: a concept's `tests` are the tests the code graph finds
+  reaching its code, nearest first. The call's usage record gets
+  `{concepts, units, files: {file: units}}`: what it asked about.
+
+  The rest is taken from the last index. Nothing to ask: no call.
+  - A concept or unit that was asked but not answered is stored with
+    `hash: null` and `tries` + 1, so the next compile asks again. Once
+    `tries` reaches 2 it keeps its last state until it changes.
+  - A concept that was not answered but whose code changed through the
+    units' answers is also stored with `hash: null`.
+  - One compile per doc runs at a time (kernel lock
+    `concepts/compiling.D.lock`, pid in `concepts/compiling.D.pid`). A compile
+    started meanwhile writes `concepts/again.D` and prints `compile queued: …`;
+    the running one then does one more pass. `aic status` reports
+    `compiling` while either runs. A doc in `compile.again` that is now a
+    `.aic` is compiled this way, after the session's compile lock is
+    released; its errors are recorded in `.aic/concepts/`.
+  - Model calls are serialized per purpose and doc (`concepts.D`, `find.D`,
+    `expand.D`, `outline.D`); their usage is in `concepts/usage.json`. A
+    one-off session's id is listed in `compilers.json` only while it runs;
+    its transcript is deleted after the call.
+- **Diagnostics** (`diagnostics.D.json`, the usual shape plus
+  `index: {calls, seconds, asked}`) are always written to `.aic/concepts/`;
+  editors load them from there whether or not a worker is attached. Items: status `mismatch` → kind
+  mismatch, error; `incoherent` → incoherent, warning; `to-build` → kind
+  mismatch, severity info, message `to build: …`; each non-test unit no
+  concept covers → unspecified, warning, at the unit's file and line.
+
+`concepts/D.index.json` (written by aic only):
+
+```json
+{"doc": "flask", "built_at": 1760000000.0, "summary": "...", "calls": 1, "seconds": 8.9, "cost_usd": 0.05,
+ "graph_version": "<graph signature>",
+ "asked": {"concepts": ["notes_app/notes/export_notes"], "code": ["notes.py:count"]},
+ "concepts": [{"key": "notes_app/log_in", "line": 16, "depth": 1, "text": "log_in", "note": "", "parent": 2,
+               "parent_key": "notes_app", "children": ["notes_app/log_in/limit_failures"],
+               "hash": "<sha1 of its and its ancestors' text+note>|null", "tries": 0,
+               "code": ["auth.py:login"], "tests": ["tests/test_app.py:test_login_logout"],
+               "status": "ok|mismatch|to-build|incoherent", "message": "",
+               "spans": [{"id": "auth.py:login", "file": "auth.py", "symbol": "login", "start": 135, "end": 155}]}],
+ "symbols": [{"id": "auth.py:login", "file": "auth.py", "symbol": "login", "start": 135, "end": 155,
+              "kind": "def|class|name|main|module|file", "test": false, "what": "one line",
+              "hash": "<sha1>|null", "graph": "<hash of its graph facts>", "tries": 0}]}
+```
+`line` is the doc line at the last compile. Readers match entries to the
+doc as it is now (identity above); an editor matches a concept by its `text`
+(preferring the same line), since lines move between compiles.
+
+- `aic touch C` (no model): the concept's code (its own and its children's),
+  `shared`: the concepts outside its branch and not its ancestors whose code
+  overlaps, and the tests that reach its code (code graph, nearest first);
+  then, from the code graph of the code as it is now (here "other concepts"
+  include its ancestors): `entries` reaching its code (nearest first),
+  `callers` outside its code (not tests) with the concepts that map them
+  (`guessed`: callees found only by method name), status `codes` (with the
+  handlers of the raised ones), `error_calls`, `data` it touches with the
+  other concepts whose code touches the same symbol, and `templates` it
+  renders (and those they extend or include). `--json`: `{concept: {line,
+  key, text, note, status}, code: [unit], shared: [{line, key, text, code:
+  [id]}], tests: [unit + hops], entries: [{id, kind, label, hops}], callers:
+  [{id, calls: [id], concepts: [{line, key}], guessed: [id]}], codes: [{code,
+  unit, abort, handled_by: [id]}], error_calls: [{from, to}], data: [{symbol,
+  units: [id], shared: [{line, key, units: [id]}]}], templates: [{id, by}]}`.
+- `aic graph [--unit U | --concept C [--doc D]] [--json]` (no model): the
+  entry points and edge counts; one unit's facts (`U`: an id, or an ending
+  naming one unit); or the facts of a concept's code. `--json`: `{version,
+  entries, units}` (one unit's / the concept's units only, plus `concept`).
+- `aic find Q`: one model call (template `find`) over the index; no code is
+  sent; each unit's line has its entry's `[label]`. `--json`: `{question,
+  matches: [{line, key, text, why, code: [unit]}], cost_usd}`, best first.
+- `aic expand C`: the model proposes the concept's children, one level down,
+  from its code (template `expand`). Output: the `fixes.<doc>.json` shape (see
+  below), not written to any file, with one fix whose edit inserts the
+  children after the concept's last descendant, one indentation step deeper
+  (the doc's own step, else 4); the concept's trailing `//` note lines stay
+  above them. A child the model marks as having more
+  beneath gets ` >`. The concept's own `>` stays until the human removes it.
+  A concept with no code is an error.
+- **Build:** `aic render --prompt build --doc D --from N` (or a submit of the
+  concept line with template `build`) renders `{{concept}}` for the concept
+  on line N.
+- `render` works for any doc with no worker attached. Nothing was sent yet,
+  so `previous`, `diff` and `hand_edits` are empty and the receipt's `seq` is
+  0; sending it then needs a worker (`submit` fails without one).
+  `{{diagnostics}}` of a concept doc comes from `.aic/concepts/`, with or
+  without a worker; that of any other doc from the worker's session (empty
+  without one).
 
 ## fixes.\<doc\>.json
 
@@ -412,6 +681,22 @@ files/<path>/
 ```
 - `ctx_tokens` = prompt size of the session's latest call (input + cache read +
   cache write) = how full its context is. `calls` keeps the last 30.
+- Each call also has (older records may lack them): `task` (`compile`, `ask`,
+  `whatif`, `fix`, `compact`, `concepts`, `outline`, `find`, `expand`), `doc`
+  (the doc, or the file of `aic compile FILE`), `model`, `turns`, `seconds`
+  (wall clock, as aic timed it; else claude's `duration_ms`), `api_seconds`
+  (claude's `duration_api_ms`), `tools` (tool calls; only for a streamed call,
+  see Progress). Whatever the caller passes as `usage_extra` to
+  `compiler.run_claude` is merged in: a concept doc's compile adds `concepts`
+  and `units` (how many it asked about) and `files: {file: units}` (whose code
+  was in the call).
+  One call's time and tokens can't be split between those files.
+- The same records are kept in `concepts/usage.json` (keys `<task>.<doc>`) and
+  `files/<path>/usage.json` (key `compile`). `aic usage --json` adds `calls`:
+  all of them, oldest first, each with `source` (`session`, `concepts`, `file`)
+  and `key`; `aic usage` shows the last 15, then totals by task, by doc or
+  file, and by file for concept compiles. It needs no worker (then `sessions`
+  is `{}`).
 - `windows` = context window per model id, learned from compiler calls; the
   worker's `ctx_window` comes from it (null until known).
 - `aic usage --json` prints `{"sessions": <usage.json>, "quota": … | null}`
@@ -423,6 +708,56 @@ files/<path>/
   and continues in a fresh session seeded with it; `--reset` starts fresh with
   no summary. Prints one line. The next compile after a compile-reset re-reads
   the full trace.
+
+## Progress
+
+Every model call is streamed (`--output-format stream-json
+--include-partial-messages`) when someone watches it: stderr is a terminal
+(and no `-q`), or `AIC_PROGRESS=1` is in the environment (Neovim sets it), or
+`-v`. Otherwise it is one JSON result, as before.
+
+- **Terminal** (stderr only, never stdout): one status line redrawn in place,
+  `   Compiling app ⠙ 12s · sonnet-5-5 · Read auth.py` plus the text or
+  thinking streaming in; text the model writes before a tool call and its
+  thinking blocks as dim one-line snippets above it; at the end
+  `    Finished compile app in 3.6s · 12.4k in / 380 out · cache 9.1k · $0.02 · 3 tool calls`
+  (in = input + cache read + cache write). `-q` (on compile, ask, fix,
+  concepts, find, expand, compact) turns both off.
+- **Editors**: in a project with `.aic/`, `progress/<pid>-<n>.json` is
+  rewritten (atomically, at most ~3 times a second) while the call runs:
+
+  ```json
+  {"pid": 4242, "task": "concepts", "doc": "app", "verb": "Compiling", "model": "claude-sonnet-5-5",
+   "started": 1760000000.0, "updated": 1760000012.3, "seconds": 12.3, "state": "running|done|error",
+   "doing": "Read auth.py", "text": "the text or thinking streaming in", "tools": 3,
+   "summary": "Finished compile app in 3.6s · …", "error": "…"}
+  ```
+  `summary` only when done, `error` when it failed or was interrupted. The
+  editor shows it, then deletes the file. A `running` file is rewritten at
+  least every second; an editor treats one not updated for 10 s as gone (its
+  pid may be reused). The next call removes files left `running` by a dead
+  pid, finished ones older than 60 s, and anything older than 10 minutes.
+- SIGHUP/SIGTERM to aic during a call end it and kill claude's process group
+  (a streamed claude has its own session). Neovim sends SIGTERM to the aic
+  commands still running when it quits.
+
+## Colour
+
+Human output is coloured cargo-style (cyan main colour, bold names, green
+done, yellow warnings and to-build, red errors, dim detail), token by token
+and the same in every command (`aic/style.py`): `file` then `:10-20` cyan,
+`file:` then a bold symbol, concept keys with the path dim and the name bold,
+`L12` and `->` cyan, HTTP methods bold magenta, URL paths blue with `<params>`
+dim, status codes 2xx green / 3xx cyan / 4xx yellow / 5xx red, `table:`,
+`session:`... dim with the name magenta, `(asides)` dim, figures with the
+units dim. The 16 ANSI colours, so the terminal theme decides the shades
+(rustc's own colours for `aic compile FILE`). Decided per
+stream: on when that stream is a terminal; off with `NO_COLOR`; forced with
+`FORCE_COLOR` or `CLICOLOR_FORCE` (not `0`). Never when an agent runs aic
+(`CLAUDECODE=1`, `AIC_ROLE` set), whatever else says. Model-written text
+printed to a terminal loses its control characters. Never coloured: `--json`
+output, `aic hook`, files aic writes, and what is sent to the worker
+(`render --json`, `submit`). `aic compile --color` overrides it.
 
 ## human.jsonl (editor appends)
 
@@ -496,20 +831,26 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool}` | JSON |
 | `aic watch` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Exits when stdin closes or on SIGTERM. Writes watch.pid. | log lines |
-| `aic docs [--json]` | list docs | JSON `[{name, path, mtime, compile, compile_template, prompt}]`, newest first |
+| `aic docs [--json]` | list docs | JSON `[{name, path, mtime, compile, compile_template, prompt, concepts}]`, newest first |
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |
 | `aic compile FILE [-v] [--reset] [--color auto\|always\|never] [--print]` | FILE (any file, see Files) → its own compiler session → files/<path>/diagnostics.json. `-v`: the compiler runs with `--output-format stream-json` and each step is printed as it happens (`Reading`/`Searching`/`Listing` what, its in-between text, `Failed` tool calls, `Finished` with time and cost). `--print`: the prompt only. Exit 1 when there are errors | nothing; rustc-style diagnostics on stderr |
 | `aic ask [--doc D] [--context-file F] [--whatif] [--template T] [--print] <question...>` | ask the chat compiler about doc D (default `spec`; it may not exist yet), through compiler template T (default `ask`; `whatif` with `--whatif`); appends to chat.md | answer markdown |
 | `aic fix [--doc D] [--from N --to M] [--content-file F] [--json] [--print]` | the compile session proposes edits to doc D that fix its diagnostics (with a range: only the items about those doc lines). F = the doc's text as the editor has it, unsaved edits included (default: the saved doc). Never edits anything. Errors if there are no diagnostics to fix | `fixes.D.json` content (`--json`), else a readable list |
 | `aic fix FILE [--all] [--warnings [-v]]` | apply the last compile's suggestions to FILE hunk by hunk with git's picker, skipping lines changed since the compile (see Files). `--warnings`: first ask the file's compiler session (template `fixfile`) for edits to the warnings that have no `fix` and no `no_fix`; `-v` shows that call's steps | git's picker; notes on stderr |
+| `aic concepts [--doc D] [--print]` | write the first concept doc `.aic/docs/D.aic` (default `app`) from the code (template `outline`); refuses when D exists as `.md` or `.aic` | one line |
+| `aic compile --doc D` on a concept doc | re-index the code against D, then match (see Concepts); no worker needed; `--print`: the prompt, or that nothing changed | summary line: concepts and units asked, model calls, seconds, counts |
+| `aic find [--doc D] [--json] [--print] QUESTION...` | concepts that answer a plain-language question, ranked, with their code (D: the only concept doc) | ranked list / JSON |
+| `aic touch [--doc D] [--json] CONCEPT` | what changing a concept touches: code, concepts sharing it, tests; from the code graph: entry points, callers, status codes, error paths, shared data, templates, tests reaching it (no model) | text / JSON |
+| `aic graph [--unit U \| --concept C [--doc D]] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
+| `aic expand [--doc D] [--json] [--print] CONCEPT` | propose the concept's children from its code, as data; never edits the doc | readable proposal / fixes JSON |
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, marks_sent}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
-| `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--json]` | render template P for doc D: what a submit would send | `{header, body, receipt}` |
+| `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one) | `{header, body, receipt}` |
 | `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
 | `aic submit --rendered FILE [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited); applies its receipt | message |
 | `aic hold` | set hold | message |
 | `aic continue [message...]` | clear hold; type `message` (default "continue") into worker pane | message |
-| `aic usage [--json]` | per-session context/cost + account quota (see Usage) | text / JSON |
+| `aic usage [--json]` | per-session context/cost + account quota, and every recorded model call: the recent ones and totals by task, doc/file and (concept compiles) file (see Usage); no worker needed | text / JSON |
 | `aic compact compile\|ask\|worker [--reset]` | summarize-and-restart (or reset) a compiler session; `worker` types `/compact` into the worker pane (no reset) | message |
 | `aic anchor [--json] TEXT` | resolve every anchor in TEXT (see Anchors) | blocks / JSON |
 | `aic skill` | install the `aic-prompts` skill into `.claude/skills/aic-prompts/SKILL.md` (`{AIC}` = this aic); the worker runs it as `/aic-prompts`: it reads `aic history`, proposes templates for repeated requests and writes the approved ones to `.aic/prompts/` | one line |

@@ -26,7 +26,7 @@ cd your-project
    between, never tabs or splits: `<leader>zt` history (trace), `<leader>zq`
    questions (compiler chat), `<leader>zd` docs (pick one or make a new one,
    `<leader>zD` new); `<leader>zz` toggles back to your code.
-3. Write in docs (`.aic/docs/*.md`): specs, notes, whatever you need
+3. Write in docs (`.aic/docs/*.md`, or `*.aic` for a concept doc, below): specs, notes, whatever you need
    (`@path:symbol` anchors, `gd` follows them). A doc whose first line is
    `<!-- aic: compile -->` compiles on `:w`: diagnostics land in the quickfix
    list and the doc's sign column. `.aic/` is gitignored: `git clean -fdx`
@@ -93,6 +93,22 @@ cd your-project
   compiler reviews it, and aic names such an override on every compile.
 - **Keep working in parallel.** Submit what you already know while the worker
   is busy; it reads it at its next tool call.
+- **Program in concepts.** `aic concepts` writes the whole app as one tree of
+  concepts (`.aic/docs/app.aic`: the `.aic` extension is what makes a doc a
+  concept doc), in your style from then on. Neovim highlights it (names
+  coloured by depth, `// notes` as comments, `>` and `{ shapes }`) and folds
+  it by indentation. Each `:w` re-indexes the code against it
+  (mismatch, `to build:`, unspecified), asking the model only about what
+  changed; `gd` on a concept line jumps to its code; `aic find`, `aic touch`
+  and `aic expand` search, show the reach of a change, and unfold a `>` line.
+  aic reads the code into a graph first (no model: routes, calls, error
+  paths, status codes, data, templates, which tests reach what), so the model
+  maps with it and `touch` shows callers, routes and tests from it; `aic graph`
+  prints it. Python is read with `ast`; C, JS/TS, Go and shell through
+  [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
+  `aiblob/` beside aic), else they stay one unit per file;
+  submit a new concept's line with the `build` template to have it built.
+  Design: DESIGN.md "Concept programming".
 - **Mark finished sections `## [done] …`.** The compiler keeps checking they
   still hold but stops treating them as pending.
 - **Review before committing:** "review @diff against the spec" gives a
@@ -148,16 +164,31 @@ aic fix FILE [--all] [--warnings [-v]]   # apply its suggestions hunk by hunk (g
 aic compile [--doc D] [--print]   # doc vs worker activity -> diagnostics.D.json (queues if busy)
 aic fix [--doc D] [--from N --to M] [--content-file F] [--json] [--print]   # proposed doc edits for its diagnostics
 aic anchor [--json] TEXT     # resolve @anchors (what the compiler/worker will see)
-aic usage [--json]           # context/cost per session + account quota
+aic usage [--json]           # context/cost per session + quota, recent model calls, totals by task/doc/file
 aic compact compile|ask [--reset]
 aic ask [--doc D] [--whatif] [--template T] [--print] [--context-file F] QUESTION
 aic prompts [--compiler] [--json]   # prompt templates (--compiler: the compiler's)
 aic skill                    # install the aic-prompts skill (/aic-prompts in the worker)
 aic history [--json]         # what you asked here: worker prompts, compiler questions
 aic render --prompt P [--doc D] [--from N --to M] [--input T] [--json]
+aic concepts [--doc D]       # write the app's first concept doc from the code (then it is yours)
+aic find [--doc D] QUESTION  # concepts that answer a plain-language question, with their code
+aic touch [--doc D] CONCEPT  # what changing a concept touches: code, concepts sharing it, tests, callers, routes
+aic graph [--unit U | --concept C]  # the code graph, no model: entry points, calls, error paths, data
+aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--now] | --rendered F
 aic hold | continue [MESSAGE]
 ```
+
+Every command that calls the model (compile, ask, fix, concepts, find,
+expand, compact) shows on a terminal what it is doing while it runs, on
+stderr: `   Compiling app ⠙ 12s · sonnet-5-5 · Read auth.py`, the model's text
+and thinking as dim lines, then `    Finished compile app in 3.6s · 12.4k in /
+380 out · cache 9.1k · $0.02`. `-q` hides it; nothing extra reaches stdout.
+Neovim shows the same line in the statusline and echo area. Output is
+coloured cargo-style on a terminal only (`NO_COLOR` turns it off,
+`FORCE_COLOR=1` forces it; `--json` and `aic hook` are always plain). See
+PROTOCOL.md "Progress", "Colour" and "Usage".
 
 ## Tests
 

@@ -1,0 +1,64 @@
+notes_app
+    start_up
+        load_config // SECRET_KEY random per start if unset
+        set_cookie_rules // httponly, samesite lax, secure if env set
+        open_database // sqlite in instance folder, foreign keys on
+        create_tables
+        register_features
+        run_server
+    sign_up
+        check_username // required, max 64 chars, unique
+        check_password // at least 8 chars
+        hash_password // PBKDF2-SHA256, 200k rounds, random salt
+        create_user
+        start_session
+    log_in
+        limit_failures // 5 per username in 10 min, then 429
+        check_password
+        record_failure >
+        clear_failures
+        start_session
+        go_to_next_page // local paths only, else notes list
+    log_out
+        end_session
+    session
+        load_current_user
+        require_login // else redirect to log in with next
+        show_nav
+    notes
+        list_notes // newest edit first
+        write_note
+        check_form >
+        view_note
+        edit_note
+        delete_note
+        check_owner // 404 missing, 403 not owner
+        export_notes // download all my notes as one JSON file
+            { title, body, updated_at }
+        duplicate_note // copy one of my notes; the copy's title ends with (copy)
+    share
+        share_note // reuses existing link
+        stop_sharing
+        read_shared_note // anyone with link, read-only
+        show_share_link
+    api_token
+        show_token
+        regenerate_token
+    api
+        authenticate // Bearer header or X-API-Token, else 401
+        list_notes
+        create_note >
+        delete_note
+        note_json
+            { id, user_id, title, body, shared, created_at, updated_at }
+    errors
+        choose_format // JSON for /api/ or Accept json
+        hide_internal_errors
+        error_page
+    data
+        user
+            { id, username, password_hash, salt, api_token, created_at }
+        note
+            { id, user_id, title, body, share_token, created_at, updated_at }
+        login_attempt
+            { username, attempted_at }

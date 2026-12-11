@@ -70,7 +70,7 @@ def run_all():
         paths.write_text(trace, json.dumps(PROMPT) + "\n" + json.dumps(TOOL) + "\n")
         calls = []
 
-        def fake(root_, sdir_, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None):
+        def fake(root_, sdir_, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None, **kw):
             calls.append({"key": key, "model": model, "note": note, "schema": bool(schema),
                           "add_dirs": [d.replace(root, "<ROOT>").replace(out, "<OUT>") for d in add_dirs],
                           "prompt": prompt.replace(root, "<ROOT>").replace(out, "<OUT>")})

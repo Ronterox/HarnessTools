@@ -126,12 +126,13 @@ def status(root):
     sid = paths.attached(root)
     sdir = paths.session_dir(root, sid) if sid else None
     w = paths.worker(root, sid) if sid else None
+    from . import concepts
     from .compiler import compiling
     return {
         "root": root, "session_id": sid, "dir": sdir, "worker": w,
         "pinned": paths.pinned(root) is not None,
         "hold": bool(sdir and os.path.exists(os.path.join(sdir, "hold"))),
-        "compiling": bool(sdir and os.path.isdir(sdir) and compiling(sdir)),
+        "compiling": bool(sdir and os.path.isdir(sdir) and compiling(sdir)) or concepts.compiling(root),
         "watching": paths.pid_alive(paths.read_text(os.path.join(paths.aic_dir(root), "watch.pid")).strip()),
     }
 

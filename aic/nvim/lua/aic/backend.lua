@@ -6,6 +6,7 @@ local M = {}
 local uv = vim.uv or vim.loop
 
 M.watch_jobs = {} -- project root -> vim.SystemObj of the `aic watch` we started there
+M.runs = {} -- vim.SystemObj -> true: one-shot `aic` commands still running
 
 local function cmd(args)
   local c = { config.options.bin }
@@ -17,11 +18,24 @@ end
 -- cb(ok, stdout, stderr, code) is called on the main loop.
 function M.run(args, cwd, cb)
   cb = cb or function() end
-  local ok, obj = pcall(vim.system, cmd(args), { cwd = cwd, text = true }, function(res)
-    vim.schedule(function()
-      cb(res.code == 0, res.stdout or '', res.stderr or '', res.code)
+  -- AIC_PROGRESS: model calls report their progress in .aic/progress/ (aic.live shows it);
+  -- NO_COLOR: output read here stays plain even with FORCE_COLOR in the environment
+  local env = { AIC_PROGRESS = '1', NO_COLOR = '1' }
+  local obj
+  local ok, err = pcall(function()
+    -- detach: it leads its own process group, so stop_runs can end its children too
+    obj = vim.system(cmd(args), { cwd = cwd, text = true, env = env, detach = true }, function(res)
+      vim.schedule(function()
+        M.runs[obj] = nil
+        cb(res.code == 0, res.stdout or '', res.stderr or '', res.code)
+      end)
     end)
   end)
+  if ok then
+    M.runs[obj] = true
+  else
+    obj = err
+  end
   if not ok then
     vim.schedule(function()
       cb(false, '', tostring(obj), -1)
@@ -79,6 +93,7 @@ function M.ensure_watch(root)
   local ok, obj
   ok, obj = pcall(vim.system, cmd({ 'watch' }), {
     cwd = root,
+    env = { NO_COLOR = '1' },
     stdin = true, -- `aic watch` exits when stdin closes
     text = true,
     stdout = false,
@@ -104,6 +119,19 @@ function M.ensure_watch(root)
     M.watch_jobs[root] = obj
   else
     util.notify('aic: cannot start `aic watch`: ' .. tostring(obj), vim.log.levels.ERROR)
+  end
+end
+
+-- Stop the `aic` commands still running (VimLeavePre): a model call aic runs
+-- then kills its claude (SIGTERM), so nothing goes on spending after Neovim quits.
+function M.stop_runs()
+  for obj in pairs(M.runs) do
+    -- the whole process group: a child still holding the command's output pipes (its claude, a
+    -- shell's command) would otherwise outlive it and hold back its exit callback until it ends
+    if not (obj.pid and pcall(uv.kill, -obj.pid, 'sigterm')) then
+      pcall(obj.kill, obj, 'sigterm')
+    end
+    M.runs[obj] = nil
   end
 end
 

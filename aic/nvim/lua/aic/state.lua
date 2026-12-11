@@ -35,7 +35,9 @@ local handles = {} -- fs_event / timer handles for the session dir
 local root_handles = {}
 -- debounce/throttle closures own a uv timer: create them once and reuse them
 -- across sessions and roots instead of leaking one per set_dir/activate
-local refresh_soon, resolve_soon
+local refresh_soon, resolve_soon, concepts_soon
+local concept_stats = {} -- diagnostics.<doc>.json in .aic/concepts -> stat signature
+local concepts_watched = false
 
 function M.on(name, fn)
   listeners[name] = listeners[name] or {}
@@ -122,6 +124,8 @@ local function set_dir(dir)
     end)
     M.refresh(true)
   end
+  concept_stats = {}
+  M.refresh_concepts(true)
   M.emit('session')
   M.emit('refresh')
 end
@@ -148,6 +152,9 @@ function M.resolve(cb)
     end
     M.status_warned = false
     M.status = st
+    if not concepts_watched then
+      M.refresh_concepts(true)
+    end
     if type(st.root) == 'string' and st.root ~= '' then
       M.root = st.root
     end
@@ -165,9 +172,13 @@ function M.resolve(cb)
 end
 
 function M.deactivate()
+  pcall(function()
+    require('aic.live').stop()
+  end)
   close_handles(handles)
   close_handles(root_handles)
   reset_cache()
+  concept_stats = {}
   M.root, M.dir, M.sid, M.status = nil, nil, nil, nil
 end
 
@@ -188,6 +199,7 @@ function M.activate(root, cb)
     end)
     watch(root .. '/.aic', root_handles, resolve_soon)
     watch(root .. '/.aic/workers', root_handles, resolve_soon)
+    concepts_watched = false
   end
   M.resolve(cb)
 end
@@ -340,7 +352,8 @@ function M.refresh(initial)
   local changed_docs = {}
   for name, st in pairs(changed) do
     local doc = name:match('^diagnostics%.(.+)%.json$')
-    if doc and require('aic.doc').valid(doc) then
+    -- (a concept doc's diagnostics come from .aic/concepts/ only)
+    if doc and require('aic.doc').valid(doc) and not require('aic.doc').is_concept(doc) then
       M.diagnostics[doc] = st and util.read_json(M.dir .. '/' .. name) or nil
       table.insert(changed_docs, doc)
     end
@@ -367,6 +380,57 @@ function M.refresh(initial)
     end
   end
   M.emit('refresh')
+end
+
+-- A concept doc's diagnostics are the project's, not a worker's: they live in
+-- .aic/concepts/ and load whether or not a worker is attached (DESIGN.md
+-- "Concept programming").
+function M.refresh_concepts(initial)
+  if not M.root then
+    return
+  end
+  local d, now = M.root .. '/.aic/concepts', {}
+  -- watched once it exists (a new .aic/concepts/ wakes the .aic watcher, which re-resolves)
+  if not concepts_watched and vim.fn.isdirectory(d) == 1 then
+    concepts_watched = true
+    concepts_soon = concepts_soon or util.debounce(config.options.debounce, function()
+      M.refresh_concepts()
+    end)
+    watch(d, root_handles, concepts_soon, function()
+      M.refresh_concepts()
+    end)
+  end
+  if vim.fn.isdirectory(d) == 1 then
+    for name, t in vim.fs.dir(d) do
+      if t == 'file' and name:match('^diagnostics%..+%.json$') then
+        now[name] = true
+      end
+    end
+  end
+  for name in pairs(concept_stats) do
+    now[name] = true -- (a removed one is noticed)
+  end
+  local changed = {}
+  for name in pairs(now) do
+    local st = uv.fs_stat(d .. '/' .. name)
+    local sig = st and (st.mtime.sec .. '.' .. st.mtime.nsec .. ':' .. st.size) or 'none'
+    local doc = name:match('^diagnostics%.(.+)%.json$')
+    -- only a concept doc's (any other doc's come from the worker's session), or one loaded before and gone now
+    local doc_mod = require('aic.doc')
+    local ours = doc_mod.valid(doc) and (doc_mod.is_concept(doc) or (not st and concept_stats[name] ~= nil))
+    if (initial or sig ~= concept_stats[name]) and ours then
+      concept_stats[name] = sig
+      M.diagnostics[doc] = st and util.read_json(d .. '/' .. name) or nil
+      table.insert(changed, doc)
+    end
+  end
+  table.sort(changed)
+  for _, doc in ipairs(changed) do
+    M.emit('diagnostics', doc, M.diagnostics[doc], initial)
+  end
+  if #changed > 0 then
+    M.emit('refresh')
+  end
 end
 
 ---------------------------------------------------------------------------

@@ -31,6 +31,7 @@ everything is `cat`-able.
 ```
 .aic/                       (gitignored)
   docs/<name>.md            your docs: specs, notes (project-wide)
+  docs/<name>.aic           a concept doc (see Concept programming)
   sessions/<worker-session-id>/
     sent.<doc>.md           what this worker last got of doc <doc> (for diffing)
     trace.jsonl             normalized worker + human events
@@ -161,6 +162,176 @@ gitignored scratch): specs, notes, plans. Not every doc is a spec, so a doc
 compiles on `:w` only when its first line says so (`<!-- aic: compile -->`).
 What each worker was last sent of a doc is remembered per worker, so a submit
 still sends only the diff. One compiler session serves all docs.
+
+## Concept programming
+
+One doc holds the whole app as a tree of concepts, and you program by
+changing concepts: you see what a change touches, find any feature by asking,
+and have the AI build what you add. The code stays the truth.
+
+- **The concept doc** is `.aic/docs/<name>.aic`: its extension, not a marker
+  line, makes it one, so its first line is a concept like any other and the
+  editor can give it its own filetype. It always compiles on `:w`, through
+  the existing path; that compile re-indexes the code instead of reviewing
+  worker activity. A doc name is one doc: `<name>.md` and `<name>.aic` both
+  existing is an error wherever the name is used, never a silent pick. The
+  doc is a tree by indentation, any depth. aic reads nothing
+  else: a line's parent is the nearest less-indented line above it, and a line
+  that starts with `//` is a note of its parent. `name // note`, `name >` and
+  `{ fields }` are the person's own syntax, which the model reads, so everyone
+  writes in their own style. `aic concepts` writes the first doc from the
+  code. After that it is the human's, and aic never writes it again.
+- **The index** (`.aic/concepts/<doc>.index.json`) is aic's. Every compile
+  scans the whole codebase without a model: git's file list in a git repo
+  (tracked and untracked, not ignored), else a walk. Python files are split by
+  `ast` into top-level functions, classes, methods, module names and the
+  `__main__` block, with decorators. The rest of a module's code (calls such
+  as `app.register_blueprint`, try/with/for/if blocks, tuple assignments) is
+  one `file:<module>` unit, so it is hashed too. Same-named definitions are
+  one unit. Every other text file is one unit. Unit ids are `file:symbol`,
+  the same as `@file:symbol` anchors.
+- **What the model is asked.** Concepts that are new, or whose line, note,
+  ancestors' lines, children or code changed; and units whose content hash
+  changed. When any code changed, every to-build concept is asked too: the
+  new code may be what it was waiting for. Everything else is reused. All of
+  that goes in one call in a fresh session. The index is the memory, not a
+  session, so a call costs in proportion to the change, and a compile with no
+  change makes no call. The model may leave things out:
+  - Something asked and not answered is asked again, at most twice in all;
+    then it keeps its last state until it changes. "No change, no call" holds
+    even with a model that skips a unit.
+  - A concept that was not answered but gained or lost code through the
+    units' answers is asked once more, so a to-build concept can become ok.
+- **A concept's identity** is its parent and its line's text, not its
+  position: inserting `add folder` above `add note` leaves `add note` mapped.
+  When a line was edited rather than moved (its old text is gone from the
+  doc), the path of first words from the root (`notes_app/log_in`) is the
+  fallback. Every reader (touch, find, expand, build, `gd`) matches the same
+  way.
+- **Compile = match**, reported as the doc's diagnostics with the existing
+  kinds: mismatch (the line or note says X, the code does Y), incoherent, and
+  unspecified (app code that no concept covers). "To build" is a concept with
+  no code yet. It is reported as mismatch with severity info and a `to build:`
+  message, not as a new kind: compile already defines mismatch as "the spec
+  says X and the worker has not done it yet", and the editor's quickfix and
+  signs then need no change. Tests are not concepts: they map to the concepts
+  they exercise. Diagnostics always go to `.aic/concepts/`, because they belong
+  to the project, not to a worker. The editor loads them from there whether
+  or not a worker is attached, and they stay when the worker switches.
+- **Calls and locks.** A compile of a concept doc never waits for another
+  compile of the same doc. It queues one more pass, as `compile --doc` does,
+  and `aic status` shows `compiling`. Calls are serialized only per purpose
+  and per doc (`concepts.<doc>`, `find.<doc>`…). So `find` never waits for a
+  compile, and compiles of different docs never wait for each other. A
+  one-off session is removed after its call: its id and its transcript. The
+  cost of each call is recorded in `.aic/concepts/usage.json`.
+- **The code graph** (`aic/graph.py`) keeps the model from mapping blind:
+  who calls whom is read from the code, not inferred. It is built without a
+  model, from the same units, for the whole project (not per doc), and each
+  file's facts are cached by content hash. It ports aiblob's analyzer
+  (`aiblob/analyze.py`, tree-sitter) to Python's `ast` so aic stays
+  stdlib-only, for Python only for now; other files are leaves, except
+  templates. Per unit: its entry point (route with methods and URL, error
+  handler with its codes, hook, main, command, app factory, test), the app
+  code it calls (and on which error paths), the status codes it produces and
+  the handlers that answer them, the data it touches (module names, SQL
+  tables, env vars, session/g/config keys, opened files), the files and routes
+  it refers to (templates, `url_for`, `{% extends %}`), and, derived, its
+  callers and the entry points and tests that reach it. A test reaches a route
+  through the URL it requests and through its pytest fixtures, so touch finds
+  tests the model never mapped.
+  - **Where it is used.** The compile prompt gives each unit's source with
+    one `graph:` line of these facts, and each CODE INDEX line the unit's
+    entry. `called by` leaves out callers whose own facts are in the same
+    prompt: the full index prompt of the Flask demo grew 20% (57 → 69 kB),
+    an incremental one 6%, before tests were left out (below). `find`'s index gives each unit its entry. `expand` and the outline
+    get the same `graph:` lines (the outline without tests).
+  - **What re-asks the model.** A concept is asked again when the graph
+    facts of its code change while the code does not (`symbols[].graph`: a
+    hash of the unit's entry and outgoing edges and facts): a blueprint's
+    url prefix moved, or a call now resolves to another function. Then the
+    concept is checked against that code with its new facts; the unit's own
+    summary is not asked again. Who calls a unit is left out of that hash: a
+    new caller of a shared helper would re-ask every concept that maps the
+    helper, at a call each, while the helper's concept is still right (the
+    new caller is a changed unit, asked anyway, with its facts). The index
+    records the graph reader's signature (its version and a hash of
+    graph.py): an index from before the graph, or made by another version of
+    the reader, takes the new hashes as its baseline, so changing the reader
+    asks nothing.
+  - **Tests come from the graph, not the model.** The model mapped 3 tests
+    to `limit_failures` where the graph finds 7 reaching its code, and its
+    test mappings fell from 62 to 45 between two full indexes. So tests are
+    no longer sent or mapped: a concept's tests are those the graph finds
+    reaching its code, nearest first (touch, the build brief, the index).
+    The full-index prompt of the demo went from 69 kB to 49 kB.
+  - **Other languages through aiblob.** C, JS/TS, Go and shell are read by
+    aiblob's analyzer (tree-sitter), run as a subprocess
+    (`aiblob/export_graph.py`), so aic stays stdlib-only; Python stays on
+    `ast`. Its functions become units by their spans and their facts join the
+    same graph. Without aiblob, those files are one unit each as before, and
+    every command that reads the code says so in one line. The Python files
+    go along as context (a script running `python3 x.py` calls its
+    `__main__`), so editing Python reruns the export too. aiblob's parse
+    cache is a pickle, so it lives outside every project, never in a clone's
+    `.aic`. Measured on copies (no model): aigource went from 539 to 1,992
+    units (1,532 from C and shell, 3,902 call edges, 5 mains, 24 tests); a
+    cold export took 8.8 s, a cached scan 0.7 s. aiblob's own JS, C, Go and
+    shell gave 293 units (420 call edges, 14 page scripts as mains, 5 tests);
+    a rerun after one Python edit took 2.8 s, a cached scan 1.1 s. What aiblob
+    does not give touch: status codes and handlers, error paths in C (a
+    `return 1` branch), calls from the file-level code of a module that is no
+    entry point, prototypes linked to their definitions, calls through macros
+    or function-pointer fields, and tests run by a Makefile or another
+    language's driver.
+  - **Limits.** Dynamic calls (a function looked up by name, a callback kept
+    in a dict) are not seen, so the prompt calls the graph strong evidence,
+    not the truth. `obj.m()` on an object of unknown class is guessed only
+    when `m` is the one app method of that name (never a generic name), and
+    marked `guessed`. `if args.cmd == "x":` branches are not split out of
+    their function, as aiblob does.
+- **find, touch, expand.** `find` is one model call over the index text (the
+  tree, each concept's units, one line on what each unit does, an entry's
+  route). It reads no code, so it is quick. `touch` needs no model: it reads
+  the index for the concept's code (with its children's), the concepts
+  outside its branch that share that code, and its tests; then the code graph
+  for the entry points that reach it, its callers outside it, its status
+  codes and error paths, the data it shares with other concepts' code (a
+  table, a constant, a session key), the templates it renders, and every test
+  that reaches it. `expand` asks the model for one level of
+  children from the concept's code. It returns them as a proposal in the shape
+  of `aic fix --doc`, checked by the same rules, and the human applies it. To
+  collapse, the human deletes lines. The parent's children then changed, so
+  the next compile asks about the parent again and gives the code back to it.
+- **Build is a submit template.** `build` places `{{concept}}`: the concept's
+  path in the tree, its lines and note, its parent and siblings with their
+  code, and what it will touch. A concept with no code touches its parent's
+  code. Picking a concept line and the `build` template is the normal submit
+  path (`aic render --prompt build --from N`, or a visual submit in Neovim),
+  so it gets the same preview and checks as any other submit. `render` also
+  works with no worker attached, because there is nothing to diff yet.
+- **Neovim, what falls out:** `gd` on a concept line jumps to its first code
+  span, from the index. It matches by the line's text, so it still works while
+  lines move between compiles. The quickfix and signs come from the existing
+  diagnostics. A `.aic` doc under `.aic/docs/` has filetype `aic`: names
+  coloured by depth (a cycle of three standard groups, so any colourscheme
+  works), `// notes` as comments, `>` and `{ fields }` marked, folds by
+  indentation. The filetype is only claimed there, the one place aic gives a
+  `.aic` file a meaning. Fuller support would need:
+  - `:AicExpand`, reusing the fix float (expand already prints the fix shape);
+  - `:AicFind`, with its matches in the quickfix list;
+  - a `touch` float;
+  - each concept's status and span count as virtual text;
+  - completing concept names;
+  - showing concept calls in the usage float and winbars, which read only a
+    session's `usage.json`, not `.aic/concepts/usage.json`.
+- **Measured on Flask** (`docs/aic-concepts/flask/DEMO.md`): the first index
+  took 1 call, 47 s and $0.22 for 61 concepts and 105 units. An edit to one
+  concept took 1 call, 9 s and $0.05. A code change took 1 call, 7 s and $0.05.
+  A compile with no change made no call. Each find took 6–8 s. With the code
+  graph, the full index (64 concepts, 108 units) took 1 call, 47 s and $0.24
+  (before: 49 s, $0.21), with the same diagnostics; the graph itself took
+  0.03 s, and 0.6 s uncached (0.09 s cached) for aic's own 885 units.
 
 ## Milestones (each usable on its own)
 

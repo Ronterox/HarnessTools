@@ -20,6 +20,9 @@ M.defaults = {
   -- history view: turns start 'closed' (headers only) or 'open'; <CR> on a
   -- turn's header opens/closes it, and that is remembered
   history_turns = 'closed',
+  -- while aic calls the model (compile, ask, fix...): its progress in the echo
+  -- area, then its summary (the statusline shows it either way)
+  live = true,
   -- new docs compile when saved: 'ask' (asked on :AicDocNew), true or false
   new_doc_compile = 'ask',
   -- debounce for file-watch refreshes (ms)

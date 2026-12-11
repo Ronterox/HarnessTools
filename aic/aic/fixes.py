@@ -9,7 +9,7 @@ import hashlib
 import os
 import re
 
-from . import compiler, compiler_prompts, docs, paths, prompts
+from . import compiler, compiler_prompts, docs, paths, prompts, style
 
 FIX_MODEL = os.environ.get("AIC_FIX_MODEL", compiler.COMPILE_MODEL)
 
@@ -163,7 +163,7 @@ def propose(root, sid, doc, text=None, line_from=None, line_to=None, dry=False):
     if text is None:
         text = docs.read(root, doc)
     text = text.replace("\r\n", "\n")
-    diag = paths.read_json(docs.diag_path(sdir, doc), {}) or {}
+    diag = paths.read_json(docs.diag_path(docs.diag_dir(root, sdir, doc), doc), {}) or {}
     picked = []
     for i, it in enumerate(diag.get("items") or [], 1):
         if not isinstance(it, dict):
@@ -181,15 +181,15 @@ def propose(root, sid, doc, text=None, line_from=None, line_to=None, dry=False):
                                              else " (doc line %s)" % it["spec_line"]) for i, it in picked)
     t = compiler._template(root, "fix", "fix")
     values = {"doc.name": doc,
-              "doc": "== DOC `%s` (.aic/docs/%s.md as the human sees it now, with line numbers) ==\n%s" % (
-                  doc, doc, compiler.numbered(text)),
+              "doc": "== DOC `%s` (%s as the human sees it now, with line numbers) ==\n%s" % (
+                  doc, os.path.relpath(docs.path(root, doc), root), compiler.numbered(text)),
               "items": "== ITEMS TO FIX (from your last compile of this doc; lines may have moved since) ==\n"
                        + listing}
     prompt, model = compiler_prompts.render(t, values), compiler_prompts.model(t, FIX_MODEL)
     if dry:
         return {"prompt": prompt, "model": model}
     out = compiler.run_claude(root, sdir, "compile", model, prompt, schema=FIX_SCHEMA,
-                              note="fix " + doc + compiler_prompts.tag(t, "fix"))
+                              note="fix " + doc + compiler_prompts.tag(t, "fix"), task="fix", doc=doc)
     res = compiler.structured(out)
     if res is None:
         raise compiler.CompilerError("compiler returned no fixes")
@@ -212,17 +212,18 @@ def propose(root, sid, doc, text=None, line_from=None, line_to=None, dry=False):
     return prop
 
 
-def describe(res):
-    """Plain-text listing of a proposal (the CLI without --json)."""
+def describe(res, st=style.PLAIN):
+    """Text listing of a proposal (the CLI without --json); st: its colours."""
     lines = []
     for f in res["fixes"]:
-        lines.append("%d. %s%s" % (f["id"], f["title"], " (overlaps %s)" % ", ".join(map(str, f["conflicts"]))
-                                   if f["conflicts"] else ""))
+        lines.append("%s %s%s" % (st("head", "%d." % f["id"]), st("bold", f["title"]), " " + st(
+            "yellow", "(overlaps %s)" % ", ".join(map(str, f["conflicts"]))) if f["conflicts"] else ""))
         for e in f["edits"]:
-            lines.append("   @@ line %d" % e["line"])
-            lines += ["   - " + l for l in e["old"].split("\n")] + ["   + " + l for l in e["new"].split("\n")]
+            lines.append("   " + st("cyan", "@@ line ") + st("bold", str(e["line"])))
+            lines += ["   " + st("bad", "- " + l) for l in e["old"].split("\n")] + \
+                ["   " + st("good", "+ " + l) for l in e["new"].split("\n")]
     for r in res["rejected"]:
-        lines.append("rejected: %s (%s)" % (r["title"], r["reason"]))
+        lines.append("%s: %s %s" % (st("yellow", "rejected"), st("bold", r["title"]), st.aside("(%s)" % r["reason"])))
     for s in res["skipped"]:
-        lines.append("skipped #%s: %s" % (s["item"], s["reason"]))
-    return "\n".join(lines) or "no fixes proposed"
+        lines.append("%s %s: %s" % (st("dim", "skipped"), st("cyan", "#%s" % s["item"]), st("dim", s["reason"])))
+    return "\n".join(lines) or st("dim", "no fixes proposed")

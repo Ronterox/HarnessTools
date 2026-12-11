@@ -6,12 +6,14 @@ $XDG_CONFIG_HOME/aic/prompts/compiler/, built-in aic/prompts/compiler/.
 
     ---
     description: one line for the pickers
-    task: ask                # compile | ask | whatif | fix | file | fixfile (built-in names imply it)
+    task: ask                # compile | ask | whatif | fix | file | fixfile | concepts | outline | find | expand
+                             # (built-in names imply it)
     model: haiku             # optional: the model for this template's calls
     ---
     instructions, with the data placed: {{doc}} {{activity}} ...
 
-The built-ins `compile`, `ask`, `whatif`, `fix`, `file` and `fixfile` can be overridden by name.
+The built-ins `compile`, `ask`, `whatif`, `fix`, `file`, `fixfile`, `concepts`, `outline`, `find` and
+`expand` can be overridden by name.
 Other names are extra templates: `task: ask` ones are offered when asking,
 `task: compile` ones are picked per doc (`<!-- aic: compile=NAME -->`).
 
@@ -45,6 +47,11 @@ TASKS = {
     "fix": ["doc", "items"],
     "file": ["file", "previous_items", "changes", "git_diff", "focus"],  # aic compile FILE (sources.py)
     "fixfile": ["items"],  # aic fix --warnings FILE: the file is in the session already
+    # concept docs (concepts.py): compile = re-index, outline = the first doc, find, expand
+    "concepts": ["doc", "known", "changed"],
+    "outline": ["code"],
+    "find": ["index", "question"],
+    "expand": ["doc", "concept"],
 }
 # question and focus are the raw values; the others carry their heading
 APPEND = {"question": "== QUESTION ==\n%s",
