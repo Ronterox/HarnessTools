@@ -90,28 +90,34 @@ one stamp placement.
 
 ## Drawing over an image
 
-The image is a locked background layer; you annotate on top of it. `Ctrl+O` opens an
-image (png, jpg, gif, webp), `Ctrl+V` pastes one: an image on the clipboard, or a copied
-image file (a file manager's `text/uri-list`, or a plain path). Pasting needs `xclip`;
-without it, or with no image on the clipboard, a hint appears in the canvas corner.
-One image at a time; loading or replacing it is one undo step.
+An image is a shape like the others: move it, resize it from a corner (the aspect ratio
+is kept), delete it, undo. `Ctrl+O` opens an image (png, jpg, gif, webp), `Ctrl+V`
+pastes one: an image on the clipboard, or a copied image file (a file manager's
+`text/uri-list`, or a plain path). Pasting needs `xclip`; without it, or with no image
+on the clipboard, a hint appears in the canvas corner. Several images are fine.
 
-- The canvas takes the image's size. An image bigger than 1000x640 (`MAX_IMAGE`) is shown
-  scaled down to fit, keeping its aspect. Shapes stay in canvas coordinates.
-- The image is shown as-is in both themes, under all shapes.
-- The PNG is the image at its native resolution with the shapes scaled onto it (points,
-  stroke widths, text and the hand-drawn wobble), so annotations stay crisp.
-- A pasted image has no file, so it is saved next to the output as `<name>-src.png`.
-- The ASCII mask shows only your shapes, never the image. It covers the whole image area
-  (plus any ink outside it) and marks the image bounds with a dotted frame and a label
-  with the image's native size. Frame characters never cover ink or text:
+- A new image goes under everything, selected, at most 70% of the canvas in each
+  direction (aspect kept, centred), so it can always be grabbed and resized.
+- Clicking selects the image anywhere inside it, but shapes drawn on it come first, so
+  notes stay clickable. A rubber band selects an image only if it encloses all of it.
+- The canvas keeps its size (`--size`, default 640x420). `--image` without `--size` picks
+  a canvas sized to the image, between 640x420 and 1000x640 (`MAX_IMAGE`).
+- Images are shown as-is in both themes.
+- The PNG is scaled up so the sharpest image is at its native resolution (at most 5000 px
+  wide or tall); shapes, stroke widths, text and the hand-drawn wobble scale with it.
+- A pasted image has no file, so it is saved next to the output as `<name>-src.png`
+  (`-src-2.png`, ... for more), and the shape's `src` points at that file.
+- The ASCII mask never shows the image. Each image's box gets a dotted frame with its
+  file name and native size; the mask covers your ink and all image boxes. Frame
+  characters never cover ink or text:
 
 ```
 .[ image: chart.png 480x260 ]...................................................
-:                                                                        ###   :
-:                                                                   //>##    ##:
+:                                                                      ######  :
+:                                                                    >#     ## :
 :                        entry?                                                :
 :..............................................................................:
+  notes can sit outside the image
 ```
 
 ## Stamp file
@@ -157,9 +163,10 @@ stdout and the `.txt` file are always UTF-8, also in a C/POSIX locale.
 ## Shape list (`--from-json`)
 
 A JSON list of shapes, or `{"size": [W, H], "shapes": [...]}` (`--size` overrides `size`).
-Coordinates are canvas pixels, origin top-left. `"image": "path"` (relative to the JSON
-file; `--image` overrides it) draws over that image, as in the GUI; the canvas then takes
-the image's display size. A missing or unreadable image is exit 2.
+Coordinates are canvas pixels, origin top-left. An `image` shape's `src` is relative to
+the JSON file. The older top-level `"image": "path"` still works: it becomes one image
+shape covering the canvas (sized to the image when there is no `size`). A missing or
+unreadable image is exit 2.
 
 | type      | points                       | text   |
 |-----------|------------------------------|--------|
@@ -169,6 +176,7 @@ the image's display size. A missing or unreadable image is exit 2.
 | `rect`    | 2: opposite corners          |        |
 | `ellipse` | 2: opposite corners of bbox  |        |
 | `text`    | 1: top-left of the text      | string |
+| `image`   | 2: opposite corners of its box | `src`: image file |
 
 Optional keys. Without them a shape renders as before.
 

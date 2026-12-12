@@ -1,6 +1,8 @@
-{"image": "chart.png",
+{"size": [640, 420],
  "shapes": [
-  {"type": "ellipse", "points": [[428, 58], [470, 102]], "color": "#e03131", "width": 2},
-  {"type": "arrow", "points": [[250, 190], [424, 90]], "color": "#e03131", "width": 2},
-  {"type": "text", "points": [[150, 196]], "text": "entry?", "color": "#e03131"}
+  {"type": "image", "points": [[80, 60], [560, 320]], "src": "chart.png"},
+  {"type": "ellipse", "points": [[508, 118], [550, 162]], "color": "#e03131", "width": 2},
+  {"type": "arrow", "points": [[330, 250], [504, 150]], "color": "#e03131", "width": 2},
+  {"type": "text", "points": [[230, 256]], "text": "entry?", "color": "#e03131"},
+  {"type": "text", "points": [[90, 340]], "text": "notes can sit outside the image"}
  ]}

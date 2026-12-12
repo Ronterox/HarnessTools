@@ -387,60 +387,86 @@ def test_replace_text():
     assert changed and [s["type"] for s in gone] == ["rect", "line"]   # empty deletes
 
 
+def _png(tmp, name, size, color):
+    from PIL import Image
+    p = os.path.join(tmp, name)
+    Image.new("RGB", size, color).save(p)
+    return p
+
+
+def test_image_shape():
+    with tempfile.TemporaryDirectory() as tmp:
+        small = sk.image_shape(_png(tmp, "a.png", (400, 200), "white"), (640, 420))
+        assert small["points"] == [(120.0, 110.0), (520.0, 310.0)]    # native, centred
+        big = sk.image_shape(_png(tmp, "b.png", (2000, 1000), "white"), (640, 420))
+        x0, y0, x1, y1 = sk.box_of(big["points"])
+        assert x1 - x0 <= 0.7 * 640 + 1e-9 and y1 - y0 <= 0.7 * 420 + 1e-9   # <= 70%
+        assert abs((x1 - x0) / (y1 - y0) - 2) < 1e-9                  # aspect kept
+        assert sk.hit(small, 300, 200, 640) and not sk.hit(small, 100, 200, 640)
+        assert sk.touches(small, (100, 100, 600, 400), 640)           # enclosed: selected
+        assert not sk.touches(small, (100, 100, 300, 400), 640)       # partly: not
+        r = sk.reshape(small, 2, (720, 330), 640)                     # drag a corner
+        assert r["points"][0] == (120.0, 110.0) and r["points"][1] == (720.0, 410.0)
+        assert r["src"] == small["src"]
+
+
 def test_image_frame():
-    label = "[ image: a.png 200x100 ]"
-    rows = sk.ascii_mask([], 40, 200, (200, 100, label)).split("\n")
-    assert rows[0] == "." + label + "." * (40 - 1 - len(label)), rows[0]
-    assert rows[-1] == ":" + "." * 38 + ":", rows[-1]
-    assert all(r[0] == ":" and r[-1] == ":" and set(r[1:-1]) <= {" "} for r in rows[1:-1])
-    assert len(rows) == 10                        # whole image area, 2:1 cells, no crop
-    # shapes render as usual inside; frame characters never cover ink or text
-    shapes = shapes_of([{"type": "line", "points": [[0, 0], [200, 0]]},
-                        {"type": "text", "points": [[60, 40]], "text": "hi"}])
-    rows = sk.ascii_mask(shapes, 40, 200, (200, 100, label)).split("\n")
-    assert set(rows[0]) == {"-"}, rows[0]         # the line along the top edge wins
-    assert any("hi" in r for r in rows)
-    # ink outside the image widens the mask; the frame stays on the image bounds
-    out = shapes_of([{"type": "line", "points": [[0, 50], [400, 50]]}])
-    rows = sk.ascii_mask(out, 40, 200, (200, 100, label)).split("\n")
-    assert rows[1] == ":" + " " * 19 + ":" and set(rows[2]) == {"-"} and len(rows[2]) == 40
-    # no frame: unchanged
-    assert sk.ascii_mask(shapes, 40, 200) == sk.ascii_mask(shapes, 40, 200, None)
+    with tempfile.TemporaryDirectory() as tmp:
+        img = dict(sk.image_shape(_png(tmp, "a.png", (400, 200), "white"), (640, 420)))
+        rows = [r.strip() for r in sk.ascii_mask([img], 40, 640).split("\n")]
+        label = "[ image: a.png 400x200 ]"
+        assert rows[0].startswith("." + label + ".") and set(rows[0][len(label) + 1:]) == {"."}
+        assert rows[-1] == ":" + "." * (len(rows[-1]) - 2) + ":", rows[-1]
+        assert all(r[0] == ":" and r[-1] == ":" and not r[1:-1].strip() for r in rows[1:-1])
+        # shapes on it render as usual; frame characters never cover ink or text
+        notes = shapes_of([{"type": "line", "points": [[120, 110], [520, 110]]},
+                           {"type": "text", "points": [[200, 200]], "text": "hi"}])
+        rows = [r.strip() for r in sk.ascii_mask([img] + notes, 40, 640).split("\n")]
+        assert set(rows[0]) == {"-"} and any("hi" in r for r in rows), rows
+        # the mask crops to ink and image rects together; each image gets a frame
+        two = [img, dict(img, points=[(560, 300), (600, 320)])]
+        assert sk.ascii_mask(two, 40, 640).count("[ image") == 1      # 2nd too small
+        far = shapes_of([{"type": "line", "points": [[0, 400], [40, 400]]}])
+        rows = sk.ascii_mask([img] + far, 40, 640).split("\n")
+        assert rows[-1].startswith("----") and rows[0].lstrip().startswith(".[ image")
+        assert rows[0].index(".") > 0                                 # frame moved right
 
 
-def test_image_native_resolution():
+def test_image_render():
     from PIL import Image
     with tempfile.TemporaryDirectory() as tmp:
-        big = os.path.join(tmp, "big.png")
-        Image.new("RGB", (2000, 1000), "white").save(big)
-        bg = sk.load_image(big)
-        assert bg["size"] == (1000, 500) and bg["name"] == "big.png" and bg["data"] is None
-        assert sk.load_image(os.path.join(HERE, "examples", "chart.png"))["size"] == (480, 260)
-        tall = os.path.join(tmp, "tall.png")
-        Image.new("RGBA", (500, 1280), (0, 0, 0, 0)).save(tall)   # transparent
-        t = sk.load_image(tall)
-        assert t["size"] == (250, 640) and t["img"].getpixel((5, 5)) == (255, 255, 255)
-        with open(big, "rb") as f:
-            pasted = sk.load_image(f.read())
-        assert pasted["name"] is None and pasted["data"][:4] == b"\x89PNG"
-        # a horizontal 2.5 px line at canvas y=100 lands at native y=200, 5 px thick
-        line = shapes_of([{"type": "line", "points": [[100, 100], [900, 100]]}])
-        img = sk.render_png(line, bg["size"], bg=bg).convert("L")
-        assert img.size == (2000, 1000)
-        dark = [y for y in range(190, 211) if img.getpixel((1000, y)) < 128]
-        assert dark and 197 <= min(dark) and max(dark) <= 203 and len(dark) >= 4, dark
-        assert img.getpixel((1000, 150)) == 255                  # the image shows elsewhere
-        # --from-json: image relative to the JSON; a missing image is exit 2
+        img = sk.image_shape(_png(tmp, "c.png", (2000, 1000), (10, 200, 30)), (640, 420))
+        x0, y0, x1, y1 = sk.box_of(img["points"])
+        k = 2000 / (x1 - x0)                                          # native resolution
+        line = shapes_of([{"type": "line", "points": [[x0, 210], [x1, 210]],
+                           "color": "#000000"}])
+        out = sk.render_png([img] + line, (640, 420), dark=False).convert("RGB")
+        assert out.size == (round(640 * k), round(420 * k)), out.size
+        assert out.getpixel((round((x0 + 30) * k), round((y0 + 30) * k))) == (10, 200, 30)
+        assert out.getpixel((5, 5)) == (255, 255, 255)                # canvas around it
+        ys = [y for y in range(round(200 * k), round(220 * k))
+              if sum(out.getpixel((round(320 * k), y))) < 200]
+        assert ys and abs((min(ys) + max(ys)) / 2 - 210 * k) < 3 and len(ys) >= 2.5 * k - 2
+        # cap: a tiny box around a huge image stays within 5000 px
+        tiny = dict(img, points=[(0, 0), (20, 10)])
+        assert max(sk.render_png([tiny], (640, 420)).size) <= 5000
+        # --from-json: src relative to the JSON; the old top-level "image" still works
         doc = os.path.join(tmp, "d.json")
-        with open(doc, "w") as f:
-            json.dump({"image": "big.png", "shapes": []}, f)
         run = lambda: subprocess.run([sys.executable, os.path.join(HERE, "sketch"),
                                       "--from-json", doc, "-o", os.path.join(tmp, "o.png")],
                                      capture_output=True, text=True, timeout=60)
+        with open(doc, "w") as f:
+            json.dump({"shapes": [{"type": "image", "points": [[10, 10], [210, 110]],
+                                   "src": "c.png"}]}, f)
         r = run()
-        assert r.returncode == 0 and "[ image: big.png 2000x1000 ]" in r.stdout, r.stderr
+        assert r.returncode == 0 and "[ image: c.png 2000x1000 ]" in r.stdout, r.stderr
+        with open(doc, "w") as f:
+            json.dump({"image": "c.png", "shapes": []}, f)
+        r = run()
+        assert r.returncode == 0 and "[ image: c.png 2000x1000 ]" in r.stdout, r.stderr
         assert Image.open(os.path.join(tmp, "o.png")).size == (2000, 1000)
-        os.remove(big)
+        os.remove(os.path.join(tmp, "c.png"))
+        sk._images.clear()
         r = run()
         assert r.returncode == 2 and "cannot read image" in r.stderr and not r.stdout
 
