@@ -31,7 +31,11 @@ typing text) save. `Esc` or closing the window quits without saving.
 The toolbar is three rows of icons. Row 1: the tools, then save (floppy disk), undo,
 redo. Row 2: stroke widths, dash styles, stamps (rubber stamp) and save stamp (rubber
 stamp with `+`). Row 3: stroke and fill swatches and the light/dark toggle. Hover an
-icon for its name and key. `ICON_PX` at the top of the script sets the icon size.
+icon for its name and key. All icons are drawn line art (`VECTOR_ICONS`, a 16-unit
+grid). `ICON_PX` at the top of the script sets their size and `ICON_STROKE` their line
+weight. They are rendered once with Pillow and cached in
+`${XDG_CACHE_HOME:-~/.cache}/sketch/icons.json`; the cache rebuilds itself when the
+icons change, and deleting it is always safe.
 Hints such as "click to place ..." appear in the canvas's bottom-left corner.
 
 Text: click, type. The box wraps at the canvas right edge as you type. `Enter` commits,

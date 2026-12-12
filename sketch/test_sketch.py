@@ -337,6 +337,41 @@ def test_utf8_in_c_locale():
             assert f.read() == text.split("\n", 1)[1]
 
 
+def test_icons():
+    import base64
+    from PIL import Image
+    for key, ops in sk.VECTOR_ICONS.items():                  # every icon renders
+        img = Image.open(io.BytesIO(base64.b64decode(sk.icon_png(ops, "#ff0000", 30))))
+        assert img.size == (30, 30) and img.mode == "RGBA", key
+        alpha = img.getchannel("A")
+        assert alpha.getextrema()[1] == 255, key               # some solid ink
+        assert img.getpixel((0, 0))[3] == 0 or key[0] in ("width", "dash") or \
+            key in ("save", "stamps", "save_stamp"), key       # corners stay transparent
+    old = os.environ.get("XDG_CACHE_HOME")
+    calls = []
+    real = sk.icon_png
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["XDG_CACHE_HOME"] = tmp
+        try:
+            sk.icon_png = lambda *a, **k: calls.append(a) or real(*a, **k)
+            first = sk.icon_images(["#111111", "#eeeeee"], 30)
+            n = len(calls)
+            assert n == 2 * len(sk.VECTOR_ICONS)
+            assert sk.icon_images(["#111111", "#eeeeee"], 30) == first
+            assert len(calls) == n                             # second start: from the cache
+            sk.icon_images(["#222222"], 30)                    # other inputs: rebuilt
+            assert len(calls) == n + len(sk.VECTOR_ICONS)
+            with open(os.path.join(tmp, "sketch", "icons.json"), "w") as f:
+                f.write("{broken")
+            assert sk.icon_images(["#222222"], 30)[("pen", "#222222")]   # corrupt: rebuilt
+        finally:
+            sk.icon_png = real
+            if old is None:
+                os.environ.pop("XDG_CACHE_HOME", None)
+            else:
+                os.environ["XDG_CACHE_HOME"] = old
+
+
 def test_reshape():
     line = shapes_of([{"type": "line", "points": [[0, 0], [10, 10]]}])[0]
     assert sk.reshape(line, 1, (50, 0), 640)["points"] == [(0.0, 0.0), (50, 0)]

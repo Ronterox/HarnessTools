@@ -39,38 +39,135 @@ HANDLE = 4             # half size of a selection handle
 ICON_PX = 30           # toolbar icon size in px; buttons, bars and swatches scale with it
 
 
+ICON_STROKE = 1.0      # line-art stroke of the drawn icons, in 16-unit grid steps
+
+
 def _dashes(on, off, y0=7.0, y1=9.0):
-    out, x = [], 2.0
-    while x < 14:
-        out.append(("rect", x, y0, min(14.0, x + on), y1))
+    out, x = [], 1.0
+    while x < 15:
+        out.append(("rect", x, y0, min(15.0, x + on), y1))
         x += on + off
     return out
 
 
 def _stamp(dx=0.0):                          # rubber stamp: knob, neck, base, imprint
-    return [("disc", 8 + dx, 4, 2.6), ("rect", 6.8 + dx, 5.5, 9.2 + dx, 9.5),
-            ("rect", 3 + dx, 9, 13 + dx, 12.2), ("rect", 3 + dx, 13.3, 13 + dx, 14.5)]
+    return [("disc", 8 + dx, 3.6, 2.6), ("rect", 6.8 + dx, 5, 9.2 + dx, 9.3),
+            ("rect", 1.8 + dx, 9, 14.2 + dx, 12.4), ("rect", 1.8 + dx, 13.6, 14.2 + dx, 14.8)]
 
 
-# Drawn toolbar icons on a 16-unit grid: ("rect", x0, y0, x1, y1) filled,
-# ("line", x0, y0, x1, y1, thickness), ("disc", cx, cy, r).
+def _path(*pts, closed=False):               # a polyline in ICON_STROKE
+    ends = pts[1:] + (pts[:1] if closed else ())
+    return [("line", a[0], a[1], b[0], b[1], ICON_STROKE) for a, b in zip(pts, ends)]
+
+
+def _mirror(ops):                            # flip left-right on the 16-unit grid
+    out = []
+    for op in ops:
+        if op[0] == "line":
+            out.append(("line", 16 - op[1], op[2], 16 - op[3], op[4], op[5]))
+        else:                                # arc: bbox mirrors, angles reflect
+            _, x0, y0, x1, y1, a0, a1, t = op
+            out.append(("arc", 16 - x1, y0, 16 - x0, y1, 180 - a1, 180 - a0, t))
+    return out
+
+
+_UNDO = ([("arc", 3, 4.5, 14.5, 16, 180, 345, ICON_STROKE)]
+         + _path((0.8, 8.2), (3, 11.4), (5.8, 8.6)))
+# Drawn toolbar icons on a 16-unit grid (about 1..15 is used): ("rect", x0, y0, x1, y1)
+# filled, ("line", x0, y0, x1, y1, thickness), ("disc", cx, cy, r), ("arc", bbox x0, y0,
+# x1, y1, start, end, thickness) and ("pie", bbox x0, y0, x1, y1, start, end) filled;
+# angles in degrees, clockwise from 3 o'clock as in PIL.
 VECTOR_ICONS = {
-    ("dash", "solid"): _dashes(12, 0), ("dash", "dashed"): _dashes(3, 1.8),
-    ("dash", "dotted"): _dashes(1.4, 1.4),
-    "save": [("line", 2.5, 2.5, 11, 2.5, 1.5), ("line", 11, 2.5, 13.5, 5, 1.5),  # floppy disk
-             ("line", 13.5, 5, 13.5, 13.5, 1.5), ("line", 13.5, 13.5, 2.5, 13.5, 1.5),
-             ("line", 2.5, 13.5, 2.5, 2.5, 1.5), ("rect", 5, 2.5, 10, 6.2),
-             ("line", 5, 9, 11, 9, 1.5), ("line", 5, 9, 5, 13.5, 1.5),
-             ("line", 11, 9, 11, 13.5, 1.5)],
-    "rect": [("line", 2, 4, 14, 4, 1.2), ("line", 14, 4, 14, 12, 1.2),
-             ("line", 14, 12, 2, 12, 1.2), ("line", 2, 12, 2, 4, 1.2)],
+    ("dash", "solid"): _dashes(14, 0), ("dash", "dashed"): _dashes(3.2, 2),
+    ("dash", "dotted"): _dashes(1.5, 1.6),
+    "save": (_path((1.5, 1.5), (11.5, 1.5), (14.5, 4.5), (14.5, 14.5), (1.5, 14.5),  # floppy
+                   closed=True)
+             + [("rect", 4.5, 1.5, 10.5, 5.8)] + _path((4.5, 14.5), (4.5, 9), (11.5, 9),
+                                                       (11.5, 14.5))),
+    "select": (_path((1, 8), (15, 8)) + _path((8, 1), (8, 15))      # four-way move cross
+               + [op for tip, wings in (((8, 1), ((5.5, 3.5), (10.5, 3.5))),
+                                        ((8, 15), ((5.5, 12.5), (10.5, 12.5))),
+                                        ((1, 8), ((3.5, 5.5), (3.5, 10.5))),
+                                        ((15, 8), ((12.5, 5.5), (12.5, 10.5))))
+                  for w in wings for op in _path(w, tip)]),
+    "pen": (_path((1.5, 14.5), (1.5, 12), (10, 3.5), (12.5, 6), (4, 14.5), closed=True)  # marker
+            + _path((10, 3.5), (12, 1.5), (14.5, 4), (12.5, 6)) + _path((3.3, 10.2), (5.8, 12.7))),
+    "line": _path((1.5, 14.5), (14.5, 1.5)),
+    "arrow": _path((1, 8), (15, 8)) + _path((10, 3.5), (15, 8), (10, 12.5)),
+    "rect": _path((1, 3), (15, 3), (15, 13), (1, 13), closed=True),
+    "ellipse": [("arc", 1, 2.5, 15, 13.5, 0, 360, ICON_STROKE)],
+    "text": _path((2, 1.5), (14, 1.5)) + _path((8, 1.5), (8, 14.5)),
+    "eraser": (_path((1.2, 9.8), (7.4, 3.6), (12.6, 8.8), (6.4, 15), closed=True)
+               + _path((4.1, 6.9), (9.5, 12.1)) + _path((6.4, 15), (15, 15))),
+    "undo": _UNDO,
+    "redo": _mirror(_UNDO),
+    "theme": [("arc", 1, 1, 15, 15, 0, 360, ICON_STROKE), ("pie", 1, 1, 15, 15, 90, 270)],
+    "none": [("arc", 3, 3, 13, 13, 0, 360, ICON_STROKE)] + _path((2, 14), (14, 2)),
     "stamps": _stamp(),
-    "save_stamp": _stamp(-1.8) + [("line", 13, 1.2, 13, 6.8, 1.6),
-                                  ("line", 10.2, 4, 15.8, 4, 1.6)],
-    **{("width", w): [("rect", 2, 8 - w / 2, 14, 8 + w / 2)] for w in WIDTHS}}
-ICONS = {"select": ("\u2196", "Select"), "pen": ("\u270e", "Pen"), "line": ("\u2571", "Line"),
-         "arrow": ("\u2794", "Arrow"), "rect": ("", "Rectangle"),
-         "ellipse": ("\u25ef", "Ellipse"), "text": ("T", "Text"), "eraser": ("\u232b", "Eraser")}
+    "save_stamp": (_stamp(-1.6) + _path((13.2, 0.8), (13.2, 6.4))
+                   + _path((10.4, 3.6), (16, 3.6))),
+    **{("width", w): [("rect", 1, 8 - w / 2, 15, 8 + w / 2)] for w in WIDTHS}}
+TOOL_NAMES = {"select": "Select", "pen": "Pen", "line": "Line", "arrow": "Arrow",
+              "rect": "Rectangle", "ellipse": "Ellipse", "text": "Text", "eraser": "Eraser"}
+
+
+def icon_png(ops, ink, px, ss=4):
+    """Base64 PNG (RGBA, transparent background) of a 16-unit vector icon, px square.
+
+    Drawn ss times larger and scaled down, so edges are anti-aliased."""
+    import base64
+    import io
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (px * ss, px * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    u = px * ss / 16
+    for op in ops:
+        kind, v = op[0], [n * u for n in op[1:]]
+        if kind == "rect":
+            d.rectangle(v[:4], fill=ink)
+        elif kind == "disc":
+            d.ellipse([v[0] - v[2], v[1] - v[2], v[0] + v[2], v[1] + v[2]], fill=ink)
+        elif kind == "pie":
+            d.pieslice(v[:4], op[5], op[6], fill=ink)
+        elif kind == "arc":
+            d.arc(v[:4], op[5], op[6], fill=ink, width=max(1, round(v[6])))
+        else:                                # line with round caps
+            r = v[4] / 2
+            d.line(v[:4], fill=ink, width=max(1, round(v[4])))
+            for x, y in (v[0:2], v[2:4]):
+                d.ellipse([x - r, y - r, x + r, y + r], fill=ink)
+    out = io.BytesIO()
+    img.resize((px, px), Image.BOX).save(out, format="PNG", compress_level=1)
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def icon_images(inks, px):
+    """{(icon key, ink): base64 PNG} for every drawn icon in every ink.
+
+    Cached in ${XDG_CACHE_HOME:-~/.cache}/sketch/icons.json under a hash of the
+    icon definitions, so a normal start does not import PIL (~70 ms) at all."""
+    tag = "%08x" % zlib.crc32(repr((list(VECTOR_ICONS.items()), inks, px)).encode())
+    path = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+                        "sketch", "icons.json")
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        if data["tag"] != tag:
+            raise ValueError("stale")
+    except (OSError, ValueError, KeyError, TypeError):
+        data = {"tag": tag, "icons": [[icon_png(ops, ink, px) for ink in inks]
+                                      for ops in VECTOR_ICONS.values()]}
+        try:                                 # a cache we cannot write only costs time
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".tmp", "w") as f:
+                json.dump(data, f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+    return {(k, ink): data["icons"][i][j]
+            for i, k in enumerate(VECTOR_ICONS) for j, ink in enumerate(inks)}
+
+
 # Excalidraw's quick-pick palette (packages/common/src/colors.ts). Shapes store
 # these light-theme colours; dark mode filters them at display time.
 STROKES = ("#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00")
@@ -778,17 +875,14 @@ def run_gui(size, dark=True, rough=True):
     blank = tk.PhotoImage(width=1, height=1)  # an image makes width/height count in px
     flat = {"padx": 0, "pady": 0, "takefocus": 0, "width": B, "height": B,
             "compound": "center"}
-    icon_font = tkfont.Font(family="DejaVu Sans", size=-round(ICON_PX * 0.8))
     tips = {}                                # toolbar widget -> hover text (or a function)
     icons = {k: tk.PhotoImage(width=ICON_PX, height=ICON_PX) for k in VECTOR_ICONS}
+    pngs = icon_images([CHROME[d][k] for d in (True, False) for k in ("fg", "muted")], ICON_PX)
 
     def add(w, tip, side="left", padx=1):
         w.pack(side=side, padx=padx, pady=1)
         tips[w] = tip
         return w
-
-    def glyph(parent, sym, cmd):
-        return tk.Button(parent, text=sym, font=icon_font, image=blank, command=cmd, **flat)
 
     def drawn(parent, key, cmd):
         return tk.Button(parent, image=icons[key], command=cmd, **flat)
@@ -803,12 +897,10 @@ def run_gui(size, dark=True, rough=True):
 
     bar = row()                              # row 1: tools | save, undo, redo
     for key, name in TOOLS:
-        add(tk.Radiobutton(bar, text=ICONS[name][0], font=icon_font,
-                           image=icons.get(name, blank), variable=tool, value=name,
-                           indicatoron=0, **flat),
-            "%s (%s)" % (ICONS[name][1], key))
-    add(glyph(bar, "\u21b7", lambda: redo()), "Redo (Ctrl+Y)", "right")
-    add(glyph(bar, "\u21b6", lambda: undo()), "Undo (Ctrl+Z)", "right")
+        add(tk.Radiobutton(bar, image=icons[name], variable=tool, value=name,
+                           indicatoron=0, **flat), "%s (%s)" % (TOOL_NAMES[name], key))
+    add(drawn(bar, "redo", lambda: redo()), "Redo (Ctrl+Y)", "right")
+    add(drawn(bar, "undo", lambda: undo()), "Undo (Ctrl+Z)", "right")
     add(drawn(bar, "save", lambda: save()), "Save (Ctrl+S)", "right")
     bar2 = row()                             # row 2: widths | dashes | stamps
     for k, wv in enumerate(WIDTHS):
@@ -831,7 +923,7 @@ def run_gui(size, dark=True, rough=True):
         for c in colors:
             sw = tk.Label(bar3, image=blank, compound="center", width=B * 0.8 - 2 * ring,
                           height=B * 0.8 - 2 * ring, bd=0, highlightthickness=ring,
-                          font=(icon_font.cget("family"), -ICON_PX // 2), cursor="hand2")
+                          cursor="hand2")
             sw.bind("<Button-1>", lambda ev, c=c: (var.set(c), restyle(key), paint_chrome()))
             swatches[sw] = (var, c)
             add(sw, "No fill" if c == "transparent" else "%s %s" % (key.capitalize(), c))
@@ -839,7 +931,7 @@ def run_gui(size, dark=True, rough=True):
     swatch_row(color_var, STROKES, "color")
     gap(bar3)
     swatch_row(fill_var, FILLS, "fill")
-    add(glyph(bar3, "\u25d0", lambda: toggle_theme()),
+    add(drawn(bar3, "theme", lambda: toggle_theme()),
         lambda: "Light mode" if state["dark"] else "Dark mode", "right")
     canvas = tk.Canvas(root, width=size[0], height=size[1], highlightthickness=0,
                        cursor="crosshair")
@@ -854,11 +946,11 @@ def run_gui(size, dark=True, rough=True):
         if w is root:
             canvas.configure(bg=show("#ffffff"))
             for key, img in icons.items():           # drawn icons in the theme's ink
-                paint_icon(img, VECTOR_ICONS[key], c["fg"])
+                img.configure(data=pngs[key, c["muted" if key == "none" else "fg"]])
             for sw, (var, col) in swatches.items():
                 on = var.get() == col
                 sw.configure(bg=c["bg"] if col == "transparent" else show(col),
-                             text="\u2205" if col == "transparent" else "", fg=c["muted"],
+                             image=icons["none"] if col == "transparent" else blank,
                              highlightbackground=c["accent"] if on else c["bg"])
         button = {"bg": c["bg"], "fg": c["fg"], "activebackground": c["hover"],
                   "activeforeground": c["fg"], "relief": "flat", "bd": 0,
@@ -877,31 +969,6 @@ def run_gui(size, dark=True, rough=True):
             w.configure(**opts)
         for ch in w.winfo_children():
             paint_chrome(ch)
-
-    def paint_icon(img, ops, ink):
-        """Rasterize a 16-unit vector icon into img, ICON_PX square."""
-        img.blank()
-        u = ICON_PX / 16
-
-        def box(x0, y0, x1, y1):             # put() grows the image if asked to, so clamp
-            x0, y0 = min(ICON_PX - 1, max(0, round(x0))), min(ICON_PX - 1, max(0, round(y0)))
-            img.put(ink, to=(x0, y0, min(ICON_PX, max(x0 + 1, round(x1))),
-                             min(ICON_PX, max(y0 + 1, round(y1)))))
-        for op in ops:
-            if op[0] == "rect":
-                box(*(v * u for v in op[1:]))
-            elif op[0] == "disc":
-                cx, cy, r = (v * u for v in op[1:])
-                for y in range(int(cy - r), int(cy + r) + 1):
-                    dx = math.sqrt(max(0.0, r * r - (y + 0.5 - cy) ** 2))
-                    box(cx - dx, y, cx + dx, y + 1)
-            else:                            # line: a square brush along the segment
-                x0, y0, x1, y1, t = op[1:]
-                n = max(1, int(math.hypot(x1 - x0, y1 - y0) * u))
-                h = t * u / 2
-                for k in range(n + 1):
-                    x, y = (x0 + (x1 - x0) * k / n) * u, (y0 + (y1 - y0) * k / n) * u
-                    box(x - h, y - h, x + h, y + h)
 
     def toggle_theme():
         state["dark"] = not state["dark"]
