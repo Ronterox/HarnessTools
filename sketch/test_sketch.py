@@ -385,6 +385,21 @@ def test_reshape():
     assert "w" not in txt                       # originals are never mutated
 
 
+def test_replace_text():
+    shapes = shapes_of([{"type": "rect", "points": [[0, 0], [10, 10]]},
+                        {"type": "text", "points": [[5, 5]], "text": "old", "w": 80,
+                         "color": "#e03131"},
+                        {"type": "line", "points": [[0, 0], [9, 9]]}])
+    new, changed = sk.replace_text(shapes, 1, "new words")
+    assert changed and [s["type"] for s in new] == ["rect", "text", "line"]   # same z-order
+    assert new[1] == dict(shapes[1], text="new words")        # keeps w, colour, position
+    assert shapes[1]["text"] == "old"                          # input list untouched
+    same, changed = sk.replace_text(shapes, 1, "old")
+    assert not changed and same is shapes                      # no edit, no undo step
+    gone, changed = sk.replace_text(shapes, 1, "  \n ")
+    assert changed and [s["type"] for s in gone] == ["rect", "line"]   # empty deletes
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in list(globals().items()):

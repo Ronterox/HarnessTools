@@ -47,6 +47,11 @@ Hints such as "click to place ..." appear in the canvas's bottom-left corner.
 Text: click, type. The box wraps at the canvas right edge as you type. `Enter` commits,
 `Shift+Enter` inserts a newline, `Esc` cancels the text.
 
+Edit text: double-click it with the select tool, or click it with the text tool. The
+box opens in place with the text, its wrap width and colour, and the cursor at the end.
+`Enter` replaces the text as one undo step (the shape keeps its place). `Esc` leaves it
+unchanged. Committing empty text deletes the shape.
+
 Select (`v`):
 - Click a shape to select it. `Shift`+click adds or removes a shape. Dragging on
   empty canvas selects every shape the rectangle touches.

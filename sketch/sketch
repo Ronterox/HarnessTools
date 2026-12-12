@@ -649,6 +649,17 @@ def make_stamp(shapes, canvas_w, full_width=False, full_height=False):
             "shapes": out}
 
 
+def replace_text(shapes, i, txt):
+    """(new shape list, changed?) after editing text shape i to txt.
+
+    The shape keeps its place and style; empty text deletes it."""
+    if not txt.strip():
+        return shapes[:i] + shapes[i + 1:], True
+    if txt == shapes[i]["text"]:
+        return shapes, False
+    return shapes[:i] + [dict(shapes[i], text=txt)] + shapes[i + 1:], True
+
+
 def place_stamp(st, click, size):
     """Shapes of stamp st placed centred on click; a stretched axis spans the canvas."""
     (w, h), (cx, cy) = st["size"], click
@@ -866,7 +877,8 @@ def run_gui(size, dark=True, rough=True):
              "sel": [],          # indices into shapes
              "drag": None,       # select-tool drag: move / reshape / band
              "stamp": None,      # armed stamp (name, stamp) waiting for a click
-             "mouse": None, "dark": dark, "msg": ""}
+             "mouse": None, "dark": dark, "msg": "",
+             "editing": None}    # index of the text shape the entry is editing
     # Undo tree: every change is a node holding a snapshot of the shapes.
     # Undo -> parent, redo -> the child last visited; branches are kept,
     # and [ / ] step through all nodes in the order they were made.
@@ -1059,7 +1071,7 @@ def run_gui(size, dark=True, rough=True):
         lines = e.count("1.0", "end", "displaylines")
         n = max(1, lines[0] if isinstance(lines, tuple) else (lines or 1))
         state["win"] = canvas.create_window(
-            x, y, anchor="nw", window=e, width=max(40, cw - x),
+            x, y, anchor="nw", window=e, width=max(40, state["entry_w"]),
             height=n * font.metrics("linespace") + 4)
 
     def fit_entry(ev=None):
@@ -1072,10 +1084,15 @@ def run_gui(size, dark=True, rough=True):
         if e is None:
             return
         txt = e.get("1.0", "end-1c")
-        state["entry"] = None
+        i, state["entry"], state["editing"] = state["editing"], None, None
         canvas.delete(state["win"])
         e.destroy()
-        if keep and txt.strip():
+        if i is not None:                        # editing an existing text shape
+            if keep:
+                state["shapes"], changed = replace_text(state["shapes"], i, txt)
+                if changed:
+                    commit()
+        elif keep and txt.strip():
             state["shapes"].append({"type": "text", "points": [state["pos"]], "text": txt,
                                     "color": color_var.get()})
             commit()
@@ -1086,19 +1103,31 @@ def run_gui(size, dark=True, rough=True):
         ev.widget.insert("insert", "\n")
         return "break"
 
-    def open_entry(x, y):
-        ink = show(color_var.get())
+    def open_entry(x, y, edit=None):
+        """Text box at (x, y); edit = index of a text shape to edit in place."""
+        s = state["shapes"][edit] if edit is not None else None
+        ink = show(s.get("color", INK) if s else color_var.get())
         e = tk.Text(canvas, font=font, bd=0, highlightthickness=1, wrap="word",
                     width=1, height=1, padx=0, pady=0, undo=False, bg=show("#ffffff"),
                     fg=ink, insertbackground=ink,
                     highlightbackground=CHROME[state["dark"]]["accent"])
-        state["entry"], state["pos"] = e, (x, y)
-        place_entry()
+        state["entry"], state["pos"], state["editing"] = e, (x, y), edit
+        state["entry_w"] = wrap_width(s, cw) if s else cw - x
+        if s:
+            e.insert("1.0", s["text"])           # the cursor ends up after the text
+            state["sel"] = []
+            redraw()
+            e.after(50, fit_entry)               # height again once Tk has laid it out
+        else:
+            place_entry()
         e.bind("<Return>", lambda ev: (finish_text(True), "break")[1])
         e.bind("<KP_Enter>", lambda ev: (finish_text(True), "break")[1])
         e.bind("<Shift-Return>", newline)
         e.bind("<Escape>", lambda ev: (finish_text(False), "break")[1])
         e.bind("<KeyRelease>", lambda ev: e.after_idle(fit_entry))
+        fresh = [True]                           # the rest of the opening (double-)click
+        e.after(400, fresh.clear)                # must not move the cursor off the end
+        e.bind("<ButtonPress-1>", lambda ev: "break" if fresh else None)
         e.focus_set()
 
     def erase(x, y):
@@ -1150,6 +1179,8 @@ def run_gui(size, dark=True, rough=True):
         d = state["drag"]
         if d["mode"] == "move":
             dx, dy = x - d["p"][0], y - d["p"][1]
+            if not d["moved"] and math.hypot(dx, dy) < 3:
+                return                           # click jitter (e.g. a double-click)
             for i, pts in d["orig"].items():
                 state["shapes"][i]["points"] = [(px + dx, py + dy) for px, py in pts]
             d["moved"] = (dx, dy) != (0, 0)
@@ -1333,8 +1364,10 @@ def run_gui(size, dark=True, rough=True):
             start_move(x, y)
         else:
             state["sel"] = []
-            if t == "text":
-                open_entry(x, y)
+            if t == "text":                      # on an existing text: edit it
+                i = text_at(x, y)
+                open_entry(*(state["shapes"][i]["points"][0] if i is not None else (x, y)),
+                           edit=i)
             elif t == "eraser":
                 erase(x, y)
             else:
@@ -1425,7 +1458,23 @@ def run_gui(size, dark=True, rough=True):
                 if c in (key, key.upper()):
                     tool.set(name)
 
+    def text_at(x, y):
+        """Index of the topmost text shape under (x, y), or None."""
+        hits = [i for i, s in enumerate(state["shapes"])
+                if s["type"] == "text" and hit(s, x, y, cw)]
+        return hits[-1] if hits else None
+
+    def on_double(ev):
+        """With the select tool, double-click on a text shape edits it in place
+        (the text tool edits on a single click). Anything else is a second press."""
+        i = text_at(float(ev.x), float(ev.y))
+        if tool.get() != "select" or i is None or state["stamp"]:
+            return on_press(ev)
+        state["drag"] = None
+        open_entry(*state["shapes"][i]["points"][0], edit=i)
+
     canvas.bind("<ButtonPress-1>", on_press)
+    canvas.bind("<Double-Button-1>", on_double)
     canvas.bind("<B1-Motion>", on_move)
     canvas.bind("<Motion>", on_hover)
     canvas.bind("<ButtonRelease-1>", on_release)
