@@ -28,6 +28,12 @@ Tools: `v` select, `p` pen, `l` line, `a` arrow, `r` rectangle, `e` ellipse, `t`
 `x` eraser (click or drag over a shape to delete it). `Ctrl+S` or `Enter` (when not
 typing text) save. `Esc` or closing the window quits without saving.
 
+The toolbar is three rows of icons. Row 1: the tools, then save (floppy disk), undo,
+redo. Row 2: stroke widths, dash styles, stamps (rubber stamp) and save stamp (rubber
+stamp with `+`). Row 3: stroke and fill swatches and the light/dark toggle. Hover an
+icon for its name and key. `ICON_PX` at the top of the script sets the icon size.
+Hints such as "click to place ..." appear in the canvas's bottom-left corner.
+
 Text: click, type. The box wraps at the canvas right edge as you type. `Enter` commits,
 `Shift+Enter` inserts a newline, `Esc` cancels the text.
 
@@ -48,10 +54,10 @@ solid, dashed, dotted. The toolbar has the same controls, plus 5 stroke colours 
 selection, changing a style changes the selected shapes.
 
 Stamps (saved shapes, shared by every sketch window):
-- `Ctrl+G` or "save stamp" saves the selection under a name. Saving under an existing
+- `Ctrl+G` or the rubber-stamp-with-`+` button saves the selection under a name. Saving under an existing
   name overwrites it. "stretch to full width" / "stretch to full height" make the stamp
   span the canvas on that axis when placed.
-- `s` opens the stamp menu at the mouse (also the "stamps" toolbar menu). Pick a stamp,
+- `s` opens the stamp menu at the mouse (also the rubber-stamp toolbar menu). Pick a stamp,
   then click: it is placed centred on the click and stays selected, so it can be moved
   at once. A stretched stamp spans the canvas and sits at the click's y (or x). `Esc`
   disarms. "Delete stamp" in the menu removes a saved stamp.

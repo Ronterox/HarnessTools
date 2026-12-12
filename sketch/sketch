@@ -34,6 +34,43 @@ WIDTHS = (1, 2, 3, 5)  # stroke widths offered by keys 1-4 (no "width" key = WID
 DASHES = ("solid", "dashed", "dotted")
 MIN_WRAP = 20          # smallest text wrap width a handle drag can set
 HANDLE = 4             # half size of a selection handle
+# Toolbar icons: monochrome symbols DejaVu Sans has. Tk 8.6 on X11 cannot draw colour
+# emoji (Noto Color Emoji renders blank), so no emoji here.
+ICON_PX = 30           # toolbar icon size in px; buttons, bars and swatches scale with it
+
+
+def _dashes(on, off, y0=7.0, y1=9.0):
+    out, x = [], 2.0
+    while x < 14:
+        out.append(("rect", x, y0, min(14.0, x + on), y1))
+        x += on + off
+    return out
+
+
+def _stamp(dx=0.0):                          # rubber stamp: knob, neck, base, imprint
+    return [("disc", 8 + dx, 4, 2.6), ("rect", 6.8 + dx, 5.5, 9.2 + dx, 9.5),
+            ("rect", 3 + dx, 9, 13 + dx, 12.2), ("rect", 3 + dx, 13.3, 13 + dx, 14.5)]
+
+
+# Drawn toolbar icons on a 16-unit grid: ("rect", x0, y0, x1, y1) filled,
+# ("line", x0, y0, x1, y1, thickness), ("disc", cx, cy, r).
+VECTOR_ICONS = {
+    ("dash", "solid"): _dashes(12, 0), ("dash", "dashed"): _dashes(3, 1.8),
+    ("dash", "dotted"): _dashes(1.4, 1.4),
+    "save": [("line", 2.5, 2.5, 11, 2.5, 1.5), ("line", 11, 2.5, 13.5, 5, 1.5),  # floppy disk
+             ("line", 13.5, 5, 13.5, 13.5, 1.5), ("line", 13.5, 13.5, 2.5, 13.5, 1.5),
+             ("line", 2.5, 13.5, 2.5, 2.5, 1.5), ("rect", 5, 2.5, 10, 6.2),
+             ("line", 5, 9, 11, 9, 1.5), ("line", 5, 9, 5, 13.5, 1.5),
+             ("line", 11, 9, 11, 13.5, 1.5)],
+    "rect": [("line", 2, 4, 14, 4, 1.2), ("line", 14, 4, 14, 12, 1.2),
+             ("line", 14, 12, 2, 12, 1.2), ("line", 2, 12, 2, 4, 1.2)],
+    "stamps": _stamp(),
+    "save_stamp": _stamp(-1.8) + [("line", 13, 1.2, 13, 6.8, 1.6),
+                                  ("line", 10.2, 4, 15.8, 4, 1.6)],
+    **{("width", w): [("rect", 2, 8 - w / 2, 14, 8 + w / 2)] for w in WIDTHS}}
+ICONS = {"select": ("\u2196", "Select"), "pen": ("\u270e", "Pen"), "line": ("\u2571", "Line"),
+         "arrow": ("\u2794", "Arrow"), "rect": ("", "Rectangle"),
+         "ellipse": ("\u25ef", "Ellipse"), "text": ("T", "Text"), "eraser": ("\u232b", "Eraser")}
 # Excalidraw's quick-pick palette (packages/common/src/colors.ts). Shapes store
 # these light-theme colours; dark mode filters them at display time.
 STROKES = ("#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00")
@@ -727,7 +764,7 @@ def run_gui(size, dark=True, rough=True):
              "sel": [],          # indices into shapes
              "drag": None,       # select-tool drag: move / reshape / band
              "stamp": None,      # armed stamp (name, stamp) waiting for a click
-             "mouse": None, "dark": dark}
+             "mouse": None, "dark": dark, "msg": ""}
     # Undo tree: every change is a node holding a snapshot of the shapes.
     # Undo -> parent, redo -> the child last visited; branches are kept,
     # and [ / ] step through all nodes in the order they were made.
@@ -737,45 +774,73 @@ def run_gui(size, dark=True, rough=True):
     dash_var = tk.StringVar(value="solid")
     color_var = tk.StringVar(value=STROKES[0])
     fill_var = tk.StringVar(value=FILLS[0])
-    status_var = tk.StringVar(value="")
-    flat = {"padx": 5, "pady": 2, "takefocus": 0}
+    B = ICON_PX + 8                          # every toolbar button is B x B px
+    blank = tk.PhotoImage(width=1, height=1)  # an image makes width/height count in px
+    flat = {"padx": 0, "pady": 0, "takefocus": 0, "width": B, "height": B,
+            "compound": "center"}
+    icon_font = tkfont.Font(family="DejaVu Sans", size=-round(ICON_PX * 0.8))
+    tips = {}                                # toolbar widget -> hover text (or a function)
+    icons = {k: tk.PhotoImage(width=ICON_PX, height=ICON_PX) for k in VECTOR_ICONS}
 
-    bar = tk.Frame(root, padx=4, pady=2)
-    bar.pack(fill="x")
+    def add(w, tip, side="left", padx=1):
+        w.pack(side=side, padx=padx, pady=1)
+        tips[w] = tip
+        return w
+
+    def glyph(parent, sym, cmd):
+        return tk.Button(parent, text=sym, font=icon_font, image=blank, command=cmd, **flat)
+
+    def drawn(parent, key, cmd):
+        return tk.Button(parent, image=icons[key], command=cmd, **flat)
+
+    def row():
+        f = tk.Frame(root, padx=6, pady=2)
+        f.pack(fill="x")
+        return f
+
+    def gap(parent):
+        tk.Frame(parent, width=B // 3).pack(side="left")
+
+    bar = row()                              # row 1: tools | save, undo, redo
     for key, name in TOOLS:
-        tk.Radiobutton(bar, text="%s %s" % (name, key), variable=tool, value=name,
-                       indicatoron=0, **flat).pack(side="left", padx=1)
-    bar2 = tk.Frame(root, padx=4, pady=2)
-    bar2.pack(fill="x")
+        add(tk.Radiobutton(bar, text=ICONS[name][0], font=icon_font,
+                           image=icons.get(name, blank), variable=tool, value=name,
+                           indicatoron=0, **flat),
+            "%s (%s)" % (ICONS[name][1], key))
+    add(glyph(bar, "\u21b7", lambda: redo()), "Redo (Ctrl+Y)", "right")
+    add(glyph(bar, "\u21b6", lambda: undo()), "Undo (Ctrl+Z)", "right")
+    add(drawn(bar, "save", lambda: save()), "Save (Ctrl+S)", "right")
+    bar2 = row()                             # row 2: widths | dashes | stamps
     for k, wv in enumerate(WIDTHS):
-        tk.Radiobutton(bar2, text="%dpx" % wv, variable=width_var, value=wv,
-                       indicatoron=0, command=lambda: restyle("width"),
-                       **flat).pack(side="left", padx=1)
-    tk.Label(bar2, text=" ").pack(side="left")
+        add(tk.Radiobutton(bar2, image=icons[("width", wv)], variable=width_var, value=wv,
+                           indicatoron=0, command=lambda: restyle("width"), **flat),
+            "Width %d px (%d)" % (wv, k + 1))
+    gap(bar2)
     for dv in DASHES:
-        tk.Radiobutton(bar2, text=dv, variable=dash_var, value=dv, indicatoron=0,
-                       command=lambda: restyle("dash"), **flat).pack(side="left", padx=1)
-    stamp_btn = tk.Menubutton(bar2, text="stamps s", **flat)
-    stamp_btn.pack(side="left", padx=(10, 1))
-    bar3 = tk.Frame(root, padx=4, pady=2)
-    bar3.pack(fill="x")
+        add(tk.Radiobutton(bar2, image=icons[("dash", dv)], variable=dash_var, value=dv,
+                           indicatoron=0, command=lambda: restyle("dash"), **flat),
+            "%s (d)" % dv.capitalize())
+    gap(bar2)
+    stamp_btn = add(tk.Menubutton(bar2, image=icons["stamps"], **flat), "Stamps (s)")
+    add(drawn(bar2, "save_stamp", lambda: save_stamp_dialog()), "Save stamp (Ctrl+G)")
+    bar3 = row()                             # row 3: stroke | fill | theme
     swatches = {}                            # swatch Label -> (variable, colour)
+    ring = max(2, ICON_PX // 15)
 
     def swatch_row(var, colors, key):
         for c in colors:
-            sw = tk.Label(bar3, width=2, text="", bd=0, highlightthickness=2,
-                          cursor="hand2")
-            sw.pack(side="left", padx=1)
+            sw = tk.Label(bar3, image=blank, compound="center", width=B * 0.8 - 2 * ring,
+                          height=B * 0.8 - 2 * ring, bd=0, highlightthickness=ring,
+                          font=(icon_font.cget("family"), -ICON_PX // 2), cursor="hand2")
             sw.bind("<Button-1>", lambda ev, c=c: (var.set(c), restyle(key), paint_chrome()))
             swatches[sw] = (var, c)
+            add(sw, "No fill" if c == "transparent" else "%s %s" % (key.capitalize(), c))
 
-    tk.Label(bar3, text="stroke").pack(side="left")
     swatch_row(color_var, STROKES, "color")
-    tk.Label(bar3, text="  fill").pack(side="left")
+    gap(bar3)
     swatch_row(fill_var, FILLS, "fill")
-    theme_btn = tk.Button(bar3, command=lambda: toggle_theme(), **flat)
-    theme_btn.pack(side="right")
-    tk.Label(bar3, textvariable=status_var).pack(side="left", padx=8)
+    add(glyph(bar3, "\u25d0", lambda: toggle_theme()),
+        lambda: "Light mode" if state["dark"] else "Dark mode", "right")
     canvas = tk.Canvas(root, width=size[0], height=size[1], highlightthickness=0,
                        cursor="crosshair")
     canvas.pack()
@@ -788,7 +853,8 @@ def run_gui(size, dark=True, rough=True):
         c = CHROME[state["dark"]]
         if w is root:
             canvas.configure(bg=show("#ffffff"))
-            theme_btn.configure(text="light mode" if state["dark"] else "dark mode")
+            for key, img in icons.items():           # drawn icons in the theme's ink
+                paint_icon(img, VECTOR_ICONS[key], c["fg"])
             for sw, (var, col) in swatches.items():
                 on = var.get() == col
                 sw.configure(bg=c["bg"] if col == "transparent" else show(col),
@@ -812,13 +878,39 @@ def run_gui(size, dark=True, rough=True):
         for ch in w.winfo_children():
             paint_chrome(ch)
 
+    def paint_icon(img, ops, ink):
+        """Rasterize a 16-unit vector icon into img, ICON_PX square."""
+        img.blank()
+        u = ICON_PX / 16
+
+        def box(x0, y0, x1, y1):             # put() grows the image if asked to, so clamp
+            x0, y0 = min(ICON_PX - 1, max(0, round(x0))), min(ICON_PX - 1, max(0, round(y0)))
+            img.put(ink, to=(x0, y0, min(ICON_PX, max(x0 + 1, round(x1))),
+                             min(ICON_PX, max(y0 + 1, round(y1)))))
+        for op in ops:
+            if op[0] == "rect":
+                box(*(v * u for v in op[1:]))
+            elif op[0] == "disc":
+                cx, cy, r = (v * u for v in op[1:])
+                for y in range(int(cy - r), int(cy + r) + 1):
+                    dx = math.sqrt(max(0.0, r * r - (y + 0.5 - cy) ** 2))
+                    box(cx - dx, y, cx + dx, y + 1)
+            else:                            # line: a square brush along the segment
+                x0, y0, x1, y1, t = op[1:]
+                n = max(1, int(math.hypot(x1 - x0, y1 - y0) * u))
+                h = t * u / 2
+                for k in range(n + 1):
+                    x, y = (x0 + (x1 - x0) * k / n) * u, (y0 + (y1 - y0) * k / n) * u
+                    box(x - h, y - h, x + h, y + h)
+
     def toggle_theme():
         state["dark"] = not state["dark"]
         paint_chrome()
         redraw()
 
-    def status(msg):
-        status_var.set(msg)
+    def status(msg):                         # a hint in the canvas corner, not in the PNG
+        state["msg"] = msg
+        redraw()
 
     def draw(s, color=None):
         ink = color or show(s.get("color", INK))
@@ -865,6 +957,9 @@ def run_gui(size, dark=True, rough=True):
             for s in place_stamp(state["stamp"][1], state["mouse"], size):
                 draw(s, CHROME[state["dark"]]["muted"])
         draw_selection()
+        if state["msg"]:
+            canvas.create_text(8, size[1] - 6, anchor="sw", text=state["msg"],
+                               fill=CHROME[state["dark"]]["accent"], font=("DejaVu Sans", -13))
         if state["entry"] is not None:
             place_entry()
 
@@ -1274,10 +1369,34 @@ def run_gui(size, dark=True, rough=True):
     root.bind("<KP_Enter>", save)
     root.bind("<Escape>", on_escape)
     root.protocol("WM_DELETE_WINDOW", quit_)
-    tk.Button(bar, text="redo", command=redo, **flat).pack(side="right", padx=1)
-    tk.Button(bar, text="undo", command=undo, **flat).pack(side="right", padx=1)
-    tk.Button(bar, text="save", command=save, **flat).pack(side="right", padx=1)
-    tk.Button(bar2, text="save stamp", command=save_stamp_dialog, **flat).pack(side="right")
+    tip = {"win": None, "job": None}
+
+    def tip_hide(ev=None):
+        if tip["job"]:
+            root.after_cancel(tip["job"])
+        if tip["win"]:
+            tip["win"].destroy()
+        tip["win"] = tip["job"] = None
+
+    def tip_show(w):
+        """Hover hint: a borderless Toplevel in the theme's colours, under the widget."""
+        tip["job"] = None
+        c, text = CHROME[state["dark"]], tips[w]() if callable(tips[w]) else tips[w]
+        tip["win"] = win = tk.Toplevel(root, bg=c["muted"])
+        win.overrideredirect(True)
+        tk.Label(win, text=text, bg=c["hover"], fg=c["fg"], padx=6, pady=2).pack(padx=1, pady=1)
+        win.update_idletasks()               # keep it inside the window's right edge
+        x = min(w.winfo_rootx(), root.winfo_rootx() + root.winfo_width() - win.winfo_reqwidth())
+        win.geometry("+%d+%d" % (x, w.winfo_rooty() + w.winfo_height() + 2))
+
+    def tip_enter(ev):
+        tip_hide()
+        tip["job"] = root.after(400, lambda: tip_show(ev.widget))
+
+    for w in tips:
+        w.bind("<Enter>", tip_enter, add="+")
+        w.bind("<Leave>", tip_hide, add="+")
+        w.bind("<ButtonPress>", tip_hide, add="+")
     paint_chrome()
     redraw()
 
