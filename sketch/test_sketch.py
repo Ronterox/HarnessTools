@@ -471,6 +471,30 @@ def test_image_render():
         assert r.returncode == 2 and "cannot read image" in r.stderr and not r.stdout
 
 
+def test_auto_ink():
+    with tempfile.TemporaryDirectory() as tmp:
+        light = sk.image_shape(_png(tmp, "w.png", (200, 100), "white"), (640, 420))
+        dark_bg = sk.image_shape(_png(tmp, "k.png", (200, 100), (18, 18, 24)), (640, 420))
+        on = {"type": "line", "points": [(300, 200), (340, 200)], "text": ""}  # on the image
+        off = {"type": "line", "points": [(10, 10), (40, 10)], "text": ""}     # beside it
+        assert sk.auto_ink(off, [light, off], True) == sk.INK   # not over an image
+        # pick the stored colour whose DISPLAYED value is far from the image brightness
+        assert sk.auto_ink(on, [light, on], False) == "#1e1e1e"     # shows dark on light
+        assert sk.auto_ink(on, [dark_bg, on], False) == "#ffffff"   # shows white on dark
+        assert sk.auto_ink(on, [light, on], True) == "#ffffff"      # dark filter: #121212
+        assert sk.auto_ink(on, [dark_bg, on], True) == "#1e1e1e"    # dark filter: #d3d3d3
+        for bg, want_dark_ink in ((light, True), (dark_bg, False)):
+            notes = shapes_of([{"type": "line", "points": [[250, 190], [390, 190]], "width": 5},
+                               {"type": "line", "points": [[250, 220], [390, 220]], "width": 5,
+                                "color": "#e03131"}])           # explicit colour: untouched
+            for theme in (True, False):
+                img = sk.render_png([bg] + notes, (640, 420), dark=theme).convert("RGB")
+                col = [img.getpixel((320, y))[0] for y in range(185, 196)]
+                assert min(col) < 80 if want_dark_ink else max(col) > 175, (bg["src"], theme)
+            assert sk.ascii_mask([bg] + notes, 40, 640) == sk.ascii_mask(
+                [bg] + [dict(s, color="#000000") for s in notes], 40, 640)
+
+
 def test_reshape():
     line = shapes_of([{"type": "line", "points": [[0, 0], [10, 10]]}])[0]
     assert sk.reshape(line, 1, (50, 0), 640)["points"] == [(0.0, 0.0), (50, 0)]

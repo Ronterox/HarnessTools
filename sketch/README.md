@@ -102,7 +102,8 @@ on the clipboard, a hint appears in the canvas corner. Several images are fine.
   notes stay clickable. A rubber band selects an image only if it encloses all of it.
 - The canvas keeps its size (`--size`, default 640x420). `--image` without `--size` picks
   a canvas sized to the image, between 640x420 and 1000x640 (`MAX_IMAGE`).
-- Images are shown as-is in both themes.
+- Images are shown as-is in both themes. Shapes without a colour drawn over an image get
+  dark or light ink, whichever stands out from that image (a swatch you pick wins).
 - The PNG is scaled up so the sharpest image is at its native resolution (at most 5000 px
   wide or tall); shapes, stroke widths, text and the hand-drawn wobble scale with it.
 - A pasted image has no file, so it is saved next to the output as `<name>-src.png`

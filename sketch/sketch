@@ -715,6 +715,23 @@ def image_shape(src, size, fill=0.7):
     return {"type": "image", "points": [(x, y), (x + w * k, y + h * k)], "text": "", "src": src}
 
 
+@functools.lru_cache(maxsize=64)
+def image_luma(src):
+    return sum(image_of(src).convert("L").resize((64, 64)).getdata()) / 4096
+
+
+def auto_ink(s, shapes, dark):
+    """Colour of a shape without "color". Over an image (its centre in the image's box):
+    whichever of #1e1e1e and #ffffff is displayed farther from the image's brightness."""
+    cx = sum(p[0] for p in s["points"]) / len(s["points"])
+    cy = sum(p[1] for p in s["points"]) / len(s["points"])
+    under = [t["src"] for t in shapes if t["type"] == "image" and
+             box_of(t["points"])[0] <= cx <= box_of(t["points"])[2] and
+             box_of(t["points"])[1] <= cy <= box_of(t["points"])[3]]
+    return INK if not under else max(("#1e1e1e", "#ffffff"), key=lambda c: abs(
+        int(theme_color(c, dark)[1:3], 16) - image_luma(under[-1])))
+
+
 def render_png(shapes, size, dark=False, rough=False):
     """PNG of the canvas. With images, scaled up so the sharpest one is at its native
     resolution (output capped at 5000 px), everything else scaled with it."""
@@ -737,7 +754,7 @@ def render_png(shapes, size, dark=False, rough=False):
                                                  max(1, round(y1 - y0))), res.LANCZOS),
                       (round(x0), round(y0)))
             continue
-        ink = theme_color(s.get("color", INK), dark)
+        ink = theme_color(s.get("color", auto_ink(s, shapes, dark)), dark)
         if s["type"] == "text":
             x, y = s["points"][0]
             for k, line in enumerate(text_lines(s, size[0])):
@@ -1001,6 +1018,7 @@ def run_gui(size, dark=True, rough=True, shapes=()):
     add(drawn(bar2, "save_stamp", lambda: save_stamp_dialog()), "Save stamp (Ctrl+G)")
     bar3 = row()                             # row 3: stroke | fill | theme
     swatches = {}                            # swatch Label -> (variable, colour)
+    picked = set()                           # "color" once the user picks a stroke swatch
     ring = max(2, ICON_PX // 15)
 
     def swatch_row(var, colors, key):
@@ -1009,7 +1027,7 @@ def run_gui(size, dark=True, rough=True, shapes=()):
                           height=B * 0.8 - 2 * ring, bd=0, highlightthickness=ring,
                           cursor="hand2")
             sw.bind("<Button-1>", lambda ev, c=c, key=key: (
-                var.set(c), restyle(key), paint_chrome()))
+                var.set(c), picked.add(key), restyle(key), paint_chrome()))
             swatches[sw] = (var, c)
             add(sw, "No fill" if c == "transparent" else "%s %s" % (key.capitalize(), c))
 
@@ -1074,7 +1092,7 @@ def run_gui(size, dark=True, rough=True, shapes=()):
                 photos[key] = tk.PhotoImage(data=png_b64(image_of(s["src"]).resize(key[1:])))
             canvas.create_image(x0, y0, anchor="nw", image=photos[key])
             return
-        ink = color or show(s.get("color", INK))
+        ink = color or show(s.get("color", auto_ink(s, state["shapes"], state["dark"])))
         if s["type"] == "text":
             x, y = s["points"][0]
             for k, line in enumerate(text_lines(s, cw)):
@@ -1233,7 +1251,8 @@ def run_gui(size, dark=True, rough=True, shapes=()):
     def open_entry(x, y, edit=None):
         """Text box at (x, y); edit = index of a text shape to edit in place."""
         s = state["shapes"][edit] if edit is not None else None
-        ink = show(s.get("color", INK) if s else color_var.get())
+        ink = show((s or style("text")).get("color", auto_ink(
+            s or {"points": [(x, y)]}, state["shapes"], state["dark"])))
         e = tk.Text(canvas, font=font, bd=0, highlightthickness=1, wrap="word",
                     width=1, height=1, padx=0, pady=0, undo=False, bg=show("#ffffff"),
                     fg=ink, insertbackground=ink,
@@ -1342,7 +1361,9 @@ def run_gui(size, dark=True, rough=True, shapes=()):
     # ---- stroke style
     def style(t):
         """Style keys a new shape of type t gets from the toolbar."""
-        st = {"color": color_var.get()}
+        # over an image the default stroke is left out, so it follows the image (auto_ink)
+        st = {"color": color_var.get()} if "color" in picked or not any(
+            i["type"] == "image" for i in state["shapes"]) else {}
         if width_var.get() and t != "text":
             st["width"] = float(width_var.get())
         if dash_var.get() != "solid" and t != "text":
