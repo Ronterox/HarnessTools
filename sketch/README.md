@@ -87,9 +87,23 @@ it and keeps the bad copy as `stamps.json.bad`.
 Cropped to the ink bounding box plus a small margin, scaled to `--cols` wide with a 2:1
 character aspect. A cell is ink if any part of a stroke falls in it. Line `- | / \`,
 arrowheads `> < ^ v`, rectangle `+-|`, ellipse and pen `#`. Dashed and dotted strokes
-leave every other cell blank. Width, colour, fill, theme and the hand-drawn look do not
-change the mask. Text is not rasterized: each wrapped line is written literally on its
-own row at its position (truncated at the right edge).
+leave every other cell blank.
+
+- Heavy strokes: a `width` of 3 or more (toolbar 3 and 5) uses `━ ┃ ╱ ╲`, rectangle
+  corners `┏ ┓ ┗ ┛`, and `█` for ellipse and pen. Arrowheads stay `> < ^ v`. Thinner
+  strokes use the characters above.
+- Fill: a rectangle or ellipse with a `fill` shades its inside with `:`. The fill colour
+  does not matter.
+- Layering: lines and arrows go first, then fills and outlines in drawing order. A fill
+  covers the ink of earlier shapes inside it, then its own outline is drawn on top.
+  When a heavy stroke overlaps another shape, the later shape wins. Without fills or
+  heavy strokes the mask is exactly what older versions printed.
+- Text is written last, on top of everything. It is not rasterized: each wrapped line
+  is written literally on its own row at its position (truncated at the right edge).
+  Spaces in text blank the fill under them.
+- Colour, theme and the hand-drawn look do not change the mask.
+
+stdout and the `.txt` file are always UTF-8, also in a C/POSIX locale.
 
 ## Shape list (`--from-json`)
 
@@ -127,6 +141,7 @@ canvas filter, `invert(93%) hue-rotate(180deg)`, so white becomes `#121212` and
 ```
 
 Examples in `examples/`: `boxes-arrow.json`, `circle.json`, `squiggle.json`,
-`styles.json` (widths, dashes, wrapped text) and `colors.json`.
+`styles.json` (widths, dashes, wrapped text), `colors.json` and `fills.json`
+(fills and heavy strokes in the mask).
 
 Tests: `python3 sketch/test_sketch.py`.

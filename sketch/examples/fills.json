@@ -1,0 +1,12 @@
+{"size": [640, 420],
+ "shapes": [
+  {"type": "rect", "points": [[40, 40], [200, 120]], "width": 3, "fill": "#a5d8ff", "color": "#1971c2"},
+  {"type": "text", "points": [[96, 70]], "text": "Client"},
+  {"type": "rect", "points": [[400, 40], [560, 120]]},
+  {"type": "text", "points": [[452, 70]], "text": "Server"},
+  {"type": "arrow", "points": [[206, 80], [400, 80]]},
+  {"type": "text", "points": [[280, 48]], "text": "HTTP"},
+  {"type": "line", "points": [[215, 130], [271, 242]], "width": 3},
+  {"type": "ellipse", "points": [[380, 140], [560, 260]], "width": 5, "fill": "#b2f2bb", "color": "#2f9e44"},
+  {"type": "text", "points": [[459, 190]], "text": "DB"}
+ ]}

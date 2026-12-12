@@ -40,6 +40,7 @@ STROKES = ("#1e1e1e", "#e03131", "#2f9e44", "#1971c2", "#f08c00")
 FILLS = ("transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff", "#ffec99")
 INK = "#000000"        # stroke/text colour of shapes without "color" (as before)
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
+HEAVY = {"-": "\u2501", "|": "\u2503", "/": "\u2571", "\\": "\u2572", "#": "\u2588"}
 # Excalidraw toolbar "island" chrome (packages/excalidraw/css/theme.scss)
 CHROME = {True: {"bg": "#232329", "fg": "#e3e3e8", "hover": "#2e2d39", "sel": "#403e6a",
                  "accent": "#a8a5ff", "muted": "#8e8d9c"},
@@ -209,7 +210,7 @@ def rough_polylines(s):
     if t == "pen":
         return [[p]]
     seed = s.get("seed", zlib.crc32(repr((t, [(round(x, 1), round(y, 1))
-                                               for x, y in p])).encode()))
+                                              for x, y in p])).encode()))
     rng = random.Random(seed)
     x0, y0, x1, y1 = shape_box(s, 0)
     big, small = max(x1 - x0, y1 - y0), min(x1 - x0, y1 - y0)
@@ -624,36 +625,66 @@ def ascii_mask(shapes, cols, canvas_w):
     def inked(cells, s):        # dashed/dotted: every other cell stays blank
         return cells if s.get("dash", "solid") == "solid" else cells[::2]
 
+    def heavy(s):               # toolbar widths 3 and 5 draw with heavy characters
+        return s.get("width", WIDTH) >= 3
+
+    def stroke(ch_, s):
+        return HEAVY.get(ch_, ch_) if heavy(s) else ch_
+
     grid = {}                   # (col,row) -> (char, owner index)
     arrows = {}                 # owner index -> (cells, head char)
 
-    # pass 1: lines and arrows; pass 2: rect/ellipse/pen draw over them
+    def put(c, ch_, i):
+        """Pass-2 ink: it beats lines, except that with a heavy stroke on either side
+        the later shape wins."""
+        j = grid.get(c, (None, -1))[1]
+        if j <= i or not (heavy(shapes[i]) or heavy(shapes[j])):
+            grid[c] = (ch_, i)
+
+    def fill(s, i):             # ":" on interior cells, over earlier shapes only
+        x0, y0, x1, y1 = box_of(s["points"])
+        (c0, r0), (c1, r1) = cell(x0, y0), cell(x1, y1)
+        cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+        for r in range(r0, r1 + 1):
+            for c in range(c0, c1 + 1):
+                px, py = X0 + (c + 0.5) * cw, Y0 + (r + 0.5) * ch
+                if s["type"] == "rect":
+                    inside = x0 < px < x1 and y0 < py < y1
+                else:
+                    inside = rx > 0 < ry and ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 < 1
+                if inside and grid.get((c, r), (None, -1))[1] < i:
+                    grid[(c, r)] = (":", i)
+
+    # pass 1: lines and arrows; pass 2: fills, rect/ellipse/pen in z-order over them
     for i, s in enumerate(shapes):
         if s["type"] in ("line", "arrow"):
             a, b = s["points"][0], s["points"][1]
             cells = seg_cells(a, b)
             for c in inked(cells, s):
-                grid[c] = (dir_char(a, b), i)
+                grid[c] = (stroke(dir_char(a, b), s), i)
             if s["type"] == "arrow":
                 arrows[i] = (cells, head_char(a, b))
     for i, s in enumerate(shapes):
         t = s["type"]
+        if t in ("rect", "ellipse") and "fill" in s:
+            fill(s, i)
         if t in ("pen", "ellipse"):
             for c in inked(path_cells(polylines(s)[0]), s):
-                grid[c] = ("#", i)
+                put(c, stroke("#", s), i)
         elif t == "rect":
             x0, y0, x1, y1 = box_of(s["points"])
             for a, b, ch_ in (((x0, y0), (x1, y0), "-"), ((x0, y1), (x1, y1), "-"),
                               ((x0, y0), (x0, y1), "|"), ((x1, y0), (x1, y1), "|")):
                 for c in inked(seg_cells(a, b), s):
-                    grid[c] = (ch_, i)
-            for c in (cell(x0, y0), cell(x1, y0), cell(x0, y1), cell(x1, y1)):
-                grid[c] = ("+", i)
+                    put(c, stroke(ch_, s), i)
+            for c, corner in zip((cell(x0, y0), cell(x1, y0), cell(x0, y1), cell(x1, y1)),
+                                 "\u250f\u2513\u2517\u251b"):
+                put(c, corner if heavy(s) else "+", i)
     # pass 3: arrowheads, on the last cell no other shape took
     for i, (cells, hc) in arrows.items():
         own = [c for c in cells if grid.get(c, (None, i))[1] == i]
         grid[own[-1] if own else cells[-1]] = (hc, i)
-    # pass 4: text, literal at its position, each wrapped line on its own row
+    # pass 4: text on top of everything, literal, each wrapped line on its own row
     out = [[" "] * cols for _ in range(rows)]
     for c, (ch_, _) in grid.items():
         out[c[1]][c[0]] = ch_
@@ -670,8 +701,8 @@ def ascii_mask(shapes, cols, canvas_w):
             for j, chr_ in enumerate(line):
                 if c0 + j >= cols:
                     break
-                if chr_ != " ":
-                    out[r][c0 + j] = chr_
+                if chr_ != " " or grid.get((c0 + j, r), ("",))[0] == ":":
+                    out[r][c0 + j] = chr_      # a space blanks fill, not strokes
     lines = ["".join(r).rstrip() for r in out]
     while lines and not lines[0]:
         lines.pop(0)
@@ -1307,7 +1338,7 @@ def main(argv=None):
             raise ValueError("--cols must be >= 1")
         size = parse_size(args.size) if args.size else None
         if args.from_json:
-            with open(args.from_json) as f:
+            with open(args.from_json, encoding="utf-8") as f:
                 shapes, file_size = parse_doc(json.load(f))
             size = size or file_size or DEFAULT_SIZE
             dark = not args.light
@@ -1324,11 +1355,13 @@ def main(argv=None):
         path = out_path(args.output)
         render_png(shapes, size, dark, not args.clean).save(path, format="PNG")
         mask = ascii_mask(shapes, args.cols, size[0])
-        with open(os.path.splitext(path)[0] + ".txt", "w") as f:
+        with open(os.path.splitext(path)[0] + ".txt", "w", encoding="utf-8") as f:
             f.write(mask + "\n" if mask else "")
     except (OSError, ValueError, RuntimeError, ImportError) as e:
         print("sketch: %s" % e, file=sys.stderr)
         return 2
+    if hasattr(sys.stdout, "reconfigure"):   # heavy strokes need UTF-8, even in a C locale
+        sys.stdout.reconfigure(encoding="utf-8")
     sys.stdout.write(path + "\n")
     if mask:
         sys.stdout.write(mask + "\n")

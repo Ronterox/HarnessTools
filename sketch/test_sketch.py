@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -58,7 +59,7 @@ def test_dash_ascii():
     d = sk.ascii_mask(dashed, 40, 640).strip()
     o = sk.ascii_mask(dotted, 40, 640).strip()
     assert set(s) == {"-"} and len(s) >= 39, s
-    assert d == o, (d, o)                       # width is ignored in ASCII
+    assert o == d.replace("-", "\u2501"), (d, o)    # width 5: heavy, same gaps
     assert d.startswith("- - -") and "--" not in d, d
     assert len(d) >= len(s) - 1
     # dashed rect keeps its corners; dashed arrow keeps its head
@@ -207,7 +208,10 @@ def test_colors_and_theme():
     cs = shapes_of(colored)
     assert cs[0]["color"] == "#e03131" and cs[0]["fill"] == "#ffc9c9"
     assert "fill" not in shapes_of([dict(plain[0], fill="transparent")])[0]
-    assert sk.ascii_mask(cs, 40, 640) == sk.ascii_mask(shapes_of(plain), 40, 640)
+    stroke_only = [{k: v for k, v in s.items() if k != "fill"} for s in cs]
+    assert sk.ascii_mask(stroke_only, 40, 640) == sk.ascii_mask(shapes_of(plain), 40, 640)
+    other = [dict(cs[0], fill="#a5d8ff"), cs[1]]         # the fill colour does not matter
+    assert sk.ascii_mask(other, 40, 640) == sk.ascii_mask(cs, 40, 640)
     for bad in ({"color": "red"}, {"fill": "#12345"}, {"color": "transparent"}):
         try:
             sk.parse_doc([dict(plain[0], **bad)])
@@ -251,6 +255,86 @@ def test_rough():
         sk.render_png(shapes, (130, 100), rough=False).tobytes()
     assert sk.render_png(shapes, (130, 100), rough=True).tobytes() != \
         sk.render_png(shapes, (130, 100)).tobytes()
+
+
+def grid_of(shapes, cols=40):
+    """Mask rows without the margin, for checks on row content."""
+    return [r.strip() for r in sk.ascii_mask(shapes_of(shapes), cols, 640).split("\n")]
+
+
+def test_fill_layering():
+    rect = {"type": "rect", "points": [[0, 0], [200, 100]]}
+    line = {"type": "line", "points": [[20, 50], [180, 50]]}
+    filled = dict(rect, fill="#ffc9c9")
+    rows = grid_of([filled])
+    assert rows[0] == "+" + "-" * (len(rows[0]) - 2) + "+"      # outline over its fill
+    inner = [r[1:-1] for r in rows[1:-1]]
+    assert inner and all(set(r) == {":"} for r in inner), rows
+    # a later fill covers earlier ink inside it ...
+    assert "-" not in "".join(r[1:-1] for r in grid_of([line, filled])[1:-1])
+    # ... but not later ink
+    assert any("-" * 10 in r for r in grid_of([filled, line])[1:-1])
+    # text is written last, on top of the fill; its spaces blank the fill
+    txt = {"type": "text", "points": [[40, 40]], "text": "big DB"}
+    rows = grid_of([filled, txt])
+    hit_rows = [r for r in rows if "big" in r]
+    assert hit_rows and "big DB" in hit_rows[0], rows
+    assert "big DB" in grid_of([txt, filled])[[i for i, r in enumerate(rows)
+                                                if "big" in r][0]]   # order does not matter
+    # a filled ellipse shades inside its outline and nowhere outside it
+    ell = grid_of([{"type": "ellipse", "points": [[0, 0], [200, 120]], "fill": "#b2f2bb"}])
+    for r in ell:
+        if ":" in r:
+            assert r.index("#") < r.index(":") and r.rindex(":") < r.rindex("#"), r
+    # transparent or missing fill: no shading
+    assert ":" not in "".join(grid_of([dict(rect, fill="transparent")]))
+
+
+def test_heavy_chars():
+    H, V, D1, D2, BLK = "\u2501", "\u2503", "\u2571", "\u2572", "\u2588"
+    rect = grid_of([{"type": "rect", "points": [[0, 0], [200, 100]], "width": 3}])
+    assert rect[0] == "\u250f" + H * (len(rect[0]) - 2) + "\u2513", rect[0]
+    assert rect[-1] == "\u2517" + H * (len(rect[-1]) - 2) + "\u251b", rect[-1]
+    assert all(r[0] == V and r[-1] == V for r in rect[1:-1])
+    line = lambda pts, w, **k: dict({"type": "line", "points": pts, "width": w}, **k)
+    assert set("".join(grid_of([line([[0, 0], [300, 0]], 5)]))) == {H}
+    assert set("".join(grid_of([line([[0, 0], [0, 300]], 3)]))) == {V}
+    assert D2 in "".join(grid_of([line([[0, 0], [300, 300]], 3)]))
+    assert D1 in "".join(grid_of([line([[0, 300], [300, 0]], 3)]))
+    for w in (1, 2, 2.5):                                   # thin keeps today's characters
+        assert set("".join(grid_of([line([[0, 0], [300, 0]], w)]))) == {"-"}
+    assert set("".join(grid_of([{"type": "ellipse", "points": [[0, 0], [200, 100]],
+                                 "width": 5}]))) <= {BLK, " "}
+    assert BLK in "".join(grid_of([{"type": "pen", "points": [[0, 0], [100, 40]],
+                                    "width": 3}]))
+    arrow = grid_of([{"type": "arrow", "points": [[0, 0], [300, 0]], "width": 3}])[0]
+    assert arrow.endswith(">") and set(arrow[:-1]) == {H}, arrow
+    dashed = grid_of([line([[0, 0], [300, 0]], 3, dash="dashed")])[0]
+    assert dashed.startswith(H + " " + H) and H + H not in dashed, dashed
+    # where shapes overlap the later one wins: a later heavy line crosses a light rect
+    box = {"type": "rect", "points": [[0, 0], [200, 100]]}
+    cross = line([[-20, 50], [220, 50]], 3)
+    rows = grid_of([box, cross])
+    mid = [r for r in rows if H in r][0]
+    assert "|" not in mid and set(mid.strip()) == {H}, rows
+    rows = grid_of([cross, box])                           # the rect is later: its sides win
+    mid = [r for r in rows if H in r][0]
+    assert mid.count("|") == 2, rows
+
+
+def test_utf8_in_c_locale():
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING",)}
+    env.update(LANG="C", LC_ALL="C", PYTHONUTF8="0")      # force an ASCII stdout
+    with tempfile.TemporaryDirectory() as tmp:
+        out = subprocess.run([sys.executable, os.path.join(HERE, "sketch"), "--from-json",
+                              os.path.join(HERE, "examples", "fills.json"),
+                              "-o", os.path.join(tmp, "f.png")],
+                             env=env, capture_output=True, timeout=60)
+        assert out.returncode == 0, out.stderr
+        text = out.stdout.decode("utf-8")
+        assert "\u250f" in text and "\u2588" in text and ":" in text
+        with open(os.path.join(tmp, "f.txt"), encoding="utf-8") as f:
+            assert f.read() == text.split("\n", 1)[1]
 
 
 def test_reshape():
