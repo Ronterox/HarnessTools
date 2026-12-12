@@ -372,19 +372,6 @@ def test_icons():
                 os.environ["XDG_CACHE_HOME"] = old
 
 
-def test_reshape():
-    line = shapes_of([{"type": "line", "points": [[0, 0], [10, 10]]}])[0]
-    assert sk.reshape(line, 1, (50, 0), 640)["points"] == [(0.0, 0.0), (50, 0)]
-    rect = shapes_of([{"type": "rect", "points": [[0, 0], [10, 10]]}])[0]
-    assert sk.box_of(sk.reshape(rect, 2, (30, 40), 640)["points"]) == (0, 0, 30, 40)
-    pen = shapes_of([{"type": "pen", "points": [[0, 0], [10, 5], [20, 10]]}])[0]
-    assert sk.reshape(pen, 2, (40, 20), 640)["points"] == [(0, 0), (20, 10), (40, 20)]
-    txt = shapes_of([{"type": "text", "points": [[5, 5]], "text": "a b c"}])[0]
-    assert sk.reshape(txt, 0, (105, 0), 640)["w"] == 100
-    assert sk.reshape(txt, 0, (0, 0), 640)["w"] == sk.MIN_WRAP
-    assert "w" not in txt                       # originals are never mutated
-
-
 def test_replace_text():
     shapes = shapes_of([{"type": "rect", "points": [[0, 0], [10, 10]]},
                         {"type": "text", "points": [[5, 5]], "text": "old", "w": 80,
@@ -398,6 +385,77 @@ def test_replace_text():
     assert not changed and same is shapes                      # no edit, no undo step
     gone, changed = sk.replace_text(shapes, 1, "  \n ")
     assert changed and [s["type"] for s in gone] == ["rect", "line"]   # empty deletes
+
+
+def test_image_frame():
+    label = "[ image: a.png 200x100 ]"
+    rows = sk.ascii_mask([], 40, 200, (200, 100, label)).split("\n")
+    assert rows[0] == "." + label + "." * (40 - 1 - len(label)), rows[0]
+    assert rows[-1] == ":" + "." * 38 + ":", rows[-1]
+    assert all(r[0] == ":" and r[-1] == ":" and set(r[1:-1]) <= {" "} for r in rows[1:-1])
+    assert len(rows) == 10                        # whole image area, 2:1 cells, no crop
+    # shapes render as usual inside; frame characters never cover ink or text
+    shapes = shapes_of([{"type": "line", "points": [[0, 0], [200, 0]]},
+                        {"type": "text", "points": [[60, 40]], "text": "hi"}])
+    rows = sk.ascii_mask(shapes, 40, 200, (200, 100, label)).split("\n")
+    assert set(rows[0]) == {"-"}, rows[0]         # the line along the top edge wins
+    assert any("hi" in r for r in rows)
+    # ink outside the image widens the mask; the frame stays on the image bounds
+    out = shapes_of([{"type": "line", "points": [[0, 50], [400, 50]]}])
+    rows = sk.ascii_mask(out, 40, 200, (200, 100, label)).split("\n")
+    assert rows[1] == ":" + " " * 19 + ":" and set(rows[2]) == {"-"} and len(rows[2]) == 40
+    # no frame: unchanged
+    assert sk.ascii_mask(shapes, 40, 200) == sk.ascii_mask(shapes, 40, 200, None)
+
+
+def test_image_native_resolution():
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        big = os.path.join(tmp, "big.png")
+        Image.new("RGB", (2000, 1000), "white").save(big)
+        bg = sk.load_image(big)
+        assert bg["size"] == (1000, 500) and bg["name"] == "big.png" and bg["data"] is None
+        assert sk.load_image(os.path.join(HERE, "examples", "chart.png"))["size"] == (480, 260)
+        tall = os.path.join(tmp, "tall.png")
+        Image.new("RGBA", (500, 1280), (0, 0, 0, 0)).save(tall)   # transparent
+        t = sk.load_image(tall)
+        assert t["size"] == (250, 640) and t["img"].getpixel((5, 5)) == (255, 255, 255)
+        with open(big, "rb") as f:
+            pasted = sk.load_image(f.read())
+        assert pasted["name"] is None and pasted["data"][:4] == b"\x89PNG"
+        # a horizontal 2.5 px line at canvas y=100 lands at native y=200, 5 px thick
+        line = shapes_of([{"type": "line", "points": [[100, 100], [900, 100]]}])
+        img = sk.render_png(line, bg["size"], bg=bg).convert("L")
+        assert img.size == (2000, 1000)
+        dark = [y for y in range(190, 211) if img.getpixel((1000, y)) < 128]
+        assert dark and 197 <= min(dark) and max(dark) <= 203 and len(dark) >= 4, dark
+        assert img.getpixel((1000, 150)) == 255                  # the image shows elsewhere
+        # --from-json: image relative to the JSON; a missing image is exit 2
+        doc = os.path.join(tmp, "d.json")
+        with open(doc, "w") as f:
+            json.dump({"image": "big.png", "shapes": []}, f)
+        run = lambda: subprocess.run([sys.executable, os.path.join(HERE, "sketch"),
+                                      "--from-json", doc, "-o", os.path.join(tmp, "o.png")],
+                                     capture_output=True, text=True, timeout=60)
+        r = run()
+        assert r.returncode == 0 and "[ image: big.png 2000x1000 ]" in r.stdout, r.stderr
+        assert Image.open(os.path.join(tmp, "o.png")).size == (2000, 1000)
+        os.remove(big)
+        r = run()
+        assert r.returncode == 2 and "cannot read image" in r.stderr and not r.stdout
+
+
+def test_reshape():
+    line = shapes_of([{"type": "line", "points": [[0, 0], [10, 10]]}])[0]
+    assert sk.reshape(line, 1, (50, 0), 640)["points"] == [(0.0, 0.0), (50, 0)]
+    rect = shapes_of([{"type": "rect", "points": [[0, 0], [10, 10]]}])[0]
+    assert sk.box_of(sk.reshape(rect, 2, (30, 40), 640)["points"]) == (0, 0, 30, 40)
+    pen = shapes_of([{"type": "pen", "points": [[0, 0], [10, 5], [20, 10]]}])[0]
+    assert sk.reshape(pen, 2, (40, 20), 640)["points"] == [(0, 0), (20, 10), (40, 20)]
+    txt = shapes_of([{"type": "text", "points": [[5, 5]], "text": "a b c"}])[0]
+    assert sk.reshape(txt, 0, (105, 0), 640)["w"] == 100
+    assert sk.reshape(txt, 0, (0, 0), 640)["w"] == sk.MIN_WRAP
+    assert "w" not in txt                       # originals are never mutated
 
 
 if __name__ == "__main__":

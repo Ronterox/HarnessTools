@@ -5,7 +5,7 @@ small window, press save: the window closes and stdout gets the absolute PNG pat
 (first line) followed by an ASCII mask of the drawing. Python 3 stdlib + Pillow only.
 
 ```
-sketch [-o PATH] [--cols N] [--size WxH] [--light] [--clean] [--from-json FILE]
+sketch [-o PATH] [--cols N] [--size WxH] [--light] [--clean] [--image PATH] [--from-json FILE]
 ```
 
 - `-o PATH` output PNG. Default `${SKETCH_DIR:-~/Pictures/sketches}/sketch-YYYYmmdd-HHMMSS.png`
@@ -17,6 +17,7 @@ sketch [-o PATH] [--cols N] [--size WxH] [--light] [--clean] [--from-json FILE]
   rendered in the theme on screen at save time (the toolbar can switch it).
 - `--clean` clean geometric strokes. The default is a hand-drawn look (rough.js style,
   like Excalidraw). Only the GUI and the PNG change; the mask is the same either way.
+- `--image PATH` draw over this image (see "Drawing over an image").
 - `--from-json FILE` headless (no display needed): render the shapes in FILE.
 
 Environment: `SKETCH_DIR` (see `-o`), `XDG_CONFIG_HOME` (stamp file), `XDG_CACHE_HOME`
@@ -32,7 +33,8 @@ stdout only ever holds the path line and the mask; an empty canvas prints just t
 
 Tools: `v` select, `p` pen, `l` line, `a` arrow, `r` rectangle, `e` ellipse, `t` text,
 `x` eraser (click or drag over a shape to delete it). `Ctrl+S` or `Enter` (when not
-typing text) save. `Esc` or closing the window quits without saving.
+typing text) save. `Esc` or closing the window quits without saving. `Ctrl+O` /
+`Ctrl+V` open / paste a background image (see "Drawing over an image").
 
 The toolbar is three rows of icons. Row 1: the tools, then save (floppy disk), undo,
 redo. Row 2: stroke widths, dash styles, stamps (rubber stamp) and save stamp (rubber
@@ -86,6 +88,32 @@ in the order it was made, across branches (like vim's `g-` / `g+`). Every change
 one undo step: one stroke, one eraser drag, one move, one reshape, one style change,
 one stamp placement.
 
+## Drawing over an image
+
+The image is a locked background layer; you annotate on top of it. `Ctrl+O` opens an
+image (png, jpg, gif, webp), `Ctrl+V` pastes one: an image on the clipboard, or a copied
+image file (a file manager's `text/uri-list`, or a plain path). Pasting needs `xclip`;
+without it, or with no image on the clipboard, a hint appears in the canvas corner.
+One image at a time; loading or replacing it is one undo step.
+
+- The canvas takes the image's size. An image bigger than 1000x640 (`MAX_IMAGE`) is shown
+  scaled down to fit, keeping its aspect. Shapes stay in canvas coordinates.
+- The image is shown as-is in both themes, under all shapes.
+- The PNG is the image at its native resolution with the shapes scaled onto it (points,
+  stroke widths, text and the hand-drawn wobble), so annotations stay crisp.
+- A pasted image has no file, so it is saved next to the output as `<name>-src.png`.
+- The ASCII mask shows only your shapes, never the image. It covers the whole image area
+  (plus any ink outside it) and marks the image bounds with a dotted frame and a label
+  with the image's native size. Frame characters never cover ink or text:
+
+```
+.[ image: chart.png 480x260 ]...................................................
+:                                                                        ###   :
+:                                                                   //>##    ##:
+:                        entry?                                                :
+:..............................................................................:
+```
+
 ## Stamp file
 
 `${XDG_CONFIG_HOME:-~/.config}/sketch/stamps.json`, one stamp per line:
@@ -129,7 +157,9 @@ stdout and the `.txt` file are always UTF-8, also in a C/POSIX locale.
 ## Shape list (`--from-json`)
 
 A JSON list of shapes, or `{"size": [W, H], "shapes": [...]}` (`--size` overrides `size`).
-Coordinates are canvas pixels, origin top-left.
+Coordinates are canvas pixels, origin top-left. `"image": "path"` (relative to the JSON
+file; `--image` overrides it) draws over that image, as in the GUI; the canvas then takes
+the image's display size. A missing or unreadable image is exit 2.
 
 | type      | points                       | text   |
 |-----------|------------------------------|--------|
@@ -163,6 +193,6 @@ canvas filter, `invert(93%) hue-rotate(180deg)`, so white becomes `#121212` and
 
 Examples in `examples/`: `boxes-arrow.json`, `circle.json`, `squiggle.json`,
 `styles.json` (widths, dashes, wrapped text), `colors.json` and `fills.json`
-(fills and heavy strokes in the mask).
+(fills and heavy strokes in the mask), `over-image.json` (annotations over `chart.png`).
 
 Tests: `python3 sketch/test_sketch.py`.

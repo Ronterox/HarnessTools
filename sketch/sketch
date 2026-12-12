@@ -26,6 +26,7 @@ HEAD_ANG = math.radians(28)
 MARGIN_PX = 6          # padding around the ink bounding box in the mask
 CHAR_ASPECT = 2.0      # a terminal cell is ~2x taller than wide
 DEFAULT_SIZE = (640, 420)
+MAX_IMAGE = (1000, 640)  # a bigger background image is shown scaled down to fit
 TYPES = ("pen", "line", "arrow", "rect", "ellipse", "text")
 TOOLS = [("v", "select"), ("p", "pen"), ("l", "line"), ("a", "arrow"), ("r", "rect"),
          ("e", "ellipse"), ("t", "text"), ("x", "eraser")]
@@ -111,12 +112,19 @@ TOOL_NAMES = {"select": "Select", "pen": "Pen", "line": "Line", "arrow": "Arrow"
               "rect": "Rectangle", "ellipse": "Ellipse", "text": "Text", "eraser": "Eraser"}
 
 
+def png_b64(img):
+    """Base64 PNG of a PIL image, the form tk.PhotoImage(data=...) reads."""
+    import base64
+    import io
+    out = io.BytesIO()
+    img.save(out, format="PNG", compress_level=1)
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
 def icon_png(ops, ink, px, ss=4):
     """Base64 PNG (RGBA, transparent background) of a 16-unit vector icon, px square.
 
     Drawn ss times larger and scaled down, so edges are anti-aliased."""
-    import base64
-    import io
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (px * ss, px * ss), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -136,9 +144,7 @@ def icon_png(ops, ink, px, ss=4):
             d.line(v[:4], fill=ink, width=max(1, round(v[4])))
             for x, y in (v[0:2], v[2:4]):
                 d.ellipse([x - r, y - r, x + r, y + r], fill=ink)
-    out = io.BytesIO()
-    img.resize((px, px), Image.BOX).save(out, format="PNG", compress_level=1)
-    return base64.b64encode(out.getvalue()).decode("ascii")
+    return png_b64(img.resize((px, px), Image.BOX))
 
 
 def icon_images(inks, px):
@@ -676,36 +682,60 @@ def place_stamp(st, click, size):
 
 
 # ---- PNG rendering (PIL only) ------------------------------------------------
-def render_png(shapes, size, dark=False, rough=False):
+def load_image(src):
+    """Background record from a path or pasted bytes: native RGB image, name for the
+    mask label (pasted: None until saved), the bytes if pasted, and the canvas size."""
+    import io
+    from PIL import Image
+    img = Image.open(io.BytesIO(src) if isinstance(src, bytes) else src)
+    img = img.convert("RGBA")
+    flat = Image.new("RGB", img.size, "white")
+    flat.paste(img, (0, 0), img)                 # transparency over white
+    k = min(1.0, MAX_IMAGE[0] / img.width, MAX_IMAGE[1] / img.height)
+    return {"img": flat, "name": None if isinstance(src, bytes) else os.path.basename(src),
+            "data": src if isinstance(src, bytes) else None,
+            "size": (max(1, round(img.width * k)), max(1, round(img.height * k)))}
+
+
+def render_png(shapes, size, dark=False, rough=False, bg=None):
+    """PNG of shapes on a size canvas; over a background, at the image's native size."""
     from PIL import Image, ImageDraw
-    w, h = size
-    img = Image.new("RGB", (w * SS, h * SS), theme_color("#ffffff", dark))
+    w, h = bg["img"].size if bg else size        # output px
+    ss = SS if not bg else max(1, min(SS, 5000 // max(w, h)))
+    F = ss * w / size[0]                         # canvas px -> supersampled output px
+    img = (Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)) if bg else
+           Image.new("RGB", (w * ss, h * ss), theme_color("#ffffff", dark)))
     d = ImageDraw.Draw(img)
-    font = pil_font(FONT_PX * SS)
+    font = pil_font(round(FONT_PX * F))
     for s in shapes:
         ink = theme_color(s.get("color", INK), dark)
         if s["type"] == "text":
             x, y = s["points"][0]
-            for k, line in enumerate(text_lines(s, w)):
-                xy = (x * SS, (y + k * LINE_H) * SS)
+            for k, line in enumerate(text_lines(s, size[0])):
+                xy = (x * F, (y + k * LINE_H) * F)
                 try:
                     d.text(xy, line, fill=ink, font=font, anchor="la")
                 except ValueError:       # bitmap fallback font has no anchors
                     d.text(xy, line, fill=ink, font=font)
             continue
         if "fill" in s and s["type"] in ("rect", "ellipse"):     # fill goes under the stroke
-            d.polygon([(x * SS, y * SS) for x, y in fill_outline(s, rough)],
+            d.polygon([(x * F, y * F) for x, y in fill_outline(s, rough)],
                       fill=theme_color(s["fill"], dark))
-        lw = max(1, round(s.get("width", WIDTH) * SS))
+        lw = max(1, round(s.get("width", WIDTH) * F))
         r = lw / 2
         for pl in stroke_runs(s, rough):
-            pts = [(x * SS, y * SS) for x, y in pl]
+            pts = [(x * F, y * F) for x, y in pl]
             if len(pts) > 1:
                 d.line(pts, fill=ink, width=lw, joint="curve")
             for x, y in (pts[:1] + pts[-1:]):
                 d.ellipse([x - r, y - r, x + r, y + r], fill=ink)
     res = getattr(Image, "Resampling", Image)
-    return img.resize((w, h), res.LANCZOS)
+    img = img.resize((w, h), res.LANCZOS)
+    if bg:                                       # the image as-is, shapes on top
+        out = bg["img"].copy()
+        out.paste(img, (0, 0), img)
+        return out
+    return img
 
 
 # ---- ASCII mask ---------------------------------------------------------------
@@ -726,15 +756,17 @@ def head_char(a, b):
     return "v" if dy >= 0 else "^"
 
 
-def ascii_mask(shapes, cols, canvas_w):
-    """ASCII picture of shapes; canvas_w is needed for the default text wrap."""
-    boxes = [shape_box(s, canvas_w) for s in shapes]
+def ascii_mask(shapes, cols, canvas_w, frame=None):
+    """ASCII picture of shapes; canvas_w is needed for the default text wrap.
+    frame = (w, h, label): a background image's area, covered whole and outlined."""
+    boxes = [shape_box(s, canvas_w) for s in shapes] + ([(0, 0) + frame[:2]] if frame else [])
     if not boxes:
         return ""
-    X0 = min(b[0] for b in boxes) - MARGIN_PX
-    Y0 = min(b[1] for b in boxes) - MARGIN_PX
-    W = max(b[2] for b in boxes) + MARGIN_PX - X0
-    H = max(b[3] for b in boxes) + MARGIN_PX - Y0
+    m = 0 if frame else MARGIN_PX
+    X0 = min(b[0] for b in boxes) - m
+    Y0 = min(b[1] for b in boxes) - m
+    W = max(b[2] for b in boxes) + m - X0
+    H = max(b[3] for b in boxes) + m - Y0
     cw = W / cols
     ch = cw * CHAR_ASPECT
     rows = max(1, math.ceil(H / ch - 1e-9))
@@ -848,6 +880,15 @@ def ascii_mask(shapes, cols, canvas_w):
                     break
                 if chr_ != " " or grid.get((c0 + j, r), ("",))[0] == ":":
                     out[r][c0 + j] = chr_      # a space blanks fill, not strokes
+    if frame:                   # dotted image bounds, only in cells nothing else uses
+        (c0, r0), (c1, r1) = cell(0, 0), cell(*frame[:2])
+        edge = {(c, r): "." for c in range(c0, c1 + 1) for r in (r0, r1)}
+        edge.update({(c, r): ":" for c in (c0, c1) for r in range(r0 + 1, r1 + 1)})
+        edge.update({(c0 + 1 + j, r0): ch_ for j, ch_ in enumerate(frame[2])
+                     if c0 + 1 + j < c1})
+        for (c, r), ch_ in edge.items():
+            if out[r][c] == " ":
+                out[r][c] = ch_
     lines = ["".join(r).rstrip() for r in out]
     while lines and not lines[0]:
         lines.pop(0)
@@ -857,8 +898,9 @@ def ascii_mask(shapes, cols, canvas_w):
 
 
 # ---- GUI -------------------------------------------------------------------------
-def run_gui(size, dark=True, rough=True):
-    """Open the drawing window; return (shapes, dark) on save, None on quit."""
+def run_gui(size, dark=True, rough=True, bg=None):
+    """Open the window (over load_image() record bg); on save return
+    (shapes, dark, background, canvas size), on quit None."""
     import tkinter as tk
     from tkinter import font as tkfont
 
@@ -871,18 +913,19 @@ def run_gui(size, dark=True, rough=True):
     root.title("sketch")
     root.resizable(False, False)
     font = tkfont.Font(family="DejaVu Sans", size=-FONT_PX)
-    cw = size[0]
+    base, cw = size, size[0]                 # canvas size without a background image
     state = {"shapes": [], "cur": None, "entry": None, "win": None, "pos": None,
              "result": None, "node": 0, "erased": False,
              "sel": [],          # indices into shapes
              "drag": None,       # select-tool drag: move / reshape / band
              "stamp": None,      # armed stamp (name, stamp) waiting for a click
              "mouse": None, "dark": dark, "msg": "",
-             "editing": None}    # index of the text shape the entry is editing
+             "editing": None,    # index of the text shape the entry is editing
+             "bg": bg, "photo": None}  # background image record and its Tk image
     # Undo tree: every change is a node holding a snapshot of the shapes.
     # Undo -> parent, redo -> the child last visited; branches are kept,
     # and [ / ] step through all nodes in the order they were made.
-    hist = [{"shapes": [], "parent": None, "child": None}]
+    hist = [{"shapes": [], "bg": bg, "parent": None, "child": None}]
     tool = tk.StringVar(value="pen")
     width_var = tk.IntVar(value=0)          # 0 = default width (no "width" key)
     dash_var = tk.StringVar(value="solid")
@@ -1035,8 +1078,11 @@ def run_gui(size, dark=True, rough=True):
 
     def redraw():
         canvas.delete("all")
-        for s in state["shapes"] + ([state["cur"]] if state["cur"] else []):
-            draw(s)
+        if state["photo"]:                       # the image as-is, under everything
+            canvas.create_image(0, 0, anchor="nw", image=state["photo"])
+        for k, s in enumerate(state["shapes"] + ([state["cur"]] if state["cur"] else [])):
+            if k != state["editing"]:            # the entry stands in for it
+                draw(s)
         if state["stamp"] and state["mouse"]:
             for s in place_stamp(state["stamp"][1], state["mouse"], size):
                 draw(s, CHROME[state["dark"]]["muted"])
@@ -1049,7 +1095,8 @@ def run_gui(size, dark=True, rough=True):
 
     def commit():
         n = state["node"]
-        hist.append({"shapes": clone(state["shapes"]), "parent": n, "child": None})
+        hist.append({"shapes": clone(state["shapes"]), "bg": state["bg"], "parent": n,
+                     "child": None})
         hist[n]["child"] = state["node"] = len(hist) - 1
 
     def goto(n):
@@ -1062,7 +1109,63 @@ def run_gui(size, dark=True, rough=True):
             m = hist[m]["parent"]
         state["shapes"] = clone(hist[n]["shapes"])
         state["sel"] = []
+        if hist[n]["bg"] is not state["bg"]:
+            set_bg(hist[n]["bg"])
         redraw()
+
+    def set_bg(b):
+        """Show background record b (or none); the canvas takes its size."""
+        nonlocal size, cw
+        state["bg"], size = b, b["size"] if b else base
+        cw = size[0]
+        canvas.configure(width=size[0], height=size[1])
+        state["photo"] = b and tk.PhotoImage(data=png_b64(b["img"].resize(size)))
+        redraw()
+
+    def use_image(src):                          # load, show, one undo step; never raise
+        try:
+            b = load_image(src)
+        except Exception as e:                   # PIL raises many kinds on bad files
+            return status("cannot load image: %s" % e)
+        set_bg(b)
+        commit()
+        status("")
+
+    def open_image(ev=None):
+        from tkinter import filedialog
+        if state["entry"] is None:
+            p = filedialog.askopenfilename(parent=root, filetypes=[
+                ("Images", "*.png *.jpg *.jpeg *.gif *.webp"), ("All files", "*")])
+            if p:
+                use_image(p)
+
+    def paste_image(ev=None):
+        """Ctrl+V: an image on the clipboard, or a copied image file (uri or path)."""
+        import subprocess
+        import urllib.parse
+        if state["entry"] is not None:
+            return
+
+        def clip(target):
+            r = subprocess.run(["xclip", "-selection", "clipboard", "-t", target, "-o"],
+                               capture_output=True, timeout=3)
+            return r.stdout if r.returncode == 0 else b""
+        try:
+            png = clip("image/png")
+            if png.startswith(b"\x89PNG"):
+                return use_image(png)
+            for line in (clip("text/uri-list") or clip("UTF8_STRING")).decode(
+                    "utf-8", "replace").splitlines():
+                p = line.strip()
+                p = urllib.parse.unquote(p[7:]) if p.startswith("file://") else \
+                    os.path.expanduser(p)
+                if os.path.isfile(p):
+                    return use_image(p)
+        except FileNotFoundError:
+            return status("Ctrl+V needs xclip (sudo apt install xclip)")
+        except subprocess.TimeoutExpired:
+            pass
+        status("no image or image file on the clipboard")
 
     # ---- text entry: multi-line, wraps at the canvas right edge as you type
     def place_entry():
@@ -1422,7 +1525,7 @@ def run_gui(size, dark=True, rough=True):
 
     def save(ev=None):
         finish_text(True)
-        state["result"] = (list(state["shapes"]), state["dark"])
+        state["result"] = (list(state["shapes"]), state["dark"], state["bg"], size)
         root.destroy()
 
     def quit_(ev=None):
@@ -1484,6 +1587,9 @@ def run_gui(size, dark=True, rough=True):
     root.bind("<Control-Z>", redo)
     root.bind("<Control-s>", save)
     root.bind("<Control-g>", save_stamp_dialog)
+    for seq, fn in (("<Control-o>", open_image), ("<Control-v>", paste_image)):
+        # a file dialog or xclip can leave the keyboard elsewhere; take it back
+        root.bind(seq, lambda ev, fn=fn: (fn(), root.after(100, canvas.focus_force)))
     root.bind("<Delete>", delete_sel)
     root.bind("<BackSpace>", delete_sel)
     root.bind("<Return>", save)
@@ -1519,6 +1625,8 @@ def run_gui(size, dark=True, rough=True):
         w.bind("<Leave>", tip_hide, add="+")
         w.bind("<ButtonPress>", tip_hide, add="+")
     paint_chrome()
+    if bg:
+        set_bg(bg)
     redraw()
 
     def raise_window():
@@ -1570,31 +1678,46 @@ def main(argv=None):
                     help="light theme (default dark, like Excalidraw's dark mode)")
     ap.add_argument("--clean", action="store_true",
                     help="clean geometric strokes instead of the hand-drawn look")
+    ap.add_argument("--image", metavar="PATH", help="draw over this image (a locked background)")
     ap.add_argument("--from-json", metavar="FILE",
                     help="headless: render shapes from FILE instead of opening the GUI")
     args = ap.parse_args(argv)
     try:
         if args.cols < 1:
             raise ValueError("--cols must be >= 1")
-        size = parse_size(args.size) if args.size else None
+        size, image = parse_size(args.size) if args.size else None, args.image
         if args.from_json:
             with open(args.from_json, encoding="utf-8") as f:
-                shapes, file_size = parse_doc(json.load(f))
-            size = size or file_size or DEFAULT_SIZE
-            dark = not args.light
-        else:
-            size = size or DEFAULT_SIZE
+                doc = json.load(f)
+            shapes, file_size = parse_doc(doc)
+            size = size or file_size
+            if not image and isinstance(doc, dict) and doc.get("image"):
+                image = os.path.join(os.path.dirname(os.path.abspath(args.from_json)),
+                                     os.path.expanduser(doc["image"]))
+        try:
+            bg = load_image(image) if image else None
+        except OSError as e:
+            raise ValueError("cannot read image %s: %s" % (image, e))
+        size = bg["size"] if bg else size or DEFAULT_SIZE
+        dark = not args.light
+        if not args.from_json:
             import tkinter
             try:
-                got = run_gui(size, dark=not args.light, rough=not args.clean)
+                got = run_gui(size, dark=dark, rough=not args.clean, bg=bg)
             except tkinter.TclError as e:
                 raise RuntimeError("cannot open window: %s" % e)
             if got is None:
                 return 1
-            shapes, dark = got              # the PNG uses the theme the user saw
+            shapes, dark, bg, size = got     # the PNG uses the theme the user saw
         path = out_path(args.output)
-        render_png(shapes, size, dark, not args.clean).save(path, format="PNG")
-        mask = ascii_mask(shapes, args.cols, size[0])
+        if bg and bg["data"]:                # a pasted image gets a file next to the output
+            src = os.path.splitext(path)[0] + "-src.png"
+            with open(src, "wb") as f:
+                f.write(bg["data"])
+            bg["name"] = os.path.basename(src)
+        render_png(shapes, size, dark, not args.clean, bg).save(path, format="PNG")
+        frame = bg and bg["size"] + ("[ image: %s %dx%d ]" % ((bg["name"],) + bg["img"].size),)
+        mask = ascii_mask(shapes, args.cols, size[0], frame or None)
         with open(os.path.splitext(path)[0] + ".txt", "w", encoding="utf-8") as f:
             f.write(mask + "\n" if mask else "")
     except (OSError, ValueError, RuntimeError, ImportError) as e:

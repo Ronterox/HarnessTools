@@ -1,0 +1,6 @@
+{"image": "chart.png",
+ "shapes": [
+  {"type": "ellipse", "points": [[428, 58], [470, 102]], "color": "#e03131", "width": 2},
+  {"type": "arrow", "points": [[250, 190], [424, 90]], "color": "#e03131", "width": 2},
+  {"type": "text", "points": [[150, 196]], "text": "entry?", "color": "#e03131"}
+ ]}
