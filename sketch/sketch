@@ -851,6 +851,11 @@ def run_gui(size, dark=True, rough=True):
     import tkinter as tk
     from tkinter import font as tkfont
 
+    if os.environ.get("SKETCH_IM") != "1":
+        # Tk() spends ~0.4 s in its XIM handshake with an input method such as ibus
+        # (XMODIFIERS=@im=ibus). Plain keys need no IM; SKETCH_IM=1 keeps it for
+        # dead keys and compose input.
+        os.environ["XMODIFIERS"] = "@im=none"
     root = tk.Tk()
     root.title("sketch")
     root.resizable(False, False)

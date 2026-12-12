@@ -19,6 +19,12 @@ sketch [-o PATH] [--cols N] [--size WxH] [--light] [--clean] [--from-json FILE]
   like Excalidraw). Only the GUI and the PNG change; the mask is the same either way.
 - `--from-json FILE` headless (no display needed): render the shapes in FILE.
 
+Environment: `SKETCH_DIR` (see `-o`), `XDG_CONFIG_HOME` (stamp file), `XDG_CACHE_HOME`
+(icon cache). `SKETCH_IM=1` keeps the X input method (ibus etc.). By default the GUI
+turns it off (`XMODIFIERS=@im=none`), because the input-method handshake adds about
+0.4 s to startup. Plain typing, including accented keys on the keyboard layout, works
+without it; set `SKETCH_IM=1` if you need compose, dead keys or an IME in text boxes.
+
 Exit codes: 0 saved, 1 quit without saving (no stdout), 2 error (message on stderr).
 stdout only ever holds the path line and the mask; an empty canvas prints just the path.
 
