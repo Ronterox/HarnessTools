@@ -12,6 +12,10 @@
 speak drives it over stdin:
   first line  {"title": "...", "category": "finished|error|attention",
                "sentences": ["..."], "card": true, "caption": true}
+              optional: "busy": true for a task of unknown length instead of
+              speech (vidhook's render): the counter shows the elapsed time,
+              the bar pulses, ✕ reads "Cancel" and no skip key is grabbed;
+              "hotkey": "<Super><Shift>v" replaces the close key
   it answers on stdout: "skip" when the skip hotkey is pressed
   then        "at N MS [S,S,...]"  sentence N (0-based) starts playing, lasting
               MS ms; optionally when each of its words starts, in ms
@@ -21,6 +25,7 @@ It exits 0 only when the user dismisses it, so speak can tell a dismissal from
 a crash or a missing GTK (any other exit code), which must not cut speech short.
 """
 
+import fcntl
 import json
 import os
 import subprocess
@@ -52,6 +57,10 @@ LABEL_WIDTH = WIDTH - 2 * 16 - 2 * 10 - 3  # card padding, label padding, highli
 # popup never takes focus, so a plain key press would go to another window.
 HOTKEY = os.environ.get("SPEAK_HOTKEY", "<Super><Shift>x")
 SKIP_HOTKEY = os.environ.get("SPEAK_SKIP_HOTKEY", "<Super><Shift>s")
+# Popups that start together (speak's and vidhook's) take turns measuring where
+# to go, each holding this lock until its card is mapped, at most this long (s).
+STACK_LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "speak-popup.lock")
+STACK_WAIT = 1.0
 
 # (accent, second gradient stop) per category.
 ACCENTS = {
@@ -447,6 +456,25 @@ def existing_bottom(monitor_area) -> int:
     return bottom
 
 
+def stack_lock():
+    """The stacking lock's fd, or None if it can't be had within STACK_WAIT
+    (then the card goes ahead as if there were no lock)."""
+    try:
+        fd = os.open(STACK_LOCK, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return None
+    deadline = time.monotonic() + STACK_WAIT
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            if time.monotonic() >= deadline:
+                os.close(fd)
+                return None
+            time.sleep(0.02)
+
+
 def hotkey_label(spec: str) -> str:
     key, mods = Gtk.accelerator_parse(spec)
     return Gtk.accelerator_get_label(key, mods) if key else spec
@@ -648,7 +676,7 @@ class Hotkey:
 
 
 class Card:
-    def __init__(self, title: str, sentences: list[str], dismiss):
+    def __init__(self, title: str, sentences: list[str], dismiss, hotkey: str = HOTKEY, busy: bool = False):
         self.sentences = sentences
         self.dismiss = dismiss
         screen = Gdk.Screen.get_default()
@@ -696,7 +724,9 @@ class Card:
         close.set_can_focus(False)
         close.get_style_context().add_class("close")
         close.set_tooltip_text(
-            f"Stop reading ({hotkey_label(HOTKEY)})\nSkip a sentence ({hotkey_label(SKIP_HOTKEY)})"
+            f"Cancel ({hotkey_label(hotkey)})"
+            if busy
+            else f"Stop reading ({hotkey_label(hotkey)})\nSkip a sentence ({hotkey_label(SKIP_HOTKEY)})"
         )
         close.connect("clicked", lambda *_: self.dismiss())
         header.pack_start(close, False, False, 0)
@@ -726,14 +756,37 @@ class Card:
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         area = monitor.get_workarea()
+        lock = stack_lock()
         top = max(area.y + MARGIN, existing_bottom(area) + GAP)
         win.move(area.x + area.width - WIDTH - MARGIN, top)
         win.show_all()
+        if lock is not None:
+            # Held until the card is mapped, so the next popup's measure sees it.
+            def unlock(*_):
+                nonlocal lock
+                if lock is not None:
+                    os.close(lock)
+                    lock = None
+                return False
+
+            win.connect("map-event", lambda *_: GLib.timeout_add(50, unlock) and False)
+            GLib.timeout_add(int(STACK_WAIT * 1000), unlock)
+        if busy:
+            self.started = time.monotonic()
+            self.counter.set_text("0:00")
+            self.progress.set_pulse_step(0.04)
+            GLib.timeout_add(500, self.tick_elapsed)
+            GLib.timeout_add(80, lambda: self.progress.pulse() or True)
         # Size the text area from the wrapped sentences ourselves: the scrolled
         # window's own estimate is off for wrapping labels.
         _, natural = lines.get_preferred_height_for_width(LABEL_WIDTH + 2 * 10 + 3)
         self.scroller.set_min_content_height(min(natural, MAX_TEXT_HEIGHT))
 
+
+    def tick_elapsed(self) -> bool:
+        seconds = int(time.monotonic() - self.started)
+        self.counter.set_text(f"{seconds // 60}:{seconds % 60:02d}")
+        return True
 
     def at(self, index: int) -> None:
         if not 0 <= index < len(self.labels):
@@ -778,7 +831,9 @@ class Controller:
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        self.card = Card(spec.get("title", ""), sentences, self.dismiss) if spec.get("card", True) else None
+        busy = bool(spec.get("busy", False))
+        hotkey = spec.get("hotkey") or HOTKEY
+        self.card = Card(spec.get("title", ""), sentences, self.dismiss, hotkey, busy) if spec.get("card", True) else None
         self.caption = None
         if spec.get("caption", False):
             try:
@@ -786,8 +841,8 @@ class Controller:
             except Exception as error:  # noqa: BLE001
                 print(f"[speak-popup] no caption: {error}", file=sys.stderr)
         GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_input)
-        self.hotkey = Hotkey(HOTKEY, self.dismiss)
-        self.skip_hotkey = Hotkey(SKIP_HOTKEY, self.skip)
+        self.hotkey = Hotkey(hotkey, self.dismiss)
+        self.skip_hotkey = None if busy else Hotkey(SKIP_HOTKEY, self.skip)
 
     def on_input(self, _fd, condition) -> bool:
         chunk = os.read(0, 65536) if condition & GLib.IO_IN else b""

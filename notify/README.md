@@ -38,6 +38,13 @@ and spoken replies for any harness.
   python-xlib (the hotkey), pycairo (the click-through caption) and `xdotool`. `speak-popup.py` is its popup;
   `SPEAK_HOTKEY` and `SPEAK_SKIP_HOTKEY` (GTK accelerator syntax, e.g.
   `<Ctrl><Alt>x`) change the keys. They are grabbed only while a popup is open.
+  Popups that start at the same moment take turns placing their cards (a
+  short lock in `$XDG_RUNTIME_DIR`), so they stack instead of overlapping.
+  vidhook's worker reuses the popup for its render card: optional fields in
+  the first JSON line, `"busy": true` (elapsed time instead of the sentence
+  counter, a pulsing bar, ✕ reads "Cancel", no skip key) and `"hotkey"` (the
+  close key instead of `SPEAK_HOTKEY`).
+  The docstring lists the protocol.
   - Claude Code: on Stop, `notify.sh` passes `last_assistant_message` to
     `speak` with the Kasane Teto v6 voice from
     `~/Documents/Projects/PythonProjects/tts/` instead of playing a sound.
