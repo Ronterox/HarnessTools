@@ -71,7 +71,7 @@ Set these in the environment Claude Code starts from, or in the `env` of
 `~/.claude/settings.json`: the worker inherits the session's environment.
 
 - `VIDHOOK_MODEL`: the child's model, default `sonnet`.
-- `VIDHOOK_BUDGET`: `--max-budget-usd` for each render, default `3`.
+- `VIDHOOK_BUDGET`: `--max-budget-usd` for each render, default `5`.
 - `VIDHOOK_HOTKEY`: the key that cancels a render (GTK accelerator syntax),
   default `<Super><Shift>v`. It's grabbed only while the card is open. It
   differs from speak's keys, so a press meant for speech that starts at the

@@ -88,7 +88,7 @@ Read those first. Open project files only if a snippet is unclear.
   local cmd=(claude -p --model "${VIDHOOK_MODEL:-sonnet}"
     --settings '{"disableAllHooks":true}'
     --permission-mode dontAsk
-    --max-budget-usd "${VIDHOOK_BUDGET:-3}"
+    --max-budget-usd "${VIDHOOK_BUDGET:-5}"
     --allowedTools Read Write Edit Glob Grep Skill 'Bash(bun:*)')
 
   {
