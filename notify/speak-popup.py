@@ -15,7 +15,10 @@ speak drives it over stdin:
               optional: "busy": true for a task of unknown length instead of
               speech (vidhook's render): the counter shows the elapsed time,
               the bar pulses, ✕ reads "Cancel" and no skip key is grabbed;
-              "hotkey": "<Super><Shift>v" replaces the close key
+              "hotkey": "<Super><Shift>v" replaces the close key;
+              "feed": "/path" shows the last lines of that file under the
+              text, following it as it grows: "kind<TAB>text" per line, kind
+              say, tool, result or error
   it answers on stdout: "skip" when the skip hotkey is pressed
   then        "at N MS [S,S,...]"  sentence N (0-based) starts playing, lasting
               MS ms; optionally when each of its words starts, in ms
@@ -53,6 +56,8 @@ MARGIN = 24
 GAP = 10
 MAX_TEXT_HEIGHT = 300
 LABEL_WIDTH = WIDTH - 2 * 16 - 2 * 10 - 3  # card padding, label padding, highlight bar
+FEED_ROWS = 6
+FEED_GLYPHS = {"say": "•", "tool": "▸", "result": "↳", "error": "✕", "wait": "…"}
 # GTK accelerator syntax. Grabbed globally only while a popup is open: the
 # popup never takes focus, so a plain key press would go to another window.
 HOTKEY = os.environ.get("SPEAK_HOTKEY", "<Super><Shift>x")
@@ -119,6 +124,17 @@ progressbar progress {
 scrolledwindow, viewport { background: transparent; border: none; }
 scrollbar, scrollbar trough { background: transparent; border: none; }
 scrollbar slider { min-width: 4px; background: alpha(@accent, 0.4); border: none; border-radius: 2px; }
+.feed-row { padding: 1px 8px; border-radius: 6px; min-height: 19px; }
+.feed-row label { color: #8b8fa7; font-size: 12px; }
+.feed-row label.glyph { color: @accent; }
+.feed-say label { color: #e4e6f2; }
+.feed-tool label { color: #b4b8cf; }
+.feed-result { margin-left: 16px; }
+.feed-result label, .feed-result label.glyph, .feed-wait label { color: #6a6d86; }
+.feed-error label, .feed-error label.glyph { color: #f28b82; }
+.feed-new { background: alpha(@accent, 0.12); }
+.feed-new.feed-say label, .feed-new.feed-tool label { color: #ffffff; }
+.feed-row label.clock { color: @accent; font-size: 11px; }
 .sentence {
   color: #a9adc4;
   font-size: 15px;
@@ -676,7 +692,9 @@ class Hotkey:
 
 
 class Card:
-    def __init__(self, title: str, sentences: list[str], dismiss, hotkey: str = HOTKEY, busy: bool = False):
+    def __init__(
+        self, title: str, sentences: list[str], dismiss, hotkey: str = HOTKEY, busy: bool = False, feed: str = ""
+    ):
         self.sentences = sentences
         self.dismiss = dismiss
         screen = Gdk.Screen.get_default()
@@ -752,6 +770,8 @@ class Card:
             self.labels.append(label)
         self.scroller.add(lines)
         card.pack_start(self.scroller, False, False, 0)
+        if feed:
+            self.follow(feed)
 
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
@@ -782,6 +802,75 @@ class Card:
         _, natural = lines.get_preferred_height_for_width(LABEL_WIDTH + 2 * 10 + 3)
         self.scroller.set_min_content_height(min(natural, MAX_TEXT_HEIGHT))
 
+
+    def follow(self, path: str) -> None:
+        """Rows for the feed file's last lines, all made now: the card keeps
+        its height, since later cards stack under it."""
+        self.feed_path, self.feed_file, self.feed_rest = path, None, b""
+        self.entries = [("wait", "Starting Claude…")]
+        self.newest_at = time.monotonic()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.rows = []
+        for _ in range(FEED_ROWS):
+            row = Gtk.Box(spacing=6)
+            glyph, text, clock = Gtk.Label(), Gtk.Label(xalign=0), Gtk.Label()
+            glyph.get_style_context().add_class("glyph")
+            clock.get_style_context().add_class("clock")
+            # Ellipsized to the card's width instead of widening it.
+            text.set_ellipsize(Pango.EllipsizeMode.END)
+            text.set_max_width_chars(1)
+            row.pack_start(glyph, False, False, 0)
+            row.pack_start(text, True, True, 0)
+            row.pack_start(clock, False, False, 0)
+            box.pack_start(row, False, False, 0)
+            self.rows.append((row, glyph, text, clock))
+        self.card.pack_start(box, False, False, 0)
+        self.show_feed()
+        GLib.timeout_add(200, self.poll_feed)
+
+    def poll_feed(self) -> bool:
+        if self.feed_file is None:
+            try:
+                self.feed_file = open(self.feed_path, "rb")
+            except OSError:
+                return True
+        chunk = self.feed_file.read()
+        if chunk:
+            # Only whole lines; a partial last one waits for the rest.
+            *lines, self.feed_rest = (self.feed_rest + chunk).split(b"\n")
+            new = []
+            for line in lines:
+                kind, _, text = line.decode("utf-8", "replace").partition("\t")
+                if text.strip():
+                    new.append((kind if kind in FEED_GLYPHS else "say", text))
+            if new:
+                if self.entries[0][0] == "wait":
+                    self.entries = []
+                self.entries = (self.entries + new)[-FEED_ROWS:]
+                self.newest_at = time.monotonic()
+                self.show_feed()
+        # stream-json reports nothing during a long tool call: show how long
+        # the newest one has been running, so the card doesn't look frozen.
+        kind = self.entries[-1][0]
+        seconds = int(time.monotonic() - self.newest_at)
+        self.rows[-1][3].set_text(f"{seconds // 60}:{seconds % 60:02d}" if kind == "tool" and seconds >= 3 else "")
+        return True
+
+    def show_feed(self) -> None:
+        shown = [None] * (FEED_ROWS - len(self.entries)) + self.entries  # newest at the bottom
+        for (row, glyph, text, clock), entry in zip(self.rows, shown):
+            ctx = row.get_style_context()
+            for name in ctx.list_classes():
+                ctx.remove_class(name)
+            ctx.add_class("feed-row")
+            kind, line = entry or ("", "")
+            if entry:
+                ctx.add_class(f"feed-{kind}")
+            if entry is self.entries[-1]:
+                ctx.add_class("feed-new")
+            glyph.set_text(FEED_GLYPHS.get(kind, ""))
+            text.set_text(line)  # plain text: feed lines are never markup
+            clock.set_text("")
 
     def tick_elapsed(self) -> bool:
         seconds = int(time.monotonic() - self.started)
@@ -833,7 +922,11 @@ class Controller:
         )
         busy = bool(spec.get("busy", False))
         hotkey = spec.get("hotkey") or HOTKEY
-        self.card = Card(spec.get("title", ""), sentences, self.dismiss, hotkey, busy) if spec.get("card", True) else None
+        self.card = (
+            Card(spec.get("title", ""), sentences, self.dismiss, hotkey, busy, spec.get("feed", ""))
+            if spec.get("card", True)
+            else None
+        )
         self.caption = None
         if spec.get("caption", False):
             try:

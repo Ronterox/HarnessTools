@@ -43,7 +43,8 @@ and spoken replies for any harness.
   vidhook's worker reuses the popup for its render card: optional fields in
   the first JSON line, `"busy": true` (elapsed time instead of the sentence
   counter, a pulsing bar, ✕ reads "Cancel", no skip key) and `"hotkey"` (the
-  close key instead of `SPEAK_HOTKEY`).
+  close key instead of `SPEAK_HOTKEY`) and `"feed"` (a file whose last six
+  lines the card shows under its text as the file grows, at a fixed height).
   The docstring lists the protocol.
   - Claude Code: on Stop, `notify.sh` passes `last_assistant_message` to
     `speak` with the Kasane Teto v6 voice from

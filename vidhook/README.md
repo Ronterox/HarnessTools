@@ -35,14 +35,20 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
   `~/.cache/vidhook/lock`. A brief that arrives while a render runs takes the
   single pending slot (the latest wins), and the running worker renders it
   next. Each render runs, in the VideoMaking repo,
-  `claude -p --settings '{"disableAllHooks":true}' --permission-mode dontAsk`
+  `claude -p --output-format stream-json --verbose --settings '{"disableAllHooks":true}' --permission-mode dontAsk`
   with only `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill` and `Bash(bun:*)`
   allowed, the prompt on stdin, and the session saved like any other (its transcript is under
   `~/.claude/projects/` for the VideoMaking dir). The script id is
   `auto-<project>-<yyyymmdd-hhmmss>`. While it runs, a card at the top right
   (`notify/speak-popup.py`, found next to the worker's real path) shows
   "Creating explainer video — <project>", the turn's user prompt cut to one
-  line, and the time elapsed. Closing it with ✕, or pressing Super+Shift+V
+  line, and the time elapsed. Under the prompt, the last six things the child
+  did, one line each, newest at the bottom: its comments, its tool calls (the
+  file name for `Read`/`Write`/`Edit`, the description or command for Bash,
+  the skill, the pattern for `Grep`/`Glob`) and the last line of each result,
+  errors in red. stream-json reports nothing during a tool call, so a call
+  running for more than 3 s shows how long it has been running (the `bun video`
+  render takes minutes). Closing it with ✕, or pressing Super+Shift+V
   anywhere, cancels the render: the worker stops `claude` and everything it
   started, found by the `CLAUDE_VIDHOOK_JOB` tag in their environment, with
   `TERM` and then `KILL` after 3 s. The last status is then `cancelled`, with
@@ -84,7 +90,10 @@ Set these in the environment Claude Code starts from, or in the `env` of
   `~/Documents/Projects/AIProjects/VideoMaking`.
 
 Logs: `~/.cache/vidhook/logs/<id>.log` per render (command, prompt, the
-child's output), `~/.cache/vidhook/worker.log` for anything else.
+card's feed, the child's final answer, or the result's subtype such as a
+budget stop when there is no answer), `~/.cache/vidhook/worker.log` for
+anything else. The raw stream (which holds base64 images of the frames the
+child checks) is never logged; it and the feed are removed after each render.
 
 ## Install
 

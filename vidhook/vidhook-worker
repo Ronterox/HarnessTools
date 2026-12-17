@@ -45,6 +45,38 @@ stop_job() {
   kill -KILL "${pids[@]}" 2>/dev/null
 }
 
+# claude's stream-json events as one-line "kind<TAB>text" entries for the card's
+# feed and the job log: say (its comments), tool (call and its useful
+# argument), result (last non-empty line of the output) and error. Thinking,
+# system and empty events are skipped. Read results can be base64 images:
+# only these short lines ever leave the stream.
+# shellcheck disable=SC2016 # jq's own $variables
+feed_filter='
+def plain: gsub("\u001b\\[[0-9;?]*[ -/]*[@-~]"; "") | gsub("[\u0000-\u001f\u007f]"; " ");
+def line: plain | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")
+  | if length > 200 then .[:199] + "…" else . end;
+fromjson? | select(type == "object") |
+if .type == "assistant" then
+  .message.content[]? |
+  if .type == "text" then .text | line | select(. != "") | "say\t\(.)"
+  elif .type == "tool_use" then
+    (.input | if type != "object" then ""
+      elif .file_path then .file_path | split("/") | last
+      else .description // .command // .skill // .pattern // .url // .prompt // "" end) as $what
+    | "tool\t" + ("\(.name) \($what | tostring)" | line)
+  else empty end
+elif .type == "user" then
+  .tool_use_result as $meta |
+  .message.content[]? | objects | select(.type == "tool_result") |
+  (.content | if type == "string" then .
+    elif type == "array" then [.[] | if .type == "text" then .text elif .type == "image" then "[image]" else empty end] | join("\n")
+    else "" end) as $text |
+  ([$text | .[-4000:] | splits("\n") | line | select(. != "")] | last // "") as $last |
+  if .is_error then "error\t\(if $last == "" then "failed" else $last end)"
+  elif ($meta | type) == "object" and $meta.file.numLines then "result\t\($meta.file.numLines) lines"
+  else "result\t\(if $last == "" then "done" else $last end)" end
+else empty end'
+
 # EOF closes the card (its fds are close-on-exec, so only we hold them). Bash
 # unsets card_PID once it has reaped it, so a reused PID is never killed.
 close_card() {
@@ -62,7 +94,8 @@ if [[ -n $1 ]]; then
 fi
 
 render() {
-  local brief=$1 id project joblog diff prompt out video job claude_pid card_pid='' who rc cancelled='' body spec
+  local brief=$1 id project joblog diff prompt out video job claude_pid card_pid='' who rc cancelled='' body spec result
+  local stream=$cache/stream feed=$cache/feed feed_pid
   id=$(basename "$brief" .md)
   joblog=$cache/logs/$id.log
   project=$(sed -n 's/^Project dir: //p' "$brief" | head -1)
@@ -86,6 +119,7 @@ Read those first. Open project files only if a snippet is unclear.
 - When the video is rendered and checked, print only the absolute path of the final mp4, nothing else."
 
   local cmd=(claude -p --model "${VIDHOOK_MODEL:-sonnet}"
+    --output-format stream-json --verbose
     --settings '{"disableAllHooks":true}'
     --permission-mode dontAsk
     --max-budget-usd "${VIDHOOK_BUDGET:-5}"
@@ -108,9 +142,14 @@ Read those first. Open project files only if a snippet is unclear.
   fi
 
   # fd 9 (the lock) is closed for children, so nothing they leave behind holds it.
+  : >"$stream"
   (cd "$repo" && export CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 CLAUDE_VIDHOOK_JOB=$job && exec "${cmd[@]}") \
-    <<<"$prompt" >"$cache/out" 2>>"$joblog" 9>&- &
+    <<<"$prompt" >"$stream" 2>>"$joblog" 9>&- &
   claude_pid=$!
+  # The feed follows the stream and ends by itself once claude has exited.
+  { tail -n +1 -s 0.2 -f --pid="$claude_pid" "$stream" | jq --unbuffered -rR "$feed_filter"; } \
+    >"$feed" 2>>"$joblog" 9>&- &
+  feed_pid=$!
 
   # The card: the turn's prompt on one line, the elapsed time, and ✕ (or the
   # hotkey) to cancel. It only exits 0 when the user closes it.
@@ -120,7 +159,8 @@ Read those first. Open project files only if a snippet is unclear.
     ((${#body} > 140)) && body="${body:0:139}…"
     spec=$(jq -cn --arg title "Creating explainer video — $project" --arg body "${body:-Turn $id}" \
       --arg key "${VIDHOOK_HOTKEY:-<Super><Shift>v}" \
-      '{title: $title, sentences: [$body], caption: false, busy: true, hotkey: $key}') && {
+      --arg feed "$feed" \
+      '{title: $title, sentences: [$body], caption: false, busy: true, hotkey: $key, feed: $feed}') && {
       coproc card { exec "$python" "$popup" >/dev/null 2>>"$joblog" 9>&-; }
       # shellcheck disable=SC2154 # card_PID is set by coproc
       card_pid=$card_PID
@@ -148,10 +188,19 @@ Read those first. Open project files only if a snippet is unclear.
     wait "$claude_pid"
     rc=$?
   fi
-  out=$(<"$cache/out")
-  rm -f "$cache/out"
-  log "claude exit $rc" >>"$joblog"
-  printf '%s\n' "$out" >>"$joblog"
+  wait "$feed_pid"
+  # The answer is the result event's; a run stopped early (by the budget, say)
+  # has none, and its subtype says why.
+  result=$(jq -cR 'fromjson? | select(.type? == "result") | {subtype, result}' "$stream" | tail -1)
+  out=$(jq -r '.result // empty' <<<"$result")
+  {
+    log "claude exit $rc, result: $(jq -r '.subtype // "none"' <<<"${result:-{\}}")"
+    log "feed:"
+    cat "$feed"
+    log "answer:"
+    printf '%s\n' "$out"
+  } >>"$joblog"
+  rm -f "$stream" "$feed"
 
   # A video claude reported counts even if the card was closed as it finished;
   # after a cancel, out/<id>/ only has a partial render.
