@@ -48,8 +48,8 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
   `TERM` and then `KILL` after 3 s. The last status is then `cancelled`, with
   no popup, and the pending brief, if any, renders next. Without a display, or
   if the card fails, the render runs without it. When it's done, the card
-  closes and a `notify-send` popup gives the video's path (this `notify-send`
-  has no action buttons); on failure, the popup points at the log.
+  closes and the video opens with `xdg-open`; on failure, a `notify-send` popup
+  points at the log.
 - `vidhook on|off|status`: the toggle, a flag file at `~/.claude/vidhook.on`.
   It takes effect at the next Stop, with no restart. `status` prints on or
   off, whether a render is running, the pending brief, and the last video and
@@ -76,8 +76,8 @@ Set these in the environment Claude Code starts from, or in the `env` of
   default `<Super><Shift>v`. It's grabbed only while the card is open. It
   differs from speak's keys, so a press meant for speech that starts at the
   same moment doesn't cancel the video.
-- `VIDHOOK_OPEN=1`: open the finished video with `xdg-open` instead of
-  showing the popup.
+- `VIDHOOK_OPEN=0`: show a popup with the finished video's path instead of
+  opening it.
 - `VIDHOOK_DRY_RUN=1`: log the exact `claude` command, prompt and brief path
   instead of running it, with no card.
 - `VIDHOOK_REPO`: the video repo, default
@@ -99,7 +99,7 @@ and add a Stop entry to `~/.claude/settings.json`:
 { "hooks": [ { "type": "command", "command": "~/.claude/hooks/vidhook.sh" } ] }
 ```
 
-It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, and `bun` for
+It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
 the VideoMaking repo; the card needs what speak's popup does (see `notify/`).
 The hook finds the worker next to its own real path and `bg-pending` in
 `~/.claude/hooks/`.

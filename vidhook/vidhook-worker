@@ -160,7 +160,7 @@ Read those first. Open project files only if a snippet is unclear.
   if [[ -f $video ]]; then
     printf 'brief=%s\nlog=%s\nvideo=%s\nstatus=ok\n' "$brief" "$joblog" "$video" >"$cache/last"
     log "video: $video" >>"$joblog"
-    if [[ ${VIDHOOK_OPEN:-0} == 1 ]]; then
+    if [[ ${VIDHOOK_OPEN:-1} != 0 ]]; then
       setsid -f xdg-open "$video" >/dev/null 2>&1 9>&-
     else
       notify-send -a "Claude Code" -i video-x-generic "Explainer ready — $project" "$video" 9>&-
