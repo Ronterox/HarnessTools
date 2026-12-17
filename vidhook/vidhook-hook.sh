@@ -23,22 +23,45 @@ cwd=$(jq -r '.cwd // empty' <<<"$input")
 n=$("$HOME/.claude/hooks/bg-pending" "$transcript") && [[ $n =~ ^[0-9]+$ ]] && (( n > 0 )) && exit 0
 
 # Shared jq: the successful Write/Edit/MultiEdit/NotebookEdit calls in an array
-# of transcript entries, each with a truncated snippet of what it wrote.
+# of transcript entries, each with a truncated snippet of what it wrote, and
+# the files changed by Bash calls. Claude Code records those on the tool-result
+# entry, in .toolUseResult.bashEditDiff: a diff per file, plus path lists of
+# changed, created and deleted files (which can name files that have no diff).
+# Items come in transcript order, one per file per Bash call. A file Bash
+# created and then deleted in the same transcript is scratch: it is dropped.
+# A record of an unknown shape is skipped, so it cannot hide the other edits.
 edits_jq='
 def cut($n): if type == "string" and length > $n then .[:$n] + "\n[... \(length - $n) more chars]" else (. // "") end;
 def fence: "````\n" + . + "\n````";
 def pair: "replace\(if .replace_all then " (all)" else "" end):\n\(.old_string | cut(600) | fence)\nwith:\n\(.new_string | cut(600) | fence)";
+def hunk: "@@ -\(.oldStart),\(.oldLines) +\(.newStart),\(.newLines) @@\n" + ((.lines // []) | join("\n"));
+def bashedits($who):
+  (.toolUseResult | objects | .bashEditDiff | objects) as $b
+  | ($b.files // []) as $fs | ($b.createdFiles // []) as $cr | ($b.deletedFiles // []) as $de
+  | ($fs + [(($b.changedFiles // []) + $cr + $de | unique)[] | select(. as $p | $fs | map(.filePath) | index($p) | not) | {filePath: .}])[]
+  | (.filePath // "?") as $f
+  | (.created == true or ($cr | index($f)) != null) as $c
+  | (.deleted == true or ($de | index($f)) != null) as $d
+  | {tool: "Bash", who: $who, file: $f, c: $c, d: $d,
+     snip: ("bash" + (if $c then " (created)" elif $d then " (deleted)" else "" end)
+            + (if ((.hunks // []) | length) > 0 then ":\n\([.hunks[] | hunk] | join("\n") | cut(1200) | fence)" else ": no diff recorded" end))};
 def edits($who):
   [.[] | select(.type == "user") | .message.content | arrays | .[]
    | select(.type? == "tool_result" and .is_error == true) | .tool_use_id] as $errs
-  | [.[] | select(.type == "assistant") | .message.content[]?
-     | select(.type? == "tool_use" and (.name | IN("Write", "Edit", "MultiEdit", "NotebookEdit")))
-     | select(.id as $i | $errs | index($i) | not)
-     | {tool: .name, who: $who, file: (.input.file_path // .input.notebook_path // "?"),
-        snip: (.input as $in | if .name == "Write" then "write (\($in.content | length) chars):\n\($in.content | cut(1200) | fence)"
-               elif .name == "Edit" then $in | pair
-               elif .name == "MultiEdit" then [$in.edits[]? | pair] | join("\n")
-               else "notebook cell \($in.cell_id // "new") (\($in.edit_mode // "replace")):\n\($in.new_source | cut(800) | fence)" end)}];
+  | [.[] | if .type == "assistant" then
+      (.message.content[]?
+       | select(.type? == "tool_use" and (.name | IN("Write", "Edit", "MultiEdit", "NotebookEdit")))
+       | select(.id as $i | $errs | index($i) | not)
+       | {tool: .name, who: $who, file: (.input.file_path // .input.notebook_path // "?"),
+          snip: (.input as $in | if .name == "Write" then "write (\($in.content | length) chars):\n\($in.content | cut(1200) | fence)"
+                 elif .name == "Edit" then $in | pair
+                 elif .name == "MultiEdit" then [$in.edits[]? | pair] | join("\n")
+                 else "notebook cell \($in.cell_id // "new") (\($in.edit_mode // "replace")):\n\($in.new_source | cut(800) | fence)" end)})
+    elif .type == "user" then (try bashedits($who) catch empty)
+    else empty end] as $all
+  | [$all[] | select(.c or .d)] as $ev
+  | [$all[] | select(.tool != "Bash" or (.file as $f | [$ev[] | select(.file == $f)] | (.[0].c and .[-1].d) | not))
+     | del(.c, .d)];
 '
 
 # The turn = the last real user prompt to the end. Read the transcript backwards

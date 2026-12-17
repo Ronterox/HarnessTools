@@ -15,11 +15,17 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
     prompts. It reads the transcript backwards and stops at that prompt, so a
     long session costs no more than its last turn.
   - Edits are the successful `Write`, `Edit`, `MultiEdit` and `NotebookEdit`
-    calls, in the main transcript and in every subagent transcript written
-    since the prompt: `<session-id>/subagents/agent-*.jsonl`, nested agents in
-    the same folder, workflow agents under `subagents/workflows/wf_*/`. Only a
-    subagent's entries from this turn count, so a resumed agent's older edits
-    don't.
+    calls, plus every file a `Bash` call changed (`sed -i`, scripts,
+    `git apply`). Claude Code records those on the Bash call's result, as
+    `toolUseResult.bashEditDiff`: a diff per file, and lists of changed,
+    created and deleted files. A file listed without a diff gets an edit that
+    says no diff was recorded. Both are counted in the main transcript and in
+    every subagent transcript written since the prompt:
+    `<session-id>/subagents/agent-*.jsonl`, nested agents in the same folder,
+    workflow agents under `subagents/workflows/wf_*/`. Only a subagent's
+    entries from this turn count, so a resumed agent's older edits don't. A
+    file that Bash created and then deleted in the same transcript is scratch
+    and doesn't count.
   - The brief has the project dir, the user prompt, the final assistant
     message, each edited file with who edited it, snippets of each edit (old
     and new strings, truncated), and for files in a git repo the
@@ -89,8 +95,13 @@ VideoMaking repo. The hook finds the worker next to its own real path and
 
 - Every turn that edits files costs a headless Claude run, up to
   `VIDHOOK_BUDGET` each, while vidhook is on.
-- Files changed only through Bash (`sed -i`, scripts, `git apply`) aren't
-  seen. A turn that changed files only that way makes no video.
+- Files changed through Bash count, but only as far as Claude Code records
+  them. It credits a Bash call with every file that changed while the call
+  ran, so another session editing the same checkout at that moment can be
+  credited to this turn and start a video for it. Bash edits that Claude Code
+  doesn't record aren't seen, and a turn with only those makes no video. A file
+  created and deleted by two different transcripts (the main one and a
+  subagent) still counts.
 - The generated `stories/scripts/auto-*.json` scripts and `out/auto-*/`
   folders pile up in VideoMaking, and the briefs and logs in
   `~/.cache/vidhook/`. Nothing cleans them up.
