@@ -39,9 +39,17 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
   with only `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill` and `Bash(bun:*)`
   allowed, the prompt on stdin, and the session saved like any other (its transcript is under
   `~/.claude/projects/` for the VideoMaking dir). The script id is
-  `auto-<project>-<yyyymmdd-hhmmss>`. When it's done, a `notify-send` popup
-  gives the video's path (this `notify-send` has no action buttons); on
-  failure, the popup points at the log.
+  `auto-<project>-<yyyymmdd-hhmmss>`. While it runs, a card at the top right
+  (`notify/speak-popup.py`, found next to the worker's real path) shows
+  "Creating explainer video — <project>", the turn's user prompt cut to one
+  line, and the time elapsed. Closing it with ✕, or pressing Super+Shift+V
+  anywhere, cancels the render: the worker stops `claude` and everything it
+  started, found by the `CLAUDE_VIDHOOK_JOB` tag in their environment, with
+  `TERM` and then `KILL` after 3 s. The last status is then `cancelled`, with
+  no popup, and the pending brief, if any, renders next. Without a display, or
+  if the card fails, the render runs without it. When it's done, the card
+  closes and a `notify-send` popup gives the video's path (this `notify-send`
+  has no action buttons); on failure, the popup points at the log.
 - `vidhook on|off|status`: the toggle, a flag file at `~/.claude/vidhook.on`.
   It takes effect at the next Stop, with no restart. `status` prints on or
   off, whether a render is running, the pending brief, and the last video and
@@ -64,10 +72,14 @@ Set these in the environment Claude Code starts from, or in the `env` of
 
 - `VIDHOOK_MODEL`: the child's model, default `sonnet`.
 - `VIDHOOK_BUDGET`: `--max-budget-usd` for each render, default `3`.
+- `VIDHOOK_HOTKEY`: the key that cancels a render (GTK accelerator syntax),
+  default `<Super><Shift>v`. It's grabbed only while the card is open. It
+  differs from speak's keys, so a press meant for speech that starts at the
+  same moment doesn't cancel the video.
 - `VIDHOOK_OPEN=1`: open the finished video with `xdg-open` instead of
   showing the popup.
 - `VIDHOOK_DRY_RUN=1`: log the exact `claude` command, prompt and brief path
-  instead of running it.
+  instead of running it, with no card.
 - `VIDHOOK_REPO`: the video repo, default
   `~/Documents/Projects/AIProjects/VideoMaking`.
 
@@ -87,14 +99,17 @@ and add a Stop entry to `~/.claude/settings.json`:
 { "hooks": [ { "type": "command", "command": "~/.claude/hooks/vidhook.sh" } ] }
 ```
 
-It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, and `bun` for the
-VideoMaking repo. The hook finds the worker next to its own real path and
-`bg-pending` in `~/.claude/hooks/`.
+It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, and `bun` for
+the VideoMaking repo; the card needs what speak's popup does (see `notify/`).
+The hook finds the worker next to its own real path and `bg-pending` in
+`~/.claude/hooks/`.
 
 ## Caveats
 
 - Every turn that edits files costs a headless Claude run, up to
   `VIDHOOK_BUDGET` each, while vidhook is on.
+- A cancelled render leaves its partial files (script, `out/<id>/`) in
+  VideoMaking.
 - Files changed through Bash count, but only as far as Claude Code records
   them. It credits a Bash call with every file that changed while the call
   ran, so another session editing the same checkout at that moment can be

@@ -6,11 +6,17 @@
 # The brief goes into a single pending slot (latest wins). Whoever holds the
 # lock renders pending briefs until the slot is empty; everyone else just
 # leaves theirs there and exits.
+#
+# While claude runs, a card (notify/speak-popup.py) says so; closing it, or
+# VIDHOOK_HOTKEY (default Super+Shift+V), cancels the render.
 
 cache=$HOME/.cache/vidhook
 lock=$cache/lock
 pending=$cache/pending
 repo=${VIDHOOK_REPO:-$HOME/Documents/Projects/AIProjects/VideoMaking}
+popup=$(readlink -f "$(dirname "$(readlink -f "$0")")/../notify/speak-popup.py")
+python=python3
+[[ -x /usr/bin/python3 ]] && python=/usr/bin/python3  # has GTK, like speak uses
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
 # Inherited from the Claude session that stopped; the child must not touch
 # that session's tmux window (tmux-badge.sh) or notification queue.
@@ -19,12 +25,44 @@ mkdir -p "$cache/logs"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
 
+# PIDs of every process of a render, by the CLAUDE_VIDHOOK_JOB=<job> its claude
+# was started with: Claude Code runs Bash commands in sessions of their own,
+# so the process group doesn't hold them all.
+job_pids() {
+  grep -lzxF "CLAUDE_VIDHOOK_JOB=$1" /proc/[0-9]*/environ 2>/dev/null |
+    sed 's|^/proc/\([0-9]*\)/environ$|\1|' | grep -vx "$$"
+}
+
+stop_job() {
+  local pids
+  mapfile -t pids < <(job_pids "$1")
+  ((${#pids[@]})) && kill -TERM "${pids[@]}" 2>/dev/null
+  for _ in {1..30}; do
+    sleep 0.1
+    mapfile -t pids < <(job_pids "$1")
+    ((${#pids[@]})) || return 0
+  done
+  kill -KILL "${pids[@]}" 2>/dev/null
+}
+
+# EOF closes the card (its fds are close-on-exec, so only we hold them). Bash
+# unsets card_PID once it has reaped it, so a reused PID is never killed.
+close_card() {
+  local fd=${card[1]-}
+  [[ -n $fd ]] && exec {fd}>&-
+  for _ in {1..15}; do
+    [[ -n ${card_PID-} ]] || return 0
+    sleep 0.1
+  done
+  kill "$card_PID" 2>/dev/null
+}
+
 if [[ -n $1 ]]; then
   printf '%s\n' "$1" >"$pending.$$" && mv -f "$pending.$$" "$pending"
 fi
 
 render() {
-  local brief=$1 id project joblog diff prompt out video
+  local brief=$1 id project joblog diff prompt out video job claude_pid card_pid='' who rc cancelled='' body spec
   id=$(basename "$brief" .md)
   joblog=$cache/logs/$id.log
   project=$(sed -n 's/^Project dir: //p' "$brief" | head -1)
@@ -57,7 +95,8 @@ Read those first. Open project files only if a snippet is unclear.
     log "job $id"
     log "brief: $brief"
     log "repo: $repo"
-    log "command (prompt on stdin): CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 $(printf '%q ' "${cmd[@]}")"
+    job=$id-$$-$SRANDOM
+    log "command (prompt on stdin): CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 CLAUDE_VIDHOOK_JOB=$job $(printf '%q ' "${cmd[@]}")"
     log "prompt:"
     printf '%s\n' "$prompt"
   } >>"$joblog"
@@ -69,12 +108,55 @@ Read those first. Open project files only if a snippet is unclear.
   fi
 
   # fd 9 (the lock) is closed for children, so nothing they leave behind holds it.
-  out=$(cd "$repo" && CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 "${cmd[@]}" <<<"$prompt" 2>>"$joblog" 9>&-)
-  log "claude exit $?" >>"$joblog"
+  (cd "$repo" && export CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 CLAUDE_VIDHOOK_JOB=$job && exec "${cmd[@]}") \
+    <<<"$prompt" >"$cache/out" 2>>"$joblog" 9>&- &
+  claude_pid=$!
+
+  # The card: the turn's prompt on one line, the elapsed time, and ✕ (or the
+  # hotkey) to cancel. It only exits 0 when the user closes it.
+  if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} && -f $popup ]]; then
+    body=$(awk '/^## /{p = $0 == "## User prompt"; next} p' "$brief" | tr -s '[:space:]' ' ')
+    body=${body# }; body=${body% }
+    ((${#body} > 140)) && body="${body:0:139}…"
+    spec=$(jq -cn --arg title "Creating explainer video — $project" --arg body "${body:-Turn $id}" \
+      --arg key "${VIDHOOK_HOTKEY:-<Super><Shift>v}" \
+      '{title: $title, sentences: [$body], caption: false, busy: true, hotkey: $key}') && {
+      coproc card { exec "$python" "$popup" >/dev/null 2>>"$joblog" 9>&-; }
+      # shellcheck disable=SC2154 # card_PID is set by coproc
+      card_pid=$card_PID
+      # A popup that died at once must not take us down with SIGPIPE.
+      trap '' PIPE
+      printf '%s\n' "$spec" 2>/dev/null 1>&"${card[1]}"
+      trap - PIPE
+    }
+  fi
+  if [[ -n $card_pid ]]; then
+    wait -n -p who "$claude_pid" "$card_pid"
+    rc=$?
+    if [[ $who == "$card_pid" ]]; then
+      # 0 is the user closing it; anything else just loses the card.
+      if ((rc == 0)); then
+        cancelled=1
+        log "cancelled from the card" >>"$joblog"
+        stop_job "$job"
+      fi
+      wait "$claude_pid"
+      rc=$?
+    fi
+    close_card
+  else
+    wait "$claude_pid"
+    rc=$?
+  fi
+  out=$(<"$cache/out")
+  rm -f "$cache/out"
+  log "claude exit $rc" >>"$joblog"
   printf '%s\n' "$out" >>"$joblog"
 
+  # A video claude reported counts even if the card was closed as it finished;
+  # after a cancel, out/<id>/ only has a partial render.
   video=$(grep -o '/[^[:space:]`]*\.mp4' <<<"$out" | tail -1)
-  [[ -f $video ]] || video=$repo/out/$id/film.mp4
+  [[ -f $video || -n $cancelled ]] || video=$repo/out/$id/film.mp4
   if [[ -f $video ]]; then
     printf 'brief=%s\nlog=%s\nvideo=%s\nstatus=ok\n' "$brief" "$joblog" "$video" >"$cache/last"
     log "video: $video" >>"$joblog"
@@ -83,6 +165,8 @@ Read those first. Open project files only if a snippet is unclear.
     else
       notify-send -a "Claude Code" -i video-x-generic "Explainer ready — $project" "$video" 9>&-
     fi
+  elif [[ -n $cancelled ]]; then
+    printf 'brief=%s\nlog=%s\nvideo=\nstatus=cancelled\n' "$brief" "$joblog" >"$cache/last"
   else
     printf 'brief=%s\nlog=%s\nvideo=\nstatus=failed\n' "$brief" "$joblog" >"$cache/last"
     log "no video" >>"$joblog"
