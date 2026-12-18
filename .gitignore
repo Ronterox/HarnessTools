@@ -22,3 +22,6 @@ docs/aiblob-one-image/**/*.svg
 !docs/aiblob-one-image/floorplan/*.svg
 !docs/aiblob-one-image/line/*.svg
 !docs/aiblob-one-image/machine/*.svg
+
+# the aic concepts demo app: its database, created by running it (aic run serve)
+docs/aic-concepts/flask/app/instance/

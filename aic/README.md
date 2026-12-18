@@ -178,7 +178,33 @@ aic graph [--unit U | --concept C]  # the code graph, no model: entry points, ca
 aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--now] | --rendered F
 aic hold | continue [MESSAGE]
+aic run [--json]             # what the nearest `start` file can run (needs no .aic/)
+aic run [--tmux [--goto]] NAME [ARGS...]   # run it here (exit code passed on), or in a new tmux window
+aic run --goto NAME          # switch tmux to the window running NAME
 ```
+
+`aic run` reuses your own task runner: a `start` file (an
+[argc](https://github.com/sigoden/argc) script with `# @cmd` functions, or a
+plain shell file) found from the cwd up to `$HOME`. Listing only asks
+`argc --argc-export` (the file is never executed: a cloned repo may contain
+anything); it shows each command's arguments (`<path>` required, `[port=8000]`,
+`[mode:dev|prod]`), description, aliases and whether a tmux window runs it
+(one tagged by aic, or one your `send NAME` opened). `.` is the whole file (a
+bare `start`). Running goes through your `start` shell function (`bash -ic`)
+in the start file's dir, except a name that `start-tool --help` mentions
+(`install`, `build`, ...: your function would run start-tool's command too),
+which calls `./start` directly, as does every run whose stdin is not a
+terminal (no interactive bash then); an argc `start` that is not executable
+runs as `bash ./start` (your function would skip it). Everything after NAME
+reaches the command as it is. A `start` that is not yours, or that anyone can
+write, is refused with how to fix it (never a parent project's used instead). `--tmux` opens a detached window named after the command
+(through `tmux-run` when it is on `PATH`, which holds it with `[exit N]`),
+tagged with the window option `@aic_run`; it runs `builtin cd -- DIR && ...` (tmux
+would read `-c DIR` as a format). Such a window runs until tmux-run shows
+`[exit N]` (or the window is gone); a window of your own `send` counts only
+while a process in it runs `start NAME`. Without `$TMUX`, tmux is never asked.
+Names and descriptions are shown with control characters replaced. Prompt templates `start` (write or update the
+start file) and `build` (keeps it current) tell the worker the format.
 
 Every command that calls the model (compile, ask, fix, concepts, find,
 expand, compact) shows on a terminal what it is doing while it runs, on
@@ -194,7 +220,7 @@ PROTOCOL.md "Progress", "Colour" and "Usage".
 
 ```sh
 python3 -m unittest discover -s aic/tests          # backend
-cd aic/nvim && nvim --headless -u NONE -l tests/smoke.lua   # Neovim client
+cd aic/nvim && nvim --headless -u NONE -l tests/smoke.lua   # Neovim client (incl. :Aic run; tmux on its own -L socket)
 cd aic/nvim && nvim --headless -u NONE -l tests/blame.lua   # AI blame (fake aigource)
 cd aic/nvim && nvim --headless -u NONE -l tests/blame_e2e.lua   # AI blame, real aigource
 ```

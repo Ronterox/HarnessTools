@@ -40,6 +40,11 @@ local function count(s, pat)
   return select(2, (s or ''):gsub(pat, ''))
 end
 
+-- no tmux call may reach a live server: not the one we may run in ($TMUX), not the default one
+vim.env.TMUX, vim.env.TMUX_PANE = nil, nil
+vim.env.TMUX_TMPDIR = vim.fn.tempname()
+vim.fn.mkdir(vim.env.TMUX_TMPDIR, 'p', 448)
+
 -- silence notifications but keep them for assertions
 local notes = {}
 vim.notify = function(msg)
@@ -2102,8 +2107,8 @@ do
   end
   local steps = { 'Aic', 'Aic history', 'Aic questions', 'Aic doc', 'Aic toggle', 'Aic toggle', 'Aic diagnostics',
     'Aic next-unseen', 'Aic prev-unseen', 'Aic attach', 'Aic usage', 'Aic blame', 'Aic last-answer', 'Aic ask', 'Aic what-if',
-    'Aic refresh', 'Aic compile', 'Aic hold', 'Aic continue', 'Aic fix', 'Aic fix!', 'Aic ask-template', 'Aic blame-show', 'Aic blame-lines' }
-  local keys = { 'z', 't', 'q', 'd', 'e', 'u', 'U', 'b', 'l', '?', 'w', 'h', 'c', 'g', ']', '[', 'a', 's', 'S', 'p', 'f', 'A', 'o', 'r' }
+    'Aic refresh', 'Aic compile', 'Aic hold', 'Aic continue', 'Aic fix', 'Aic fix!', 'Aic ask-template', 'Aic blame-show', 'Aic blame-lines', 'Aic run' }
+  local keys = { 'z', 't', 'q', 'd', 'e', 'u', 'U', 'b', 'l', '?', 'w', 'h', 'c', 'g', ']', '[', 'a', 's', 'S', 'p', 'f', 'A', 'o', 'r', 'R' }
   for _, c in ipairs(steps) do
     pcall(vim.cmd, c)
     vim.wait(50)
@@ -2399,7 +2404,7 @@ do
   local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'chat', 'compact', 'compile',
     'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'fix', 'history', 'hold',
     'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'refresh',
-    'reset', 'skill', 'submit', 'submit-now', 'toggle', 'usage', 'what-if' }
+    'reset', 'run', 'skill', 'submit', 'submit-now', 'toggle', 'usage', 'what-if' }
   ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
     .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
   ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
@@ -2414,7 +2419,7 @@ do
   -- every subcommand reaches its function (stubbed here), with what the old command passed
   local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
-    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'open' }
+    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
     saved[f] = aic[f]
@@ -2434,7 +2439,7 @@ do
     blame = 'blame', ['blame-show'] = 'blame_show', ['blame-lines'] = 'blame_lines', attach = 'attach',
     diagnostics = 'diagnostics', ['next-unseen'] = 'next_unseen', ['prev-unseen'] = 'next_unseen',
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
-    compact = 'compact', reset = 'compact' }
+    compact = 'compact', reset = 'compact', run = 'run' }
   local bad = {}
   for _, s in ipairs(subs) do
     calls = {}
@@ -2500,6 +2505,300 @@ do
     aic[f] = saved[f]
   end
   ask_mod.reopen = reopen0
+end
+
+---------------------------------------------------------------------------
+-- :Aic run: the start file's commands in a float, with the real aic (HOME: a fake one whose .bashrc has
+-- `start`); tmux only on a server of this test's own
+if vim.fn.executable('argc') == 1 and vim.fn.executable('tmux') == 1 then
+  local cfg = require('aic.config').options
+  local bin0, home0, tmux0, pane0 = cfg.bin, vim.env.HOME, vim.env.TMUX, vim.env.TMUX_PANE
+  local select0, input0 = vim.ui.select, vim.ui.input
+  cfg.bin = vim.fn.fnamemodify(plugin_dir, ':h') .. '/bin/aic'
+  local proj = vim.fn.resolve(vim.fn.tempname())
+  local home = proj .. '-home'
+  write(home .. '/.bashrc', 'start() { printf "%s\\n" FN "$@" > "$HOME/fn.log"; ./start "$@"; }\n')
+  write(proj .. '/start', [[#!/usr/bin/env bash
+# @cmd Write the args
+# @arg args~
+write-args() { printf '%s\n' "$@" > args.out; }
+
+# @cmd Sleep
+nap() { sleep 30; }
+
+# @cmd Serve it
+# @arg port! the port
+serve() { echo "$1" > serve.out; }
+
+eval "$(argc --argc-eval "$0" "$@")"
+]])
+  vim.fn.setfperm(proj .. '/start', 'rwxr-xr-x')
+  write(proj .. '/src/main.py', 'x = 1\n')
+  vim.env.HOME, vim.env.TMUX, vim.env.TMUX_PANE = home, nil, nil
+  local function float_buf()
+    local b
+    wait(8000, function()
+      if vim.api.nvim_win_get_config(0).relative ~= '' then
+        b = vim.api.nvim_get_current_buf()
+        return true
+      end
+    end)
+    return b
+  end
+  local function run_float(row)
+    vim.cmd('Aic run')
+    local b = float_buf()
+    if b and row then
+      vim.api.nvim_win_set_cursor(0, { row, 0 })
+    end
+    return b
+  end
+  local function feed(keys)
+    vim.api.nvim_feedkeys(vim.keycode(keys), 'x', false)
+  end
+  local function exists(p)
+    return vim.fn.filereadable(proj .. '/' .. p) == 1
+  end
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/src/main.py'))
+  local code = vim.api.nvim_get_current_buf()
+  local b = run_float()
+  local lines = b and vim.api.nvim_buf_get_lines(b, 0, -1, false) or {}
+  ok(b and lines[1]:find('^    write%-args +%[args%]%.%.%. +Write the args') and lines[2]:find('nap', 1, true)
+    and lines[3]:find('serve +<port> +Serve it') and lines[4]:find('the whole start file', 1, true)
+    and lines[#lines]:find('<CR> start', 1, true) and vim.api.nvim_win_get_cursor(0)[1] == 1,
+    ':Aic run lists the commands, the whole file last, the keys; cursor on the first: ' .. vim.inspect(lines))
+  ok(b and vim.inspect(vim.api.nvim_win_get_config(0).title):find(proj .. '/start', 1, true) ~= nil,
+    'its title is the start file')
+  ok(b and #vim.tbl_filter(function(m)
+    return m[4].hl_group == 'AicRunName'
+  end, vim.api.nvim_buf_get_extmarks(b, -1, 0, -1, { details = true })) >= 3, 'names highlighted (AicRunName)')
+  -- not in tmux: a :terminal in the current window
+  feed('<CR>')
+  ok(wait(8000, function()
+    return exists('args.out')
+  end) and vim.bo.buftype == 'terminal' and vim.api.nvim_win_get_config(0).relative == '',
+    '<CR> outside tmux runs it in a terminal in this window')
+  single(':Aic run <CR> in a terminal')
+  ok(read(home .. '/fn.log') == 'FN\nwrite-args\n', 'through the start function: ' .. tostring(read(home .. '/fn.log')))
+  vim.api.nvim_set_current_buf(code)
+  -- a required argument always asks (the prompt shows the signature); the cursor remembers the last one
+  local asked
+  vim.ui.input = function(o, cb)
+    asked = o.prompt
+    cb('8080')
+  end
+  run_float(3)
+  feed('<CR>')
+  ok(wait(8000, function()
+    return read(proj .. '/serve.out') == '8080\n'
+  end) and asked == 'aic run serve <port>: ', 'a required argument is asked for: ' .. tostring(asked))
+  vim.api.nvim_set_current_buf(code)
+  run_float()
+  ok(vim.api.nvim_win_get_cursor(0)[1] == 3, 'the cursor starts on the last command run')
+  -- gd: the start file at that command's function, in this window
+  feed('gd')
+  ok(vim.api.nvim_buf_get_name(0) == proj .. '/start' and vim.api.nvim_win_get_cursor(0)[1] == 11
+    and vim.api.nvim_win_get_config(0).relative == '', 'gd opens the start file at the function')
+  single(':Aic run gd')
+  vim.api.nvim_set_current_buf(code)
+  -- several marked, outside tmux: one terminal each, only the first shown
+  local terms0 = #vim.tbl_filter(function(x)
+    return vim.bo[x].buftype == 'terminal'
+  end, vim.api.nvim_list_bufs())
+  os.remove(proj .. '/args.out')
+  run_float(1)
+  feed('<Tab>')
+  feed('<Tab>')
+  feed('<CR>')
+  ok(wait(8000, function()
+    return #vim.tbl_filter(function(x)
+      return vim.bo[x].buftype == 'terminal'
+    end, vim.api.nvim_list_bufs()) == terms0 + 2
+  end) and vim.bo.buftype == 'terminal' and vim.api.nvim_get_current_buf() == math.max(unpack(vim.api.nvim_list_bufs())),
+    'marked: a terminal each, the first (made last) shown')
+  single(':Aic run marked')
+  vim.api.nvim_set_current_buf(code)
+  -- outside tmux too, one that runs is shown again, never started twice (nap: a terminal of the marked run)
+  local nap_term = vim.tbl_filter(function(x)
+    return vim.bo[x].buftype == 'terminal' and vim.fn.jobwait({ vim.bo[x].channel }, 0)[1] == -1
+  end, vim.api.nvim_list_bufs())[1]
+  local fb = run_float(2)
+  ok(fb and vim.api.nvim_buf_get_lines(fb, 1, 2, false)[1]:find('● nap', 1, true) ~= nil, 'its terminal counts as running')
+  local nterms = #vim.tbl_filter(function(x)
+    return vim.bo[x].buftype == 'terminal'
+  end, vim.api.nvim_list_bufs())
+  feed('<CR>')
+  ok(vim.api.nvim_get_current_buf() == nap_term and #vim.tbl_filter(function(x)
+    return vim.bo[x].buftype == 'terminal'
+  end, vim.api.nvim_list_bufs()) == nterms, '<CR> on it shows its terminal, no second copy')
+  vim.api.nvim_set_current_buf(code)
+  vim.cmd('Aic run nap')
+  ok(wait(5000, function()
+    return vim.api.nvim_get_current_buf() == nap_term
+  end), ':Aic run NAME alone does the same')
+  vim.fn.jobstop(vim.bo[nap_term].channel)
+  vim.api.nvim_set_current_buf(code)
+  -- an alias, or a nested name, with arguments: remembered under the entry's real name
+  do
+    local p2 = vim.fn.resolve(vim.fn.tempname())
+    write(p2 .. '/start', [[#!/usr/bin/env bash
+# @cmd Wait
+# @alias wa
+# @arg args~
+wait-a() { sleep 30; }
+# @cmd Group
+db() { :; }
+# @cmd Migrate
+# @arg args~
+db::migrate() { sleep 30; }
+eval "$(argc --argc-eval "$0" "$@")"
+]])
+    vim.fn.setfperm(p2 .. '/start', 'rwxr-xr-x')
+    write(p2 .. '/x.txt', 'x\n')
+    vim.cmd.edit(vim.fn.fnameescape(p2 .. '/x.txt'))
+    local x2 = vim.api.nvim_get_current_buf()
+    local runm = require('aic.run')
+    vim.cmd('Aic run wa x')
+    ok(wait(8000, function()
+      return runm.terms[p2 .. '/start\nwait-a'] ~= nil
+    end) and runm.terms[p2 .. '/start\nwa'] == nil, ':Aic run ALIAS ARGS: its terminal is the command\'s')
+    vim.api.nvim_set_current_buf(x2)
+    vim.cmd('Aic run db migrate x')
+    ok(wait(8000, function()
+      return runm.terms[p2 .. '/start\ndb migrate'] ~= nil
+    end) and runm.terms[p2 .. '/start\ndb'] == nil, ':Aic run db migrate ARGS: remembered as `db migrate`')
+    vim.api.nvim_set_current_buf(x2)
+    local t = runm.terms[p2 .. '/start\ndb migrate']
+    vim.cmd('Aic run db migrate')
+    ok(wait(5000, function()
+      return t and vim.api.nvim_get_current_buf() == t.buf
+    end), 'so `:Aic run db migrate` goes back to it')
+    for _, tt in pairs(runm.terms) do
+      pcall(vim.fn.jobstop, tt.job)
+    end
+    vim.api.nvim_set_current_buf(code)
+  end
+
+  -- inside tmux (this test's own server)
+  local sock = 'aicrun-test-' .. vim.fn.getpid()
+  local function tm(...)
+    return vim.system(vim.list_extend({ 'tmux', '-L', sock }, { ... }), { text = true }):wait()
+  end
+  tm('-f', '/dev/null', 'new-session', '-d', '-s', 't', '-x', '100', '-y', '20')
+  vim.env.TMUX = vim.trim(tm('display', '-p', '#{socket_path},#{pid},0').stdout)
+  local function wins()
+    return tm('list-windows', '-F', '#{window_name}').stdout
+  end
+  local n1 = #notes
+  run_float(2)
+  feed('<CR>')
+  ok(wait(8000, function()
+    return wins():find('nap', 1, true) and notes[#notes]:find('started nap', 1, true)
+  end) and vim.api.nvim_win_get_config(0).relative == '' and vim.api.nvim_get_current_buf() == code,
+    '<CR> in tmux: a background window named after it, a notice, still here: ' .. tostring(notes[#notes]))
+  ok(#notes == n1 + 1, 'one notice')
+  local l2
+  ok(wait(8000, function()
+    vim.api.nvim_set_current_buf(code)
+    local fb = run_float()
+    l2 = fb and vim.api.nvim_buf_get_lines(fb, 1, 2, false)[1] or ''
+    feed('q')
+    return l2:find('● nap', 1, true) ~= nil
+  end), 'a running one has its dot: ' .. tostring(l2))
+  tm('select-window', '-t', 't:0')
+  run_float(2)
+  feed('<CR>')
+  ok(wait(5000, function()
+    return vim.trim(tm('display', '-p', '-t', 't', '#{window_name}').stdout) == 'nap'
+  end) and select(2, wins():gsub('nap', '')) == 1, '<CR> on a running one goes to its window (not twice)')
+  tm('select-window', '-t', 't:0')
+  vim.cmd('Aic run nap')
+  ok(wait(5000, function()
+    return vim.trim(tm('display', '-p', '-t', 't', '#{window_name}').stdout) == 'nap'
+  end) and select(2, wins():gsub('nap', '')) == 1, ':Aic run NAME alone goes to its running window too')
+  local n3 = #notes
+  vim.cmd('Aic run -h')
+  ok(wait(5000, function()
+    return #notes > n3 and notes[#notes]:find("no command '-h'", 1, true) ~= nil
+  end), ':Aic run -h is a command name (unknown), not aic\'s usage: ' .. tostring(notes[#notes]))
+  -- a: arguments, split like a shell
+  os.remove(proj .. '/args.out')
+  vim.ui.input = function(o, cb)
+    asked = o.prompt
+    cb([[x "a b" 'c  d' '$(touch MARK)' \;]])
+  end
+  run_float(1)
+  feed('a')
+  ok(wait(8000, function()
+    return read(proj .. '/args.out') == 'x\na b\nc  d\n$(touch MARK)\n;\n'
+  end) and not exists('MARK') and asked == 'aic run write-args [args]...: ',
+    'a asks for arguments, split like a shell, passed literally: ' .. tostring(read(proj .. '/args.out')))
+  -- :Aic run NAME ARGS directly; its names complete
+  os.remove(proj .. '/args.out')
+  vim.cmd([[Aic run write-args 'e f' g]])
+  ok(wait(8000, function()
+    return read(proj .. '/args.out') == 'e f\ng\n'
+  end), ':Aic run NAME ARGS runs it directly')
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic run ', 'cmdline'), { 'write-args', 'nap', 'serve', '.' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic run n', 'cmdline'), { 'nap' }), ':Aic run completes the names')
+  tm('kill-server')
+  os.remove(vim.split(vim.env.TMUX, ',')[1]) -- (the socket file can outlive the server)
+  vim.env.TMUX = nil
+  vim.fn.delete(vim.env.TMUX_TMPDIR, 'rf')
+
+  -- no start file: a plain notice outside an aic project; in one, the offer of the `start` template
+  local none = vim.fn.resolve(vim.fn.tempname())
+  write(none .. '/x.txt', 'x\n')
+  vim.cmd.edit(vim.fn.fnameescape(none .. '/x.txt'))
+  local offered
+  vim.ui.select = function(items, o, cb)
+    offered = o.prompt
+    cb(items[1])
+  end
+  local n2 = #notes
+  vim.cmd('Aic run')
+  local function noted(pat)
+    for i = n2 + 1, #notes do
+      if notes[i]:find(pat, 1, true) then
+        return notes[i]
+      end
+    end
+  end
+  ok(wait(5000, function()
+    return noted('no start file')
+  end) and not offered, 'no start file, no aic project: a notice: ' .. tostring(noted('no start file') or nil))
+  -- a start file anybody can write: its error, and no offer to write one
+  do
+    local p3 = vim.fn.resolve(vim.fn.tempname())
+    vim.fn.mkdir(p3 .. '/.aic', 'p')
+    write(p3 .. '/start', 'echo x\n')
+    vim.fn.setfperm(p3 .. '/start', 'rw-rw-rw-')
+    write(p3 .. '/x.txt', 'x\n')
+    vim.cmd.edit(vim.fn.fnameescape(p3 .. '/x.txt'))
+    offered = nil
+    n2 = #notes
+    vim.cmd('Aic run')
+    ok(wait(5000, function()
+      return noted('can be written by anyone')
+    end) and noted('chmod o-w') and not offered, 'a start anybody can write: said so, nothing offered: '
+      .. tostring(noted('start') or nil))
+  end
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
+  vim.cmd('Aic run')
+  ok(wait(8000, function()
+    return vim.api.nvim_buf_get_name(0):find('aic://preview', 1, true) ~= nil
+  end) and offered == 'aic: No start file here. Ask the worker to write one?'
+    and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]:find('^%[aic%] Please write the start file') ~= nil,
+    'in an aic project: offered, and yes previews the start template')
+  local log0 = read(log)
+  vim.cmd.buffer(code0)
+  ok(notes[#notes] == 'aic: preview closed, nothing sent' and read(log) == log0, 'leaving it sends nothing')
+
+  cfg.bin = bin0
+  vim.env.HOME, vim.env.TMUX, vim.env.TMUX_PANE = home0, tmux0, pane0
+  vim.ui.select, vim.ui.input = select0, input0
+else
+  io.stdout:write('skip - :Aic run (argc or tmux missing)\n')
 end
 
 -- `aic watch` per project root; all stopped on exit

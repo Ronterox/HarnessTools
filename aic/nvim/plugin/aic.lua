@@ -90,6 +90,12 @@ local subs = {
     complete = which({ 'compile', 'ask' }),
     desc = 'reset a compiler session (compile|ask)',
   },
+  run = {
+    fn = function(o) aic().run(o.args) end,
+    nargs = '*',
+    complete = function(lead, line) return require('aic.run').complete(lead, line) end,
+    desc = "the start file's commands: pick one in a float, or run NAME [ARGS...]",
+  },
 }
 
 local names = vim.tbl_keys(subs)
@@ -167,7 +173,7 @@ vim.api.nvim_create_user_command('Aic', dispatch, {
   nargs = '*',
   range = true,
   complete = complete,
-  desc = 'aic: with no argument, show the last aic view in this window; else a subcommand (:Aic submit, :Aic fix...)',
+  desc = 'aic: with no argument, show the last aic view in this window; else a subcommand (:Aic run, :Aic submit...)',
 })
 
 local map = vim.keymap.set
@@ -205,6 +211,7 @@ plug('prev-unseen', '<Cmd>Aic prev-unseen<CR>')
 plug('next-touched', '<Cmd>Aic next-touched<CR>')
 plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
 plug('usage', '<Cmd>Aic usage<CR>')
+plug('run', '<Cmd>Aic run<CR>')
 plug('follow', function()
   aic().follow()
 end)

@@ -6,7 +6,7 @@ import signal
 import sys
 
 from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, history, hook, live, paths, prompts,
-               sources, style, usage, watch, worker)
+               run, sources, style, usage, watch, worker)
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -62,6 +62,9 @@ def _dry(r, so):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["run"]:  # (its own parser: everything after NAME goes to the command untouched)
+        return run.main(argv[1:])
     ap = argparse.ArgumentParser(prog="aic", description="AI compiler: review a coding AI while it works")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init", help="create .aic/ and install worker hooks")
@@ -164,6 +167,7 @@ def main(argv=None):
     sub.add_parser("skill", help="install the aic-prompts skill for the worker (/aic-prompts)")
     p = sub.add_parser("history", help="what the human asked: worker prompts and compiler questions")
     p.add_argument("--json", action="store_true")
+    sub.add_parser("run", help="list the start file's commands, or run one: run [--tmux] NAME [ARGS...]")
     sub.add_parser("hook", help="(internal) Claude Code hook entry point")
     a = ap.parse_args(argv)
 

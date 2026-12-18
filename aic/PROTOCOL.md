@@ -369,7 +369,7 @@ model call; the file is created `O_EXCL`).
   repo, `git ls-files -co --exclude-standard`, else a walk. Either way,
   hidden files and directories, `__pycache__`, `node_modules`, `venv`, `env`,
   `instance`, `build` and `dist` are left out, and so are binaries, files over
-  200 kB and credential-like paths. Each `.py` file is split by Python's
+  200 kB and credential-like paths. The root `start` file (a shell or plain script: how the human runs the app, `aic run`) is not app code and is left out too. Each `.py` file is split by Python's
   `ast`: top-level functions, classes, their methods, module-level names and
   the `__main__` block, decorators included. Its other module-level
   statements (not imports, not the docstring) are one `file:<module>` unit.

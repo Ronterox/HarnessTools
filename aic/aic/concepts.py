@@ -345,18 +345,24 @@ def _join(u, pieces):
     u["hash"] = _hash(u["src"])
 
 
+def run_file(rel, text):
+    """The project's `start` file (`aic run`): how the human runs the app, not part of it. Only a
+    root-level `start` that is a shell or plain script (an argc one is a bash script)."""
+    return rel == "start" and graph.interpreter(text) in ("", "sh", "bash", "zsh", "dash", "ksh")
+
+
 def scan(root):
     """Every unit of code in the project, read fresh: Python files (and
     extensionless scripts with a python shebang) by `ast` (see _py_units);
     files in aiblob's languages (C, JS/TS, Go, shell) by aiblob's spans, when
     aiblob is there (foreign.export, _foreign_units); every other text file as
-    one unit. Binaries and credential-like files are skipped (see _files for
-    which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
+    one unit. Binaries, credential-like files and the root `start` file
+    (run_file) are skipped (see _files for which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
     (a unit from aiblob also has `foreign`: its facts, for graph.link)"""
     texts = {}
     for rel in _files(root):
         text = _text(os.path.join(root, rel))
-        if text is not None:
+        if text is not None and not run_file(rel, text):
             texts[rel] = text
     other = foreign.export(root, texts)
     units = {}

@@ -34,6 +34,13 @@ local highlights = {
   AicLive = 'Identifier',
   AicLiveText = 'Comment',
   AicLiveDone = 'MoreMsg',
+  AicRunName = 'Function',
+  AicRunArg = 'Type',
+  AicRunDefault = 'Constant',
+  AicRunChoice = 'String',
+  AicRunDesc = 'Comment',
+  AicRunRunning = 'DiagnosticOk',
+  AicRunMark = 'Special',
 }
 
 local function define_highlights()
@@ -161,6 +168,7 @@ local function setup_keymaps(prefix)
   map('n', '[', '<Plug>(aic-prev-touched)', 'previous AI run')
   map('n', 'o', '<Plug>(aic-blame-show)', "show the line's AI turn in aigource")
   map('n', 'r', '<Plug>(aic-blame-lines)', "the line's AI turn: its ranges -> quickfix list")
+  map('n', 'R', '<Plug>(aic-run)', "run something from the project's start file")
 end
 
 function M.setup(opts)
@@ -462,6 +470,12 @@ end
 function M.follow()
   ensure_setup()
   mod('anchors').follow_cursor(false)
+end
+
+-- :Aic run [NAME ARGS...]: the project's `start` file (no .aic/ needed).
+function M.run(args)
+  ensure_setup()
+  mod('run').open(args)
 end
 
 -- Statusline component: cached, never does IO.

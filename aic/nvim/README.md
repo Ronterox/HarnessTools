@@ -47,7 +47,8 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
   only extra windows; jumping from a float closes it and uses the window under it.
 - **One command, `:Aic`**, with subcommands: `:Aic submit`, `:'<,'>Aic fix`,
   `:Aic fix!` (the `!` goes on the subcommand). Subcommands complete with
-  `<Tab>`, then their own arguments (doc names, `compile|ask|worker`). Free text (`:Aic chat ...`, `:Aic continue ...`) arrives exactly as
+  `<Tab>`, then their own arguments (doc names, `compile|ask|worker`, `run`'s
+  names). Free text (`:Aic chat ...`, `:Aic continue ...`) arrives exactly as
   typed. A range, `!` or arguments a subcommand doesn't take are an error, as
   is an unknown name (with the closest ones).
 - **`:Aic`** alone shows the last aic view (default: history) in the current window.
@@ -87,6 +88,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>o` | `:Aic blame-show`: the line's turn in aigource | `(aic-blame-show)` |
 | `<prefix>r` | `:Aic blame-lines`: every range of the line's turn, in the quickfix list (no window) | `(aic-blame-lines)` |
 | `<prefix>g` | follow the anchor under the cursor, in any buffer (see [Anchors](#anchors)) | `(aic-follow)` |
+| `<prefix>R` | `:Aic run [NAME ARGS...]`: what the project's `start` file can run, in a float; or run NAME directly (see [Run](#run)) | `(aic-run)` |
 
 Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
 `:Aic chat <text>`, `:Aic prev-unseen`, `:Aic refresh`, `:Aic compact compile|ask|worker`,
@@ -414,6 +416,8 @@ All are defined with `default = true` links, so you can override them:
 `AicUnseen` `AicSeen` `AicTurn` `AicPrompt` `AicTime` `AicTitle` `AicWhy` `AicHunk`
 `AicHuman` `AicSubmit` `AicHold` `AicCompact` `AicText` `AicError` `AicAnchor`
 `AicUsageOk` (Comment) `AicUsageWarn` (WarningMsg) `AicUsageHot` (ErrorMsg) `AicLive` (Identifier) `AicLiveText` (Comment) `AicLiveDone` (MoreMsg).
+`:Aic run`: `AicRunName` (Function) `AicRunArg` (Type) `AicRunDefault` (Constant) `AicRunChoice` (String)
+`AicRunDesc` (Comment) `AicRunRunning` (DiagnosticOk) `AicRunMark` (Special).
 `AicTurn1`…`AicTurn8` are colours (aigource's blame palette), also `default = true`.
 
 ## AI blame
@@ -511,6 +515,36 @@ from the trace buffer before the trace is first shown. aic never loads a lazy
 `foldmethod`, `foldexpr` or `foldtext`, aic detaches it again and puts its own
 back. ufo's `foldtext` showed every closed node as `0` there.
 
+## Run
+
+`:Aic run` (`<prefix>R`) lists what the project's `start` file can run (`aic
+run --json`: the nearest `start` from the current file's dir, or the cwd, up to
+`$HOME`), one line per command: mark, `●` running (`○` a window it finished
+in), name, arguments (`<path>` required, `[port=8000]` a default,
+`[mode:dev|prod]` choices), description, aliases; the whole start file (a bare
+`start`, named `.`) last. The title is the start file. The cursor starts on the
+last command run there this session. It needs no `.aic/`.
+
+| key | action |
+|---|---|
+| `<CR>` | start the command under the cursor (or every marked one) in a background tmux window named after it, and stay here (one notice); on one that is already running, go to its window instead |
+| `o` | start it and go to its window |
+| `a` | ask for its arguments first (the prompt shows the signature; split like a shell does). A command with required arguments always asks |
+| `<Tab>` | mark / unmark |
+| `gd` / `e` | the start file at that command's function, in this window |
+| `q` / `<Esc>` | close |
+
+Outside tmux the command runs in a `:terminal` buffer in the current window
+(several marked: one buffer each, the first shown); while its job lives it
+counts as running, and `<CR>` shows that buffer again. `:Aic run NAME` does
+what `<CR>` does on it (goes to it if it runs); `:Aic run NAME ARGS...` and
+`a` always start a new copy (another port, other options), on purpose. ARGS
+are split like a shell does; NAME completes (that
+completion waits for `aic run --json`, at most 3 s: Neovim's completion can't
+be asynchronous). With no `start` file, in an aic project, it offers to ask the
+worker for one: yes opens the preview of the `start` prompt template, which
+you send with `:w` as usual; elsewhere it just says so.
+
 ## Human edits
 
 On `BufReadPost`, files inside the project (excluding `.aic/` and `.git/`) are
@@ -552,7 +586,14 @@ The `:Aic` dispatcher: the old one-per-action commands are gone, every subcomman
 reaches its function with what the old command passed, ranges (and none), `!`,
 free text with quotes, double spaces, `|` and backslashes, completion at both
 levels (also after a range), and the errors (range, `!`, arguments, unknown
-name).
+name). `:Aic run` with the real `aic` and argc on a temporary start file (a
+fake `$HOME` whose `.bashrc` has `start`): the float, its title and
+highlights, `<CR>` in a terminal outside tmux, required arguments asked, the
+cursor on the last command, `gd`, marked ones; then on a tmux server of its
+own (`tmux -L aicrun-test-<pid>`, killed after): background windows, the
+running dot, `<CR>` going to a running one, `a` with shell-split arguments,
+`:Aic run NAME ARGS`, name completion; and with no start file the plain
+notice, or the `start` template's preview in an aic project (nothing sent).
 
 ```sh
 nvim --headless -u NONE -l tests/blame.lua       # AI blame, fake aigource
