@@ -959,11 +959,13 @@ class App:
             right = "\x1b[1;38;5;203m" + self.filter_err + " "
         else:
             right = time.strftime("%H:%M:%S ")
+            if dwidth(left) + dwidth(right) > W:   # no room: the clock goes first
+                right = ""
         lw, rw = dwidth(left), dwidth(right)
         bar = "\x1b[48;5;236;38;5;250m"
         if lw + rw > W:                       # too long: the message keeps at least half the bar
-            right, rw = fit(right, min(rw, max(W - lw, W // 2)), pad=False)
-            left, lw = fit(left, max(0, W - rw), pad=False)
+            right, rw = fit(right, min(rw, max(W - lw - 1, W // 2)), pad=False)
+            left, lw = fit(left, max(0, W - rw - 1), pad=False)   # 1 space between the halves
         return bar + left + bar + " " * max(0, W - lw - rw) + bar + right + RESET
 
     def picker_box(self, W, H):
