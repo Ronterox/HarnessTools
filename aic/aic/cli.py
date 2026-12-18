@@ -322,7 +322,9 @@ def main(argv=None):
                                            so.auto(t.get("description", ""))))
         elif a.cmd == "render":
             sid = paths.attached(root)  # (none yet: rendered from the doc alone)
-            docs.resolve(root, a.doc)
+            docs.check_name(a.doc)
+            if prompts.needs_doc(root, a.prompt):  # (`start` renders in a project without docs)
+                docs.resolve(root, a.doc)
             r = prompts.render(root, sid, a.prompt, a.doc, a.line_from, a.line_to, a.input_text)
             # (a preview for a person: coloured only on a terminal; what is sent is the JSON's plain text)
             print(json.dumps(r) if a.json else "%s\n%s\n%s" % (so("bold", r["header"]), so("dim", "----"), so.md(r["body"])))

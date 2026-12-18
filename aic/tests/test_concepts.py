@@ -253,6 +253,10 @@ class ReadTest(Base):
         self.assertIn("What it will touch (it has no code yet, so its parent's):", b)
         self.assertIn("- tests: test_login", b)
         self.assertTrue(r["header"].startswith("[aic] Please build this concept"))
+        self.assertIn("update its command in my start file; else leave start alone", r["header"])
+        self.assertIn("If there is no `start` file yet and this adds something runnable, create one.", b)
+        self.assertNotIn("leave `start` alone", b)  # (the header says when; the body doesn't repeat it)
+        self.assertIn(prompts.START_RULES, b)
         self.put(".aic/docs/plain.md", "<!-- aic: compile -->\nexport_notes\n")
         with self.assertRaises(prompts.PromptError) as cm:
             prompts.render(self.root, None, "build", "plain", 2, 2)

@@ -144,7 +144,8 @@ Ranges are in **current** file coordinates (later edits shift earlier ranges).
 What a submit sends. Lookup, first match wins: `.aic/prompts/<name>.md`
 (project), `$XDG_CONFIG_HOME/aic/prompts/<name>.md` (user, default
 `~/.config/aic/prompts`), `aic/prompts/<name>.md` (built-in: `spec`,
-`selection`, `message`, `review`, `build`).
+`selection`, `message`, `review`, `build`, `start`). A template that uses none
+of the doc's text (`start`) renders without a doc.
 
 ```markdown
 ---
@@ -192,6 +193,7 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
 | `diagnostics` | the doc's last compile items, one per line |
 | `input` | text asked for at submit (`--input`) |
 | `concept` | in a concept doc with a range: the concept on (or above) `--from`, its place in the tree and what it touches (see Concepts); else empty |
+| `start_rules` | how the human's `start` file is written (argc format, `main`/`send`, naming, no secrets; `prompts.START_RULES`): `build` and `start` send it |
 
 - **Anchors** are resolved from: the body's own text, `input`, the selection,
   and the doc, except that when `diff` is sent (and non-empty) only the

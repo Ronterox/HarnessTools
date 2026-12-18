@@ -32,7 +32,27 @@ from . import anchors, docs, paths
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts")
 KEYS = {"description", "header", "requires", "marks_sent", "input"}
 VARS = ["doc", "doc.name", "selection", "selection.lines", "content", "previous", "changed", "diff",
-        "anchors", "hand_edits", "diagnostics", "input", "concept"]
+        "anchors", "hand_edits", "diagnostics", "input", "concept", "start_rules"]
+DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept"}
+# {{start_rules}}: how the human's `start` file is written (`aic run` lists it; build and start send it)
+START_RULES = """How my `start` file works (`start NAME` in my shell runs a command, a bare `start` runs main):
+- It is an executable bash file named `start` at the project root, read by argc (https://github.com/sigoden/argc).
+- One function per command, with `# @cmd <what it does>` above it, `# @arg` / `# @option` / `# @flag` for its
+  arguments, and `# @meta require-tools x,y` for the tools it needs.
+- An untagged `main()` is what a bare `start` does: it opens the long-running services with `send NAME` (one tmux
+  window each, running `./start NAME`).
+- Commands run in the foreground and never daemonise.
+- The last two lines are:
+  eval "$(start-tool extend)"
+  eval "$(argc --argc-eval "$0" "$@")"
+- Keep my existing commands, their names and my style. A `start` that is a plain shell script stays plain: don't
+  convert it to argc.
+- A new command's name must not occur in `start-tool --help` (build, install, create, run...): my `start NAME`
+  would run start-tool's command as well. Never rename an existing command for this.
+- Never put secrets in it: read them from the environment.
+- Check it with `argc --argc-export start` (it parses the file and runs nothing). Run only commands that are
+  clearly safe and end by themselves (the tests, a listing). Never run one that deploys, publishes, deletes or
+  changes data, or reaches another machine, and don't leave a server running. Tell me which ones you didn't try."""
 TAG = re.compile(r"\\\{\{|\{\{([#^/]?)\s*([\w.]+)\s*\}\}")
 STANDALONE = re.compile(r"[ \t]*\{\{[#^/]\s*[\w.]+\s*\}\}[ \t]*\n?\Z")
 # Typed as the human: no digits (a dialog could take them as menu choices),
@@ -171,6 +191,12 @@ def find(root, name, builtin_only=False):
     source, p = found[0]
     meta, body = parse(paths.read_text(p), name)
     return {"name": name, "source": source, "path": p, "meta": meta, "body": body}
+
+
+def needs_doc(root, name):
+    """Does template `name` use the doc's text (else it renders without one)?"""
+    t = find(root, name)
+    return any(_uses(t["meta"]["header"] + t["body"], v) for v in DOC_VARS)
 
 
 def listing(root):
@@ -370,7 +396,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         "content": selection if line_from else text.strip(), "previous": previous,
         "changed": "yes" if text != previous else "", "diff": diff, "anchors": "",
         "hand_edits": ", ".join(edits), "diagnostics": _diagnostics_text(ddir, doc) if ddir else "",
-        "input": input_text or "", "concept": concept,
+        "input": input_text or "", "concept": concept, "start_rules": START_RULES,
     }
     if meta.get("input") is not None or _uses(meta["header"] + t["body"], "input"):
         if _empty(input_text):
