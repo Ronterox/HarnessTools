@@ -472,10 +472,15 @@ class Filters(unittest.TestCase):
         self.assertEqual(self.ids({"activity": ["editing", "testing"]}), ["s:a", "a:2"])
         self.assertEqual(self.ids({"text": "BUG"}), ["a:1"])
         self.assertEqual(self.ids({"nosuchfield": "x"}), [])
+        busy = set(self.ids({"status": "busy"}))
+        waiting = set(self.ids({"status": "!busy"}))
+        self.assertFalse(busy & waiting)
+        self.assertEqual(busy | waiting, set(self.ids({})))
+        self.assertEqual(self.ids({"kind": "!main"}), self.ids({"kind": "sub"}))
 
     def test_builtins(self):
         names = [f["name"] for f in g.builtin_filters(["PinescriptLSP", "aiblob"])]
-        for n in ("All", "Working", "Working · PinescriptLSP", "Working · aiblob", "Main sessions only",
+        for n in ("All", "Working", "Waiting", "Working · PinescriptLSP", "Working · aiblob", "Main sessions only",
                   "Subagents only", "Editing files", "Researching", "Testing"):
             self.assertIn(n, names)
 

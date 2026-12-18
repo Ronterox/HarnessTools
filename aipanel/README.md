@@ -64,6 +64,7 @@ Filters are data. The built-ins are:
 | --- | --- |
 | All | `{}` |
 | Working | `{"status": "busy"}` |
+| Waiting | `{"status": "!busy"}`: everything not working (idle, shell, …) |
 | Working · *project* | `{"status": "busy", "project": "<project>"}`, one per project with a live session |
 | Main sessions only | `{"kind": "main"}` |
 | Subagents only | `{"kind": "sub"}` |
@@ -85,7 +86,7 @@ A malformed file or entry is reported in the status bar; the built-ins keep work
 ```
 
 Rules: every field in `match` must match (AND); a list means any of its values (OR);
-strings compare case-insensitively; `{}` matches everything.
+strings compare case-insensitively; a `!` prefix negates (`"!busy"` = not busy); `{}` matches everything.
 
 | field | value |
 | --- | --- |

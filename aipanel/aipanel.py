@@ -625,7 +625,8 @@ def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code session
 
 # ---------------------------------------------------------------- filters (data, not code)
 # A filter is {"name": str, "match": {field: value or [values]}}: fields AND, a list ORs,
-# strings compare case-insensitively. A new field is one entry in MATCH_FIELDS.
+# strings compare case-insensitively, a "!" prefix negates ("!busy" = not busy).
+# A new field is one entry in MATCH_FIELDS.
 
 
 def _eq(attr):
@@ -646,14 +647,21 @@ def matches(match, tile):
         test = MATCH_FIELDS.get(field)
         if test is None:
             return False
-        if not any(test(tile, v) for v in (want if isinstance(want, list) else [want])):
+        if not any(_test(test, tile, v) for v in (want if isinstance(want, list) else [want])):
             return False
     return True
 
 
+def _test(test, tile, v):
+    if isinstance(v, str) and v.startswith("!"):
+        return not test(tile, v[1:])
+    return test(tile, v)
+
+
 def builtin_filters(projects):
     return ([{"name": "All", "match": {}},
-             {"name": "Working", "match": {"status": "busy"}}]
+             {"name": "Working", "match": {"status": "busy"}},
+             {"name": "Waiting", "match": {"status": "!busy"}}]
             + [{"name": f"Working · {p}", "match": {"status": "busy", "project": p}} for p in projects]
             + [{"name": "Main sessions only", "match": {"kind": "main"}},
                {"name": "Subagents only", "match": {"kind": "sub"}},
