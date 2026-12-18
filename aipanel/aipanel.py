@@ -1945,10 +1945,10 @@ class GitIndex:
         self.roots, self.cache = {}, {}
         self.env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
 
-    def run(self, root, args):
+    def run(self, root, args, ok=(0,)):
         p = subprocess.run([self.git, "-C", root] + args, capture_output=True, text=True, timeout=5,
                            env=self.env, errors="replace")
-        return p.stdout if p.returncode == 0 else None
+        return p.stdout if p.returncode in ok else None
 
     def root(self, d):
         """Top of the git repo containing directory d (walking up to an existing dir), or None."""
@@ -2007,11 +2007,15 @@ class GitIndex:
         self.cache[key] = (time.monotonic(), res)
         return res
 
-    def diff_text(self, pth):
+    def diff_text(self, pth, state):
         root = self.root(os.path.dirname(pth))
         if not root:
             return None
-        return self.run(root, ["--no-pager", "diff", "--color=always", "HEAD", "--", os.path.relpath(pth, root)])
+        rel = os.path.relpath(pth, root)
+        if state == "new":                    # untracked: a diff against nothing (exit status 1)
+            return self.run(root, ["--no-pager", "diff", "--no-color", "--no-index", "--", "/dev/null", rel],
+                            ok=(0, 1))
+        return self.run(root, ["--no-pager", "diff", "--no-color", "HEAD", "--", rel])
 
 
 class FileIndex:
@@ -2077,10 +2081,10 @@ class FileIndex:
                 "root": root}
 
     def diff_text(self, t, f):
-        """Unified diff for the pager: git diff (coloured), or the agent's own diff from its
-        first backup."""
-        if f["state"] in ("diff", "binary"):
-            txt = self.git.diff_text(f["path"])
+        """Plain unified diff for the user's git pager (delta, less…): git diff, or the agent's own
+        diff from its first backup."""
+        if f["state"] in ("diff", "new", "binary"):
+            txt = self.git.diff_text(f["path"], f["state"])
             if txt:
                 return txt
         sc = self.scans.get(t.path)
@@ -3379,9 +3383,30 @@ def run_tty(app, interval):
             pass
 
 
+def git_pager():
+    """The pager git itself would use (GIT_PAGER, core.pager, PAGER, less), e.g. delta."""
+    try:
+        p = subprocess.run(["git", "var", "GIT_PAGER"], capture_output=True, text=True, timeout=3)
+        cmd = p.stdout.strip() if p.returncode == 0 else ""
+    except Exception:
+        cmd = ""
+    return cmd if cmd and cmd != "cat" else "less -R"
+
+
+def pager_env(env=None):
+    """Like git: LESS defaults are set when unset, but without F (quit if one screen) so a short
+    diff doesn't flash and vanish; delta gets a pager that stays open."""
+    env = dict(os.environ if env is None else env)
+    env.setdefault("LESS", "RX")
+    env.setdefault("LV", "-c")
+    if "DELTA_PAGER" not in env and "BAT_PAGER" not in env:
+        env["DELTA_PAGER"] = "less -R"
+    return env
+
+
 def run_pager(text):
-    """Show a diff in less."""
-    return subprocess.run(["less", "-R"], input=text.encode("utf-8", "replace"))
+    """Show a diff through the user's git pager, run by the shell like git does."""
+    return subprocess.run(git_pager(), shell=True, input=text.encode("utf-8", "replace"), env=pager_env())
 
 
 def suspended(fd_in, cooked, out, fn):

@@ -1,4 +1,4 @@
-import datetime, functools, json, os, sys, tempfile, time, unittest
+import datetime, functools, json, os, subprocess, sys, tempfile, time, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aipanel as g
@@ -1107,7 +1107,11 @@ class Git(unittest.TestCase):
             self.assertEqual(st["ign.txt"], ("ignored", None, None))
             self.assertEqual(st["never.py"], ("gone", None, None))
             self.assertEqual(info[outside], ("nogit", None, None))
-            self.assertIn("+B", g.strip_ansi(gi.diff_text(os.path.join(root, "mod.py"))))
+            self.assertIn("+B", g.strip_ansi(gi.diff_text(os.path.join(root, "mod.py"), "diff")))
+            newdiff = gi.diff_text(os.path.join(root, "new.py"), "new")
+            self.assertIn("+++ b/new.py", newdiff)
+            self.assertIn("+1\n+2\n+3\n", newdiff)
+            self.assertNotIn("\x1b[", newdiff)               # plain: the user's pager colours it
 
 
 def files_tile(d, cwd, kind="main", sid="S1"):
@@ -1862,6 +1866,20 @@ class StashView(unittest.TestCase):
         self.assertIsNone(app.stash_open)
         self.assertEqual(g.parse_keys(b"pSseadyn"), (["prompt", "stash", "s", "e", "a", "d", "y", "n"], b""))
 
+
+
+class Pager(unittest.TestCase):
+    def test_env_keeps_user_settings(self):
+        e = g.pager_env({"LESS": "FRS", "BAT_PAGER": "x"})
+        self.assertEqual(e["LESS"], "FRS")
+        self.assertNotIn("DELTA_PAGER", e)
+        e = g.pager_env({})
+        self.assertEqual((e["LESS"], e["DELTA_PAGER"]), ("RX", "less -R"))
+
+    def test_git_pager_is_gits(self):
+        p = subprocess.run(["git", "var", "GIT_PAGER"], capture_output=True, text=True)
+        want = p.stdout.strip() if p.returncode == 0 and p.stdout.strip() not in ("", "cat") else "less -R"
+        self.assertEqual(g.git_pager(), want)
 
 
 class SendSafety(unittest.TestCase):

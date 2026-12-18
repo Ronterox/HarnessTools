@@ -157,8 +157,12 @@ row in the next column.
   (`~/.claude/file-history/<session>/…`; none = new file) against the current file.
   Subagents (no backups): the Edit / MultiEdit line changes and Write / NotebookEdit lines
   from their tool calls.
-- **Keys**: `↑` `↓` / `j` `k` move, Enter shows the diff (git diff, or the agent diff from
-  its first backup) in `less -R`; quitting less returns to the view; `t` switches tree ↔ flat list (biggest change first); `r` shows the
+- **Keys**: `↑` `↓` / `j` `k` move, Enter shows the diff (git diff, an untracked file as a
+  new-file diff, or the agent diff from its first backup) in the pager git itself uses
+  (`git var GIT_PAGER`: `GIT_PAGER`, `core.pager`, `PAGER`, else `less -R`), so a configured
+  `delta` is used; `LESS` defaults to `RX` (no quit-if-one-screen) and delta gets
+  `DELTA_PAGER=less -R` unless you set `DELTA_PAGER`/`BAT_PAGER`. Quitting the pager returns
+  to the view; `t` switches tree ↔ flat list (biggest change first); `r` shows the
   read files as a full group instead of one dim line. Deleted files are dimmed.
 - Bash edits (`sed -i`, redirects, heredocs) leave no trace in the tool calls, so they are
   not listed.
