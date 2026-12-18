@@ -13,7 +13,7 @@ function M.template_args()
   return M.template and { '--template', M.template } or {}
 end
 
--- :AicAskTemplate [name]: choose the compiler template (`task: ask`) for
+-- :Aic ask-template [name]: choose the compiler template (`task: ask`) for
 -- questions and ask-at-cursor; `ask` goes back to the default.
 function M.choose_template(name)
   local function set(n)
@@ -34,7 +34,7 @@ function M.choose_template(name)
           return set(name)
         end
       end
-      util.notify('aic: no usable ask template ' .. name .. ' (:AicPrompts lists them)', vim.log.levels.ERROR)
+      util.notify('aic: no usable ask template ' .. name .. ' (:Aic prompts lists them)', vim.log.levels.ERROR)
       return
     end
     local items = vim.tbl_filter(function(t)
@@ -176,7 +176,7 @@ local function run(args, ctx, q, title, actions)
     state.refresh()
     if ok then
       entry.answer = util.split(vim.trim(out))
-      M.last = entry -- reopen with :AicLastAnswer after closing the float
+      M.last = entry -- reopen with :Aic last-answer after closing the float
       M.render(buf, entry)
     else
       util.set_lines(buf, util.split(('**aic ask failed (%s)**\n\n%s'):format(code, vim.trim(err ~= '' and err or out))))

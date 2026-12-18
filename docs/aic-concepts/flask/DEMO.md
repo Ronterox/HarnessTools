@@ -238,7 +238,7 @@ $ aic expand api/create_note
 ```
 1 call, 4.5 s, $0.05. It is a proposal in the `aic fix --doc` shape, and the
 doc's md5 was the same before and after. `aic expand --json` gives the fix
-JSON that the `:AicFix` float takes.
+JSON that the `:Aic fix` float takes.
 
 ## 6. A new concept, written by hand, with no code yet
 

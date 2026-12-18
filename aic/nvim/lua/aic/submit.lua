@@ -355,7 +355,7 @@ local RESERVED = { compile = true, ask = true, whatif = true, fix = true } -- (t
 
 -- A new compiler template starts as a copy of the built-in one for its task
 -- (never of a project file: the worker can reach those). `ask`: asked with
--- :AicAskTemplate; `compile`: <!-- aic: compile=NAME -->.
+-- :Aic ask-template; `compile`: <!-- aic: compile=NAME -->.
 local function new_compiler(list)
   vim.ui.select({ 'ask', 'compile' }, { prompt = 'aic: a compiler template for' }, function(task)
     if not task then

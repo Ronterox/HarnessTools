@@ -306,7 +306,7 @@ local function on_doc(it)
 end
 
 -- doc -> { at = compiled_at, items = { [index] = true } }: items of that
--- compile fixed with :AicFix, hidden until the next compile.
+-- compile fixed with :Aic fix, hidden until the next compile.
 local resolved = {}
 
 local function hidden(name, d, i)

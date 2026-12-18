@@ -193,12 +193,12 @@ Fix every error, then check again.
 
 ## 7. Tell the human how to use them
 
-- **Submit templates:** in a doc, `<leader>zs` (`:AicSubmit`; in visual mode,
+- **Submit templates:** in a doc, `<leader>zs` (`:Aic submit`; in visual mode,
   only the selection), then pick the template. The rendered prompt opens; `:w`
   sends it.
-- **Ask templates:** `:AicAskTemplate <name>` (or `<leader>zA` to pick one).
+- **Ask templates:** `:Aic ask-template <name>` (or `<leader>zA` to pick one).
   Questions (`<leader>z?` and the questions view) then use it until Neovim
-  restarts. `:AicAskTemplate ask` goes back to the default.
+  restarts. `:Aic ask-template ask` goes back to the default.
 
 Write only under `.aic/prompts/`. `.aic/docs/` is the human's and the hook
 refuses your writes there.

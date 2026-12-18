@@ -433,7 +433,7 @@ local function build(v)
   end
 
   if #lines == 0 then
-    add(0, { { state.dir and '(no trace events yet)' or '(no worker session — :AicAttach)', 'AicSeen' } }, nil)
+    add(0, { { state.dir and '(no trace events yet)' or '(no worker session — :Aic attach)', 'AicSeen' } }, nil)
   elseif v.agent and #lines == 1 then
     add(0, { { '(no events from this subagent yet)', 'AicSeen' } }, nil)
   end

@@ -413,7 +413,7 @@ ok(vim.api.nvim_get_current_buf() == cbuf and vim.deep_equal(opts_now(), wo0), '
 -- hold / continue / skill reach the backend
 aic.hold()
 aic.continue('go on')
-vim.cmd('AicSkill')
+vim.cmd('Aic skill')
 ok(wait(3000, function()
   local s = read(log) or ''
   return s:find('hold', 1, true) and s:find('continue -- go on', 1, true) and s:find('\nskill', 1, true)
@@ -515,7 +515,7 @@ ok(wait(3000, function()
   return notes[#notes]:find('aic render failed', 1, true) ~= nil
 end) and vim.fn.bufexists('aic://preview') == 0, 'render error notified, no preview')
 pick_name = 'review'
--- :AicPrompts: a built-in is copied (project or user) before editing; new ones from a skeleton
+-- :Aic prompts: a built-in is copied (project or user) before editing; new ones from a skeleton
 do
   local real_select = vim.ui.select
   vim.ui.select = function(items, o, cb)
@@ -524,12 +524,12 @@ do
     end
     return real_select(items, o, cb)
   end
-  vim.cmd('AicPrompts')
+  vim.cmd('Aic prompts')
   ok(wait(3000, function()
     return vim.api.nvim_buf_get_name(0) == root .. '/.aic/prompts/review.md'
   end) and (read(root .. '/.aic/prompts/review.md') or ''):find('^%-%-%-\ndescription:') ~= nil,
-    ':AicPrompts on a built-in copies it to .aic/prompts and opens it here')
-  single(':AicPrompts')
+    ':Aic prompts on a built-in copies it to .aic/prompts and opens it here')
+  single(':Aic prompts')
   pick_name = 'none'
   local real_items_last = vim.ui.select
   local new_kind = 'submit'
@@ -548,7 +548,7 @@ do
   vim.ui.input = function(_, cb)
     cb('mine.md')
   end
-  vim.cmd('AicPrompts')
+  vim.cmd('Aic prompts')
   ok(wait(3000, function()
     return vim.api.nvim_buf_get_name(0) == root .. '/.aic/prompts/mine.md'
   end) and (read(root .. '/.aic/prompts/mine.md') or ''):find('{{content}}', 1, true) ~= nil,
@@ -559,18 +559,18 @@ do
   vim.ui.input = function(_, cb)
     cb('terse')
   end
-  vim.cmd('AicPrompts')
+  vim.cmd('Aic prompts')
   ok(wait(3000, function()
     return vim.api.nvim_buf_get_name(0) == root .. '/.aic/prompts/compiler/terse.md'
   end) and read(root .. '/.aic/prompts/compiler/terse.md') == '---\ndescription: terse\ntask: ask\n---\n== QUESTION ==\n{{question}}\n',
     '+ new compiler template (ask): a copy of the ask template in .aic/prompts/compiler/, opened here')
-  single(':AicPrompts compiler')
+  single(':Aic prompts compiler')
   -- a built-in's name is refused for another task (it would break every compile)
   vim.ui.input = function(_, cb)
     cb('compile')
   end
   local n1 = #notes
-  vim.cmd('AicPrompts')
+  vim.cmd('Aic prompts')
   ok(wait(3000, function()
     return #notes > n1 and notes[#notes]:find('compile is the built-in compile template', 1, true) ~= nil
   end) and not vim.uv.fs_stat(root .. '/.aic/prompts/compiler/compile.md'), 'a reserved name is refused')
@@ -890,10 +890,10 @@ write(root .. '/.aic/concepts/demo.index.json', vim.json.encode({ concepts = {
   { line = 2, text = 'open_app // starts it', spans = { { file = 'src/app.js', start = 4, ['end'] = 6 } } },
   { line = 3, text = 'export_notes >', spans = {} },
 } }))
-vim.cmd('AicDoc demo')
+vim.cmd('Aic doc demo')
 local db = vim.api.nvim_get_current_buf()
 ok(vim.api.nvim_buf_get_name(db) == demo and spec.name_of(db) == 'demo' and vim.b[db].aic_doc == true,
-  ':AicDoc demo opens demo.aic as a doc')
+  ':Aic doc demo opens demo.aic as a doc')
 ok(vim.bo[db].filetype == 'aic' and vim.b[db].current_syntax == 'aic', 'a .aic doc has filetype aic and its syntax')
 local function syn(l, c)
   return vim.fn.synIDattr(vim.fn.synID(l, c, 1), 'name')
@@ -906,8 +906,8 @@ ok(vim.bo[db].commentstring == '// %s' and vim.bo[db].expandtab and vim.bo[db].s
   and vim.wo.foldmethod == 'indent' and vim.wo.foldlevel == 99 and vim.fn.foldclosed(2) == -1,
   'ftplugin: // comments, 4-space levels, indent folds left open')
 vim.cmd('normal! zM')
-vim.cmd('AicDoc spec')
-vim.cmd('AicDoc demo')
+vim.cmd('Aic doc spec')
+vim.cmd('Aic doc demo')
 ok(vim.fn.foldclosed(2) == 2, 'folds closed with zM stay closed after leaving the doc and coming back')
 vim.cmd('normal! zR')
 vim.cmd('enew')
@@ -925,13 +925,13 @@ ok(syn(2, 3) == 'aicName1' and syn(2, 6) == 'aicName1' and syn(2, 9) == 'aicExpa
     syn(3, 5), syn(3, 11), syn(3, 14) }, ' '))
 vim.cmd('bwipeout!')
 os.remove(two)
-vim.cmd('AicDoc demo')
+vim.cmd('Aic doc demo')
 ok(vim.filetype.match({ filename = root .. '/notes.aic' }) == nil, 'a .aic file outside .aic/docs is not claimed')
 vim.api.nvim_win_set_cursor(0, { 2, 6 })
 vim.api.nvim_feedkeys('gd', 'x', false)
 ok(at(root .. '/src/app.js', 4) and vim.fn.line('v') == 6, 'gd on a concept line -> its code span, selected')
 vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'x', false)
-vim.cmd('AicDoc demo')
+vim.cmd('Aic doc demo')
 vim.api.nvim_win_set_cursor(0, { 3, 6 })
 vim.api.nvim_feedkeys('gd', 'x', false)
 ok(vim.api.nvim_get_current_buf() == db and vim.tbl_contains(notes, 'aic: no code for this concept yet (to build)'),
@@ -980,14 +980,14 @@ os.remove(root .. '/.aic/docs/demo.md')
 write(root .. '/.aic/concepts/spec.index.json', vim.json.encode({ concepts = {
   { line = 1, text = '- open_app', spans = { { file = 'src/app.js', start = 4, ['end'] = 6 } } },
 } }))
-vim.cmd('AicDoc spec')
+vim.cmd('Aic doc spec')
 gd_on('open_app', 4)
 ok(vim.api.nvim_get_current_buf() == sb, 'gd on a concept-like line of a .md doc stays (default gd)')
 os.remove(root .. '/.aic/concepts/spec.index.json')
 vim.cmd('bwipeout! ' .. db)
 os.remove(demo)
 os.remove(root .. '/.aic/concepts/demo.index.json')
-vim.cmd('AicDoc spec')
+vim.cmd('Aic doc spec')
 -- a concept doc's diagnostics load from .aic/concepts/, whatever the session
 write(root .. '/.aic/docs/concepts_demo.aic', 'app\n')
 write(root .. '/.aic/concepts/diagnostics.concepts_demo.json', vim.json.encode({ doc = 'concepts_demo',
@@ -1122,24 +1122,24 @@ do
     'heading-less append keeps the block heading only')
 end
 
--- :AicLastAnswer reopens the closed float with its keys
-vim.cmd('AicLastAnswer')
+-- :Aic last-answer reopens the closed float with its keys
+vim.cmd('Aic last-answer')
 ok(vim.api.nvim_win_get_config(0).relative ~= '' and vim.api.nvim_get_current_line() == 'Here:',
-  ':AicLastAnswer reopened the last answer')
+  ':Aic last-answer reopened the last answer')
 vim.api.nvim_feedkeys('Y', 'x', false)
 ok(vim.fn.getreg('"') == 'step one\nstep two\n', 'reopened float keeps its Y key')
 
--- S is one-shot per answer, also across :AicLastAnswer
+-- S is one-shot per answer, also across :Aic last-answer
 local function submits()
   return count(read(log), 'render %-%-json %-%-prompt selection %-%-doc spec %-%-from')
 end
 local n_sub = submits()
-vim.cmd('AicLastAnswer')
+vim.cmd('Aic last-answer')
 vim.api.nvim_feedkeys('S', 'x', false)
 ok(wait(3000, function()
   return submits() == n_sub + 1
 end), 'S on the reopened answer submits once')
-vim.cmd('AicLastAnswer')
+vim.cmd('Aic last-answer')
 fwin = vim.api.nvim_get_current_win()
 vim.api.nvim_feedkeys('S', 'x', false)
 ok(notes[#notes]:find('^aic: already appended to the doc') ~= nil, 'second S says the block is already in the doc')
@@ -1163,7 +1163,7 @@ ok(wait(3000, function()
 end), 'continue passes `--` before the message')
 
 ---------------------------------------------------------------------------
--- usage: winbars, quota, 80% hint, :AicUsage float, compact/reset
+-- usage: winbars, quota, 80% hint, :Aic usage float, compact/reset
 do
   local usage = require('aic.usage')
   local function strip(s)
@@ -1266,12 +1266,12 @@ do
     usage_m.force_full = true
   end
 
-  -- :AicUsage float
-    vim.cmd('AicUsage')
+  -- :Aic usage float
+    vim.cmd('Aic usage')
   local ub = vim.api.nvim_get_current_buf()
   local ul = vim.api.nvim_buf_get_lines(ub, 0, -1, false)
   local ut = table.concat(ul, '\n')
-  ok(vim.api.nvim_win_get_config(0).relative ~= '' and vim.bo[ub].filetype == 'markdown', ':AicUsage opens a markdown float')
+  ok(vim.api.nvim_win_get_config(0).relative ~= '' and vim.bo[ub].filetype == 'markdown', ':Aic usage opens a markdown float')
   ok(ut:find('## compile · sonnet  `C1`', 1, true) and ut:find('- ctx `[####------]` 82k / 200k (41%)', 1, true)
     and ut:find('- 12 runs · $1.20', 1, true) and ut:find('- compacted from `C0abcdef`', 1, true), 'compile block')
   ok(ut:find('## ask · opus', 1, true) and ut:find('- ctx `[#########-]` 171k / 200k (86%)', 1, true)
@@ -1337,25 +1337,25 @@ do
   vim.wait(200)
   ok(read(log) == before, 'w answered no runs nothing')
   pcall(vim.api.nvim_win_close, uwin, true)
-  ok(vim.deep_equal(vim.fn.getcompletion('AicCompact a', 'cmdline'), { 'ask' })
-    and vim.deep_equal(vim.fn.getcompletion('AicCompact ', 'cmdline'), { 'compile', 'ask', 'worker' })
-    and vim.deep_equal(vim.fn.getcompletion('AicReset ', 'cmdline'), { 'compile', 'ask' }), ':AicCompact/:AicReset complete names')
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic compact a', 'cmdline'), { 'ask' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic compact ', 'cmdline'), { 'compile', 'ask', 'worker' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic reset ', 'cmdline'), { 'compile', 'ask' }), ':Aic compact/:Aic reset complete names')
   local before_rw = read(log)
-  vim.cmd('AicReset worker')
+  vim.cmd('Aic reset worker')
   vim.wait(200)
-  ok(read(log) == before_rw and vim.tbl_contains(notes, 'aic: reset compile|ask'), ':AicReset worker is refused (reset is compile|ask only)')
-  vim.cmd('AicCompact worker')
+  ok(read(log) == before_rw and vim.tbl_contains(notes, 'aic: reset compile|ask'), ':Aic reset worker is refused (reset is compile|ask only)')
+  vim.cmd('Aic compact worker')
   ok(wait(3000, function()
     local n = 0
     for _ in (read(log) or ''):gmatch('compact worker\n') do
       n = n + 1
     end
     return n == 3 and usage.running == nil
-  end), ':AicCompact worker runs `aic compact worker`')
-  vim.cmd('AicReset compile')
+  end), ':Aic compact worker runs `aic compact worker`')
+  vim.cmd('Aic reset compile')
   ok(wait(3000, function()
     return (read(log) or ''):find('compact compile --reset', 1, true) ~= nil
-  end), ':AicReset compile runs `aic compact compile --reset`')
+  end), ':Aic reset compile runs `aic compact compile --reset`')
   ok(vim.fn.maparg('<leader>zU', 'n') ~= '', '<prefix>U mapped')
 
   -- the winbar comes back with the view
@@ -1520,9 +1520,9 @@ do
     end
     cb(items[1])
   end
-  vim.cmd('AicDocNew notes')
+  vim.cmd('Aic doc-new notes')
   ok(vim.api.nvim_get_current_buf() == doc.bufnr('notes') and read(notes_path) == '# notes\n\n',
-    ':AicDocNew notes (compile: No) creates the doc without a marker and shows it here')
+    ':Aic doc-new notes (compile: No) creates the doc without a marker and shows it here')
   single('new doc')
   ok(doc.current() == 'notes' and require('aic.view').name_of(0) == 'doc', 'notes is the current doc')
   local n_compile = count(read(log), 'compile')
@@ -1531,16 +1531,16 @@ do
   vim.wait(300)
   ok(count(read(log), 'compile') == n_compile, ':w on a doc without the marker does not compile')
   answer = 'Yes'
-  vim.cmd('AicDocNew plan')
-  ok(read(root .. '/.aic/docs/plan.md') == '<!-- aic: compile -->\n# plan\n\n', ':AicDocNew plan (compile: Yes) writes the marker')
+  vim.cmd('Aic doc-new plan')
+  ok(read(root .. '/.aic/docs/plan.md') == '<!-- aic: compile -->\n# plan\n\n', ':Aic doc-new plan (compile: Yes) writes the marker')
   vim.cmd('silent write')
   ok(wait(3000, function()
     return (read(log) or ''):find('compile --doc plan', 1, true) ~= nil
   end), ':w on a doc with the marker runs `aic compile --doc plan`')
-  vim.cmd('AicDocNew bad/name')
+  vim.cmd('Aic doc-new bad/name')
   ok(notes[#notes]:find('bad doc name', 1, true) ~= nil and not vim.uv.fs_stat(root .. '/.aic/docs/bad'), 'bad doc names are refused')
   -- per-doc diagnostics: notes gets its own, spec keeps its own
-  vim.cmd('AicDoc notes')
+  vim.cmd('Aic doc notes')
   write(dir .. '/diagnostics.notes.json', vim.json.encode({ doc = 'notes', compiled_at = 9, upto_seq = 99, summary = 'notes ok',
     items = { { kind = 'incoherent', severity = 'error', file = 'doc', line = 3, message = 'which idea?' },
       { kind = 'model', severity = 'error', file = 'doc', line = 1, message = 'no' } } }))
@@ -1552,11 +1552,11 @@ do
     'notes compile -> quickfix list + summary named after the doc')
   require('aic.status').update()
   ok(aic.status():find('2E', 1, true) ~= nil, 'statusline counts the current doc (notes): ' .. aic.status())
-  vim.cmd('AicDoc spec')
+  vim.cmd('Aic doc spec')
   ok(aic.status():find('1E', 1, true) ~= nil, 'statusline follows the doc entered (spec): ' .. aic.status())
   -- submit / ask / range carry the doc
-  vim.cmd('AicDoc notes')
-  vim.cmd('3,3AicSubmit')
+  vim.cmd('Aic doc notes')
+  vim.cmd('3,3Aic submit')
   ok(wait(3000, function()
     return (read(log) or ''):find('render --json --prompt review --doc notes --from 3 --to 3', 1, true) ~= nil
   end), 'range submit in notes -> render --doc notes --from 3 --to 3')
@@ -1572,35 +1572,35 @@ do
     return (read(log) or ''):find('ask --doc notes -- which doc?', 1, true) ~= nil
   end), 'questions ask about the last doc (notes)')
   -- picker
-  vim.cmd('AicDocs')
+  vim.cmd('Aic docs')
   ok(wait(3000, function()
     return vim.api.nvim_get_current_buf() == doc.bufnr('spec')
-  end) and (read(log) or ''):find('docs --json', 1, true) ~= nil, ':AicDocs lists docs (aic docs --json) and shows the pick')
-  ok(vim.deep_equal(doc.names(), { 'notes', 'plan', 'spec' }), ':AicDoc completes doc names: ' .. table.concat(doc.names(), ' '))
+  end) and (read(log) or ''):find('docs --json', 1, true) ~= nil, ':Aic docs lists docs (aic docs --json) and shows the pick')
+  ok(vim.deep_equal(doc.names(), { 'notes', 'plan', 'spec' }), ':Aic doc completes doc names: ' .. table.concat(doc.names(), ' '))
   -- a typed .md is not doubled; a deleted last doc is not recreated by accident
-  vim.cmd('AicDocNew scratch.md')
+  vim.cmd('Aic doc-new scratch.md')
   ok(vim.uv.fs_stat(root .. '/.aic/docs/scratch.md') ~= nil and not vim.uv.fs_stat(root .. '/.aic/docs/scratch.md.md'),
-    ':AicDocNew scratch.md makes scratch.md')
+    ':Aic doc-new scratch.md makes scratch.md')
   vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
   vim.cmd('bwipeout! ' .. doc.bufnr('scratch'))
   os.remove(root .. '/.aic/docs/scratch.md')
   ok(doc.last == 'scratch' and doc.current() == 'spec', 'the last doc deleted: the current doc falls back to spec')
   -- a typed .aic makes an (empty) concept doc, listed by its name
-  vim.cmd('AicDocNew tree.aic')
+  vim.cmd('Aic doc-new tree.aic')
   ok(read(root .. '/.aic/docs/tree.aic') == '' and not vim.uv.fs_stat(root .. '/.aic/docs/tree.md')
-    and doc.name_of(0) == 'tree' and vim.tbl_contains(doc.names(), 'tree'), ':AicDocNew tree.aic makes the concept doc tree.aic')
+    and doc.name_of(0) == 'tree' and vim.tbl_contains(doc.names(), 'tree'), ':Aic doc-new tree.aic makes the concept doc tree.aic')
   vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
   vim.cmd('bwipeout! ' .. doc.bufnr('tree'))
   os.remove(root .. '/.aic/docs/tree.aic')
   -- a typed .aic never opens a .md of that name
   write(root .. '/.aic/docs/clash.md', '# clash\n')
-  vim.cmd('AicDocNew clash.aic')
+  vim.cmd('Aic doc-new clash.aic')
   ok(notes[#notes]:find('already clash.md', 1, true) ~= nil and not vim.uv.fs_stat(root .. '/.aic/docs/clash.aic')
-    and doc.name_of(0) ~= 'clash', ':AicDocNew clash.aic with clash.md there is refused')
+    and doc.name_of(0) ~= 'clash', ':Aic doc-new clash.aic with clash.md there is refused')
   os.remove(root .. '/.aic/docs/clash.md')
   -- the old concept marker in a .md: named on :w, never compiled
   write(root .. '/.aic/docs/old.md', '<!-- aic: compile concepts -->\nserver_app\n')
-  vim.cmd('AicDoc old')
+  vim.cmd('Aic doc old')
   local n_old = count(read(log), 'compile %-%-doc old')
   vim.cmd('silent write')
   vim.wait(300)
@@ -1768,11 +1768,11 @@ do
 end
 
 ---------------------------------------------------------------------------
--- :AicFix: proposals in a float, picked like radio buttons, applied in one undo step
+-- :Aic fix: proposals in a float, picked like radio buttons, applied in one undo step
 do
   local doc = require('aic.doc')
   local fix = require('aic.fix')
-  vim.cmd('AicDoc notes')
+  vim.cmd('Aic doc notes')
   local nb = doc.bufnr('notes')
   vim.api.nvim_buf_set_lines(nb, 0, -1, false, { '# notes', '', '- idea @src/app.js:3', '- unsaved' })
   write(dir .. '/diagnostics.notes.json', vim.json.encode({ doc = 'notes', compiled_at = 11, upto_seq = 99, summary = 's',
@@ -1808,10 +1808,10 @@ do
     vim.api.nvim_win_set_cursor(0, { line_of(pat), 0 })
     vim.api.nvim_feedkeys(vim.keycode(key), 'x', false)
   end
-  vim.cmd('AicFix')
+  vim.cmd('Aic fix')
   ok(wait(3000, function()
     return line_of('( ) 1. Name the idea') ~= nil
-  end), ':AicFix shows the proposed fixes in a float, none picked')
+  end), ':Aic fix shows the proposed fixes in a float, none picked')
   local fwin = vim.api.nvim_get_current_win()
   ok(vim.api.nvim_win_get_config(fwin).relative ~= '' and #solid_wins() == 1 and #vim.api.nvim_list_tabpages() == 1,
     'the fix list is a float: one tab, one window')
@@ -1841,27 +1841,27 @@ do
   vim.cmd('silent undo')
   ok(vim.deep_equal(vim.api.nvim_buf_get_lines(nb, 0, -1, false), { '# notes', '', '- idea @src/app.js:3', '- unsaved' }),
     'one u undoes every applied fix')
-  -- :AicFix! shows the last proposal: undone fixes stay applied (never twice)
+  -- :Aic fix! shows the last proposal: undone fixes stay applied (never twice)
   vim.api.nvim_buf_set_lines(nb, 3, 4, false, {})
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 1. Name the idea') ~= nil and line_of('2. Drop the idea  doc:3  its alternative 1 is applied') ~= nil,
-    ':AicFix! reopens; undone fixes stay applied, their alternatives blocked')
+    ':Aic fix! reopens; undone fixes stay applied, their alternatives blocked')
   vim.cmd('close')
-  -- :AicFix asks again: a fresh proposal; an edit through the last line
-  vim.cmd('AicFix')
+  -- :Aic fix asks again: a fresh proposal; an edit through the last line
+  vim.cmd('Aic fix')
   ok(wait(3000, function()
     return line_of('( ) 1. Name the idea') ~= nil
-  end), ':AicFix again offers the undone fixes')
+  end), ':Aic fix again offers the undone fixes')
   press_on('2. Drop the idea', '<Space>')
   vim.api.nvim_feedkeys(vim.keycode('<CR>'), 'x', false)
   ok(vim.deep_equal(vim.api.nvim_buf_get_lines(nb, 0, -1, false), { '# notes', '' }), 'an edit through the last line applies')
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 2. Drop the idea') ~= nil and line_of('stale: its text is no longer in the doc', 1) ~= nil,
     'applied fixes stay marked; ones it removed the text of are stale')
   vim.cmd('close')
   -- a failure shows in the float
   write(root .. '/fixfail', '')
-  vim.cmd('AicFix')
+  vim.cmd('Aic fix')
   ok(wait(3000, function()
     return line_of('no diagnostics to fix in notes') ~= nil
   end), 'aic fix failing shows its error in the float')
@@ -1872,12 +1872,12 @@ do
   ok(fix.last and fix.last.doc == 'notes', 'the last proposal is kept')
 end
 
--- :AicFix edge cases: the end of the doc, touching edits, applied state
+-- :Aic fix edge cases: the end of the doc, touching edits, applied state
 do
   local doc = require('aic.doc')
   local fix = require('aic.fix')
   doc.ensure_file('edge', false)
-  vim.cmd('AicDoc edge')
+  vim.cmd('Aic doc edge')
   local eb = doc.bufnr('edge')
   local function lines_now()
     return vim.api.nvim_buf_get_lines(eb, 0, -1, false)
@@ -1892,7 +1892,7 @@ do
   local n = 0
   -- set the doc, propose `fixes`, pick `picks` and apply
   local function run(lines, fixes, picks)
-    vim.cmd('AicDoc edge')
+    vim.cmd('Aic doc edge')
     vim.api.nvim_buf_set_lines(eb, 0, -1, false, lines)
     for i, f in ipairs(fixes) do
       f.id, f.title, f.conflicts = i, f.title or ('fix ' .. i), f.conflicts or {}
@@ -1902,7 +1902,7 @@ do
     end
     n = n + 1
     write(root .. '/fixes.json', vim.json.encode({ doc = 'edge', created_at = n, fixes = fixes, rejected = {}, skipped = {} }))
-    vim.cmd('AicFix')
+    vim.cmd('Aic fix')
     wait(3000, function()
       return line_of('. fix 1') ~= nil or line_of('. ' .. (fixes[1].title or '')) ~= nil
     end)
@@ -1928,7 +1928,7 @@ do
   -- a fix edited after it was applied stays applied (never applied twice)
   run({ '# t', '- retry' }, { { title = 'Count', edits = { { old = '- retry', new = '- retry 3 times' } } } }, { 1 })
   vim.api.nvim_buf_set_lines(eb, 1, 2, false, { '- retry 4 times' })
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 1. Count') ~= nil, 'a fix edited after applying stays applied')
   vim.cmd('close')
   -- undo it, redo it: applied again (never offered twice)
@@ -1936,13 +1936,13 @@ do
   vim.cmd('silent undo')
   vim.cmd('silent redo')
   vim.cmd('silent redo')
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 1. Count') ~= nil and lines_now()[2] == '- retry 4 times', 'undo + redo: the fix is applied again')
   vim.cmd('close')
-  -- undone: still applied (never offered twice; :AicFix asks again)
+  -- undone: still applied (never offered twice; :Aic fix asks again)
   vim.cmd('silent undo')
   vim.cmd('silent undo')
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 1. Count') ~= nil, 'undone: the fix stays applied')
   vim.cmd('close')
   -- the apply trimmed from the undo history: still applied
@@ -1952,7 +1952,7 @@ do
     vim.cmd('let &g:undolevels = &g:undolevels')
     vim.api.nvim_buf_set_lines(eb, t:sub(1, 1) == '#' and 0 or 1, t:sub(1, 1) == '#' and 1 or 2, false, { t })
   end
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('(✓) 1. Count') ~= nil, 'an apply trimmed from the undo history still counts as applied')
   vim.cmd('close')
   vim.bo[eb].undolevels = -123456
@@ -1962,14 +1962,14 @@ do
     { title = 'Change', edits = { { old = 'L1\n', new = 'L1 changed\n' } }, conflicts = { 1 } },
   }, { 1 })
   ok(vim.deep_equal(lines_now(), { '# t', 'L1', 'NEW', 'end' }), 'insertion applied')
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('( ) 2. Change  doc:2  its alternative 1 is applied') ~= nil, 'the alternative of an applied fix is blocked')
   vim.api.nvim_feedkeys(vim.keycode('a<CR>'), 'x', false)
   ok(vim.deep_equal(lines_now(), { '# t', 'L1', 'NEW', 'end' }), 'pick-all + apply cannot apply it')
   vim.cmd('silent! close')
   fix.by_doc.edge = nil
   write(dir .. '/fixes.edge.json', read(root .. '/fixes.json')) -- (what the real backend writes)
-  vim.cmd('AicFix!')
+  vim.cmd('Aic fix!')
   ok(line_of('( ) 1. Insert  doc:2  its text is already in the doc') ~= nil, 'reloaded: an applied insertion is already in the doc')
   vim.cmd('close')
   -- a new text that also appears elsewhere in the doc is not "already in the doc"
@@ -1980,7 +1980,7 @@ do
   run({ '# t', 'x' }, { { title = 'Two\nlines', message = 'a\nb', kind = 'model', edits = { { old = 'x', new = 'y' } } } })
   ok(line_of('( ) 1. Two lines') ~= nil and line_of('[model] a b') ~= nil, 'newlines in titles/messages do not break the float')
   vim.cmd('close')
-  vim.cmd('AicDoc edge')
+  vim.cmd('Aic doc edge')
   vim.cmd('silent write')
 end
 
@@ -2001,10 +2001,10 @@ do
     end
     return real_select(items, o, cb)
   end
-  vim.cmd('AicAskTemplate')
+  vim.cmd('Aic ask-template')
   ok(wait(3000, function()
     return ask.template == 'explain'
-  end), ':AicAskTemplate picks an ask template')
+  end), ':Aic ask-template picks an ask template')
   ok(offered and #offered == 2 and offered[1]:find('* [built-in] ask', 1, true) == 1
     and offered[2]:find('[user] explain — Explain simply', 1, true) ~= nil, 'only ask templates are offered, the current one starred')
   vim.ui.select = real_select
@@ -2040,14 +2040,14 @@ do
   end) and not (read(log) or ''):find('template explain --whatif', 1, true), 'what-if never takes the ask template')
   vim.cmd('silent! close')
   local n0 = #notes
-  vim.cmd('AicAskTemplate compile')
+  vim.cmd('Aic ask-template compile')
   ok(wait(3000, function()
     return #notes > n0 and notes[#notes]:find('no usable ask template compile', 1, true) ~= nil
-  end) and ask.template == 'explain', ':AicAskTemplate refuses a template that is not for asking')
-  vim.cmd('AicAskTemplate ask')
+  end) and ask.template == 'explain', ':Aic ask-template refuses a template that is not for asking')
+  vim.cmd('Aic ask-template ask')
   ok(wait(3000, function()
     return ask.template == nil
-  end), ':AicAskTemplate ask goes back to the default')
+  end), ':Aic ask-template ask goes back to the default')
   -- compile=NAME
   local m = doc.marker('<!-- aic: compile=plan prompt=review -->')
   ok(m.compile == true and m.compile_template == 'plan' and m.prompt == 'review', 'marker compile=NAME: compiles, with that template')
@@ -2100,9 +2100,9 @@ do
       end
     end
   end
-  local steps = { 'Aic', 'AicHistory', 'AicQuestions', 'AicDoc', 'AicToggle', 'AicToggle', 'AicDiagnostics',
-    'AicNextUnseen', 'AicPrevUnseen', 'AicAttach', 'AicUsage', 'AicBlame', 'AicLastAnswer', 'AicAsk', 'AicWhatIf',
-    'AicRefresh', 'AicCompile', 'AicHold', 'AicContinue', 'AicFix', 'AicFix!', 'AicAskTemplate', 'AicBlameShow', 'AicBlameLines' }
+  local steps = { 'Aic', 'Aic history', 'Aic questions', 'Aic doc', 'Aic toggle', 'Aic toggle', 'Aic diagnostics',
+    'Aic next-unseen', 'Aic prev-unseen', 'Aic attach', 'Aic usage', 'Aic blame', 'Aic last-answer', 'Aic ask', 'Aic what-if',
+    'Aic refresh', 'Aic compile', 'Aic hold', 'Aic continue', 'Aic fix', 'Aic fix!', 'Aic ask-template', 'Aic blame-show', 'Aic blame-lines' }
   local keys = { 'z', 't', 'q', 'd', 'e', 'u', 'U', 'b', 'l', '?', 'w', 'h', 'c', 'g', ']', '[', 'a', 's', 'S', 'p', 'f', 'A', 'o', 'r' }
   for _, c in ipairs(steps) do
     pcall(vim.cmd, c)
@@ -2383,6 +2383,123 @@ do
   end) and got:find('spec', 1, true) and not got:find('\27[', 1, true), 'aic output stays plain in Neovim: ' .. vim.inspect(got))
   vim.env.FORCE_COLOR = nil
   cfg.bin = bin
+end
+
+---------------------------------------------------------------------------
+-- :Aic SUB: one command with subcommands (the old one-per-action commands are gone)
+do
+  local old = { 'AicToggle', 'AicHistory', 'AicQuestions', 'AicDocs', 'AicDoc', 'AicPrompts', 'AicDocNew', 'AicSubmit',
+    'AicSubmitNow', 'AicHold', 'AicContinue', 'AicSkill', 'AicCompile', 'AicFix', 'AicAsk', 'AicAskTemplate',
+    'AicLastAnswer', 'AicWhatIf', 'AicChat', 'AicBlame', 'AicBlameShow', 'AicBlameLines', 'AicAttach', 'AicDiagnostics',
+    'AicNextUnseen', 'AicPrevUnseen', 'AicNextTouched', 'AicPrevTouched', 'AicRefresh', 'AicUsage', 'AicCompact',
+    'AicReset' }
+  ok(#vim.tbl_filter(function(n)
+    return vim.fn.exists(':' .. n) == 2
+  end, old) == 0, 'the old one-per-action commands are gone')
+  local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'chat', 'compact', 'compile',
+    'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'fix', 'history', 'hold',
+    'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'refresh',
+    'reset', 'skill', 'submit', 'submit-now', 'toggle', 'usage', 'what-if' }
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
+    .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
+    and vim.deep_equal(vim.fn.getcompletion("'<,'>Aic fi", 'cmdline'), { 'fix' })
+    and vim.deep_equal(vim.fn.getcompletion('3,4Aic sub', 'cmdline'), { 'submit', 'submit-now' }),
+    'subcommands complete by prefix, also after a range')
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic compact a', 'cmdline'), { 'ask' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic compact ', 'cmdline'), { 'compile', 'ask', 'worker' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic reset ', 'cmdline'), { 'compile', 'ask' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic doc sp', 'cmdline'), { 'spec' })
+    and #vim.fn.getcompletion('Aic hold ', 'cmdline') == 0, 'then what the old command completed')
+  -- every subcommand reaches its function (stubbed here), with what the old command passed
+  local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'hold', 'continue', 'skill', 'compile',
+    'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
+    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'open' }
+  local calls, saved = {}, {}
+  for _, f in ipairs(fns) do
+    saved[f] = aic[f]
+    aic[f] = function(...)
+      table.insert(calls, { f, ... })
+    end
+  end
+  local ask_mod = require('aic.ask')
+  local reopen0 = ask_mod.reopen
+  ask_mod.reopen = function()
+    table.insert(calls, { 'reopen' })
+  end
+  local want = { toggle = 'toggle', history = 'show', questions = 'show', docs = 'docs', doc = 'doc',
+    ['doc-new'] = 'doc_new', prompts = 'prompts', submit = 'submit', ['submit-now'] = 'submit', hold = 'hold',
+    continue = 'continue', skill = 'skill', compile = 'compile', fix = 'fix', ask = 'ask',
+    ['ask-template'] = 'ask_template', ['last-answer'] = 'reopen', ['what-if'] = 'whatif', chat = 'chat',
+    blame = 'blame', ['blame-show'] = 'blame_show', ['blame-lines'] = 'blame_lines', attach = 'attach',
+    diagnostics = 'diagnostics', ['next-unseen'] = 'next_unseen', ['prev-unseen'] = 'next_unseen',
+    ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
+    compact = 'compact', reset = 'compact' }
+  local bad = {}
+  for _, s in ipairs(subs) do
+    calls = {}
+    vim.cmd('Aic ' .. s .. ((s == 'chat' or s == 'compact' or s == 'reset') and ' ask' or ''))
+    if not (#calls == 1 and calls[1][1] == want[s]) then
+      table.insert(bad, s)
+    end
+  end
+  ok(#bad == 0, 'every subcommand reaches its function' .. (#bad > 0 and (': not ' .. table.concat(bad, ', ')) or ''))
+  calls = {}
+  vim.cmd('Aic hold " note')
+  vim.cmd('Aic " note')
+  ok(vim.deep_equal(calls, { { 'hold' }, { 'open' } }), 'a trailing " comment after a subcommand without arguments')
+  calls = {}
+  vim.cmd('Aic history')
+  vim.cmd('Aic questions')
+  vim.cmd('Aic prev-unseen')
+  vim.cmd('Aic reset compile')
+  vim.cmd('Aic compact worker')
+  vim.cmd('Aic')
+  ok(vim.deep_equal(calls, { { 'show', 'trace' }, { 'show', 'questions' }, { 'next_unseen', -1 },
+    { 'compact', 'compile', true }, { 'compact', 'worker', false }, { 'open' } }), 'their arguments; bare :Aic opens')
+  -- ranges: as before (range = 0 without one), and the bang on the subcommand
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
+  calls = {}
+  vim.cmd('3,3Aic submit')
+  vim.cmd('Aic submit')
+  vim.cmd('2,4Aic submit-now')
+  vim.cmd('5Aic fix')
+  vim.cmd('Aic fix!')
+  local c = vim.tbl_map(function(x)
+    return x[2]
+  end, calls)
+  ok(#c == 5 and c[1].range == 2 and c[1].line1 == 3 and c[1].line2 == 3 and c[2].range == 0
+    and c[3].range == 2 and c[3].line1 == 2 and c[3].line2 == 4 and c[3].now == true
+    and c[4].range == 1 and c[4].line1 == 5 and not c[4].reopen and c[5].range == 0 and c[5].reopen == true,
+    'ranges and ! reach submit/fix as the old commands passed them: ' .. vim.inspect(c))
+  -- raw arguments, exactly as typed (quotes, inner double spaces, |, backslashes)
+  calls = {}
+  vim.cmd([[Aic chat say "hi"  there | x \ y 'z']])
+  vim.cmd([[Aic continue  keep  going]])
+  vim.cmd([[Aic doc-new a b]])
+  ok(calls[1][2] == [[say "hi"  there | x \ y 'z']] and calls[2][2] == 'keep  going' and calls[3][2] == 'a b',
+    'free text arrives as typed: ' .. vim.inspect(calls))
+  -- refused like Neovim refused them, nothing called
+  calls = {}
+  local n0 = #notes
+  vim.cmd('3Aic hold')
+  vim.cmd('Aic hold!')
+  vim.cmd('Aic hold now')
+  vim.cmd('Aic chat')
+  vim.cmd('Aic compact')
+  vim.cmd('Aic sumbit')
+  vim.cmd('Aic xyzzy')
+  vim.cmd('2Aic')
+  local got = vim.list_slice(notes, n0 + 1)
+  ok(#calls == 0 and #got == 8 and got[1]:find('E481', 1, true) and got[2]:find('E477', 1, true)
+    and got[3]:find('E488: Trailing characters: now', 1, true) and got[4]:find('E471', 1, true)
+    and got[5]:find('E471', 1, true) and got[6]:find('no subcommand "sumbit"; closest: submit', 1, true)
+    and got[7]:find('subcommands: ask, ', 1, true) and got[8]:find('E481', 1, true),
+    'a range, !, args or a name it does not take is an error: ' .. vim.inspect(got))
+  for _, f in ipairs(fns) do
+    aic[f] = saved[f]
+  end
+  ask_mod.reopen = reopen0
 end
 
 -- `aic watch` per project root; all stopped on exit

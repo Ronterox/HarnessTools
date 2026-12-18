@@ -1,9 +1,9 @@
--- :AicFix: the compiler proposes edits to the current doc that fix its
+-- :Aic fix: the compiler proposes edits to the current doc that fix its
 -- diagnostics (`aic fix`). A float lists them: <Space> picks (fixes that touch
 -- the same text act like radio buttons: picking one unpicks the others), <Tab>
 -- shows the edits, <CR> applies the picked ones to the doc buffer in one undo
 -- step. Nothing is saved: review, then :w (or u). An applied fix stays marked
--- applied, even when undone (it is never applied twice): :AicFix asks again.
+-- applied, even when undone (it is never applied twice): :Aic fix asks again.
 local backend = require('aic.backend')
 local state = require('aic.state')
 local util = require('aic.util')
@@ -11,7 +11,7 @@ local util = require('aic.util')
 local api = vim.api
 local M = {
   last = nil, -- the last proposal shown
-  by_doc = {}, -- doc -> its last proposal (reopened by :AicFix!)
+  by_doc = {}, -- doc -> its last proposal (reopened by :Aic fix!)
 }
 local ns = api.nvim_create_namespace('aic-fix')
 
@@ -381,7 +381,7 @@ local function fill(entry, res)
   return entry
 end
 
--- :AicFix [range]: ask for fixes to the current doc (range: only the items
+-- :Aic fix [range]: ask for fixes to the current doc (range: only the items
 -- about those lines). The doc's unsaved text is what the compiler sees.
 function M.start(o)
   o = o or {}
@@ -427,20 +427,20 @@ function M.start(o)
     if api.nvim_buf_is_valid(entry.buf) then
       M.render(entry)
     else
-      util.notify(('aic: %d fix%s for %s ready: :AicFix! shows them'):format(
+      util.notify(('aic: %d fix%s for %s ready: :Aic fix! shows them'):format(
         #entry.fixes, #entry.fixes == 1 and '' or 'es', entry.doc))
     end
   end)
 end
 
--- :AicFix!: the current doc's last proposal again (what was applied stays marked).
+-- :Aic fix!: the current doc's last proposal again (what was applied stays marked).
 function M.reopen()
   local name = require('aic.doc').current()
   local entry = M.by_doc[name]
   if not (entry and entry.fixes) then
     local res = state.dir and util.read_json(state.dir .. '/fixes.' .. name .. '.json')
     if type(res) ~= 'table' then
-      util.notify('aic: no fixes proposed for ' .. name .. ' yet (:AicFix asks for them)')
+      util.notify('aic: no fixes proposed for ' .. name .. ' yet (:Aic fix asks for them)')
       return
     end
     entry = fill({ doc = name }, res)

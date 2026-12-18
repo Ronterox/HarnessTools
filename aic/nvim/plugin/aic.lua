@@ -1,4 +1,4 @@
--- aic: commands and <Plug> mappings only; everything else loads lazily.
+-- aic: the :Aic command and <Plug> mappings only; everything else loads lazily.
 if vim.g.loaded_aic then
   return
 end
@@ -12,154 +12,199 @@ local function aic()
   return require('aic')
 end
 
-local cmd = vim.api.nvim_create_user_command
-cmd('Aic', function()
-  aic().open()
-end, { desc = 'aic: show the last aic view in this window' })
-cmd('AicToggle', function()
-  aic().toggle()
-end, { desc = 'aic: toggle between the code and the last aic view' })
-cmd('AicHistory', function()
-  aic().show('trace')
-end, { desc = 'aic: show the history (trace) in this window' })
-cmd('AicQuestions', function()
-  aic().show('questions')
-end, { desc = 'aic: show the questions (chat) in this window' })
-cmd('AicDocs', function()
-  aic().docs()
-end, { desc = 'aic: pick a doc (or make a new one)' })
-local function doc_names(lead)
+local function starting(lead, names)
   return vim.tbl_filter(function(n)
     return n:sub(1, #lead) == lead
-  end, require('aic.doc').names())
+  end, names)
 end
-cmd('AicDoc', function(o)
-  aic().doc(o.args)
-end, { nargs = '?', complete = doc_names, desc = 'aic: show a doc (default: the current/last one)' })
-cmd('AicPrompts', function()
-  aic().prompts()
-end, { desc = 'aic: edit or make a prompt template' })
-cmd('AicDocNew', function(o)
-  aic().doc_new(o.args)
-end, { nargs = '?', desc = 'aic: new doc' })
-cmd('AicSubmit', function(o)
-  aic().submit({ range = o.range, line1 = o.line1, line2 = o.line2 })
-end, { range = true, desc = 'aic: submit the doc (or range) through a prompt template, with preview' })
-cmd('AicSubmitNow', function(o)
-  aic().submit({ range = o.range, line1 = o.line1, line2 = o.line2, now = true })
-end, { range = true, desc = 'aic: submit now (interrupts the running tool)' })
-cmd('AicHold', function()
-  aic().hold()
-end, { desc = 'aic: hold the worker' })
-cmd('AicContinue', function(o)
-  aic().continue(o.args)
-end, { nargs = '*', desc = 'aic: release hold [with message]' })
-cmd('AicSkill', function()
-  aic().skill()
-end, { desc = 'aic: install the aic-prompts skill (run /aic-prompts in the worker)' })
-cmd('AicCompile', function()
-  aic().compile()
-end, { desc = 'aic: compile the current doc' })
-cmd('AicFix', function(o)
-  aic().fix({ range = o.range, line1 = o.line1, line2 = o.line2, reopen = o.bang })
-end, { range = true, bang = true, desc = 'aic: the compiler proposes fixes to the doc (or range); ! shows the last ones' })
-cmd('AicAsk', function()
-  aic().ask()
-end, { desc = 'aic: ask about the thing under the cursor' })
-cmd('AicAskTemplate', function(o)
-  aic().ask_template(o.args)
-end, { nargs = '?', desc = 'aic: the compiler template for questions and ask-at-cursor (ask = default)' })
-cmd('AicLastAnswer', function()
-  require('aic.ask').reopen()
-end, { desc = 'aic: reopen the last compiler answer' })
-cmd('AicWhatIf', function()
-  aic().whatif()
-end, { desc = 'aic: what-if on the node under the cursor' })
-cmd('AicChat', function(o)
-  aic().chat(o.args)
-end, { nargs = '+', desc = 'aic: send a chat message' })
-cmd('AicBlame', function()
-  aic().blame()
-end, { desc = 'aic: the AI turn and change that wrote this line (float)' })
-cmd('AicBlameShow', function()
-  aic().blame_show()
-end, { desc = "aic: show this line's turn in aigource" })
-cmd('AicBlameLines', function()
-  aic().blame_lines()
-end, { desc = "aic: every range of this line's turn -> quickfix list" })
-cmd('AicAttach', function()
-  aic().attach()
-end, { desc = 'aic: pick the worker session' })
-cmd('AicDiagnostics', function()
-  aic().diagnostics()
-end, { desc = 'aic: load compile diagnostics into the quickfix list' })
-cmd('AicNextUnseen', function()
-  aic().next_unseen(1)
-end, { desc = 'aic: jump to the next unseen trace node' })
-cmd('AicPrevUnseen', function()
-  aic().next_unseen(-1)
-end, { desc = 'aic: jump to the previous unseen trace node' })
-cmd('AicNextTouched', function()
-  aic().next_touched(1)
-end, { desc = 'aic: next AI run in this file' })
-cmd('AicPrevTouched', function()
-  aic().next_touched(-1)
-end, { desc = 'aic: previous AI run in this file' })
-cmd('AicRefresh', function()
-  aic().refresh()
-end, { desc = 'aic: re-resolve the session and reload files' })
-cmd('AicUsage', function()
-  aic().usage()
-end, { desc = 'aic: context/cost usage, quota, compact' })
 local function which(names)
   return function(lead)
-    return vim.tbl_filter(function(n)
-      return n:sub(1, #lead) == lead
-    end, names)
+    return starting(lead, names)
   end
 end
-cmd('AicCompact', function(o)
-  aic().compact(o.args, false)
-end, { nargs = 1, complete = which({ 'compile', 'ask', 'worker' }), desc = 'aic: compact a session (compile|ask|worker)' })
-cmd('AicReset', function(o)
-  aic().compact(o.args, true)
-end, { nargs = 1, complete = which({ 'compile', 'ask' }), desc = 'aic: reset a compiler session (compile|ask)' })
+
+-- :Aic SUB[!] [args]: name -> { fn(o), desc, nargs ('0' default, '?', '*', '+', '1'), range, bang, complete }.
+-- o = { args (the raw text after SUB), bang, range, line1, line2 }, as the old one-command-each user commands got them.
+local subs = {
+  toggle = { fn = function() aic().toggle() end, desc = 'toggle between the code and the last aic view' },
+  history = { fn = function() aic().show('trace') end, desc = 'show the history (trace) in this window' },
+  questions = { fn = function() aic().show('questions') end, desc = 'show the questions (chat) in this window' },
+  docs = { fn = function() aic().docs() end, desc = 'pick a doc (or make a new one)' },
+  doc = {
+    fn = function(o) aic().doc(o.args) end,
+    nargs = '?',
+    complete = function(lead) return starting(lead, require('aic.doc').names()) end,
+    desc = 'show a doc (default: the current/last one)',
+  },
+  ['doc-new'] = { fn = function(o) aic().doc_new(o.args) end, nargs = '?', desc = 'new doc' },
+  prompts = { fn = function() aic().prompts() end, desc = 'edit or make a prompt template' },
+  submit = {
+    fn = function(o) aic().submit({ range = o.range, line1 = o.line1, line2 = o.line2 }) end,
+    range = true,
+    desc = 'submit the doc (or range) through a prompt template, with preview',
+  },
+  ['submit-now'] = {
+    fn = function(o) aic().submit({ range = o.range, line1 = o.line1, line2 = o.line2, now = true }) end,
+    range = true,
+    desc = 'submit now (interrupts the running tool)',
+  },
+  hold = { fn = function() aic().hold() end, desc = 'hold the worker' },
+  continue = { fn = function(o) aic().continue(o.args) end, nargs = '*', desc = 'release hold [with message]' },
+  skill = { fn = function() aic().skill() end, desc = 'install the aic-prompts skill (run /aic-prompts in the worker)' },
+  compile = { fn = function() aic().compile() end, desc = 'compile the current doc' },
+  fix = {
+    fn = function(o) aic().fix({ range = o.range, line1 = o.line1, line2 = o.line2, reopen = o.bang }) end,
+    range = true,
+    bang = true,
+    desc = 'the compiler proposes fixes to the doc (or range); ! shows the last ones',
+  },
+  ask = { fn = function() aic().ask() end, desc = 'ask about the thing under the cursor' },
+  ['ask-template'] = {
+    fn = function(o) aic().ask_template(o.args) end,
+    nargs = '?',
+    desc = 'the compiler template for questions and ask-at-cursor (ask = default)',
+  },
+  ['last-answer'] = { fn = function() require('aic.ask').reopen() end, desc = 'reopen the last compiler answer' },
+  ['what-if'] = { fn = function() aic().whatif() end, desc = 'what-if on the node under the cursor' },
+  chat = { fn = function(o) aic().chat(o.args) end, nargs = '+', desc = 'send a chat message' },
+  blame = { fn = function() aic().blame() end, desc = 'the AI turn and change that wrote this line (float)' },
+  ['blame-show'] = { fn = function() aic().blame_show() end, desc = "show this line's turn in aigource" },
+  ['blame-lines'] = { fn = function() aic().blame_lines() end, desc = "every range of this line's turn -> quickfix list" },
+  attach = { fn = function() aic().attach() end, desc = 'pick the worker session' },
+  diagnostics = { fn = function() aic().diagnostics() end, desc = 'load compile diagnostics into the quickfix list' },
+  ['next-unseen'] = { fn = function() aic().next_unseen(1) end, desc = 'jump to the next unseen trace node' },
+  ['prev-unseen'] = { fn = function() aic().next_unseen(-1) end, desc = 'jump to the previous unseen trace node' },
+  ['next-touched'] = { fn = function() aic().next_touched(1) end, desc = 'next AI run in this file' },
+  ['prev-touched'] = { fn = function() aic().next_touched(-1) end, desc = 'previous AI run in this file' },
+  refresh = { fn = function() aic().refresh() end, desc = 're-resolve the session and reload files' },
+  usage = { fn = function() aic().usage() end, desc = 'context/cost usage, quota, compact' },
+  compact = {
+    fn = function(o) aic().compact(o.args, false) end,
+    nargs = '1',
+    complete = which({ 'compile', 'ask', 'worker' }),
+    desc = 'compact a session (compile|ask|worker)',
+  },
+  reset = {
+    fn = function(o) aic().compact(o.args, true) end,
+    nargs = '1',
+    complete = which({ 'compile', 'ask' }),
+    desc = 'reset a compiler session (compile|ask)',
+  },
+}
+
+local names = vim.tbl_keys(subs)
+table.sort(names)
+
+-- Edit distance (for "closest" in the unknown-subcommand error).
+local function distance(a, b)
+  local prev = {}
+  for j = 0, #b do
+    prev[j] = j
+  end
+  for i = 1, #a do
+    local cur = { [0] = i }
+    for j = 1, #b do
+      cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a:sub(i, i) == b:sub(j, j) and 0 or 1))
+    end
+    prev = cur
+  end
+  return prev[#b]
+end
+
+local function fail(msg)
+  vim.notify('aic: ' .. msg, vim.log.levels.ERROR, { title = 'aic' })
+end
+
+local function dispatch(o)
+  local word, rest = o.args:match('^(%S+)%s*(.*)$')
+  if word and word:sub(1, 1) == '"' then -- (`:Aic " note`: a comment, as after any command without args)
+    word, rest = nil, ''
+  end
+  if not word then
+    if o.range > 0 then
+      return fail('E481: No range allowed')
+    end
+    return aic().open()
+  end
+  local bang = word:sub(-1) == '!'
+  local name = bang and word:sub(1, -2) or word
+  local s = subs[name]
+  if not s then
+    local close = vim.tbl_filter(function(n)
+      return n:find(name, 1, true) or distance(n, name) <= math.max(2, math.floor(#name / 3))
+    end, names)
+    return fail(('no subcommand %q%s'):format(name, #close > 0 and ('; closest: ' .. table.concat(close, ', '))
+      or ('; subcommands: ' .. table.concat(names, ', '))))
+  end
+  local nargs = s.nargs or '0'
+  if o.range > 0 and not s.range then
+    return fail('E481: No range allowed: ' .. name)
+  elseif bang and not s.bang then
+    return fail('E477: No ! allowed: ' .. name)
+  elseif nargs == '0' and rest ~= '' and rest:sub(1, 1) ~= '"' then
+    return fail('E488: Trailing characters: ' .. rest)
+  elseif (nargs == '+' or nargs == '1') and rest == '' then
+    return fail('E471: Argument required: ' .. name)
+  end
+  s.fn({ args = rest, bang = bang, range = o.range, line1 = o.line1, line2 = o.line2 })
+end
+
+-- Completion: subcommands first (after any range), then the subcommand's own.
+local function complete(lead, line, pos)
+  local after = line:sub(1, pos):match('Aic%s+(.*)$')
+  if not after then
+    return {}
+  end
+  local word, rest = after:match('^(%S*)%s+(.*)$')
+  if not word then
+    return starting(lead, names)
+  end
+  local s = subs[(word:gsub('!$', ''))]
+  return s and s.complete and s.complete(lead, rest) or {}
+end
+
+vim.api.nvim_create_user_command('Aic', dispatch, {
+  nargs = '*',
+  range = true,
+  complete = complete,
+  desc = 'aic: with no argument, show the last aic view in this window; else a subcommand (:Aic submit, :Aic fix...)',
+})
 
 local map = vim.keymap.set
 local function plug(name, rhs, modes)
   map(modes or 'n', '<Plug>(aic-' .. name .. ')', rhs, { silent = true })
 end
 plug('open', '<Cmd>Aic<CR>')
-plug('toggle', '<Cmd>AicToggle<CR>')
-plug('history', '<Cmd>AicHistory<CR>')
-plug('questions', '<Cmd>AicQuestions<CR>')
-plug('docs', '<Cmd>AicDocs<CR>')
-plug('doc', '<Cmd>AicDoc<CR>')
-plug('doc-new', '<Cmd>AicDocNew<CR>')
-plug('prompts', '<Cmd>AicPrompts<CR>')
-plug('submit', '<Cmd>AicSubmit<CR>')
-plug('submit', ':AicSubmit<CR>', 'x')
-plug('submit-now', '<Cmd>AicSubmitNow<CR>')
-plug('submit-now', ':AicSubmitNow<CR>', 'x')
-plug('hold', '<Cmd>AicHold<CR>')
-plug('continue', '<Cmd>AicContinue<CR>')
-plug('compile', '<Cmd>AicCompile<CR>')
-plug('fix', '<Cmd>AicFix<CR>')
-plug('fix', ':AicFix<CR>', 'x')
-plug('ask', '<Cmd>AicAsk<CR>')
-plug('whatif', '<Cmd>AicWhatIf<CR>')
-plug('ask-template', '<Cmd>AicAskTemplate<CR>')
-plug('last-answer', '<Cmd>AicLastAnswer<CR>')
-plug('blame', '<Cmd>AicBlame<CR>')
-plug('blame-show', '<Cmd>AicBlameShow<CR>')
-plug('blame-lines', '<Cmd>AicBlameLines<CR>')
-plug('attach', '<Cmd>AicAttach<CR>')
-plug('diagnostics', '<Cmd>AicDiagnostics<CR>')
-plug('next-unseen', '<Cmd>AicNextUnseen<CR>')
-plug('prev-unseen', '<Cmd>AicPrevUnseen<CR>')
-plug('next-touched', '<Cmd>AicNextTouched<CR>')
-plug('prev-touched', '<Cmd>AicPrevTouched<CR>')
-plug('usage', '<Cmd>AicUsage<CR>')
+plug('toggle', '<Cmd>Aic toggle<CR>')
+plug('history', '<Cmd>Aic history<CR>')
+plug('questions', '<Cmd>Aic questions<CR>')
+plug('docs', '<Cmd>Aic docs<CR>')
+plug('doc', '<Cmd>Aic doc<CR>')
+plug('doc-new', '<Cmd>Aic doc-new<CR>')
+plug('prompts', '<Cmd>Aic prompts<CR>')
+plug('submit', '<Cmd>Aic submit<CR>')
+plug('submit', ':Aic submit<CR>', 'x')
+plug('submit-now', '<Cmd>Aic submit-now<CR>')
+plug('submit-now', ':Aic submit-now<CR>', 'x')
+plug('hold', '<Cmd>Aic hold<CR>')
+plug('continue', '<Cmd>Aic continue<CR>')
+plug('compile', '<Cmd>Aic compile<CR>')
+plug('fix', '<Cmd>Aic fix<CR>')
+plug('fix', ':Aic fix<CR>', 'x')
+plug('ask', '<Cmd>Aic ask<CR>')
+plug('whatif', '<Cmd>Aic what-if<CR>')
+plug('ask-template', '<Cmd>Aic ask-template<CR>')
+plug('last-answer', '<Cmd>Aic last-answer<CR>')
+plug('blame', '<Cmd>Aic blame<CR>')
+plug('blame-show', '<Cmd>Aic blame-show<CR>')
+plug('blame-lines', '<Cmd>Aic blame-lines<CR>')
+plug('attach', '<Cmd>Aic attach<CR>')
+plug('diagnostics', '<Cmd>Aic diagnostics<CR>')
+plug('next-unseen', '<Cmd>Aic next-unseen<CR>')
+plug('prev-unseen', '<Cmd>Aic prev-unseen<CR>')
+plug('next-touched', '<Cmd>Aic next-touched<CR>')
+plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
+plug('usage', '<Cmd>Aic usage<CR>')
 plug('follow', function()
   aic().follow()
 end)

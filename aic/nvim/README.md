@@ -36,7 +36,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 
 - **Project root**: the nearest ancestor that contains `.aic/`. The session dir
   comes from `aic status --json` (`dir`), and is re-resolved when
-  `.aic/` or `.aic/workers/` changes, after `:AicAttach`, and on `R`.
+  `.aic/` or `.aic/workers/` changes, after `:Aic attach`, and on `R`.
 - **One window, one tab.** aic's views are buffers shown in the current
   window: **history** (`aic://trace`), **questions** (`aic://questions`) and the
   **docs** (`.aic/docs/*.md`, `*.aic`). aic never creates a tab or a split and never opens the
@@ -45,7 +45,12 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
   view needs (folds, wrap, winbar) are set buffer-locally, so code buffers
   shown in that window keep their own. Floats (answers, usage, blame) are the
   only extra windows; jumping from a float closes it and uses the window under it.
-- **`:Aic`** shows the last aic view (default: history) in the current window.
+- **One command, `:Aic`**, with subcommands: `:Aic submit`, `:'<,'>Aic fix`,
+  `:Aic fix!` (the `!` goes on the subcommand). Subcommands complete with
+  `<Tab>`, then their own arguments (doc names, `compile|ask|worker`). Free text (`:Aic chat ...`, `:Aic continue ...`) arrives exactly as
+  typed. A range, `!` or arguments a subcommand doesn't take are an error, as
+  is an unknown name (with the closest ones).
+- **`:Aic`** alone shows the last aic view (default: history) in the current window.
   `<prefix>z` toggles between it and the last code buffer. If `.aic/` is
   missing it offers to run `aic init`. It starts `aic watch` for the project root unless
   `.aic/watch.pid` is a live process (one watcher per root, so opening `:Aic`
@@ -59,33 +64,33 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 
 | key | command | `<Plug>` |
 |---|---|---|
-| `<prefix>z` | `:AicToggle`: in an aic buffer, back to the last code buffer; elsewhere, the last aic view | `(aic-toggle)` |
-| `<prefix>t` | `:AicHistory`: the history (trace) in this window | `(aic-history)` |
-| `<prefix>q` | `:AicQuestions`: the questions (compiler chat) in this window | `(aic-questions)` |
-| `<prefix>d` | `:AicDocs`: pick a doc (newest first) or `+ new doc`; shown in this window | `(aic-docs)` |
-| `<prefix>D` | `:AicDocNew [name]`: new doc | `(aic-doc-new)` |
-| `<prefix>s` (n, x) | `:AicSubmit`: submit the current doc through a prompt template, with a preview (see [Submit](#submit)); with a visual range (in a doc), just those lines | `(aic-submit)` |
-| `<prefix>S` (n, x) | `:AicSubmitNow`: same, sent with `--now` (interrupts the running tool) | `(aic-submit-now)` |
-| `<prefix>p` | `:AicPrompts`: edit a prompt template or a compiler template (`compiler/NAME`; a built-in is copied to the project or user dir first) or make one | `(aic-prompts)` |
-| `<prefix>h` | `:AicHold` | `(aic-hold)` |
-| `<prefix>c` | `:AicContinue [msg]` | `(aic-continue)` |
-| `<prefix>?` | `:AicAsk`: ask about the thing under the cursor (any buffer) | `(aic-ask)` |
-| `<prefix>A` | `:AicAskTemplate [name]`: pick the compiler template that questions and ask-at-cursor use (`ask` = the default; see [Compiler templates](#compiler-templates)) | `(aic-ask-template)` |
-| `<prefix>w` | `:AicWhatIf` | `(aic-whatif)` |
-| `<prefix>b` | `:AicBlame`: the AI turn and change that wrote the line (see [AI blame](#ai-blame)) | `(aic-blame)` |
-| `<prefix>a` | `:AicAttach`: pick the worker session (or auto) | `(aic-attach)` |
-| `<prefix>e` | `:AicDiagnostics`: load the last compile into the quickfix list (no window: `:copen`/`]q` are yours) | `(aic-diagnostics)` |
-| `<prefix>f` (n, x) | `:AicFix`: ask the compiler for edits to the current doc that fix its diagnostics, then pick them in a float (see [Fixes](#fixes)); with a range, only the items about those lines. `:AicFix!` shows the last proposal again | `(aic-fix)` |
-| `<prefix>u` | `:AicNextUnseen`: show the history and go to the next unseen node | `(aic-next-unseen)` |
-| `<prefix>U` | `:AicUsage`: context/cost per session, account quota, compact/reset (see [Usage](#usage)) | `(aic-usage)` |
-| `<prefix>]` / `<prefix>[` | `:AicNextTouched` / `:AicPrevTouched`: next / previous AI run | `(aic-next-touched)` / `(aic-prev-touched)` |
-| `<prefix>o` | `:AicBlameShow`: the line's turn in aigource | `(aic-blame-show)` |
-| `<prefix>r` | `:AicBlameLines`: every range of the line's turn, in the quickfix list (no window) | `(aic-blame-lines)` |
+| `<prefix>z` | `:Aic toggle`: in an aic buffer, back to the last code buffer; elsewhere, the last aic view | `(aic-toggle)` |
+| `<prefix>t` | `:Aic history`: the history (trace) in this window | `(aic-history)` |
+| `<prefix>q` | `:Aic questions`: the questions (compiler chat) in this window | `(aic-questions)` |
+| `<prefix>d` | `:Aic docs`: pick a doc (newest first) or `+ new doc`; shown in this window | `(aic-docs)` |
+| `<prefix>D` | `:Aic doc-new [name]`: new doc | `(aic-doc-new)` |
+| `<prefix>s` (n, x) | `:Aic submit`: submit the current doc through a prompt template, with a preview (see [Submit](#submit)); with a visual range (in a doc), just those lines | `(aic-submit)` |
+| `<prefix>S` (n, x) | `:Aic submit-now`: same, sent with `--now` (interrupts the running tool) | `(aic-submit-now)` |
+| `<prefix>p` | `:Aic prompts`: edit a prompt template or a compiler template (`compiler/NAME`; a built-in is copied to the project or user dir first) or make one | `(aic-prompts)` |
+| `<prefix>h` | `:Aic hold` | `(aic-hold)` |
+| `<prefix>c` | `:Aic continue [msg]` | `(aic-continue)` |
+| `<prefix>?` | `:Aic ask`: ask about the thing under the cursor (any buffer) | `(aic-ask)` |
+| `<prefix>A` | `:Aic ask-template [name]`: pick the compiler template that questions and ask-at-cursor use (`ask` = the default; see [Compiler templates](#compiler-templates)) | `(aic-ask-template)` |
+| `<prefix>w` | `:Aic what-if` | `(aic-whatif)` |
+| `<prefix>b` | `:Aic blame`: the AI turn and change that wrote the line (see [AI blame](#ai-blame)) | `(aic-blame)` |
+| `<prefix>a` | `:Aic attach`: pick the worker session (or auto) | `(aic-attach)` |
+| `<prefix>e` | `:Aic diagnostics`: load the last compile into the quickfix list (no window: `:copen`/`]q` are yours) | `(aic-diagnostics)` |
+| `<prefix>f` (n, x) | `:Aic fix`: ask the compiler for edits to the current doc that fix its diagnostics, then pick them in a float (see [Fixes](#fixes)); with a range, only the items about those lines. `:Aic fix!` shows the last proposal again | `(aic-fix)` |
+| `<prefix>u` | `:Aic next-unseen`: show the history and go to the next unseen node | `(aic-next-unseen)` |
+| `<prefix>U` | `:Aic usage`: context/cost per session, account quota, compact/reset (see [Usage](#usage)) | `(aic-usage)` |
+| `<prefix>]` / `<prefix>[` | `:Aic next-touched` / `:Aic prev-touched`: next / previous AI run | `(aic-next-touched)` / `(aic-prev-touched)` |
+| `<prefix>o` | `:Aic blame-show`: the line's turn in aigource | `(aic-blame-show)` |
+| `<prefix>r` | `:Aic blame-lines`: every range of the line's turn, in the quickfix list (no window) | `(aic-blame-lines)` |
 | `<prefix>g` | follow the anchor under the cursor, in any buffer (see [Anchors](#anchors)) | `(aic-follow)` |
 
-Other commands: `:Aic` (show the last aic view here), `:AicDoc [name]`, `:AicCompile`,
-`:AicChat <text>`, `:AicPrevUnseen`, `:AicRefresh`, `:AicCompact compile|ask|worker`,
-`:AicReset compile|ask`, `:AicSkill` (install the `aic-prompts` skill: run
+Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
+`:Aic chat <text>`, `:Aic prev-unseen`, `:Aic refresh`, `:Aic compact compile|ask|worker`,
+`:Aic reset compile|ask`, `:Aic skill` (install the `aic-prompts` skill: run
 `/aic-prompts` in the worker to turn requests you repeat into templates). `<Plug>(aic-open)`,
 `(aic-compile)` and `(aic-prev-unseen)` also exist.
 
@@ -127,16 +132,16 @@ returned yet shows as `Agent: … ⋯ running` (it is in the trace only once it
 returns).
 
 **Docs** (`<root>/.aic/docs/<name>.md`, real files, shared by every worker
-session): write as many as you like; `:AicDoc [name]` shows one (default: the
+session): write as many as you like; `:Aic doc [name]` shows one (default: the
 current doc, else the last one entered, else `spec`; completes names),
-`:AicDocNew [name]` makes one. The **current doc** is the doc in the current
-buffer, else the last doc you entered: submit, ask, `:AicCompile`,
+`:Aic doc-new [name]` makes one. The **current doc** is the doc in the current
+buffer, else the last doc you entered: submit, ask, `:Aic compile`,
 `<prefix>e` and the statusline act on it. Rename/delete docs as plain files.
 - A doc compiles on `:w` only if its first line is `<!-- aic: compile -->`
   (`prompt=<template>` may follow, for the submit picker). New docs ask
   (config `new_doc_compile = 'ask' | true | false`; a doc made implicitly,
-  e.g. the first `:AicDoc`, gets the marker unless it is `false`).
-- A **concept doc** is `<name>.aic` (`:AicDocNew name.aic` makes an empty one;
+  e.g. the first `:Aic doc`, gets the marker unless it is `false`).
+- A **concept doc** is `<name>.aic` (`:Aic doc-new name.aic` makes an empty one;
   see DESIGN.md "Concept programming"). It always compiles on `:w`, and `gd`
   on a concept line jumps to its code. It has filetype `aic` (registered by
   the plugin only for `.aic/docs/*.aic`; it needs `filetype plugin on` and
@@ -148,7 +153,7 @@ buffer, else the last doc you entered: submit, ask, `:AicCompile`,
   `>` or `{`. Its ftplugin sets `commentstring=// %s`, `expandtab`,
   `shiftwidth=4` and indent folds, open in a new window (folds you close
   stay closed). `name.md` and `name.aic` both existing is an error for that
-  name, not a silent pick; `:AicDocNew name.aic` refuses when `name.md`
+  name, not a silent pick; `:Aic doc-new name.aic` refuses when `name.md`
   exists. Ask answers (`P`, `F`, `S`) are never appended to a concept doc
   (they stay in `chat.md`). A `.md` still marked `concepts` is not compiled
   on `:w`: aic says to rename it to `.aic`.
@@ -180,7 +185,7 @@ goes into the buffer and you save it yourself. In both floats:
 - `S` appends the answer's first fenced code block (or the whole answer if it
   has none) under `## From compiler`, saves the doc, and opens the `selection`
   template's preview of those lines in the window under the float (`:w` sends).
-  `S` appends once per answer (also after `:AicLastAnswer`); pressing it again
+  `S` appends once per answer (also after `:Aic last-answer`); pressing it again
   only says the block is already in the doc (select it and `<prefix>s`).
 - `Y` yanks the same block (linewise) into the unnamed register.
 - `gd` follows anchors in the answer; they are highlighted.
@@ -193,12 +198,12 @@ What the compiler is told for compile, ask, what-if and fix is a template too:
 `aic/prompts/compiler/{compile,ask,whatif,fix}.md`, overridden by a file of the
 same name in `.aic/prompts/compiler/` (project) or
 `~/.config/aic/prompts/compiler/` (user). Format and variables: PROTOCOL.md
-"Compiler templates". `:AicPrompts` lists them as `compiler/NAME`. Its
+"Compiler templates". `:Aic prompts` lists them as `compiler/NAME`. Its
 `+ new compiler template` starts from a copy of the current `ask` or
 `compile` template.
 
 - **Ask styles**: any template with `task: ask` (for example `eli5`, or
-  `critique` with `model: opus`). `:AicAskTemplate` (`<prefix>A`) picks one
+  `critique` with `model: opus`). `:Aic ask-template` (`<prefix>A`) picks one
   for the questions view and ask-at-cursor, and the questions footer shows it
   (`## You  template: eli5`). What-if always uses `whatif`.
 - **Per-doc compiles**: `<!-- aic: compile=plan -->` compiles that doc with
@@ -220,7 +225,7 @@ same name in `.aic/prompts/compiler/` (project) or
 
 ## Fixes
 
-The compiler only suggests. `:AicFix` (or `<prefix>f`) is the one place where
+The compiler only suggests. `:Aic fix` (or `<prefix>f`) is the one place where
 you ask it to write the change, and even then it writes nothing itself. It
 proposes edits to the current doc that resolve that doc's diagnostics, and you
 pick which ones aic applies to your buffer. The compiler sees your unsaved text.
@@ -243,28 +248,28 @@ pick which ones aic applies to your buffer. The compiler sees your unsaved text.
 | `<Tab>` | show / hide its edits as a diff |
 | `a` | pick every fix that can be picked (no two that overlap); again: pick none |
 | `<CR>` | apply the picked fixes to the doc buffer and show it: all or none, in one undo step (`u` undoes them all). Nothing is saved |
-| `q` / `<Esc>` | close (`:AicFix!` reopens; picks are kept) |
+| `q` / `<Esc>` | close (`:Aic fix!` reopens; picks are kept) |
 
 - Some fixes can't be picked, and the list says why:
-  - stale: its text changed since the proposal (ask again with `:AicFix`)
+  - stale: its text changed since the proposal (ask again with `:Aic fix`)
   - its text is already in the doc (for example, applied before a restart)
   - its alternative N is applied
 - `doc:N` and `@@ line N` show where the text is now, not where it was when
   the compiler proposed it.
 - Applied fixes stay marked, also after you edit their text or undo them
   (`u`): a fix is never applied twice. To get an undone one back, run
-  `:AicFix` again.
+  `:Aic fix` again.
 - The diagnostics a fix resolved are hidden (inline and in the quickfix list)
   until the next compile, which reports them again if they still hold.
   Undoing doesn't bring them back.
 - Items the compiler would not fix in the doc (the worker is the one that is
   wrong, or it proposed nothing) are listed at the bottom with the reason.
 - Proposals are made by the compile session (env `AIC_FIX_MODEL`, default the
-  compile model). One `:AicFix` costs about one compile.
+  compile model). One `:Aic fix` costs about one compile.
 
 ## Submit
 
-`<prefix>s` (`:AicSubmit`, a range in a doc for just those lines):
+`<prefix>s` (`:Aic submit`, a range in a doc for just those lines):
 
 1. Picker of prompt templates (`aic prompts --json`): `[source] name — description`
    (source first, `overrides built-in` when a project/user template shadows
@@ -286,7 +291,7 @@ pick which ones aic applies to your buffer. The compiler sees your unsaved text.
    (`<C-^>`, `:b`, `<prefix>z`) closes it and sends nothing. No normal-mode
    keys are mapped there.
 
-Templates: PROTOCOL.md "Prompt templates". `:AicPrompts` lists them (+ new
+Templates: PROTOCOL.md "Prompt templates". `:Aic prompts` lists them (+ new
 template from a skeleton); built-ins are read-only, so picking one copies it
 to `.aic/prompts/` or `~/.config/aic/prompts/` (same name overrides it).
 
@@ -351,7 +356,7 @@ view shows the session behind it:
   prefixed with `~` and dimmed.
 - Before a session has made a call: `compile · (no session yet)`.
 
-**`:AicUsage`** (`<prefix>U`) opens a float with one block per session
+**`:Aic usage`** (`<prefix>U`) opens a float with one block per session
 (model, ctx line such as ``- ctx `[####------]` 82k / 200k (41%)`` or, window
 unknown, `- ctx 107k / ? (?%): the window size is learned on its next call`,
 runs/turns, cost, `compacted from`), the
@@ -369,7 +374,7 @@ re-renders when `usage.json` changes. Keys:
 
 Each action asks yes/no first, runs in the background (the footer shows
 `compacting…`), notifies the one-line result and re-renders; the float stays
-open. `:AicCompact compile|ask|worker` and `:AicReset compile|ask` do the same
+open. `:Aic compact compile|ask|worker` and `:Aic reset compile|ask` do the same
 without the confirmation (reset only applies to the compiler sessions).
 Compacting asks the compiler session for a handoff summary and continues in a
 fresh session seeded with it; resetting starts fresh with no summary. Compacting
@@ -532,17 +537,22 @@ timers), quickfix and diagnostics, AI blame against a fake aigource
 refetches only the files it names), human-edit hunks, the
 statusline, hold/continue, submit (picker order, broken templates, input,
 preview header flag, `:w` sends the edited text with its receipt, leaving
-cancels, render errors, `:AicPrompts` copy/new), docs (new doc with/without the compile
+cancels, render errors, `:Aic prompts` copy/new), docs (new doc with/without the compile
 marker, a new `.aic` doc, per-doc diagnostics and statusline, picker, `--doc` on submit/ask),
 concept docs (filetype, syntax groups, ftplugin options, `gd` to code, `:w`
 compiles, diagnostics, a name in both kinds refused),
 compile on `:w` (and queued compiles),
 ask/what-if floats (`P` `F` `S` `Y` `gd`), chat, and usage: the three
-winbars (plus null ctx window, null quota, gone with the view, back with it), the 80% hint, the `:AicUsage` float and its `c`/`R`/`w` actions
-(including a refused worker compact and `:AicReset worker` being rejected). The project is a git repo
+winbars (plus null ctx window, null quota, gone with the view, back with it), the 80% hint, the `:Aic usage` float and its `c`/`R`/`w` actions
+(including a refused worker compact and `:Aic reset worker` being rejected). The project is a git repo
 with one commit, for anchors: parsing of every form (and non-anchors, plus
 the shared fixture `../tests/anchor_cases.json`), `gd` on
 each kind, highlighting (visible lines only in a long chat), the omnifunc and `<prefix>g`.
+The `:Aic` dispatcher: the old one-per-action commands are gone, every subcommand
+reaches its function with what the old command passed, ranges (and none), `!`,
+free text with quotes, double spaces, `|` and backslashes, completion at both
+levels (also after a range), and the errors (range, `!`, arguments, unknown
+name).
 
 ```sh
 nvim --headless -u NONE -l tests/blame.lua       # AI blame, fake aigource

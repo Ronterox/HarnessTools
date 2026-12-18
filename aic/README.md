@@ -84,7 +84,7 @@ cd your-project
   only uses built-in templates. The worker's Write/Edit tools can't change
   `.aic/docs/` (the hook refuses and the trace shows `⛔ blocked`); the
   compiler never writes files, so compiles and their quickfix are unaffected.
-- **Let the worker find your templates.** `:AicSkill` installs the
+- **Let the worker find your templates.** `:Aic skill` installs the
   `aic-prompts` skill; run `/aic-prompts` in the worker. It reads what you
   asked in this project (`aic history`), proposes templates for the requests
   you repeat (submits to the worker, and styles of asking the compiler), and

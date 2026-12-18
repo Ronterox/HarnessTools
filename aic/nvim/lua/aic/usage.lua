@@ -1,5 +1,5 @@
 -- Context/cost usage (PROTOCOL.md "Usage"): winbars on the aic views,
--- account quota polling, the :AicUsage float and compact/reset actions.
+-- account quota polling, the :Aic usage float and compact/reset actions.
 local backend = require('aic.backend')
 local config = require('aic.config')
 local state = require('aic.state')
@@ -10,7 +10,7 @@ local uv = vim.uv or vim.loop
 
 local M = {
   cache = { doc = '', trace = '', questions = '' }, -- winbar strings (statusline syntax)
-  float = nil, -- { buf, win } of the :AicUsage float
+  float = nil, -- { buf, win } of the :Aic usage float
   running = nil, -- 'compile' | 'ask' | 'worker' while a compact/reset runs
 }
 
@@ -244,7 +244,7 @@ function M.start()
 end
 
 local function hint_key()
-  return config.options.keymaps and (config.options.prefix .. 'U') or ':AicUsage'
+  return config.options.keymaps and (config.options.prefix .. 'U') or ':Aic usage'
 end
 
 -- usage.json changed: winbars, float, 80% hint, quota refresh.
@@ -272,7 +272,7 @@ function M.on_usage()
 end
 
 ---------------------------------------------------------------------------
--- :AicUsage float
+-- :Aic usage float
 
 local function block(name, e)
   local out = {}

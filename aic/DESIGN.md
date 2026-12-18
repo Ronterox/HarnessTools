@@ -14,7 +14,7 @@ It never writes code.
 | Role | What it is | Can do |
 |---|---|---|
 | **Worker** | A normal Claude Code session, run however you like | Everything it normally does, except change your docs: the hook refuses its file tools there, and Bash commands that visibly write there (a speed bump, not a sandbox). It may write prompt templates (`/aic-prompts` drafts them from your history) |
-| **Compiler** | Persistent headless `claude -p --resume` session | Read/Grep/Glob only. Advises; **never** stops the worker. On request (`:AicFix`) it proposes doc edits as data; you pick them, and the editor applies them |
+| **Compiler** | Persistent headless `claude -p --resume` session | Read/Grep/Glob only. Advises; **never** stops the worker. On request (`:Aic fix`) it proposes doc edits as data; you pick them, and the editor applies them |
 | **Human** | You, in Neovim | Sole authority over the worker (submit / hold / redirect) |
 
 The worker is auto-attached: most recently active session in the project dir,
@@ -132,14 +132,14 @@ The daemon:
   ones are picked per doc (`<!-- aic: compile=plan -->`), since not every doc
   is a spec. Trust: a template is instructions and can always talk the
   compiler out of something, so aic limits and shows rather than promises.
-  The worker may write `.aic/prompts/` (`:AicSkill` installs `/aic-prompts`,
+  The worker may write `.aic/prompts/` (`:Aic skill` installs `/aic-prompts`,
   which turns requests you repeat into templates); one that overrides a
   compiler built-in changes how its own work is reviewed, and is named on
   every compile. A project template can't pick the model or reach
   outside the project. Data is never dropped. A closing line the template
   doesn't control follows it. Every non-built-in template is named on each
   compile and at load. A worker with an unrestricted shell is out of scope.
-- **Fixes** (opt-in, `:AicFix`): the compile session proposes edits to the doc
+- **Fixes** (opt-in, `:Aic fix`): the compile session proposes edits to the doc
   that resolve its diagnostics. A float lists them; you pick (overlapping
   fixes are radio alternatives) and they are applied to your buffer in one
   undo step. The compiler stays read-only: every edit is checked (exactly one
@@ -318,8 +318,8 @@ and have the AI build what you add. The code stays the truth.
   works), `// notes` as comments, `>` and `{ fields }` marked, folds by
   indentation. The filetype is only claimed there, the one place aic gives a
   `.aic` file a meaning. Fuller support would need:
-  - `:AicExpand`, reusing the fix float (expand already prints the fix shape);
-  - `:AicFind`, with its matches in the quickfix list;
+  - `:Aic expand`, reusing the fix float (expand already prints the fix shape);
+  - `:Aic find`, with its matches in the quickfix list;
   - a `touch` float;
   - each concept's status and span count as virtual text;
   - completing concept names;

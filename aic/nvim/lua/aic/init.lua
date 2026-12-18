@@ -270,7 +270,7 @@ function M.submit(o)
   end)
 end
 
--- :AicPrompts: edit a template (built-ins are copied first) or make one.
+-- :Aic prompts: edit a template (built-ins are copied first) or make one.
 function M.prompts()
   ensure(function()
     mod('submit').manage()
@@ -289,7 +289,7 @@ function M.continue(msg)
   run(args, 'continue')
 end
 
--- :AicSkill: install the aic-prompts skill; the worker runs it as /aic-prompts.
+-- :Aic skill: install the aic-prompts skill; the worker runs it as /aic-prompts.
 function M.skill()
   run({ 'skill' }, 'skill')
 end
@@ -300,7 +300,7 @@ function M.compile()
   end)
 end
 
--- :AicFix: the compiler proposes edits to the current doc that fix its
+-- :Aic fix: the compiler proposes edits to the current doc that fix its
 -- diagnostics; pick them in a float. o = { range, line1, line2, reopen }
 function M.fix(o)
   o = o or {}
@@ -313,7 +313,7 @@ function M.fix(o)
   end)
 end
 
--- :AicAskTemplate [name]: the compiler template questions and ask-at-cursor use.
+-- :Aic ask-template [name]: the compiler template questions and ask-at-cursor use.
 function M.ask_template(name)
   ensure(function()
     mod('ask').choose_template(name)
@@ -444,7 +444,7 @@ function M.attach()
   end, true)
 end
 
--- :AicUsage float (sessions, quota, last calls; compact/reset keys).
+-- :Aic usage float (sessions, quota, last calls; compact/reset keys).
 function M.usage()
   ensure(function()
     mod('usage').open()

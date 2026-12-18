@@ -1,5 +1,5 @@
 ---
-description: Propose edits to a doc that resolve its diagnostics (:AicFix)
+description: Propose edits to a doc that resolve its diagnostics (:Aic fix)
 task: fix
 ---
 The human asked you to FIX doc `{{doc.name}}`: propose edits to that doc that resolve the diagnostic items below.
