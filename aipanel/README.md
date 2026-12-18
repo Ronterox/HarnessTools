@@ -35,6 +35,7 @@ Flags:
 | `--size COLSxROWS` | frame size for `--once` (default: terminal size, else 200x50) |
 | `--filter NAME` | start with this filter (case-insensitive; works with `--once`) |
 | `--filters-file PATH` | user filters (default `~/.config/aipanel/filters.json`) |
+| `--view grid\|tree` | start in the tile grid (default) or the tree view; works with `--once` |
 | `--interval SEC` | refresh period (default 1) |
 
 ## Keys
@@ -44,6 +45,7 @@ Flags:
 | arrows / `h` `j` `k` `l` | move the selection |
 | Enter | `tmux switch-client -t <pane>` to the tile's pane (a subagent jumps to its parent session); the dashboard keeps running |
 | `f` | open the filter picker |
+| `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
 | `q` / Esc / Ctrl-C | quit |
 
 In the filter picker: `↑` `↓` / `j` `k` move, Enter applies, Esc / `f` / `q` close it.
@@ -55,6 +57,48 @@ Errors (a failed jump, a broken `filters.json`) show in the bottom status bar.
 
 Note: run outside tmux, Enter still asks the tmux server to switch a client; tmux then
 picks its most recently active client.
+
+## Tree view
+
+`t` switches to a compact view built only from transcripts (no tmux captures): one rounded
+card per project, one line per agent. The status bar shows `grid` or `tree`.
+
+```
+╭─ HarnessTools ───────────────────────────────────────────────────────────────╮
+│ ● Monitoring all Claude sess…  ✎ ✓ ✉ ✉ ✎ ✉  I want to be able to monitor AL… │
+│ ● └─ Build live agentgrid TU…  ✓ ✉ ▸ ▸ ✎ ✎  Build `agentgrid`: a live termi… │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ PinescriptLSP ──────────────────────────────────────────────────────────────╮
+│ ○ VCX Simple strat best and …  ▸ ⌕ ✉ ▸ ▸ ✉  Give me my VCX Simple strat scr… │
+│ ● VCX Simple NQ/ES seconds d…          ▸ ✉  VCX Simple chart. Look at it, i… │
+│ ○ VCX research results         ✉ ▸ ✎ ✉ ✎ ✉  See the VCX research results. A… │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                                          ✎ edit  ⌕ read  ▸ run  ✓ test  ✉ talk
+```
+
+- **Row**: status dot (`●` busy, `○` not busy) · name (session name; subagents are indented
+  under their session with `├─`/`└─` and show description and model) · **trail** · the dim
+  first line of the prompt that started the agent.
+- **Trail**: its last 6 tool calls and comments, one glyph each, newest on the right, lined
+  up across rows: `✎` edit, `⌕` read/research, `▸` run, `✓` test, `✉` comment. Each item is
+  classified with the activity rules below (tool calls the rules ignore are left out).
+  The colors are the same as the `[edit]`-style tags in the grid; the legend is shown under
+  the cards when there is room.
+- **The prompt that started it**: the agent's first real user prompt, read from the head of
+  its transcript (slash commands, system reminders, local command output, task
+  notifications and tool results are skipped). For a subagent: its task prompt.
+- **Cards**: projects with a busy agent first, then by most recent activity. They flow into
+  as many columns as fit (each card at least 70 columns inside), each card going to the
+  currently shortest column. If they don't all fit, the view scrolls to keep the selected row
+  visible.
+- **Keys**: `↑` `↓` / `j` `k` move between rows in reading order (down each column);
+  `←` `→` / `h` `l` move to the nearest row in the next column; Enter jumps like in the grid
+  (a subagent jumps to its parent's pane). The selection stays on the same agent when you
+  switch views.
+- **Filters apply.** A subagent whose parent is filtered out stays in its project card with
+  `of <session>` after its name. When a filter hides agents, a dim footer lists them by
+  status (`idle · research results · 3D harness …   shell · …`), so *Working* reads as a
+  working list plus an idle summary.
 
 ## Filters
 
@@ -108,12 +152,15 @@ at the top of `aipanel.py`:
 - Otherwise each recent tool call gets an activity, and the agent's activity is the most
   common one among its last 4 classified calls (a tie goes to the most recent):
 
-| activity | tool calls |
-| --- | --- |
-| editing | Edit, Write, NotebookEdit, MultiEdit; Bash with `sed -i`, `tee`, or a `>`/`>>` redirect to a file (also `cat > f <<EOF`) |
-| researching | WebSearch, WebFetch, Read, Grep, Glob, LS; Agent/Task with an explore/research/document-like `subagent_type`; Bash starting with grep, rg, find, cat, `sed -n`, ls, head, tail, wc, tree, git log/show/diff/status/grep/blame |
-| testing | Bash running pytest, unittest, `bun test`, `npm test`, yarn/pnpm test, `make check`/`make test`, go/cargo test, ctest, or a `test_*.py` |
-| running | any other Bash |
+| activity | glyph · color | tool calls |
+| --- | --- | --- |
+| editing | `✎` yellow 221 | Edit, Write, NotebookEdit, MultiEdit; Bash with `sed -i`, `tee`, or a `>`/`>>` redirect to a file (also `cat > f <<EOF`) |
+| researching | `⌕` blue 75 | WebSearch, WebFetch, Read, Grep, Glob, LS; Agent/Task with an explore/research/document-like `subagent_type`; Bash starting with grep, rg, find, cat, `sed -n`, ls, head, tail, wc, tree, git log/show/diff/status/grep/blame |
+| testing | `✓` green 114 | Bash running pytest, unittest, `bun test`, `npm test`, yarn/pnpm test, `make check`/`make test`, go/cargo test, ctest, or a `test_*.py` |
+| running | `▸` purple 141 | any other Bash |
+
+Comments (assistant text) are `✉` light gray 252 (*talking*). The colors live in
+`ACTIVITY_STYLE` next to the rules.
 
 Bash rules are tried in the order testing, editing, researching, running, on the command
 with leading `cd … &&` steps, quoted strings and heredoc bodies removed. Other tools

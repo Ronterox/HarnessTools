@@ -18,6 +18,11 @@ TILE_ASPECT = 2.5          # target tile width/height in cells (cells are ~1:2, 
 WASTE_WEIGHT = 1.5         # layout penalty per share of empty grid cells (4 tiles: 2x2, not 3x2)
 STRIP_PENALTY = 1.0        # layout penalty for a single row/column of 3+ tiles
 ESC_WAIT = 0.15            # a lone ESC is the Esc key only if nothing follows within this (s)
+HEAD_BYTES = 64_000        # first chunk of a transcript searched for the prompt that started it
+HEAD_MAX = 4_000_000       # ... grown up to this when the first prompt is further in
+CARD_MIN_INNER = 70        # tree view: a project card is at least this wide inside (else 1 column)
+CARD_GAP = 1               # columns between card columns
+TRAIL_LEN = 6              # tree view: glyphs in an agent's activity trail
 FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                             "aipanel", "filters.json")
 
@@ -41,9 +46,20 @@ ACTIVITY_BASH = [                  # Bash: first match wins. Checked on the comm
     ("researching", r"^(grep|rg|find|cat|sed -n|ls|head|tail|wc|tree|git (log|show|diff|status|grep|blame))\b"),
     ("running", r""),
 ]
-ACTIVITY_TAG = {"editing": ("edit", "\x1b[38;5;117m"), "researching": ("read", "\x1b[38;5;150m"),
-                "testing": ("test", "\x1b[38;5;222m"), "running": ("run", "\x1b[38;5;180m"),
-                "talking": ("talk", "\x1b[38;5;247m")}
+# Look of each activity, used everywhere (grid header tags, tree trails, legend):
+# activity -> (trail glyph, tag word, 256-color). The colors avoid the busy orange (214),
+# selection cyan (51) and error red (203).
+ACTIVITY_STYLE = {
+    "editing": ("✎", "edit", 221),       # yellow
+    "researching": ("⌕", "read", 75),    # blue
+    "running": ("▸", "run", 141),        # purple
+    "testing": ("✓", "test", 114),       # green
+    "talking": ("✉", "talk", 252),       # light gray
+}
+
+
+def acolor(activity):
+    return f"\x1b[38;5;{ACTIVITY_STYLE[activity][2]}m"
 
 # ---------------------------------------------------------------- text / ANSI
 
@@ -365,8 +381,8 @@ def parse_events(raw_lines):
                 txt = b["text"].strip()
                 if e["type"] == "assistant":
                     ev.append(("text", txt))
-                elif e.get("parentUuid") is not None and not txt.startswith("<"):
-                    ev.append(("user", txt))   # follow-up messages; the initial prompt has no parent
+                elif e.get("parentUuid") is not None and clean_prompt(txt):
+                    ev.append(("user", clean_prompt(txt)))   # follow-ups; the initial prompt has no parent
             elif t == "tool_use":
                 name, inp = _str(b.get("name"), "?"), b.get("input")
                 ev.append(("tool", name, tool_arg(inp), _key(b.get("id")), tool_activity(name, inp)))
@@ -374,6 +390,70 @@ def parse_events(raw_lines):
                 ev.append(("result", _key(b.get("tool_use_id")), result_text(b.get("content")),
                            bool(b.get("is_error"))))
     return ev
+
+
+_WRAPPER_RE = re.compile(r"<(system-reminder|command-name|command-message|command-args|local-command-\w+"
+                         r"|user-prompt-submit-hook|bash-input|bash-stdout|bash-stderr|task-notification)>"
+                         r".*?</\1>", re.S)
+
+
+def clean_prompt(text):
+    """A user message's own words, or None if it is only a wrapper (slash command, system
+    reminder, local command output, task notification, interruption note)."""
+    t = _WRAPPER_RE.sub("", text or "").strip()
+    if not t or re.match(r"<[\w-]+>", t) or t.startswith(("Caveat:", "[Request interrupted")):
+        return None
+    return t
+
+
+def prompt_of(e):
+    """The real prompt in one transcript record, else None (tool results, meta, wrappers)."""
+    if not isinstance(e, dict) or e.get("type") != "user" or e.get("isMeta") or e.get("isCompactSummary"):
+        return None
+    msg = e.get("message")
+    c = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(c, str):
+        return clean_prompt(c)
+    if not isinstance(c, list) or any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
+        return None
+    return clean_prompt("\n".join(_str(b.get("text")) for b in c if isinstance(b, dict) and b.get("type") == "text"))
+
+
+def first_prompt_in(raw_lines):
+    for r in raw_lines:
+        try:
+            p = prompt_of(json.loads(r))
+        except Exception:
+            continue
+        if p:
+            return p
+    return None
+
+
+_head_cache = {}
+
+
+def first_prompt(path):
+    """The first real user prompt of a transcript, read from its head (cached). The window grows
+    from HEAD_BYTES up to HEAD_MAX; a file that has none yet is re-read when it grows."""
+    size = os.path.getsize(path)
+    hit = _head_cache.get(path)
+    if hit and (hit[0] is not None or hit[1] >= min(size, HEAD_MAX)):
+        return hit[0]
+    n, p = HEAD_BYTES, None
+    with open(path, "rb") as f:
+        while True:
+            f.seek(0)
+            data = f.read(n)
+            lines = data.split(b"\n")
+            if len(data) == n:
+                lines = lines[:-1]                # cut record at the end of the window
+            p = first_prompt_in(lines)
+            if p is not None or len(data) < n or n >= HEAD_MAX:
+                break
+            n = min(n * 4, HEAD_MAX)
+    _head_cache[path] = (p, min(size, n))
+    return p
 
 
 def md_line(s):
@@ -550,10 +630,15 @@ HEAVY = "┏┓┗┛━┃"
 
 class Tile:
     def __init__(self, tid, kind, title, status, pane, parent=None, lines=None, events=None,
-                 project="", activity=None, text=""):
+                 project="", activity=None, text="", prompt=None, tx=None, parent_label="",
+                 label="", model="", mtime=0):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
+        self.prompt = prompt                  # first real user prompt (tree view)
+        self.tx = tx if tx is not None else events   # transcript events (tree view trail)
+        self.parent_label = parent_label      # subagents: the parent's session name
+        self.label, self.model, self.mtime = label, model, mtime   # tree view row name, model, last write
 
     def body(self, width):
         if self.events is not None:
@@ -591,10 +676,9 @@ def ago(sec):
 
 
 def tag(activity):
-    if activity not in ACTIVITY_TAG:
+    if activity not in ACTIVITY_STYLE:
         return ""
-    word, col = ACTIVITY_TAG[activity]
-    return f"{col}[{word}]{RESET} "
+    return f"{acolor(activity)}[{ACTIVITY_STYLE[activity][1]}]{RESET} "
 
 
 def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code sessions"):
@@ -622,6 +706,196 @@ def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code session
         frame.append(row + " " * max(0, W - used))
     frame.append(status_bar)
     return frame, rects
+
+# ---------------------------------------------------------------- tree view (project cards)
+# One rounded card per project; inside, one line per agent:
+#   status dot · name · activity trail (newest right) · dim head of the prompt that started it.
+
+
+def first_line(text):
+    for l in (text or "").split("\n"):
+        if l.strip():
+            return " ".join(l.split())
+    return ""
+
+
+def ellip(s, n):
+    """Fit plain-or-colored s into n cells, ending with … when cut (no padding)."""
+    if n <= 0:
+        return ""
+    if dwidth(s) <= n:
+        return s
+    return fit(s, n - 1, pad=False)[0] + "…"
+
+
+def trail(tx, n=TRAIL_LEN):
+    """Activities of the last n tool calls / assistant comments, oldest first. Each item is
+    classified with the activity rules; tool calls the rules ignore are skipped."""
+    acts = []
+    for e in reversed(tx or []):
+        if e[0] == "tool" and len(e) > 4 and e[4]:
+            acts.append(e[4])
+        elif e[0] == "text":
+            acts.append("talking")
+        if len(acts) >= n:
+            break
+    return acts[::-1]
+
+
+def trail_str(acts, n=TRAIL_LEN):
+    """Colored glyphs, right-aligned in 2n-1 cells so trails line up across rows."""
+    glyphs = [acolor(a) + ACTIVITY_STYLE[a][0] + RESET for a in acts[-n:]]
+    if not glyphs:
+        return " " * (2 * n - 1)
+    return " " * (2 * (n - len(glyphs))) + " ".join(glyphs)
+
+
+def legend():
+    return "  ".join(acolor(a) + g + " " + w + RESET for a, (g, w, _) in ACTIVITY_STYLE.items())
+
+
+def build_cards(tiles):
+    """[(project, [tile index])]: projects with a busy agent first, then most recent activity."""
+    groups = {}
+    for i, t in enumerate(tiles):
+        groups.setdefault(t.project or "?", []).append(i)
+    first = {p: k for k, p in enumerate(groups)}
+
+    def key(p):
+        idx = groups[p]
+        busy = any(tiles[i].status == "busy" for i in idx)
+        recent = max(_num(tiles[i].mtime) for i in idx)
+        return (not busy, -recent, first[p])
+    return [(p, groups[p]) for p in sorted(groups, key=key)]
+
+
+def row_parts(tiles, idx):
+    """Per tile index in a card: (tree prefix, name text)."""
+    shown = {tiles[i].id for i in idx}
+    out = {}
+    for k, i in enumerate(idx):
+        t = tiles[i]
+        if t.kind != "sub":
+            out[i] = ("", t.label or t.project or "?")
+            continue
+        model = f"  {DIM}{t.model}{RESET}" if t.model else ""
+        if t.parent in shown:
+            nxt = idx[k + 1] if k + 1 < len(idx) else None
+            last = nxt is None or tiles[nxt].kind != "sub" or tiles[nxt].parent != t.parent
+            out[i] = ("└─ " if last else "├─ ", (t.label or "?") + model)
+        else:
+            of = f" {GRAY}of {t.parent_label}{RESET}" if t.parent_label else ""
+            out[i] = ("↳ ", (t.label or "?") + model + of)
+    return out
+
+
+def card_columns(ncards, W):
+    """(number of card columns, card width)."""
+    if ncards <= 0:
+        return 1, W
+    n = max(1, min(ncards, (W + CARD_GAP) // (CARD_MIN_INNER + 2 + CARD_GAP)))
+    return n, (W - CARD_GAP * (n - 1)) // n
+
+
+def cards_view(tiles, W, H, sel, footer=""):
+    """Tree view: (H lines of exactly W cells, positions) where positions lists
+    (tile index, card column, virtual y) for every agent row in reading order (down each column)."""
+    if H <= 0 or W <= 0:
+        return [], []
+    cards = build_cards(tiles)
+    ncol, cw = card_columns(len(cards), W)
+    iw = max(0, cw - 2)
+    parts = {}
+    for _, idx in cards:
+        parts.update(row_parts(tiles, idx))
+    namew = min(max([dwidth(p + n) for p, n in parts.values()] or [0]), max(12, int(iw * 0.35)), 40)
+    trailw = 2 * TRAIL_LEN - 1
+    heights = [0] * ncol
+    placed, positions = [], []
+    for proj, idx in cards:                   # masonry: next card goes to the shortest column
+        c = heights.index(min(heights))
+        placed.append((c, heights[c], proj, idx))
+        for k, i in enumerate(idx):
+            positions.append((i, c, heights[c] + 1 + k))
+        heights[c] += len(idx) + 2
+    positions.sort(key=lambda p: (p[1], p[2]))
+    total = max(heights)
+
+    def row(i):
+        t = tiles[i]
+        pre, name = parts[i]
+        busy = t.status == "busy"
+        dot = (STATUS_COLOR["busy"] + "●" if busy else GRAY + "○") + RESET
+        name = ellip(pre + name, namew)
+        cell = " " + dot + " " + name + " " * (namew - dwidth(name)) + "  "
+        cell += trail_str(trail(t.tx)) + "  "
+        room = iw - dwidth(cell) - 1
+        cell += DIM + ellip(first_line(t.prompt), room) + RESET
+        if i == sel:
+            return "\x1b[7m" + fit(strip_ansi(cell), iw) + RESET
+        return fit(cell, iw)
+
+    canvas = {}
+    border = "\x1b[38;5;244m"
+    for c, y, proj, idx in placed:
+        x = c * (cw + CARD_GAP)
+        busy = any(tiles[i].status == "busy" for i in idx)
+        title = (STATUS_COLOR["busy"] if busy else "") + BOLD + proj + RESET
+        t, used = fit(title, max(0, iw - 3), pad=False)
+        lines = [border + "╭─ " + RESET + t + " " + border + "─" * max(0, iw - 3 - used) + "╮" + RESET]
+        lines += [border + "│" + RESET + row(i) + border + "│" + RESET for i in idx]
+        lines.append(border + "╰" + "─" * iw + "╯" + RESET)
+        for k, l in enumerate(lines):
+            canvas.setdefault(y + k, []).append((x, fit(l, cw)))
+
+    bottom = []
+    if footer:
+        bottom.append(fit(GRAY + footer, W))
+    if total + len(bottom) + 1 <= H:          # spare room: show the activity legend
+        bottom.append(fit(" " * max(0, W - dwidth(legend()) - 1) + legend(), W))
+    avail = max(0, H - len(bottom))
+    off = 0
+    if total > avail and avail > 0:           # scroll so the selected row stays visible
+        sy = next((p[2] for p in positions if p[0] == sel), 0)
+        off = min(max(0, sy - avail // 2), total - avail)
+    out = []
+    for y in range(off, off + avail):
+        segs = sorted(canvas.get(y, []))
+        line, used = "", 0
+        for x, seg in segs:
+            line += " " * (x - used) + seg
+            used = x + dwidth(seg)
+        out.append(line + " " * max(0, W - used))
+    out += [" " * W] * (avail - len(out))
+    return (out + bottom)[:H], positions
+
+
+def card_move(positions, cur, key):
+    """Next selected tile index in the tree view. up/down: previous/next row in reading order;
+    left/right: the row nearest in height in the neighbouring card column."""
+    if not positions:
+        return cur
+    order = [p[0] for p in positions]
+    if cur not in order:
+        return order[0]
+    k = order.index(cur)
+    if key in ("up", "down"):
+        return order[max(0, min(len(order) - 1, k + (-1 if key == "up" else 1)))]
+    _, c, y = positions[k]
+    nc = c + (-1 if key == "left" else 1)
+    cand = [p for p in positions if p[1] == nc]
+    if not cand:
+        return cur
+    return min(cand, key=lambda p: (abs(p[2] - y), p[2]))[0]
+
+
+def hidden_footer(hidden):
+    """'idle · name · name   shell · name' for agents a filter hides, grouped by status."""
+    groups = {}
+    for t in hidden:
+        groups.setdefault(t.status or "?", []).append(t.label or t.project or "?")
+    return "   ".join(f"{st} · " + " · ".join(names) for st, names in groups.items())
+
 
 # ---------------------------------------------------------------- filters (data, not code)
 # A filter is {"name": str, "match": {field: value or [values]}}: fields AND, a list ORs,
@@ -816,18 +1090,35 @@ class Source:
         except Exception:
             return None
 
-    def session_tiles(self, s, pid, now):
+    def prompt_of(self, path):
+        try:
+            return first_prompt(path) if path else None
+        except Exception:
+            return None
+
+    def session_tiles(self, s, pid, now, capture=True):
         sid = _str(s.get("sessionId")) or None
         st = _str(s.get("status"), "?") or "?"
         proj = os.path.basename(_str(s.get("cwd")).rstrip("/")) or "?"
         name = _str(s.get("name"))
         pane = _str(s.get("tmux")).rsplit(".", 1)[-1] or None
-        act = classify(self.events_of(self.transcript(sid)) or [])
+        tr = self.transcript(sid)
+        tx = self.events_of(tr) or []
+        act = classify(tx)
         dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
-        title = f"{dot} {tag(act)}{BOLD}{proj}{RESET} · " + " · ".join(([name] if name else []) + [st])
-        lines = self.capture(pane) if pane else ["(no tmux pane)"]
+        names = " · ".join(([name] if name else []) + [st])
+        title = f"{dot} {tag(act)}{BOLD}{proj}{RESET} · {names}"
+        if not capture:
+            lines = ["(screen not captured in tree view)"]
+        else:
+            lines = self.capture(pane) if pane else ["(no tmux pane)"]
         tid = "s:" + (sid or f"pid{pid}")
-        out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name)]
+        try:
+            mtime = os.path.getmtime(tr) if tr else 0
+        except OSError:
+            mtime = 0
+        out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
+                    prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime)]
         for m, j, meta, mt in self.subagents(sid, now):
             aid = os.path.basename(j)[:-len(".jsonl")]
             try:
@@ -840,18 +1131,21 @@ class Source:
                     ev = [("text", f"(transcript unreadable: {e})")]
                 sact = classify(ev)
                 title = f"↳ {tag(sact)}{BOLD}{typ}{RESET} ({model}) · {desc} · {ago(age)} ago"
-                out.append(Tile("a:" + aid, "sub", title, "busy" if age < SUB_BUSY_AGE else "idle", pane,
-                                parent=tid, events=ev, project=proj, activity=sact, text=f"{desc} {typ}"))
+                sst = "busy" if age < SUB_BUSY_AGE else "idle"
+                out.append(Tile("a:" + aid, "sub", title, sst, pane, parent=tid, events=ev, project=proj,
+                                activity=sact, text=f"{desc} {typ}", prompt=self.prompt_of(j),
+                                parent_label=name or proj, label=desc or typ, model=model, mtime=mt))
             except Exception as e:
                 out.append(error_tile("a:" + aid, aid, e))
         return out
 
-    def tiles(self):
+    def tiles(self, capture=True):
+        """All tiles; capture=False skips the tmux screen captures (the tree view needs none)."""
         now = time.time()
         tiles = []
         for sf, s, pid in self.sessions():
             try:
-                tiles += self.session_tiles(s, pid, now)
+                tiles += self.session_tiles(s, pid, now, capture)
             except Exception as e:            # one odd session file must not kill the dashboard
                 tiles.append(error_tile("err:" + sf, os.path.basename(sf), e))
         return tiles
@@ -867,7 +1161,7 @@ def parse_keys(buf):
     seqs = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left",
             b"\x1bOA": "up", b"\x1bOB": "down", b"\x1bOC": "right", b"\x1bOD": "left"}
     single = {b"k": "up", b"j": "down", b"l": "right", b"h": "left", b"\r": "enter", b"\n": "enter",
-              b"q": "quit", b"Q": "quit", b"\x03": "quit", b"f": "filter"}
+              b"q": "quit", b"Q": "quit", b"\x03": "quit", b"f": "filter", b"t": "tree"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -901,15 +1195,20 @@ ALL = {"name": "All", "match": {}}
 
 
 class App:
-    def __init__(self, src, tmux_cmd, filters_path=None):
-        self.src, self.tmux, self.filters_path = src, tmux_cmd, filters_path
+    def __init__(self, src, tmux_cmd, filters_path=None, view="grid"):
+        self.src, self.tmux, self.filters_path, self.view = src, tmux_cmd, filters_path, view
         self.all, self.tiles, self.rects, self.sel_id, self.sel = [], [], [], None, 0
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
         self.picker = None                    # cursor index while the filter picker is open
+        self.card_pos = []                    # tree view: (tile index, column, y) per row, reading order
+        self.size = (120, 30)                 # last drawn tile area (W, H), for moves between frames
 
     def refresh(self):
-        self.all = self.src.tiles()
+        if self.view == "tree":
+            self.all = self.src.tiles(capture=False)
+        else:
+            self.all = self.src.tiles()
         projects = list(dict.fromkeys(t.project for t in self.all if t.kind == "main" and t.project))
         self.filters, self.filter_err = all_filters(projects, self.filters_path)
         for f in self.filters:                # pick up edits of the active filter
@@ -947,12 +1246,13 @@ class App:
 
     def status_bar(self, W):
         nm = sum(t.kind == "main" for t in self.tiles)
-        counts = f"{nm} sessions · {len(self.tiles) - nm} subagents"
+        counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
         hints = ("↑↓ choose · ⏎ apply · esc close" if self.picker is not None
-                 else "←↓↑→/hjkl move · ⏎ jump · f filter · q quit")
-        left = f" aipanel │ \x1b[1m{self.filter['name']}\x1b[22m │ {counts} │ {hints} "
+                 else ("↑↓/jk" if self.view == "tree" else "←↓↑→/hjkl")
+                 + " move · ⏎ jump · f filter · t tree/grid · q quit")
+        left = (f" aipanel │ {self.view} │ \x1b[1m{self.filter['name']}\x1b[22m │ {counts} │ {hints} ")
         if self.msg and time.time() < self.msg_until:
             right = ("\x1b[1;38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + " "
         elif self.filter_err:
@@ -998,9 +1298,18 @@ class App:
         if H <= 0:
             return []
         th = H - 1
+        self.size = (W, th)
         empty = "no live Claude Code sessions" if not self.all else f"no agents match {self.filter['name']}"
-        rows, self.rects = compose(self.tiles, W, th, self.sel, "", empty)
-        rows = rows[:th]
+        if self.view == "tree":
+            self.rects = []
+            shown = {t.id for t in self.tiles}
+            footer = hidden_footer([t for t in self.all if t.id not in shown])
+            rows, self.card_pos = cards_view(self.tiles, W, th, self.sel, footer)
+            if not self.tiles and th > 0:
+                rows[th // 2] = fit(" " * max(0, (W - dwidth(empty)) // 2) + GRAY + empty, W)
+        else:
+            rows, self.rects = compose(self.tiles, W, th, self.sel, "", empty)
+            rows = rows[:th]
         if self.picker is not None:
             pb = self.picker_box(W, th)
             if pb:
@@ -1031,7 +1340,17 @@ class App:
             self.picker = names.index(self.filter["name"]) if self.filter["name"] in names else 0
             if self.filter_err:
                 self.say(self.filter_err, True)
+        elif k == "tree":
+            self.view = "tree" if self.view == "grid" else "grid"
+            self.refresh()                    # the grid needs fresh screen captures
+        elif k in ("up", "down", "left", "right") and self.view == "tree":
+            if self.tiles:                    # positions of the current tiles (keys may precede a redraw)
+                _, self.card_pos = cards_view(self.tiles, self.size[0], self.size[1], self.sel)
+                self.sel = min(card_move(self.card_pos, self.sel, k), len(self.tiles) - 1)
+                self.sel_id = self.tiles[self.sel].id
         elif k in ("up", "down", "left", "right"):
+            W, H = self.size
+            self.rects = tile_rects(len(self.tiles), W, H, *choose_layout(len(self.tiles), W, H))
             self.sel = move(self.rects, self.sel, k)
             if self.tiles:
                 self.sel = min(self.sel, len(self.tiles) - 1)
@@ -1142,9 +1461,10 @@ def main(argv=None):
     ap.add_argument("--interval", type=float, default=1.0)
     ap.add_argument("--filter", help="start with this filter (name, case-insensitive)")
     ap.add_argument("--filters-file", default=FILTERS_FILE, help=f"user filters (default {FILTERS_FILE})")
+    ap.add_argument("--view", choices=("grid", "tree"), default="grid", help="start in this view (t toggles)")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
-    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file)
+    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view)
     app.refresh()
     if a.filter:
         f = app.find_filter(a.filter)
