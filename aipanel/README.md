@@ -64,7 +64,7 @@ Filters are data. The built-ins are:
 | --- | --- |
 | All | `{}` |
 | Working | `{"status": "busy"}` |
-| Waiting | `{"status": "!busy"}`: everything not working (idle, shell, …) |
+| Idle | `{"status": "!busy"}`: everything not working (idle, shell, …) |
 | Working · *project* | `{"status": "busy", "project": "<project>"}`, one per project with a live session |
 | Main sessions only | `{"kind": "main"}` |
 | Subagents only | `{"kind": "sub"}` |

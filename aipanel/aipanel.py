@@ -661,7 +661,7 @@ def _test(test, tile, v):
 def builtin_filters(projects):
     return ([{"name": "All", "match": {}},
              {"name": "Working", "match": {"status": "busy"}},
-             {"name": "Waiting", "match": {"status": "!busy"}}]
+             {"name": "Idle", "match": {"status": "!busy"}}]
             + [{"name": f"Working · {p}", "match": {"status": "busy", "project": p}} for p in projects]
             + [{"name": "Main sessions only", "match": {"kind": "main"}},
                {"name": "Subagents only", "match": {"kind": "sub"}},

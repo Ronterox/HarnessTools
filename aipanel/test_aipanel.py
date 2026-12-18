@@ -480,7 +480,7 @@ class Filters(unittest.TestCase):
 
     def test_builtins(self):
         names = [f["name"] for f in g.builtin_filters(["PinescriptLSP", "aiblob"])]
-        for n in ("All", "Working", "Waiting", "Working · PinescriptLSP", "Working · aiblob", "Main sessions only",
+        for n in ("All", "Working", "Idle", "Working · PinescriptLSP", "Working · aiblob", "Main sessions only",
                   "Subagents only", "Editing files", "Researching", "Testing"):
             self.assertIn(n, names)
 
