@@ -1,4 +1,4 @@
-import functools, json, os, sys, tempfile, unittest
+import datetime, functools, json, os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aipanel as g
@@ -736,7 +736,7 @@ class Cards(unittest.TestCase):
         self.assertEqual((app.view, app.sel_id), ("tree", sel))
         fr = app.frame(120, 30)
         self.assertTrue(all(g.dwidth(r) == 120 for r in fr))
-        self.assertIn("t tree/grid", g.strip_ansi(fr[-1]))
+        self.assertIn("t grid", g.strip_ansi(fr[-1]))
         app.key("up")                                             # s:p2 is the last row: up moves
         self.assertEqual(app.sel_id, "s:p1")
         app.set_filter(app.find_filter("Working"))
@@ -915,11 +915,11 @@ class Gauges(unittest.TestCase):
         self.assertEqual(g.bar(5), "█")
         self.assertEqual(g.bar(-1), "▁")
         self.assertEqual(g.bar(0.5), "▅")
-        self.assertEqual(g.load_color(49.9), "\x1b[38;5;34m")
-        self.assertEqual(g.load_color(50), "\x1b[38;5;184m")
-        self.assertEqual(g.load_color(79), "\x1b[38;5;184m")
-        self.assertEqual(g.load_color(80), "\x1b[38;5;196m")
-        self.assertEqual(g.load_color(230), "\x1b[38;5;196m")
+        self.assertEqual(g.load_color(49.9), "\x1b[38;5;108m")    # soft ramp
+        self.assertEqual(g.load_color(50), "\x1b[38;5;179m")
+        self.assertEqual(g.load_color(79), "\x1b[38;5;179m")
+        self.assertEqual(g.load_color(80), "\x1b[38;5;167m")
+        self.assertEqual(g.load_color(230), "\x1b[38;5;167m")
         load = {c for _, c in g.LOAD_COLORS}
         self.assertFalse(load & {v[2] for v in g.ACTIVITY_STYLE.values()})
         self.assertEqual(g.strip_ansi(g.spark([0, 50, 100])), "▁▅█")
@@ -928,7 +928,7 @@ class Gauges(unittest.TestCase):
         self.assertEqual(g.strip_ansi(g.agent_bars(MT())), "· ─ ·")
         b = g.agent_bars(MT(cpu=230, gpu=(10, 0), ctx=500_000))
         self.assertEqual(g.strip_ansi(b), "█ ▁ ▅")
-        self.assertIn("\x1b[38;5;196m█", b)                      # 230 % of a core: red, full bar
+        self.assertIn("\x1b[38;5;167m█", b)                      # 230 % of a core: red, full bar
         self.assertEqual(g.dwidth(b), 5)
 
     def test_meter(self):
@@ -958,15 +958,17 @@ class Gauges(unittest.TestCase):
             ps.sample(); clk.t += 1; fp.machine(38, 162); ps.sample()
             gs = g.GpuSampler(cmd="/nonexistent")
             strip = g.strip_ansi(g.machine_strip(ps, gs, [MT(ctx=600_000), MT(ctx=12_000)], 100))
-            self.assertTrue(strip.startswith(" CPU ▄ 38%  │  GPU ─  │  2 agents · ctx 612k"), strip)
+            self.assertTrue(strip.startswith("── CPU ▄ 38% ── GPU ─ ── 2 agents · ctx 612k ──"), strip)
+            self.assertTrue(strip.endswith("─"))
             gs.data = {"util": 20, "used": 102, "total": 6144, "procs": {}}
             gs.hist.extend([10, 20])
             strip = g.strip_ansi(g.machine_strip(ps, gs, [], 100))
             self.assertIn("GPU ▁▂ 20% 0.1/6 GB", strip)
             self.assertEqual(g.dwidth(g.machine_strip(ps, gs, [], 30)), 30)
         line = g.strip_ansi(g.detail_line(MT(cpu=83, gpu=(31, 1228.8), ctx=12_000), 80))
-        self.assertEqual(line.rstrip(), " ▸ agent x · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M")
-        self.assertEqual(g.strip_ansi(g.detail_line(MT(), 60)).rstrip(), " ▸ agent x · cpu · · gpu ─ · ctx ·")
+        self.assertTrue(line.startswith("── ▸ agent x ── cpu 83% ── gpu 31% 1.2 GB ── ctx 12k/1M ──"), line)
+        self.assertEqual(g.dwidth(line), 80)
+        self.assertTrue(g.strip_ansi(g.detail_line(MT(), 60)).startswith("── ▸ agent x ── cpu · ── gpu ─ ── ctx · ─"))
 
     def test_frames_with_metrics(self):
         with tempfile.TemporaryDirectory() as d:
@@ -984,9 +986,10 @@ class Gauges(unittest.TestCase):
                     self.assertEqual(len(fr), H, (view, W, H))
                     self.assertTrue(all(g.dwidth(r) == W for r in fr), (view, W, H))
                 fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
-                self.assertTrue(fr[0].startswith(" CPU "), view)
+                self.assertTrue(fr[0].startswith("── CPU "), view)
+                self.assertTrue(fr[-1].startswith("── " + view + " ── All ── "), fr[-1])
                 if view == "tree":
-                    self.assertTrue(fr[-2].startswith(" ▸ "))
+                    self.assertTrue(fr[-2].startswith("── ▸ "))
                 else:
                     self.assertTrue(any("ctx" in r and "└" in r or "┗" in r for r in fr))
 
@@ -1187,7 +1190,7 @@ class FilesRender(unittest.TestCase):
                     self.assertTrue(all(g.dwidth(l) == W for l in lines), (W, H, mode, reads))
         lines, pos = g.files_view(self.model(), 160, 30, ("f", "/r/aipanel/aipanel.py"), "tree", False, self.tile())
         p = self.plain(lines)
-        self.assertTrue(p[0].startswith(" files · 6 modified · 2 read · by directory"))        # header line
+        self.assertTrue(p[0].startswith("── files ── 6 modified · 2 read ── by directory ──"))   # header rule
         self.assertTrue(p[1].startswith("╭─ HarnessTools ─"))                 # the agent's own card on top
         self.assertIn("↳ Build live agentgrid TUI  opus", p[2])
         self.assertIn("Build it", p[2])
@@ -1289,6 +1292,169 @@ class FilesKeys(unittest.TestCase):
             app.key("files"); app.key("files"); self.assertIsNone(app.files)
             app.key("files"); app.key("quit"); self.assertIsNone(app.files)
             self.assertEqual(g.parse_keys(b"mr"), (["files", "reads"], b""))
+
+
+NOW = 1_800_000_000.0
+
+
+def usage_dir(d, plugin=None, huds=()):
+    if plugin is not None:
+        write(os.path.join(d, "plugins", "oh-my-claudecode", ".usage-cache-anthropic.json"), plugin)
+    for k, (body, age) in enumerate(huds):
+        p = os.path.join(d, "hud", "cache", f"stdin.S{k}.json")
+        write(p, body)
+        os.utime(p, (NOW - age, NOW - age))
+
+
+def plugin_doc(pct=71, age=60, error=False, buckets=(("Fable", 45),), resets=NOW + 9 * 3600 + 120):
+    return {"timestamp": (NOW - age) * 1000, "error": error,
+            "data": {"weeklyPercent": pct, "weeklyResetsAt": datetime.datetime.fromtimestamp(
+                resets, datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+                "scopedWeeklyBuckets": [{"id": b.lower(), "label": b, "percent": v} for b, v in buckets]}}
+
+
+class UsageRead(unittest.TestCase):
+    def usage(self, d):
+        return g.Usage(d, clock=lambda: NOW).get()
+
+    def test_plugin_cache(self):
+        with tempfile.TemporaryDirectory() as d:
+            usage_dir(d, plugin_doc())
+            u = self.usage(d)
+            self.assertEqual((u["pct"], u["buckets"], u["stale"]), (71.0, [("fable", 45)], False))
+            seg = g.strip_ansi(g.week_segment(u, NOW))
+            self.assertEqual(seg, "week ▰▰▰▰▰▰▱▱ 71% · fable 45% · resets 9h")
+
+    def test_stale_and_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            usage_dir(d, plugin_doc(age=2 * 3600))
+            u = self.usage(d)
+            self.assertTrue(u["stale"])
+            self.assertEqual(g.strip_ansi(g.week_segment(u, NOW)), "week 71% · 2h old")
+            self.assertTrue(g.week_segment(u, NOW).startswith(g.GRAY))     # dim
+        with tempfile.TemporaryDirectory() as d:
+            usage_dir(d, plugin_doc(error=True))
+            self.assertTrue(self.usage(d)["stale"])
+
+    def test_hud_fallback(self):
+        with tempfile.TemporaryDirectory() as d:
+            usage_dir(d, "{broken", huds=[
+                ({"rate_limits": {"seven_day": {"used_percentage": 50, "resets_at": NOW + 2 * 86400 + 4 * 3600}}}, 600),
+                ({"rate_limits": {"seven_day": {"used_percentage": 66, "resets_at": NOW + 3600},
+                                  "five_hour": {"used_percentage": 12}}}, 30),
+                ({"rate_limits": None}, 5),                                   # newest but useless
+                ({"model": {}}, 1)])
+            u = self.usage(d)
+            self.assertEqual((u["pct"], u["five"], u["stale"]), (66.0, 12.0, False))
+            self.assertEqual(g.strip_ansi(g.week_segment(u, NOW)), "week ▰▰▰▰▰▱▱▱ 66% · 5h 12% · resets 1h")
+            self.assertEqual(g.ago_short(2 * 86400 + 4 * 3600 + 59), "2d 4h")
+
+    def test_missing_and_malformed(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(self.usage(d))
+            usage_dir(d, {"data": {"weeklyPercent": "x"}}, huds=[("[1]", 1)])
+            self.assertIsNone(self.usage(d))
+            self.assertIsNone(g.week_segment(None, NOW))
+
+    def test_reread_interval(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = [NOW]
+            u = g.Usage(d, clock=lambda: t[0])
+            self.assertIsNone(u.get())
+            usage_dir(d, plugin_doc())
+            t[0] += 5
+            self.assertIsNone(u.get())                                    # cached for USAGE_EVERY
+            t[0] += g.USAGE_EVERY
+            self.assertEqual(u.get()["pct"], 71.0)
+
+
+class Bars(unittest.TestCase):
+    def strip(self, W, usage=True):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 100)
+            ps = g.ProcSampler(root=d, clk=100, clock=clk)
+            ps.sample(); clk.t += 1; fp.machine(38, 162); ps.sample()
+            ps.hist.clear(); ps.hist.extend([20, 40, 70, 38])
+            gs = g.GpuSampler(cmd="/nonexistent")
+            gs.data = {"util": 20, "used": 102, "total": 6144, "procs": {}}
+            gs.hist.extend([10, 20])
+            usage_dir(d, plugin_doc())
+            u = g.Usage(d, clock=lambda: NOW) if usage else None
+            return g.machine_strip(ps, gs, [MT(ctx=2_300_000)], W, u, now=NOW)
+
+    def test_top_drop_order(self):
+        full = g.strip_ansi(self.strip(200))
+        self.assertTrue(full.startswith("── CPU ▂▄▆▄ 38% ── GPU ▁▂ 20% 0.1/6 GB ── 1 agent · ctx 2.3M ── "
+                                        "week ▰▰▰▰▰▰▱▱ 71% · fable 45% · resets 9h ──"), full)
+        seen = []
+        for W in range(200, 20, -1):
+            s = self.strip(W)
+            self.assertEqual(g.dwidth(s), W)
+            p = g.strip_ansi(s)
+            seen.append(("fable" in p, "resets" in p, "GB" in p, "▂▄▆" in p, "week" in p, "agent" in p))
+        # each thing disappears for good, in order: buckets, reset, GPU memory, sparklines, week, agents
+        first_gone = [next((k for k, v in enumerate(seen) if not v[j]), 999) for j in range(6)]
+        self.assertEqual(first_gone, sorted(first_gone))
+        for j in range(6):
+            self.assertTrue(all(not v[j] for v in seen[first_gone[j]:]), j)
+
+    def test_rule_style(self):
+        r = g.rule(["a", "b"], 20, "12:00")
+        self.assertEqual(g.strip_ansi(r), "── a ── b ──── 12:00")
+        self.assertEqual(g.dwidth(r), 20)
+        self.assertTrue(r.startswith(g.RULE_C))
+        self.assertNotIn("\x1b[48", r)                                    # no background
+        self.assertIsNone(g.rule(["a" * 30], 20))
+        self.assertEqual(g.dwidth(g.fit_rule([["x" * 50]], 10)), 10)
+
+    def test_bottom_bar(self):
+        app = g.App(FakeSource([CT("s:a", "Tea", status="busy")]), ["tmux"], None)
+        app.refresh()
+        bar = app.status_bar(160)
+        p = g.strip_ansi(bar)
+        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  f filter  t tree  m files  q quit ──"), p)
+        self.assertRegex(p, r"─ \d\d:\d\d:\d\d$")
+        self.assertIn(g.MODE_C + "grid", bar)
+        self.assertIn("\x1b[38;5;214mAll", bar)                           # filter in busy orange
+        self.assertIn("\x1b[38;5;51mf" + g.RESET + " " + g.SECOND_C + "filter", bar)
+        self.assertNotIn("\x1b[48", bar)
+        narrow = g.strip_ansi(app.status_bar(93))
+        self.assertNotRegex(narrow, r"\d\d:\d\d")                         # the clock goes first
+        self.assertIn("q quit", narrow)
+        app.say("jump to %3 failed: no server", True)
+        p = app.status_bar(160)
+        self.assertIn("\x1b[38;5;203mjump to %3 failed", p)
+        self.assertTrue(g.strip_ansi(p).endswith("no server"))
+        app.say("jumped to %3")
+        self.assertIn("\x1b[38;5;114mjumped to %3", app.status_bar(160))
+        for W in (160, 120, 80, 40, 12, 3):
+            self.assertEqual(g.dwidth(app.status_bar(W)), W)
+
+    def test_all_views_widths(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 100)
+            tiles = [CT("s:a", "Tea", status="busy", label="good job"), CT("a:1", "Tea", kind="sub", parent="s:a"),
+                     CT("s:b", "Pine", label="strat")]
+            m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), g.GpuSampler(cmd="/nonexistent"))
+            usage_dir(d, plugin_doc())
+            for view in ("grid", "tree", "files", "picker"):
+                app = g.App(FakeSource(tiles), ["tmux"], None, "tree" if view == "tree" else "grid", m)
+                app.usage = g.Usage(d, clock=lambda: NOW)
+                app.refresh()
+                if view == "files":
+                    app.findex = g.FileIndex(d)
+                    app.open_files(tiles[0])
+                if view == "picker":
+                    app.key("filter")
+                for W in (160, 120, 80, 40):
+                    fr = app.frame(W, 30)
+                    self.assertTrue(all(g.dwidth(r) == W for r in fr), (view, W))
+                    self.assertTrue(all(r.endswith(g.RESET) or r.endswith(" ") or r.endswith("─") for r in fr))
+                    self.assertTrue(g.strip_ansi(fr[0]).startswith("── CPU") or W < 20, (view, W))
+                    self.assertTrue(g.strip_ansi(fr[-1]).startswith("── " + ("filter" if view == "picker" else view)),
+                                    (view, W, g.strip_ansi(fr[-1])))
 
 
 if __name__ == "__main__":

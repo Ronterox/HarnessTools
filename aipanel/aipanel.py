@@ -5,7 +5,7 @@ Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, collections, difflib, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
+import argparse, collections, datetime, difflib, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -26,7 +26,7 @@ TRAIL_LEN = 6              # tree view: glyphs in an agent's activity trail
 GPU_EVERY = 2.0            # seconds between nvidia-smi samples (background thread)
 GPU_TIMEOUT = 3.0          # nvidia-smi call timeout (s)
 SPARK = "▁▂▃▄▅▆▇█"         # vertical bars: load sparklines and per-agent gauges
-LOAD_COLORS = ((50, 34), (80, 184), (None, 196))   # % below -> 256-color: green, yellow, red
+LOAD_COLORS = ((50, 108), (80, 179), (None, 167))  # % below -> 256-color: soft green, amber, soft red
 # Context window by model-id prefix (first match); the session's HUD cache wins when present.
 CONTEXT_WINDOW = [("claude-haiku", 200_000), ("haiku", 200_000)]
 CONTEXT_DEFAULT = 1_000_000
@@ -34,6 +34,11 @@ FILE_EDIT_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}   # files view:
 FILE_READ_TOOLS = {"Read", "NotebookRead"}                         # files view: "read"
 GIT_TTL = 3.0              # files view: seconds a git numstat result is reused
 STAT_BAR = 16              # files view: width of the +/- stat bar
+USAGE_FILE = ("plugins", "oh-my-claudecode", ".usage-cache-anthropic.json")   # under the claude dir
+USAGE_EVERY = 10.0         # seconds between re-reads of the usage files
+USAGE_STALE = 1800         # older than this (s): shown dim with its age
+# Bars (top machine strip, bottom status bar, detail/header rules): open rules, no background.
+RULE_C, LABEL_C, SECOND_C, MODE_C = "\x1b[38;5;244m", "\x1b[38;5;250m", "\x1b[38;5;245m", "\x1b[1;38;5;255m"
 FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                             "aipanel", "filters.json")
 
@@ -1556,33 +1561,178 @@ def tile_gauges(t, room):
     return ""
 
 
-def machine_strip(proc, gpu, tiles, W):
-    """' CPU ▃▅▇▆ 38%  │  GPU ▁▁▂ 20% 0.1/6 GB  │  9 agents · ctx 612k' fitted to W."""
-    cpu = " CPU " + (spark(proc.hist) + " " + load_color(proc.total) + f"{proc.total:.0f}%" + RESET
-                     if proc.total is not None else GRAY + "·" + RESET)
+def rule(segs, W, right=""):
+    """'── seg ── seg ─────── right': an open rule in the card-border grey, no background,
+    exactly W cells. Returns None if the segments don't fit."""
+    sep = RESET + RULE_C + " ── " + RESET
+    body = RULE_C + "── " + RESET + sep.join(segs) + RESET + RULE_C + " " if segs else RULE_C
+    tail = (" " + right + RESET) if right else ""
+    fill = W - dwidth(body) - dwidth(tail)
+    if fill < (1 if segs else 0):
+        return None
+    return body + RULE_C + "─" * fill + RESET + tail
+
+
+def fit_rule(variants, W, right=""):
+    """First variant (a list of segments) that fits, then segments dropped from the right."""
+    for segs in variants:
+        r = rule(segs, W, right)
+        if r is not None:
+            return r
+    segs = list(variants[-1]) if variants else []
+    while segs:
+        segs.pop()
+        r = rule(segs, W, right)
+        if r is not None:
+            return r
+    return fit(RULE_C + "─" * W + RESET, W)
+
+
+def ago_short(sec):
+    sec = max(0, int(sec))
+    d, h, m = sec // 86400, sec % 86400 // 3600, sec % 3600 // 60
+    return f"{d}d {h}h" if d else f"{h}h" if h else f"{m}m"
+
+
+def parse_time(v):
+    """Epoch seconds from an ISO string or a number (seconds, or milliseconds if huge)."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v / 1000 if v > 1e11 else float(v)
+    if isinstance(v, str):
+        try:
+            return datetime.datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
+class Usage:
+    """Weekly Claude usage, read-only from files (never an API, never credentials):
+    1. the statusline plugin's cache <claude>/plugins/oh-my-claudecode/.usage-cache-anthropic.json;
+    2. else the newest <claude>/hud/cache/stdin.<session>.json with rate_limits.seven_day
+       (Claude Code's own statusline input), which may also carry rate_limits.five_hour.
+    Re-read at most every USAGE_EVERY s. .get() -> dict or None."""
+
+    def __init__(self, claude_dir, clock=time.time):
+        self.dir, self.clock = claude_dir, clock
+        self.at, self.value = None, None
+
+    def get(self):
+        now = self.clock()
+        if self.at is None or now - self.at >= USAGE_EVERY:
+            self.at = now
+            try:
+                self.value = self.read_plugin(now) or self.read_hud(now)
+            except Exception:
+                self.value = None
+        return self.value
+
+    def read_plugin(self, now):
+        try:
+            with open(os.path.join(self.dir, *USAGE_FILE)) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        data = d.get("data") if isinstance(d, dict) else None
+        pct = data.get("weeklyPercent") if isinstance(data, dict) else None
+        if not isinstance(pct, (int, float)) or isinstance(pct, bool):
+            return None
+        buckets = []
+        for bk in data.get("scopedWeeklyBuckets") or []:
+            if isinstance(bk, dict) and isinstance(bk.get("percent"), (int, float)):
+                buckets.append(((_str(bk.get("label")) or _str(bk.get("id")) or "?").lower(), bk["percent"]))
+        ts = parse_time(d.get("timestamp"))
+        age = now - ts if ts else None
+        stale = bool(d.get("error")) or age is None or age > USAGE_STALE
+        return {"pct": float(pct), "buckets": buckets, "resets": parse_time(data.get("weeklyResetsAt")),
+                "five": None, "age": age, "stale": stale}
+
+    def read_hud(self, now):
+        files = glob.glob(os.path.join(self.dir, "hud", "cache", "stdin.*.json"))
+        for p in sorted(files, key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0, reverse=True):
+            try:
+                with open(p) as f:
+                    rl = json.load(f).get("rate_limits")
+                week = rl.get("seven_day") if isinstance(rl, dict) else None
+                pct = week.get("used_percentage") if isinstance(week, dict) else None
+                if not isinstance(pct, (int, float)) or isinstance(pct, bool):
+                    continue
+                five = rl.get("five_hour") if isinstance(rl.get("five_hour"), dict) else {}
+                fp = five.get("used_percentage")
+                age = now - os.path.getmtime(p)
+                return {"pct": float(pct), "buckets": [], "resets": parse_time(week.get("resets_at")),
+                        "five": float(fp) if isinstance(fp, (int, float)) and not isinstance(fp, bool) else None,
+                        "age": age, "stale": age > USAGE_STALE}
+            except Exception:
+                continue
+        return None
+
+
+def week_segment(u, now, buckets=True, reset=True):
+    if not u:
+        return None
+    if u["stale"]:
+        age = f" · {ago_short(u['age'])} old" if u.get("age") is not None else " · stale"
+        return GRAY + f"week {u['pct']:.0f}%" + age + RESET
+    m = load_color(u["pct"])
+    k = max(0, min(8, round(u["pct"] / 100 * 8)))
+    s = LABEL_C + "week " + RESET + m + "▰" * k + RESET + GRAY + "▱" * (8 - k) + RESET + " " + m + f"{u['pct']:.0f}%" + RESET
+    if u.get("five") is not None:
+        s += SECOND_C + " · 5h " + RESET + load_color(u["five"]) + f"{u['five']:.0f}%" + RESET
+    if buckets:
+        for name, pct in u["buckets"]:
+            s += SECOND_C + f" · {name} " + RESET + load_color(pct) + f"{pct:.0f}%" + RESET
+    if reset and u.get("resets"):
+        s += SECOND_C + f" · resets {ago_short(u['resets'] - now)}" + RESET
+    return s
+
+
+def machine_strip(proc, gpu, tiles, W, usage=None, now=None):
+    """Top bar: ── CPU ▂▄▆ 38% ── GPU ▁▂ 20% 0.1/6 GB ── 10 agents · ctx 2.3M ── week ▰▰▱ 71% · … ──
+    When narrow, drops: bucket list, reset time, GPU memory, sparklines, then segments from the right."""
+    now = now if now is not None else time.time()
     gd = gpu.data if gpu else None
-    if gd:
-        g = ("GPU " + spark(gpu.hist) + " " + load_color(gd["util"]) + f"{gd['util']:.0f}%" + RESET
-             + f" {gd['used'] / 1024:.1f}/{gd['total'] / 1024:.0f} GB")
-    else:
-        g = "GPU " + GRAY + "─" + RESET
     ctx = sum(t.ctx or 0 for t in tiles)
-    agents = f"{len(tiles)} agent{'s' if len(tiles) != 1 else ''} · ctx {human(ctx)}"
-    return fit(cpu + "  │  " + g + "  │  " + agents, W)
+    agents = LABEL_C + f"{len(tiles)} agent{'s' if len(tiles) != 1 else ''} · ctx " + RESET + BOLD + human(ctx) + RESET
+
+    def segs(level):
+        sp = level < 4
+        if proc.total is None:
+            cpu = LABEL_C + "CPU " + RESET + GRAY + "·" + RESET
+        else:
+            cpu = (LABEL_C + "CPU " + RESET + (spark(proc.hist) + " " if sp else "")
+                   + load_color(proc.total) + f"{proc.total:.0f}%" + RESET)
+        if gd:
+            g = (LABEL_C + "GPU " + RESET + (spark(gpu.hist) + " " if sp else "")
+                 + load_color(gd["util"]) + f"{gd['util']:.0f}%" + RESET
+                 + (SECOND_C + f" {gd['used'] / 1024:.1f}/{gd['total'] / 1024:.0f} GB" + RESET if level < 3 else ""))
+        else:
+            g = LABEL_C + "GPU " + RESET + GRAY + "─" + RESET
+        out = [cpu, g, agents]
+        w = week_segment(usage.get() if usage else None, now, buckets=level < 1, reset=level < 2)
+        if w:
+            out.append(w)
+        return out
+    return fit_rule([segs(level) for level in range(5)], W)
 
 
 def detail_line(t, W):
-    """' ▸ name · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M' for the selected agent."""
+    """── ▸ name ── cpu 83% ── gpu 31% 1.2 GB ── ctx 12k/1M ──── for the selected agent."""
     if t is None:
         return " " * W
-    cpu = "cpu ·" if t.cpu is None else "cpu " + load_color(t.cpu) + f"{t.cpu:.0f}%" + RESET
+    cpu = LABEL_C + "cpu " + RESET + (GRAY + "·" if t.cpu is None else load_color(t.cpu) + f"{t.cpu:.0f}%") + RESET
     if t.gpu is None:
-        gpu = "gpu ─"
+        gpu = LABEL_C + "gpu " + RESET + GRAY + "─" + RESET
     else:
-        gpu = "gpu " + load_color(t.gpu[0]) + f"{t.gpu[0]:.0f}%" + RESET + (
-            f" {t.gpu[1] / 1024:.1f} GB" if t.gpu[1] else "")
-    ctx = f"ctx {human(t.ctx)}/{human(t.ctx_max)}" if t.ctx else "ctx ·"
-    return fit(f" ▸ {BOLD}{t.label or t.project}{RESET} · {cpu} · {gpu} · {ctx}", W)
+        gpu = (LABEL_C + "gpu " + RESET + load_color(t.gpu[0]) + f"{t.gpu[0]:.0f}%" + RESET
+               + (SECOND_C + f" {t.gpu[1] / 1024:.1f} GB" + RESET if t.gpu[1] else ""))
+    if t.ctx:
+        pct = 100 * t.ctx / t.ctx_max if t.ctx_max else 0
+        ctx = LABEL_C + "ctx " + RESET + load_color(pct) + human(t.ctx) + RESET + SECOND_C + f"/{human(t.ctx_max)}" + RESET
+    else:
+        ctx = LABEL_C + "ctx " + RESET + GRAY + "·" + RESET
+    name = "▸ " + BOLD + (t.label or t.project or "?") + RESET
+    return fit_rule([[name, cpu, gpu, ctx]], W)
 
 
 # ---------------------------------------------------------------- files view (m)
@@ -1989,8 +2139,9 @@ def files_view(model, W, H, sel, mode, show_reads, tile):
     top = []
     if H >= 3:
         n_files, n_reads = len(model["files"]), len(model["reads"])
-        top = [fit(" " + BOLD + "files" + RESET + GRAY + f" · {n_files} modified · {n_reads} read · "
-                   + ("flat list" if mode == "flat" else "by directory") + RESET, W)]
+        top = [fit_rule([[MODE_C + "files" + RESET,
+                          LABEL_C + f"{n_files} modified · {n_reads} read" + RESET,
+                          SECOND_C + ("flat list" if mode == "flat" else "by directory") + RESET]], W)]
     if tile is not None and H >= 7:
         pre, name = row_parts([tile], [0])[0]
         iw = max(0, W - 2)
@@ -2083,6 +2234,7 @@ class App:
     def __init__(self, src, tmux_cmd, filters_path=None, view="grid", metrics=None):
         self.src, self.tmux, self.filters_path, self.view = src, tmux_cmd, filters_path, view
         self.metrics = metrics
+        self.usage = Usage(src.dir) if isinstance(getattr(src, "dir", None), str) else None
         self.all, self.tiles, self.rects, self.sel_id, self.sel = [], [], [], None, 0
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
@@ -2140,33 +2292,45 @@ class App:
         return None
 
     def status_bar(self, W):
+        """── mode ── filter ── counts ── keys ───── clock (or a message)."""
         nm = sum(t.kind == "main" for t in self.tiles)
         counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
         if self.files is not None:
-            hints = ("↑↓ move · ⏎ diff · t " + ("tree" if self.files["mode"] == "flat" else "flat")
-                     + " · r reads · m back")
+            mode = "files"
+            keys = [("↑↓", "move"), ("⏎", "diff"), ("t", "tree" if self.files["mode"] == "flat" else "flat"),
+                    ("r", "reads"), ("m", "back")]
+        elif self.picker is not None:
+            mode = "filter"
+            keys = [("↑↓", "choose"), ("⏎", "apply"), ("esc", "close")]
         else:
-            hints = ("↑↓ choose · ⏎ apply · esc close" if self.picker is not None
-                     else ("↑↓/jk" if self.view == "tree" else "←↓↑→/hjkl")
-                     + " move · ⏎ jump · f filter · t tree/grid · m files · q quit")
-        mode = "files" if self.files is not None else self.view
-        left = (f" aipanel │ {mode} │ \x1b[1m{self.filter['name']}\x1b[22m │ {counts} │ {hints} ")
+            mode = self.view
+            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("f", "filter"),
+                    ("t", "grid" if self.view == "tree" else "tree"), ("m", "files"), ("q", "quit")]
         if self.msg and time.time() < self.msg_until:
-            right = ("\x1b[1;38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + " "
+            right = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
         elif self.filter_err:
-            right = "\x1b[1;38;5;203m" + self.filter_err + " "
+            right = "\x1b[38;5;203m" + self.filter_err + RESET
         else:
-            right = time.strftime("%H:%M:%S ")
-            if dwidth(left) + dwidth(right) > W:   # no room: the clock goes first
-                right = ""
-        lw, rw = dwidth(left), dwidth(right)
-        bar = "\x1b[48;5;236;38;5;250m"
-        if lw + rw > W:                       # too long: the message keeps at least half the bar
-            right, rw = fit(right, min(rw, max(W - lw - 1, W // 2)), pad=False)
-            left, lw = fit(left, max(0, W - rw - 1), pad=False)   # 1 space between the halves
-        return bar + left + bar + " " * max(0, W - lw - rw) + bar + right + RESET
+            right = SECOND_C + time.strftime("%H:%M:%S") + RESET
+        if dwidth(right) > W // 2:            # a long message keeps at most half the bar
+            right = fit(right, W // 2, pad=False)[0]
+        head = [MODE_C + mode + RESET, STATUS_COLOR["busy"] + self.filter["name"] + RESET, LABEL_C + counts + RESET]
+
+        def keyseg(ks):
+            return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in ks)
+        clock_only = not (self.msg and time.time() < self.msg_until) and not self.filter_err
+        variants = [head + [keyseg(keys[:n])] for n in range(len(keys), 0, -1)] + [head]
+        for v in variants:
+            got = rule(v, W, right)
+            if got is not None:
+                return got
+            if clock_only:                    # the clock goes before any key hint
+                got = rule(v, W)
+                if got is not None:
+                    return got
+        return fit_rule([head], W, right if not clock_only else "")
 
     def picker_box(self, W, H):
         """(x, y, lines) of the filter picker, centered."""
@@ -2199,7 +2363,7 @@ class App:
             return []
         strip = []
         if self.metrics and H >= 6:           # machine load strip on top
-            strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W)]
+            strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W, self.usage)]
         th = H - 1 - len(strip)
         if self.files is not None:
             return self.files_frame(W, H, strip)

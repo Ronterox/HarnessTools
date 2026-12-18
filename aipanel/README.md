@@ -108,7 +108,7 @@ card per project, one line per agent. The status bar shows `grid` or `tree`.
 `m` / Esc / `q` go back with the selection unchanged.
 
 ```
- files · 3 modified · 1 read · by directory
+── files ── 3 modified · 1 read ── by directory ────────────────────────────────────────────────────────────────────────
 ╭─ repo ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ● alpha session  ▁ ▁ ·   ✎ ✎ ✎ ✎ ⌕ ✎  Edit the app                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -119,7 +119,7 @@ card per project, one line per agent. The status bar shows `grid` or `tree`.
 read · guide.md   bash edits (sed -i, >, heredocs) not tracked
 ```
 
-It is drawn like the tree view: a header line, the agent's own tree row in its project card,
+It is drawn like the tree view: a header rule, the agent's own tree row in its project card,
 then one card per directory (relative to the repo root; `~/…` outside it) packed in columns.
 One line per file: `✎` edited / `+` new file (dim when deleted) · name · one `✎` per edit
 call (`✎×14` past 6) · git `+n −m` · stat bar · dim `agent +a −b`. Read-only files fold into
@@ -152,20 +152,20 @@ row in the next column.
 
 ## Load: CPU, GPU, context
 
-A strip on top of both views shows the machine: CPU sparkline of the last 8 samples and
-total % (all cores), GPU sparkline, utilization and memory, the number of shown agents and
-their summed context:
+A bar on top of every view shows the machine: CPU sparkline of the last 8 samples and
+total % (all cores), GPU sparkline, utilization and memory, the number of shown agents, their
+summed context, and your weekly Claude usage (see *Bars*):
 
 ```
- CPU ▃▅▇▆▄▃▅▆ 38%  │  GPU ▁▁▂▁▁▁▁▁ 20% 0.1/6 GB  │  9 agents · ctx 612k
+── CPU ▂▄▆▅▄ 38% ── GPU ▁▂▁▁▂ 20% 0.1/6 GB ── 10 agents · ctx 2.3M ── week ▰▰▰▰▰▰▱▱ 71% · fable 45% · resets 9h ───
 ```
 
 Per agent, as three tiny bars between name and trail in the tree view (`cpu gpu ctx`),
 with exact numbers for the selected row just above the status bar
-(` ▸ Live D1 check · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M`), and in each grid tile's
+(`── ▸ Live D1 check ── cpu 83% ── gpu 31% 1.2 GB ── ctx 12k/1M ───`), and in each grid tile's
 bottom border (`└─ cpu ▰▰▱▱▱ 41% ── gpu ─ ── ctx ▰▱▱▱▱ 132k/1M ─┘`; on narrow tiles the
-meters go first, then the labels, then everything). Colors: green under 50 %, yellow
-under 80 %, red from 80 %. `·` = not measurable, `─` = no GPU data.
+meters go first, then the labels, then everything). Colors (a soft ramp): green under
+50 %, amber under 80 %, red from 80 %. `·` = not measurable, `─` = no GPU data.
 
 - **CPU** of a main session = its claude process plus all descendants (MCP servers, Bash
   tool commands, …), from `/proc/<pid>/stat` utime+stime each tick, as % of one core
@@ -181,6 +181,32 @@ under 80 %, red from 80 %. `·` = not measurable, `─` = no GPU data.
   tokens, from the transcript tail. The window size comes from the statusline HUD cache
   (`~/.claude/hud/cache/stdin.<session>.json`, `context_window_size`) when present, else
   from `CONTEXT_WINDOW` in `aipanel.py` (1M by default, 200k for Haiku).
+
+## Bars
+
+The top and bottom bars are open rules in the card-border grey, no background, with
+segments separated by `──`:
+
+```
+── CPU ▂▄▆▅▄ 38% ── GPU ▁▂▁▁▂ 20% 0.1/6 GB ── 10 agents · ctx 2.3M ── week ▰▰▰▰▰▰▱▱ 71% · fable 45% · resets 9h ───
+── tree ── Working ── 4 main · 2 sub ── ↑↓ move  ⏎ jump  f filter  t grid  m files  q quit ─────────────── 16:30:05
+```
+
+- Bottom: the view (bold), the active filter (orange), the counts, then the keys (letters in
+  cyan). Messages replace the clock at the right end: errors in red, information in green.
+  When narrow the clock goes first, then key hints from the right.
+- Top: when narrow it drops, in order, the usage bucket list, the reset time, the GPU memory,
+  the sparklines, then whole segments from the right.
+- **Weekly usage** is only read from files (no API calls, no credentials), at most every
+  10 s:
+  1. `~/.claude/plugins/oh-my-claudecode/.usage-cache-anthropic.json`, written by the
+     statusline plugin: `weeklyPercent`, `weeklyResetsAt` and the `scopedWeeklyBuckets`
+     (shown as `fable 45%`).
+  2. Otherwise the newest `~/.claude/hud/cache/stdin.<session>.json` that has
+     `rate_limits.seven_day` (`used_percentage`, `resets_at`): Claude Code's own statusline
+     input; `rate_limits.five_hour` is shown too when present (`5h 12%`).
+  If the data is an error or older than 30 minutes it is shown dim with its age
+  (`week 71% · 2h old`); if neither file has it, the segment is left out.
 
 ## Filters
 
