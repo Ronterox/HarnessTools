@@ -104,7 +104,11 @@ cd your-project
   aic reads the code into a graph first (no model: routes, calls, error
   paths, status codes, data, templates, which tests reach what), so the model
   maps with it and `touch` shows callers, routes and tests from it; `aic graph`
-  prints it. Python is read with `ast`; C, JS/TS, Go and shell through
+  prints it and `aic tests` lists the tests reaching anything. In Neovim,
+  `:Aic touch`, `:Aic graph`, `:Aic tests` and `:Aic find` show the same
+  text in a float you can walk through the app with, from the concept or
+  code under the cursor; `gt` lists the tests of what is under the cursor
+  and `K` on a concept line shows it at a glance. Python is read with `ast`; C, JS/TS, Go and shell through
   [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
   `aiblob/` beside aic), else they stay one unit per file;
   submit a new concept's line with the `build` template to have it built.
@@ -174,7 +178,10 @@ aic render --prompt P [--doc D] [--from N --to M] [--input T] [--json]
 aic concepts [--doc D]       # write the app's first concept doc from the code (then it is yours)
 aic find [--doc D] QUESTION  # concepts that answer a plain-language question, with their code
 aic touch [--doc D] CONCEPT  # what changing a concept touches: code, concepts sharing it, tests, callers, routes
-aic graph [--unit U | --concept C]  # the code graph, no model: entry points, calls, error paths, data
+                             # (or code: auth.py:142, auth.py:login, a file: the concept covering it)
+aic graph [WHAT | --unit U | --concept C]  # the code graph, no model: entry points, calls, error paths, data
+aic tests TARGET             # the tests reaching a concept or code, nearest first (a test: what it reaches)
+aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
 aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--now] | --rendered F
 aic hold | continue [MESSAGE]

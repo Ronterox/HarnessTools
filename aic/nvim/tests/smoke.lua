@@ -2402,13 +2402,13 @@ do
     return vim.fn.exists(':' .. n) == 2
   end, old) == 0, 'the old one-per-action commands are gone')
   local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'chat', 'compact', 'compile',
-    'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'fix', 'history', 'hold',
+    'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'find', 'fix', 'graph', 'history', 'hold', 'hover',
     'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'refresh',
-    'reset', 'run', 'skill', 'submit', 'submit-now', 'toggle', 'usage', 'what-if' }
+    'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'usage', 'what-if' }
   ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
     .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
   ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
-    and vim.deep_equal(vim.fn.getcompletion("'<,'>Aic fi", 'cmdline'), { 'fix' })
+    and vim.deep_equal(vim.fn.getcompletion("'<,'>Aic fi", 'cmdline'), { 'find', 'fix' })
     and vim.deep_equal(vim.fn.getcompletion('3,4Aic sub', 'cmdline'), { 'submit', 'submit-now' }),
     'subcommands complete by prefix, also after a range')
   ok(vim.deep_equal(vim.fn.getcompletion('Aic compact a', 'cmdline'), { 'ask' })
@@ -2419,7 +2419,8 @@ do
   -- every subcommand reaches its function (stubbed here), with what the old command passed
   local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
-    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open' }
+    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'graph', 'tests', 'find',
+    'hover' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
     saved[f] = aic[f]
@@ -2439,7 +2440,8 @@ do
     blame = 'blame', ['blame-show'] = 'blame_show', ['blame-lines'] = 'blame_lines', attach = 'attach',
     diagnostics = 'diagnostics', ['next-unseen'] = 'next_unseen', ['prev-unseen'] = 'next_unseen',
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
-    compact = 'compact', reset = 'compact', run = 'run' }
+    compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', graph = 'graph', tests = 'tests',
+    find = 'find', hover = 'hover' }
   local bad = {}
   for _, s in ipairs(subs) do
     calls = {}
@@ -2462,6 +2464,12 @@ do
   vim.cmd('Aic')
   ok(vim.deep_equal(calls, { { 'show', 'trace' }, { 'show', 'questions' }, { 'next_unseen', -1 },
     { 'compact', 'compile', true }, { 'compact', 'worker', false }, { 'open' } }), 'their arguments; bare :Aic opens')
+  calls = {}
+  vim.cmd('Aic find where are failed logins counted')
+  vim.cmd('Aic find!')
+  vim.cmd('Aic touch auth.py:142')
+  ok(vim.deep_equal(calls, { { 'find', 'where are failed logins counted', false }, { 'find', '', true },
+    { 'touch', 'auth.py:142' } }), 'find takes raw text (no quotes) and !; touch its argument')
   -- ranges: as before (range = 0 without one), and the bang on the subcommand
   vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
   calls = {}
@@ -2799,6 +2807,490 @@ eval "$(argc --argc-eval "$0" "$@")"
   vim.ui.select, vim.ui.input = select0, input0
 else
   io.stdout:write('skip - :Aic run (argc or tmux missing)\n')
+end
+
+---------------------------------------------------------------------------
+-- :Aic touch / graph / tests / find / hover (explore.lua), gt and K: the real aic on a small
+-- project with a written index; find through a fake `claude` (no model call)
+do
+  local cfg = require('aic.config').options
+  local explore = require('aic.explore')
+  local bin0, path0 = cfg.bin, vim.env.PATH
+  local select0, input0 = vim.ui.select, vim.ui.input
+  cfg.bin = vim.fn.fnamemodify(plugin_dir, ':h') .. '/bin/aic'
+  local proj = vim.fn.resolve(vim.fn.tempname())
+  local fakebin = proj .. '-bin'
+  write(fakebin .. '/claude', ([[#!/bin/sh
+cat >/dev/null
+echo called >> '%s/claude.log'
+echo '{"type":"system","subtype":"init","model":"claude-sonnet-5-5","session_id":"f"}'
+sleep 1
+echo '{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":{"matches":[{"line":3,"why":"counts them"}]},"total_cost_usd":0,"session_id":"f","usage":{"input_tokens":1,"output_tokens":1}}'
+]]):format(fakebin))
+  vim.fn.setfperm(fakebin .. '/claude', 'rwxr-xr-x')
+  vim.env.PATH = fakebin .. ':' .. path0
+  local DOC = 'server_app\n    log_in // lock after *5* failures\n        count_failures\n            // per `user`\n'
+    .. '    lock_screen\n    export_notes // to come\n        { title, body }\n'
+  write(proj .. '/.aic/docs/app.aic', DOC)
+  write(proj .. '/server.py', 'LIMIT = 5\n\n\n@route("/login")\ndef login(user, pw):\n    if failures(user) >= LIMIT:\n'
+    .. '        return 429\n    return 200\n\n\ndef failures(user):\n    return 0\n\n\ndef health():\n    return "ok"\n')
+  write(proj .. '/tests/test_server.py', 'from server import login\n\n\ndef test_login():\n    assert login("a", "b") == 200\n')
+  write(proj .. '/notes.txt', 'not in the project\n')
+  local function c(line, key, text, code, status, message)
+    local parent = key:match('^(.*)/[^/]+$')
+    return { line = line, key = key, parent_key = parent, text = text, code = code, status = status or 'ok',
+      message = message or '', note = '', spans = {} }
+  end
+  local function s(id, start, e, test)
+    return { id = id, file = id:match('^[^:]+'), symbol = id:match(':(.*)$'), start = start, ['end'] = e,
+      kind = 'def', test = test or false, what = '' }
+  end
+  write(proj .. '/.aic/concepts/app.index.json', vim.json.encode({
+    concepts = {
+      c(1, 'server_app', 'server_app', {}),
+      c(2, 'server_app/log_in', 'log_in // lock after *5* failures', { 'server.py:login', 'server.py:LIMIT' }),
+      c(3, 'server_app/log_in/count_failures', 'count_failures', { 'server.py:failures' }, 'mismatch', 'counts **all** users'),
+      c(5, 'server_app/lock_screen', 'lock_screen', { 'server.py:login' }),
+      c(6, 'server_app/export_notes', 'export_notes // to come', {}, 'to-build', 'nothing exports notes'),
+      c(7, 'server_app/export_notes/{ title, body }', '{ title, body }', {}, 'to-build', 'no shape'),
+    },
+    symbols = { s('server.py:LIMIT', 1, 1), s('server.py:login', 4, 8), s('server.py:failures', 11, 12),
+      s('server.py:health', 15, 16), s('tests/test_server.py:test_login', 4, 5, true) },
+  }))
+  write(proj .. '/.aic/concepts/diagnostics.app.json', vim.json.encode({ items = {
+    { kind = 'mismatch', severity = 'error', file = 'doc', line = 3, message = 'counts **all** users, see `failures`' },
+    { kind = 'mismatch', severity = 'info', file = 'doc', line = 6, message = 'to build: nothing exports notes' },
+  } }))
+  local function is_float(w)
+    return vim.api.nvim_win_get_config(w or 0).relative ~= ''
+  end
+  local function float_lines()
+    if not wait(8000, function() return is_float() end) then
+      return nil
+    end
+    return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  end
+  local function close_float()
+    if is_float() then
+      vim.cmd('close')
+    end
+  end
+  local function feed(keys)
+    vim.api.nvim_feedkeys(vim.keycode(keys), 'x', false)
+  end
+  local function last_note()
+    return notes[#notes] or ''
+  end
+  local function other_wins()
+    return vim.tbl_filter(function(w) return w ~= vim.api.nvim_get_current_win() and is_float(w) end,
+      vim.api.nvim_list_wins())
+  end
+
+  -- ANSI -> highlights: SGR colours become extmarks, every other escape and control character goes
+  local l, m = explore.ansi('\27[2mapp/\27[0m\27[1mlog_in\27[0m \27[36m(line 2)\27[0m\27]0;title\7 x\1\27[K\194\133y\tz')
+  ok(l[1] == 'app/log_in (line 2) xy    z', 'ansi: the text without escapes or control characters: ' .. vim.inspect(l))
+  ok(vim.deep_equal(m, { { 0, 0, 4, 'AicExploreDim' }, { 0, 4, 10, 'AicExploreName' }, { 0, 11, 19, 'AicExploreRef' } }),
+    'ansi: each coloured run its group, columns in bytes of the clean text: ' .. vim.inspect(m))
+  ok(vim.fn.hlexists('AicExploreHead') == 1 and vim.api.nvim_get_hl(0, { name = 'AicExploreBad' }).link == 'DiagnosticError',
+    'explore highlight groups are linked to standard ones')
+
+  -- touch from a doc line: the key from the buffer (an unsaved line above it does not matter)
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
+  local docbuf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(docbuf, 1, 1, false, { '    brand_new // a _new_ idea' })
+  vim.api.nvim_win_set_cursor(0, { 4, 8 }) -- count_failures (line 3 when saved)
+  vim.cmd('Aic touch')
+  local fl = float_lines() or {}
+  ok((fl[1] or ''):find('server_app/log_in/count_failures', 1, true) and table.concat(fl, '\n'):find('server.py:11-12  failures', 1, true),
+    'touch from a doc line, unsaved line above it: ' .. vim.inspect(fl[1]))
+  local fb = vim.api.nvim_get_current_buf()
+  ok(#vim.api.nvim_buf_get_extmarks(fb, -1, 0, -1, { details = true }) > 5, 'its ANSI colours are highlights')
+  ok(fl[#fl]:find('<CR> go', 1, true) ~= nil, 'the keys in the footer: ' .. fl[#fl])
+  -- t / r / gt replace the content; <BS> goes back to it with its cursor; Q fills the quickfix list
+  vim.api.nvim_win_set_cursor(0, { 3, 4 }) -- "  server.py:11-12  failures"
+  feed('r')
+  ok(wait(5000, function() return (vim.api.nvim_buf_get_lines(fb, 0, 1, false)[1] or ''):find('^server.py:failures') end),
+    'r: the graph of the unit under the cursor, in the same float')
+  feed('<BS>')
+  ok(vim.api.nvim_buf_get_lines(fb, 0, 1, false)[1]:find('count_failures', 1, true)
+    and vim.deep_equal(vim.api.nvim_win_get_cursor(0), { 3, 4 }), '<BS>: the previous content, cursor where it was')
+  local qf0 = vim.fn.getqflist({ winid = 0 }).winid
+  feed('Q')
+  ok(#vim.fn.getqflist() >= 2 and vim.fn.getqflist({ winid = 0 }).winid == qf0, 'Q: the locations in the quickfix list, never opened')
+  feed('gt')
+  ok(wait(5000, function() return (vim.api.nvim_buf_get_lines(fb, 0, 1, false)[1] or ''):find('^tests reaching server.py:failures') end),
+    'gt in the float: the tests of what is under the cursor')
+  ok((vim.api.nvim_buf_get_lines(fb, 1, 2, false)[1] or ''):find('test_login  (2 hops)', 1, true), 'nearest first, with hops')
+  feed('<BS>')
+  vim.api.nvim_win_set_cursor(0, { 3, 4 })
+  feed('<CR>')
+  ok(not is_float() and vim.api.nvim_buf_get_name(0) == proj .. '/server.py' and vim.api.nvim_win_get_cursor(0)[1] == 11,
+    '<CR>: the float closes, the code opens at its line in this window')
+  single('explore <CR>')
+  feed('<C-o>')
+  ok(vim.api.nvim_get_current_buf() == docbuf, '<C-o> comes back to the doc')
+
+  -- a new (unsaved) line: not indexed yet, no float; a `{ fields }` line is its concept's
+  vim.api.nvim_win_set_cursor(0, { 2, 6 })
+  local n0 = #notes
+  vim.cmd('Aic touch')
+  ok(last_note():find('server_app/brand_new is not in the index yet: :w indexes it', 1, true) and not is_float()
+    and #notes == n0 + 1, 'touch on a new line: one line says so: ' .. last_note())
+  vim.api.nvim_buf_set_lines(docbuf, 1, 2, false, {})
+  vim.api.nvim_win_set_cursor(0, { 7, 9 })
+  vim.cmd('Aic graph')
+  float_lines()
+  ok(vim.api.nvim_win_get_config(0).title[1][1]:find('server_app/export_notes', 1, true), 'graph on a { fields } line: its concept')
+  close_float()
+  vim.api.nvim_buf_set_lines(docbuf, 3, 3, false, { '' })
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  vim.cmd('Aic graph')
+  fl = float_lines() or {}
+  ok(table.concat(fl, '\n'):find('units, %d+ call edges'), 'graph on a blank line: the whole graph')
+  close_float()
+  vim.api.nvim_buf_set_lines(docbuf, 3, 4, false, {})
+  ok(not vim.bo[docbuf].modified or vim.api.nvim_buf_get_lines(docbuf, 0, -1, false)[4] == '            // per `user`', 'doc back as it was')
+
+  -- from code: one concept, several (a chooser), none
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  vim.api.nvim_win_set_cursor(0, { 12, 4 })
+  vim.cmd('Aic touch')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('count_failures', 1, true), 'touch from code: the one concept covering the line')
+  close_float()
+  local offered
+  vim.ui.select = function(items, o, pick)
+    offered = vim.tbl_map(o.format_item, items)
+    pick(items[2])
+  end
+  vim.api.nvim_win_set_cursor(0, { 6, 4 })
+  vim.cmd('Aic touch')
+  fl = float_lines() or {}
+  ok(vim.deep_equal(offered, { 'L2 server_app/log_in', 'L5 server_app/lock_screen' }) and (fl[1] or ''):find('lock_screen', 1, true),
+    'several concepts: a chooser, then the one picked: ' .. vim.inspect(offered))
+  close_float()
+  vim.ui.select = select0
+  vim.api.nvim_win_set_cursor(0, { 16, 4 })
+  n0 = #notes
+  vim.cmd('Aic touch')
+  ok(wait(5000, function() return #notes > n0 end) and last_note():find('no concept covers server.py:16 (server.py:', 1, true)
+    and not is_float(), 'no concept: one line naming the unit: ' .. last_note())
+  -- graph / gt at a code line
+  vim.api.nvim_win_set_cursor(0, { 12, 4 })
+  vim.cmd('Aic graph')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('^server.py:failures') and vim.api.nvim_win_get_config(0).title[1][1]:find('server.py:failures', 1, true),
+    'graph at a code line: its unit')
+  close_float()
+  ok(vim.fn.maparg('gt', 'n') ~= '' and vim.fn.maparg('K', 'n') == '', 'gt mapped in a project file, K is not (the LSP keeps it)')
+  feed('gt')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('tests reaching server.py:failures', 1, true), 'gt in code: the tests reaching the unit')
+  close_float()
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.cmd('Aic graph')
+  fl = float_lines() or {}
+  ok(table.concat(fl, '\n'):find('call edges', 1, true) and notes[#notes]:find('no unit of code at server.py:2', 1, true),
+    'graph between definitions: says so, then the whole graph')
+  close_float()
+  -- a count: Neovim's own gt
+  vim.cmd('tabnew')
+  vim.cmd('tabprevious')
+  feed('2gt')
+  ok(vim.fn.tabpagenr() == 2 and not is_float(), '2gt: the next tab page, as without aic')
+  vim.cmd('tabclose')
+  -- a test: what it reaches
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/tests/test_server.py'))
+  vim.api.nvim_win_set_cursor(0, { 5, 4 })
+  feed('gt')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('test_login reaches:', 1, true) and (fl[2] or ''):find('login  (1 hop)', 1, true), 'gt on a test: what it reaches')
+  close_float()
+  -- arguments and completion (from the index and graph files, no subprocess)
+  vim.cmd('Aic graph count_failures')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('count_failures (line 3)', 1, true), ':Aic graph NAME: the concept')
+  close_float()
+  vim.cmd('Aic tests server.py:login')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('tests reaching server.py:login', 1, true), ':Aic tests UNIT')
+  close_float()
+  ok(vim.deep_equal(explore.complete_concepts('count'), { 'count_failures' }), 'touch completes concept names')
+  ok(vim.tbl_contains(explore.complete_code('server.py:'), 'server.py:failures'), 'graph completes unit ids')
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic touch lock', 'cmdline'), { 'lock_screen' }), ':Aic touch <Tab>')
+
+  -- not an aic project: one line, no float, and no gt there
+  local outside = vim.fn.resolve(vim.fn.tempname())
+  write(outside .. '/x.py', 'x = 1\n')
+  vim.cmd.edit(vim.fn.fnameescape(outside .. '/x.py'))
+  ok(vim.fn.maparg('gt', 'n') == '', 'gt is not mapped outside an aic project')
+  n0 = #notes
+  vim.cmd('Aic touch')
+  ok(last_note():find('no .aic/ here', 1, true) and not is_float(), 'no project: one line: ' .. last_note())
+  -- the user's own gt / K, and keymaps = false
+  write(proj .. '/other.py', 'y = 2\n')
+  vim.keymap.set('n', 'gt', '<Cmd>let g:my_gt = 1<CR>')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/other.py'))
+  ok(vim.fn.maparg('gt', 'n') == '<Cmd>let g:my_gt = 1<CR>', "the user's own gt is kept")
+  vim.keymap.del('n', 'gt')
+  cfg.keymaps = false
+  write(proj .. '/third.py', 'z = 3\n')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/third.py'))
+  ok(vim.fn.maparg('gt', 'n') == '', 'keymaps = false: no gt')
+  vim.cmd('bwipeout! ' .. vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
+  ok(vim.fn.maparg('K', 'n') == '' and vim.fn.maparg('gt', 'n') == '', 'keymaps = false: no K in a concept doc either')
+  cfg.keymaps = true
+  vim.cmd('bwipeout!')
+  vim.keymap.set('x', 'K', '<Cmd>let g:my_vk = 1<CR>')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
+  docbuf = vim.api.nvim_get_current_buf()
+  ok(vim.fn.maparg('K', 'n') ~= '' and vim.fn.maparg('K', 'x') == '<Cmd>let g:my_vk = 1<CR>', "K in a concept doc; the user's visual K kept")
+
+  -- hover: beside the cursor (the cursor stays), a second K enters, a move closes it
+  vim.api.nvim_win_set_cursor(0, { 3, 8 })
+  feed('K')
+  ok(wait(5000, function() return #other_wins() == 1 end), 'K: a hover opens')
+  local hw = other_wins()[1]
+  local hov = hw and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hw), 0, -1, false) or {}
+  local ht = table.concat(hov, '\n')
+  ok(vim.api.nvim_get_current_buf() == docbuf, 'the cursor stays in the doc')
+  ok(hov[1] == 'server_app/log_in/count_failures  mismatch' and hov[2] == 'per `user`'
+    and ht:find('counts **all** users, see `failures`', 1, true), 'hover: the concept, status, comment and message: ' .. vim.inspect(vim.list_slice(hov, 1, 3)))
+  ok(ht:find('\ncode:\n  server.py:11-12  failures', 1, true) and not ht:find('count_failures (line 3)', 1, true)
+    and ht:find('\nserver.py:failures\n', 1, true), 'then touch and graph, without their header lines')
+  ok(ht:find('───', 1, true) ~= nil, 'sections ruled')
+  local hc = hw and vim.api.nvim_win_get_config(hw) or {}
+  ok(hc.footer and hc.footer[2][1] == 'λ aic' and hc.footer_pos == 'right' and vim.wo[hw].conceallevel == 3 and vim.wo[hw].wrap,
+    'its footer, conceal and wrap')
+  local concealed = vim.tbl_filter(function(x) return x[4].conceal == '' end,
+    vim.api.nvim_buf_get_extmarks(vim.api.nvim_win_get_buf(hw), -1, 0, -1, { details = true }))
+  ok(#concealed >= 4, 'markdown markers concealed (`code`, **bold**): ' .. #concealed)
+  feed('K')
+  ok(vim.api.nvim_get_current_win() == hw, 'a second K enters it')
+  vim.cmd('wincmd p')
+  wait(200, function() return false end)
+  vim.api.nvim_exec_autocmds('CursorMoved', {})
+  ok(wait(1000, function() return #other_wins() == 0 end), 'moving the cursor in the doc closes it')
+  -- a stale result is dropped
+  vim.api.nvim_win_set_cursor(0, { 2, 8 })
+  feed('K')
+  vim.api.nvim_win_set_cursor(0, { 5, 4 })
+  wait(3000, function() return #other_wins() > 0 end)
+  ok(#other_wins() == 0, 'the cursor moved meanwhile: its hover never opens')
+  -- no code yet: comment, status, nothing else
+  vim.api.nvim_win_set_cursor(0, { 6, 4 })
+  feed('K')
+  ok(wait(5000, function() return #other_wins() == 1 end), 'K on a concept with no code')
+  hov = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, -1, false)
+  ok(vim.deep_equal(hov, { 'server_app/export_notes  to build', 'to come' }), 'no code yet: status and comment only: ' .. vim.inspect(hov))
+  vim.api.nvim_exec_autocmds('BufEnter', {})
+  wait(500, function() return #other_wins() == 0 end)
+  -- a new, unsaved line: its comment, and "not indexed yet"
+  vim.api.nvim_buf_set_lines(docbuf, 4, 4, false, { '    fresh // **bold** idea' })
+  vim.api.nvim_win_set_cursor(0, { 5, 5 })
+  feed('K')
+  ok(wait(2000, function() return #other_wins() == 1 end), 'K on a new line')
+  hov = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, -1, false)
+  ok(vim.deep_equal(hov, { 'server_app/fresh', '**bold** idea', 'not indexed yet, :w' }), 'new line: its comment, not indexed yet: ' .. vim.inspect(hov))
+  feed('K')
+  feed('q')
+  ok(#other_wins() == 0 and vim.api.nvim_get_current_buf() == docbuf, 'q closes it')
+  vim.api.nvim_buf_set_lines(docbuf, 4, 5, false, {})
+  -- K in the explore float, on a concept
+  vim.api.nvim_win_set_cursor(0, { 2, 4 })
+  vim.cmd('Aic touch')
+  fl = float_lines() or {}
+  local frow
+  for i, x in ipairs(fl) do
+    if x:find('L5 server_app/lock_screen', 1, true) then frow = i end
+  end
+  vim.api.nvim_win_set_cursor(0, { frow or 1, 4 })
+  feed('K')
+  ok(wait(5000, function() return #other_wins() == 1 end), 'K in the float on a concept: its hover')
+  local kw = other_wins()[1]
+  feed('K')
+  ok(vim.api.nvim_get_current_win() == kw and #vim.tbl_filter(is_float, vim.api.nvim_list_wins()) == 2,
+    'a second K in the float enters that hover (no new one)')
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if is_float(w) then vim.api.nvim_win_close(w, true) end
+  end
+  wait(500, function() return #other_wins() == 0 end)
+  for _, w in ipairs(other_wins()) do vim.api.nvim_win_close(w, true) end
+
+  -- find: async, live progress, a second one refused, ! shows it again, an empty question asks nothing
+  local asked = 0
+  vim.ui.input = function(_, answer)
+    asked = asked + 1
+    answer('  ')
+  end
+  vim.cmd('Aic find')
+  ok(asked == 1 and read(fakebin .. '/claude.log') == nil, 'find with no question asks for one; an empty one asks the model nothing')
+  vim.ui.input = input0
+  local t0 = vim.uv.hrtime()
+  vim.cmd('Aic find where are failures counted')
+  ok((vim.uv.hrtime() - t0) / 1e6 < 500 and not is_float(), 'find returns at once (async)')
+  vim.cmd('Aic find something else')
+  ok(last_note():find('a find is running', 1, true), 'a second find while one runs: refused, says so: ' .. last_note())
+  ok(wait(5000, function() return require('aic').status():find('finding app', 1, true) ~= nil end),
+    'the statusline shows the running find: ' .. require('aic').status())
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('1. L3 server_app/log_in/count_failures — counts them', 1, true), 'its result in the float: ' .. vim.inspect(fl[1]))
+  ok(#vim.split(read(fakebin .. '/claude.log') or '', '\n', { trimempty = true }) == 1, 'one model call (the fake claude)')
+  close_float()
+  vim.cmd('Aic find!')
+  ok(is_float() and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]:find('counts them', 1, true), 'find! shows it again, no call')
+  close_float()
+  ok(#vim.split(read(fakebin .. '/claude.log') or '', '\n', { trimempty = true }) == 1, 'still one model call')
+  single('explore')
+
+  -- review fixes ----------------------------------------------------------
+  vim.cmd('silent! %bwipeout!')
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if is_float(w) then vim.api.nvim_win_close(w, true) end
+  end
+  -- a `//` line belongs to the concept it is under by indentation, not to the line above it
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
+  docbuf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(docbuf, 4, 4, false, { '      // about log_in' }) -- (under count_failures' note)
+  vim.api.nvim_win_set_cursor(0, { 5, 8 })
+  vim.cmd('Aic touch')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('^server_app/log_in '), 'a // line less indented than the line above: its own concept: ' .. tostring(fl[1]))
+  close_float()
+  vim.cmd('silent edit!')
+  -- K: a message with newlines and control characters; a link keeps its target, dimmed
+  local diag = vim.json.decode(read(proj .. '/.aic/concepts/diagnostics.app.json'))
+  table.insert(diag.items, { file = 'doc', line = 5, message = 'first\nsecond `x`\r\nthird\27]52;c;SGk=\7' })
+  write(proj .. '/.aic/concepts/diagnostics.app.json', vim.json.encode(diag))
+  local nbufs = #vim.api.nvim_list_bufs()
+  vim.api.nvim_win_set_cursor(0, { 5, 4 })
+  feed('K')
+  ok(wait(5000, function() return #other_wins() == 1 end), 'K: a message with newlines does not stop the hover')
+  hov = #other_wins() == 1 and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, 4, false) or {}
+  ok(vim.deep_equal(hov, { 'server_app/lock_screen  ok', 'first', 'second `x`', 'third]52;c;SGk=' }),
+    'each line of it a line, control characters gone: ' .. vim.inspect(hov))
+  vim.api.nvim_exec_autocmds('BufEnter', {})
+  wait(500, function() return #other_wins() == 0 end)
+  ok(#vim.api.nvim_list_bufs() == nbufs, 'no buffer left behind')
+  vim.api.nvim_buf_set_lines(docbuf, 5, 5, false, { '    linked // see [the docs](https://example.com/x)' })
+  vim.api.nvim_win_set_cursor(0, { 6, 5 })
+  feed('K')
+  ok(wait(2000, function() return #other_wins() == 1 end), 'K on a line with a link')
+  local hb = vim.api.nvim_win_get_buf(other_wins()[1])
+  local link = vim.api.nvim_buf_get_lines(hb, 1, 2, false)[1]
+  local url, gap
+  for _, x in ipairs(vim.api.nvim_buf_get_extmarks(hb, -1, { 1, 0 }, { 1, -1 }, { details = true })) do
+    local txt = link:sub(x[3] + 1, x[4].end_col)
+    if x[4].hl_group == 'AicHoverUrl' then url = txt end
+    if x[4].conceal == ' ' then gap = txt end
+  end
+  ok(url == 'https://example.com/x' and gap == '](', 'a link shows its target, dimmed: ' .. tostring(url))
+  vim.api.nvim_exec_autocmds('BufEnter', {})
+  wait(500, function() return #other_wins() == 0 end)
+  vim.cmd('silent edit!')
+  -- async results: a newer request wins, a closed float is not reopened, typing is not interrupted
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  local code = vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_set_cursor(0, { 12, 4 })
+  vim.cmd('Aic touch')
+  vim.cmd('Aic graph')
+  wait(3000, function() return false end)
+  ok(#other_wins() + (is_float() and 1 or 0) == 1 and vim.api.nvim_win_get_config(0).title[1][1]:find('aic graph', 1, true),
+    'touch then graph: one float, the graph')
+  feed('r')
+  feed('q')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/tests/test_server.py'))
+  wait(3000, function() return false end)
+  ok(not is_float() and #other_wins() == 0, 'r then q: the result never pops up over another file')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  vim.cmd('Aic touch')
+  local away = vim.api.nvim_get_current_buf()
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/tests/test_server.py'))
+  wait(3000, function() return false end)
+  ok(not is_float() and vim.api.nvim_get_current_buf() ~= away, 'went to another buffer meanwhile: dropped')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  local mode0 = vim.api.nvim_get_mode
+  vim.api.nvim_get_mode = function() return { mode = 'i', blocking = false } end
+  n0 = #notes
+  vim.cmd('Aic touch')
+  wait(5000, function() return #notes > n0 end)
+  vim.api.nvim_get_mode = mode0
+  ok(not is_float() and last_note():find('touch is ready, but you are typing', 1, true), 'typing: announced, not shown: ' .. last_note())
+  vim.cmd('Aic graph')
+  float_lines()
+  local fwin = vim.api.nvim_get_current_win()
+  vim.cmd('wincmd p') -- (the float stays open)
+  vim.cmd('Aic touch')
+  ok(wait(5000, function()
+    return (vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(fwin), 0, 1, false)[1] or ''):find('count_failures', 1, true)
+  end) and vim.api.nvim_get_current_win() == fwin and #other_wins() == 0, 'a new result reuses the open float')
+  vim.cmd('Aic graph lock_screen') -- (typed in the float: its project, in its place)
+  ok(wait(5000, function() return (vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] or ''):find('lock_screen', 1, true) end)
+    and vim.api.nvim_get_current_win() == fwin, ':Aic graph NAME in the float: in it')
+  feed('<BS>')
+  feed('<BS>')
+  ok((vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] or ''):find('^server.py:failures'), '<BS> to what it showed')
+  close_float()
+  -- unsaved lines above: the line as the file on disk has it
+  vim.api.nvim_buf_set_lines(code, 0, 0, false, vim.split(('# new\n'):rep(30), '\n', { trimempty = true }))
+  vim.api.nvim_win_set_cursor(0, { 42, 4 }) -- failures' body (line 12 on disk)
+  n0 = #notes
+  feed('gt')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('tests reaching server.py:failures', 1, true) and #notes == n0,
+    'unsaved lines above: the unit as on disk: ' .. tostring(fl[1]))
+  close_float()
+  vim.api.nvim_win_set_cursor(0, { 10, 0 }) -- a line only the buffer has
+  vim.cmd('Aic graph')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('^server.py:LIMIT') and table.concat(notes, '\n'):find('unsaved changes: showing what is on disk', 1, true),
+    'on a line only the buffer has: the nearest disk line above, and it says so: ' .. tostring(fl[1]))
+  close_float()
+  vim.cmd('silent edit!')
+  -- the file changed on disk (the worker's edit), not reloaded: the line as on disk too
+  local server0 = read(proj .. '/server.py')
+  write(proj .. '/server.py', ('# worker\n'):rep(30) .. server0:gsub('^LIMIT = 5', 'LIMIT = 6'))
+  vim.api.nvim_win_set_cursor(0, { 12, 4 }) -- failures' body here; line 42 on disk
+  n0 = #notes
+  feed('gt')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('tests reaching server.py:failures', 1, true) and #notes == n0,
+    'file changed on disk, buffer as read: the unit as on disk: ' .. tostring(fl[1]))
+  close_float()
+  vim.api.nvim_win_set_cursor(0, { 1, 0 }) -- a line the disk has changed
+  vim.cmd('Aic graph')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('^server.py:LIMIT') and last_note():find('the file changed on disk: showing what is on disk', 1, true),
+    'on a line the disk changed: says the file changed on disk: ' .. last_note())
+  close_float()
+  ok(vim.api.nvim_buf_get_lines(code, 0, 1, false)[1] == 'LIMIT = 5' and not vim.bo[code].modified, 'the buffer is not reloaded')
+  write(proj .. '/server.py', server0)
+  vim.cmd('silent edit!')
+  -- a name starting with -
+  write(proj .. '/-r.py', 'def f():\n    return 1\n')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/-r.py'))
+  vim.api.nvim_win_set_cursor(0, { 2, 4 })
+  feed('gt')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('no test reaches -r.py:f', 1, true), 'gt in a file named -r.py: ' .. tostring(fl[1]))
+  close_float()
+  vim.cmd('Aic graph -r.py:f')
+  fl = float_lines() or {}
+  ok((fl[1] or ''):find('^%-r.py:f'), ':Aic graph -r.py:f: ' .. tostring(fl[1]))
+  close_float()
+  -- aic's floats are forgotten when they close
+  local open = 0
+  for w in pairs(require('aic.util').floats) do
+    open = open + 1
+    ok(vim.api.nvim_win_is_valid(w), 'util.floats holds only open windows')
+  end
+  ok(open == 0, 'util.floats is empty once its floats closed: ' .. open)
+
+  vim.keymap.del('x', 'K')
+  vim.cmd('silent! %bwipeout!')
+  cfg.bin, vim.env.PATH = bin0, path0
+  vim.ui.select, vim.ui.input = select0, input0
 end
 
 -- `aic watch` per project root; all stopped on exit

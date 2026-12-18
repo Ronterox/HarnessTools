@@ -90,6 +90,31 @@ local subs = {
     complete = which({ 'compile', 'ask' }),
     desc = 'reset a compiler session (compile|ask)',
   },
+  touch = {
+    fn = function(o) aic().touch(o.args) end,
+    nargs = '?',
+    complete = function(lead) return require('aic.explore').complete_concepts(lead) end,
+    desc = 'what changing a concept touches (default: the concept, or the code, under the cursor)',
+  },
+  graph = {
+    fn = function(o) aic().graph(o.args) end,
+    nargs = '?',
+    complete = function(lead) return require('aic.explore').complete_code(lead) end,
+    desc = 'the code graph of a concept or unit (default: under the cursor, else the whole project)',
+  },
+  tests = {
+    fn = function(o) aic().tests(o.args) end,
+    nargs = '?',
+    complete = function(lead) return require('aic.explore').complete_code(lead) end,
+    desc = 'the tests that reach a concept or code (default: under the cursor; a test: what it reaches)',
+  },
+  find = {
+    fn = function(o) aic().find(o.args, o.bang) end,
+    nargs = '*',
+    bang = true,
+    desc = 'the concepts that answer a question (a model call); ! shows the last result again',
+  },
+  hover = { fn = function() aic().hover() end, desc = 'the concept on the cursor line: status, note, touch, graph' },
   run = {
     fn = function(o) aic().run(o.args) end,
     nargs = '*',
@@ -212,6 +237,11 @@ plug('next-touched', '<Cmd>Aic next-touched<CR>')
 plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
 plug('usage', '<Cmd>Aic usage<CR>')
 plug('run', '<Cmd>Aic run<CR>')
+plug('touch', '<Cmd>Aic touch<CR>')
+plug('find', '<Cmd>Aic find<CR>')
+plug('graph', '<Cmd>Aic graph<CR>')
+plug('tests', '<Cmd>Aic tests<CR>')
+plug('hover', '<Cmd>Aic hover<CR>')
 plug('follow', function()
   aic().follow()
 end)

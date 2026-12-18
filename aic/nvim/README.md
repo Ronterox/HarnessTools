@@ -89,6 +89,11 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>r` | `:Aic blame-lines`: every range of the line's turn, in the quickfix list (no window) | `(aic-blame-lines)` |
 | `<prefix>g` | follow the anchor under the cursor, in any buffer (see [Anchors](#anchors)) | `(aic-follow)` |
 | `<prefix>R` | `:Aic run [NAME ARGS...]`: what the project's `start` file can run, in a float; or run NAME directly (see [Run](#run)) | `(aic-run)` |
+| `<prefix>T` | `:Aic touch [TARGET]`: what changing the concept (or the code) under the cursor touches (see [Explore](#explore)) | `(aic-touch)` |
+| `<prefix>/` | `:Aic find[!] [QUESTION]`: the concepts that answer a question (a model call) | `(aic-find)` |
+| `<prefix>G` | `:Aic graph [TARGET]`: the code graph of what is under the cursor | `(aic-graph)` |
+| `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
+| `K` (buffer-local, concept docs) | `:Aic hover`: the concept on the line at a glance | `(aic-hover)` |
 
 Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
 `:Aic chat <text>`, `:Aic prev-unseen`, `:Aic refresh`, `:Aic compact compile|ask|worker`,
@@ -410,6 +415,86 @@ lualine:
 sections = { lualine_x = { function() return require('aic').status() end, 'filetype' } }
 ```
 
+## Explore
+
+`:Aic touch`, `:Aic graph`, `:Aic tests` (`gt`) and `:Aic find` show the
+CLI's own text (`aic touch|graph|tests|find --json --color always`, its
+`text`) in one float: the same layout and colours as in a terminal, token by
+token (file, `:range`, function, `GET`/`POST`, URLs, status codes, `L12`,
+data, `ok`/`mismatch`), its ANSI colours turned into highlights and every
+other control character dropped.
+
+What they act on, with no argument:
+
+- **In a concept doc** (`.aic/docs/<name>.aic`): the concept on the cursor
+  line (on a `{ fields }` line its concept, on a `//` line its owner), its
+  path read from the buffer's indentation, so unsaved lines above it don't
+  matter. A line the index doesn't know yet says so (`:w` indexes it).
+  `:Aic graph` on a blank line: the whole graph.
+- **In a code file**: `file:line`, resolved by the CLI: touch, the concept
+  whose code holds that line (several: pick one with `vim.ui.select`; none:
+  one line naming the unit); graph and tests, the unit at that line (a
+  method, not its class; a nested function's enclosing one). Between
+  definitions, `:Aic graph` says so and shows the whole graph. With several
+  concept docs, the one whose index has code in the file, else all of them.
+  The CLI reads the file on disk: with unsaved changes, or when the file
+  changed on disk since the buffer read it (the worker's edits; aic never
+  reloads the buffer), the cursor line is mapped to the disk's line (a diff
+  of buffer and file); on a line only the buffer has, the nearest one above
+  it, and it says so ("unsaved changes" / "the file changed on disk: showing
+  what is on disk").
+- **In the float**: what is under the cursor.
+
+With an argument, the names the CLI takes: `:Aic touch limit_failures`,
+`:Aic graph notes/share`, `:Aic graph auth.py:login`, `:Aic tests
+auth.py:142`. A name that is both a concept and a unit shows the concept and
+says so. They complete from the index and graph files (no subprocess): touch
+the doc's concept names and paths, graph and tests those and unit ids.
+
+`:Aic find where are failed logins counted` (no quotes; no argument asks):
+one model call, 6-8 s, async; the statusline and echo area show it working
+("aic: finding flask · sonnet-5-5 · Read auth.py"). A second find while one
+runs is not started (it says so; the running one opens when done). Its result
+opens when it arrives, or, if you are typing then, `:Aic find!` shows it;
+`:Aic find!` shows the last result again without a call.
+
+A touch, graph or tests result that arrives after you asked for another, went
+to another window or buffer, or closed the float it was for, is dropped; one
+that arrives while you type is announced, not shown. A new result replaces
+the content of an explore float already open (`<BS>` goes back) rather than
+opening a second.
+
+The float (sized to its text, long lines wrap with their indent):
+
+| key | action |
+|---|---|
+| `<CR>` / `gd` | go to the thing under the cursor (the nearest on the line): `auth.py:135-155` its line, `auth.py:login` its definition, `L17` or a concept path its doc line, a template or file the file. The float closes, it opens in the window underneath, `<C-o>` comes back |
+| `t` / `r` / `gt` | touch / graph / tests of the concept or unit under the cursor, in place of the content |
+| `K` | the hover of the concept under the cursor |
+| `<BS>` | back to the previous content, cursor where it was |
+| `Q` | every location shown into the quickfix list (not opened) |
+| `q` / `<Esc>` | close |
+
+**`gt`** is mapped buffer-locally in concept docs and in the files aic's scan
+reads (in the project, not under a hidden or generated dir, at most 200 kB),
+never elsewhere, never over your own `gt`, and not with `keymaps = false`. A
+count (`2gt`) is Neovim's tab page `gt`. `gT` is untouched. A test's `gt`
+lists the app code it reaches.
+
+**`K`** (concept docs only; code files keep their LSP `K`, visual `K` is
+untouched; in a concept doc it is aic's even over a global `K` of yours, as
+that `K` means nothing there): the concept on the line, like an LSP hover: beside the cursor
+where there is room (at most 75% of the columns, 50% of the lines), the
+cursor stays in the doc, a move closes it, a second `K` (in the doc or the float) enters it (`<CR>`/
+`gd` jump, `t`/`r`/`gt` open the float, `q`/`<Esc>` close). It shows the
+concept's path and status, its `// comment` and its diagnostics' messages as
+markdown (inline code, emphasis, lists, links with their target dimmed after
+them; markers concealed), then touch
+and the graph without the line that repeats the concept, ruled apart. One
+`aic hover` call, async; a result for a line the cursor left is dropped. No
+code yet: its status and comment only. A new line: its comment and "not
+indexed yet, :w".
+
 ## Highlight groups
 
 All are defined with `default = true` links, so you can override them:
@@ -418,6 +503,14 @@ All are defined with `default = true` links, so you can override them:
 `AicUsageOk` (Comment) `AicUsageWarn` (WarningMsg) `AicUsageHot` (ErrorMsg) `AicLive` (Identifier) `AicLiveText` (Comment) `AicLiveDone` (MoreMsg).
 `:Aic run`: `AicRunName` (Function) `AicRunArg` (Type) `AicRunDefault` (Constant) `AicRunChoice` (String)
 `AicRunDesc` (Comment) `AicRunRunning` (DiagnosticOk) `AicRunMark` (Special).
+Explore float and hover (aic's terminal colours by meaning): `AicExploreHead` (Title: `code:`, `calls:`)
+`AicExploreName` (Function: symbols, a concept's own name) `AicExploreDim` (Comment: paths, asides)
+`AicExploreRef` (Number: `:135-155`, `L12`, `->`) `AicExploreOk` (DiagnosticOk: ok, 2xx)
+`AicExploreWarn` (DiagnosticWarn: to-build, 4xx) `AicExploreBad` (DiagnosticError: mismatch, 5xx)
+`AicExploreData` (Constant: `table:notes`) `AicExploreMethod` (Keyword: GET) `AicExploreUrl` (String)
+`AicExploreParam` (Special: `<int:id>`); hover markdown `AicHoverKey` (Title) `AicHoverCode` (Special)
+`AicHoverBold` (@markup.strong) `AicHoverEmph` (@markup.italic) `AicHoverLink` (Underlined) `AicHoverUrl` (Comment)
+`AicHoverRule` (FloatBorder).
 `AicTurn1`…`AicTurn8` are colours (aigource's blame palette), also `default = true`.
 
 ## AI blame

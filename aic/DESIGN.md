@@ -317,12 +317,17 @@ and have the AI build what you add. The code stays the truth.
   coloured by depth (a cycle of three standard groups, so any colourscheme
   works), `// notes` as comments, `>` and `{ fields }` marked, folds by
   indentation. The filetype is only claimed there, the one place aic gives a
-  `.aic` file a meaning. Fuller support would need:
+  `.aic` file a meaning. `:Aic touch`, `graph`, `tests` and `find` (and `gt`,
+  `K`) show the CLI's own coloured text (`--json --color always`: its `text`)
+  in one float, its SGR colours turned into highlights, so the layout lives in
+  one place; what they act on at the cursor (`file:line`) is resolved by the
+  CLI too. Fuller support would need:
   - `:Aic expand`, reusing the fix float (expand already prints the fix shape);
-  - `:Aic find`, with its matches in the quickfix list;
-  - a `touch` float;
   - each concept's status and span count as virtual text;
-  - completing concept names;
+  - `gt` and `K` on a line of a `.md` doc's concept-like text (only concept
+    docs and code files have them);
+  - telling apart, in the explore float, a word that is both a file and a
+    concept key (the file wins);
   - showing concept calls in the usage float and winbars, which read only a
     session's `usage.json`, not `.aic/concepts/usage.json`.
 - **Measured on Flask** (`docs/aic-concepts/flask/DEMO.md`): the first index

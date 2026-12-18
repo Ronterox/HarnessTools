@@ -791,11 +791,12 @@ def _reach(g, units, nodes, by_key, code, skip):
         "data": data, "templates": templates}
 
 
-def touch(root, doc, query):
+def touch(root, doc, query, units=None, g=None):
     """What changing one concept touches: its code (with its children's), the
     other concepts that share that code, and the tests that reach it (from the
     code graph, nearest first, each with its `hops`); then, from the code graph
-    (_reach), who calls it, what reaches it and what it shares as data."""
+    (_reach), who calls it, what reaches it and what it shares as data.
+    units, g: scan() and its graph, when the caller has them already."""
     nodes, by_key, syms, _ = _current(root, doc)
     node = find_node(nodes, query)
     sub = subtree(nodes, node)
@@ -810,39 +811,267 @@ def touch(root, doc, query):
         both = [i for i in c["code"] if i in code]
         if both:
             shared.append({"line": n["line"], "key": n["key"], "text": n["text"], "code": both})
-    units = scan(root)
-    _say_foreign()
-    g = graph.build(root, units)
+    if units is None:
+        units = scan(root)
+        _say_foreign()
+    g = g or graph.build(root, units)
     near = graph.tests_reaching(g, code)
     tests = [dict(syms[t] if t in syms else span(units[t]), hops=near[t])
              for t in sorted(near, key=lambda t: (near[t], t)) if t in syms or t in units]
-    r = {"concept": {"line": node["line"], "key": node["key"], "text": node["text"], "note": node["note"],
-                     "status": (by_key.get(node["key"]) or {}).get("status", "not indexed")},
+    r = {"doc": doc, "concept": {"line": node["line"], "key": node["key"], "text": node["text"], "note": node["note"],
+                                 "status": (by_key.get(node["key"]) or {}).get("status", "not indexed")},
          "code": [dict(syms[i]) for i in code], "shared": shared, "tests": tests}
     r.update(_reach(g, units, nodes, by_key, code, keys))
     return r
 
 
-def graph_view(root, unit=None, concept=None, doc=None):
-    """`aic graph`: the project's code graph (no model), or one unit's facts,
-    or the facts of a concept's code (its own and its children's).
-    -> {entries, units: {id: facts}} [+ concept: {line, key, text}]"""
-    g = graph.build(root, scan(root))
-    _say_foreign()
-    if unit:
-        try:
-            uid = graph.find_unit(g, unit)
-        except KeyError as e:
-            raise docs.DocError(e.args[0])
-        return {"entries": g["entries"], "units": {uid: g["units"][uid]}, "graph": g}
+# -- what a command acts on: a concept, or code ------------------------------
+LOCATION = re.compile(r"(.+):(\d+)\Z")
+
+
+class Choose(docs.DocError):
+    """Code that several concepts cover: `choices` lists them ({doc, line, key, text})."""
+
+    def __init__(self, msg, choices):
+        super().__init__(msg)
+        self.choices = choices
+
+
+def project_file(root, f):
+    """A file argument as a path relative to the project: given relative to its root, to the cwd, or
+    absolute. None: no such file in the project."""
+    top = os.path.realpath(root)
+    for p in [f] if os.path.isabs(f) else [os.path.join(top, f), os.path.abspath(f)]:
+        p = os.path.realpath(p)
+        if os.path.isfile(p) and p.startswith(top + os.sep):
+            return os.path.relpath(p, top)
+    return None
+
+
+def unit_at(units, rel, line):
+    """The unit whose code holds line `line` of file `rel`: the innermost (a method, not its class; a
+    nested function is its enclosing unit's; decorators are their unit's). None: no unit there."""
+    best = None
+    for u in units.values():
+        if u["file"] == rel:
+            for a, b, _ in u["pieces"]:
+                if a <= line <= b and (best is None or b - a < best[0]):
+                    best = (b - a, u["id"])
+    return best and best[1]
+
+
+def code_target(root, units, q):
+    """The units a code target names: a unit id, `file:line` (the unit at that line), a file (all its
+    units, in order), or a symbol / file:symbol ending (graph.find_unit). -> [ids]; raises DocError."""
+    if q in units:
+        return [q]
+    m = LOCATION.match(q)
+    rel = m and project_file(root, m.group(1))
+    if rel:
+        uid = unit_at(units, rel, int(m.group(2)))
+        if not uid:
+            raise docs.DocError("no unit of code at %s:%s (imports, blank lines or comments between definitions?)"
+                                % (rel, m.group(2)))
+        return [uid]
+    rel = project_file(root, q)
+    if rel:
+        ids = sorted((u for u in units.values() if u["file"] == rel), key=lambda u: u["start"])
+        if not ids:
+            raise docs.DocError("aic's scan has no code in %s (a binary, credential-like or too big file?)" % rel)
+        return [u["id"] for u in ids]
+    try:
+        return [graph.find_unit({"units": units}, q)]
+    except KeyError as e:
+        raise docs.DocError(e.args[0])
+
+
+def _concept(root, doc, q):
+    """The concept q names in doc: (doc, nodes, by_key, node). The default doc when doc is None."""
+    doc = doc or default_doc(root)
+    docs.resolve(root, doc)
+    nodes, by_key, _, _ = _current(root, doc)
+    return doc, nodes, by_key, find_node(nodes, q)
+
+
+def target(root, doc, q, units, concept=True, code=True):
+    """What a TARGET names: a concept first (of `doc`, default the only concept doc), else code
+    (code_target). -> {kind: concept, doc, concept: {line, key, text}, ids: its code and its children's}
+    or {kind: code, ids, label}; `note` says which was chosen when it names both. Raises DocError."""
+    q = str(q).strip()
+    hit, why = None, None
     if concept:
-        doc = doc or default_doc(root)
-        nodes, by_key, _, _ = _current(root, doc)
-        node = find_node(nodes, concept)
-        code = _uniq(i for n in subtree(nodes, node) for i in (by_key.get(n["key"]) or {}).get("code") or [])
-        return {"concept": {"line": node["line"], "key": node["key"], "text": node["text"]}, "entries": g["entries"],
-                "units": {i: g["units"][i] for i in code if i in g["units"]}, "graph": g}
-    return dict(g, graph=g)
+        try:
+            d, nodes, by_key, node = _concept(root, doc, q)
+            ids = _uniq(i for n in subtree(nodes, node) for i in (by_key.get(n["key"]) or {}).get("code") or [])
+            hit = {"kind": "concept", "doc": d, "concept": {k: node[k] for k in ("line", "key", "text")}, "ids": ids}
+        except docs.DocError as e:
+            why = e
+    if code:
+        try:
+            ids = code_target(root, units, q)
+        except docs.DocError as e:
+            if hit:
+                return hit
+            if why and ":" not in q and not project_file(root, q):  # (a name: the concept's error, plus
+                raise why if "names no unit" in str(e) else docs.DocError("%s; %s" % (why, e))  # units it names)
+            raise e
+        label = ids[0] if len(ids) == 1 else units[ids[0]]["file"]
+        if hit:
+            hit["note"] = "%s names a concept and code (%s): showing the concept" % (q, label)
+            return hit
+        return {"kind": "code", "ids": ids, "label": label}
+    if hit:
+        return hit
+    raise why
+
+
+def concept_docs(root):
+    return sorted(d["name"] for d in docs.listing(root) if d.get("concepts"))
+
+
+def covering(root, names, ids):
+    """The concepts (of the docs `names` that have an index) whose own code holds one of `ids`:
+    [{doc, line, key, text}], in doc order."""
+    out = []
+    for d in names:
+        if not os.path.isfile(index_path(root, d)):
+            continue
+        nodes, by_key, _, _ = _current(root, d)
+        out += [{"doc": d, "line": n["line"], "key": n["key"], "text": n["text"]} for n in nodes
+                if set((by_key.get(n["key"]) or {}).get("code") or []) & set(ids)]
+    return out
+
+
+def touch_any(root, doc, query):
+    """touch() of the concept `query` names; else of the concept whose code holds the code it names
+    (`auth.py:142`, `auth.py:login`, a file): in `doc`, or in the concept docs that have an index.
+    Several: Choose (they are its choices); none: DocError naming the unit."""
+    q = str(query).strip()
+    names = [doc] if doc else concept_docs(root)
+    if not names:
+        default_doc(root)  # (raises: no concept doc)
+    if len(names) == 1:
+        docs.resolve(root, names[0])
+    units = scan(root)
+    _say_foreign()
+    try:
+        t = target(root, names[0] if len(names) == 1 else None, q, units, concept=len(names) == 1)
+    except docs.DocError:
+        if len(names) > 1 and ":" not in q:
+            default_doc(root)  # (raises: several concept docs, pick one)
+        raise
+    g = graph.build(root, units)
+    if t["kind"] == "concept":
+        return touch(root, t["doc"], t["concept"]["key"], units, g)
+    cs = covering(root, names, t["ids"])
+    if len(cs) == 1:
+        return touch(root, cs[0]["doc"], cs[0]["key"], units, g)
+    where = t["label"] if t["label"] == q else "%s (%s)" % (q, t["label"])
+    if not cs:
+        raise docs.DocError("no concept covers %s" % where)
+    raise Choose("%s: %d concepts cover it; pick one:\n%s" % (where, len(cs), "\n".join(
+        "  %sL%d %s" % ("" if len(names) == 1 else c["doc"] + " ", c["line"], c["key"]) for c in cs)), cs)
+
+
+def graph_view(root, unit=None, concept=None, doc=None, what=None):
+    """`aic graph`: the project's code graph (no model), or one unit's facts (`unit`: a code target,
+    code_target), or the facts of a concept's code (its own and its children's), or `what`: either,
+    the concept first (target). -> {entries, units: {id: facts}} [+ concept: {line, key, text}, doc]
+    [+ note]"""
+    units = scan(root)
+    g = graph.build(root, units)
+    _say_foreign()
+    q = what or unit or concept
+    if not q:
+        return dict(g, graph=g)
+    t = target(root, doc, q, units, concept=not unit, code=not concept)
+    r = {"entries": g["entries"], "units": {i: g["units"][i] for i in t["ids"] if i in g["units"]}, "graph": g}
+    if t["kind"] == "concept":
+        r.update(concept=t["concept"], doc=t["doc"])
+    if t.get("note"):
+        r["note"] = t["note"]
+    return r
+
+
+def _hops(n):
+    return "(%d hop%s)" % (n, "" if n == 1 else "s")
+
+
+def tests_of(root, doc, query):
+    """`aic tests`: the tests that reach what `query` names (target), nearest first; when it names
+    tests, the app code they reach instead. -> {label, [concept, doc,] tests | reaches: [span + hops]}"""
+    units = scan(root)
+    _say_foreign()
+    g = graph.build(root, units)
+    t = target(root, doc, query, units)
+    ids = [i for i in t["ids"] if i in g["units"]]
+    r = {"label": t["concept"]["key"] if t["kind"] == "concept" else t["label"]}
+    if t["kind"] == "concept":
+        r.update(concept=t["concept"], doc=t["doc"])
+    if t.get("note"):
+        r["note"] = t["note"]
+    if ids and all(units[i]["test"] for i in ids):
+        near = {}
+        for i in ids:
+            for u, d in graph.reach(g, i).items():
+                if u in units and not units[u]["test"]:
+                    near[u] = min(d, near.get(u, d))
+        r["reaches"] = [dict(span(units[u]), hops=near[u]) for u in sorted(near, key=lambda u: (near[u], u))]
+        return r
+    near = graph.tests_reaching(g, ids)
+    r["tests"] = [dict(span(units[x]), hops=near[x]) for x in sorted(near, key=lambda x: (near[x], x)) if x in units]
+    return r
+
+
+def tests_text(r, st=style.PLAIN):
+    what = _ref(r["concept"]["line"], r["concept"]["key"], st) if "concept" in r else st.auto(r["label"])
+    rows = r.get("reaches", r.get("tests"))
+    if not rows:
+        return ("%s %s" % (what, st("dim", "reaches no app code"))) if "reaches" in r else \
+            "%s %s" % (st("dim", "no test reaches"), what)
+    head = "%s %s" % (what, st("head", "reaches:")) if "reaches" in r else "%s %s" % (st("head", "tests reaching"), what)
+    return "\n".join([head] + ["%s  %s" % (_span(s, st).rstrip(), st.aside(_hops(s["hops"]))) for s in rows])
+
+
+def hover(root, doc, query):
+    """`aic hover`: a concept at a glance: itself (status, note, its diagnostics' messages), then
+    touch and the graph of its code (r_touch, r_graph: for touch_text and graph.view_text; none
+    when it has no code yet)."""
+    units = scan(root)
+    _say_foreign()
+    g = graph.build(root, units)
+    doc = doc or default_doc(root)
+    r = touch(root, doc, query, units, g)
+    nodes, by_key, _, _ = _current(root, doc)
+    e = by_key.get(r["concept"]["key"])
+    d = paths.read_json(docs.diag_path(cdir(root), doc)) or {}
+    msgs = [it["message"] for it in d.get("items") or [] if isinstance(it, dict) and e and it.get("file") == "doc"
+            and it.get("line") == e.get("line") and it.get("message")]
+    c = r["concept"]
+    comment = " ".join(x for x in (c["text"].partition("//")[2].strip(), c["note"]) if x)
+    out = {"doc": doc, "concept": dict(c, comment=comment, messages=msgs), "touch": None, "graph": None}
+    if r["code"]:
+        out["touch"] = r
+        out["graph"] = {"concept": r["concept"], "doc": doc, "entries": g["entries"], "graph": g,
+                        "units": {s["id"]: g["units"][s["id"]] for s in r["code"] if s["id"] in g["units"]}}
+    return out
+
+
+def hover_parts(h, st=style.PLAIN):
+    """hover()'s touch and graph as text, each without its first line (the concept again); None: no code."""
+    return tuple(x.split("\n", 1)[1] if "\n" in x else "" for x in (
+        touch_text(h["touch"], st), graph.view_text(h["graph"], st))) if h["touch"] else (None, None)
+
+
+def hover_text(h, st=style.PLAIN):
+    """hover() as text: the concept (its line, status, note, diagnostics), then hover_parts."""
+    c = h["concept"]
+    out = ["%s %s" % (_ref(c["line"], c["key"], st), st.state(c["status"]))]
+    out += [l for l in (c["comment"], *c["messages"]) if l]
+    for part in hover_parts(h, st):
+        if part:
+            out += ["", part]
+    return "\n".join(out)
 
 
 def _span(s, st):

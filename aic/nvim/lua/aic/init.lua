@@ -48,6 +48,7 @@ local function define_highlights()
     api.nvim_set_hl(0, name, { link = link, default = true })
   end
   mod('blame').define_highlights()
+  mod('explore').define_highlights()
 end
 
 local function wire()
@@ -100,6 +101,8 @@ local function setup_autocmds()
       if name:match('/%.aic/docs/[^/]+%.md$') or name:match('/%.aic/docs/[^/]+%.aic$') then
         mod('doc').attach(a.buf)
       end
+      mod('explore').attach(a.buf) -- (gt, and K in a concept doc: only in aic projects)
+      mod('explore').remember_disk(a.buf) -- (what it read: a later change on disk is diffed out)
       mod('human').snapshot(a.buf, a.event == 'BufNewFile')
       if not state.active() then
         passive(vim.fs.dirname(name))
@@ -116,6 +119,7 @@ local function setup_autocmds()
     group = g,
     callback = function(a)
       mod('human').on_write(a.buf)
+      mod('explore').remember_disk(a.buf)
     end,
   })
   api.nvim_create_autocmd('BufWipeout', {
@@ -169,6 +173,9 @@ local function setup_keymaps(prefix)
   map('n', 'o', '<Plug>(aic-blame-show)', "show the line's AI turn in aigource")
   map('n', 'r', '<Plug>(aic-blame-lines)', "the line's AI turn: its ranges -> quickfix list")
   map('n', 'R', '<Plug>(aic-run)', "run something from the project's start file")
+  map('n', 'T', '<Plug>(aic-touch)', 'what changing the concept (or code) under the cursor touches')
+  map('n', '/', '<Plug>(aic-find)', 'find the concepts that answer a question')
+  map('n', 'G', '<Plug>(aic-graph)', 'the code graph of what is under the cursor')
 end
 
 function M.setup(opts)
@@ -184,6 +191,11 @@ function M.setup(opts)
   mod('view').setup()
   if o.keymaps then
     setup_keymaps(o.prefix)
+    for _, b in ipairs(api.nvim_list_bufs()) do -- (files opened before setup)
+      if api.nvim_buf_is_loaded(b) then
+        mod('explore').attach(b)
+      end
+    end
   end
   if vim.v.vim_did_enter == 1 then
     vim.schedule(passive)
@@ -470,6 +482,32 @@ end
 function M.follow()
   ensure_setup()
   mod('anchors').follow_cursor(false)
+end
+
+-- :Aic touch / graph / tests [TARGET], :Aic find[!] [QUESTION], :Aic hover (K): explore.lua.
+function M.touch(arg)
+  ensure_setup()
+  mod('explore').touch(arg)
+end
+
+function M.graph(arg)
+  ensure_setup()
+  mod('explore').graph(arg)
+end
+
+function M.tests(arg)
+  ensure_setup()
+  mod('explore').tests(arg)
+end
+
+function M.find(question, bang)
+  ensure_setup()
+  mod('explore').find(question, bang)
+end
+
+function M.hover()
+  ensure_setup()
+  mod('explore').hover()
 end
 
 -- :Aic run [NAME ARGS...]: the project's `start` file (no .aic/ needed).

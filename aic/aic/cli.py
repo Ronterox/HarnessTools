@@ -30,18 +30,43 @@ def _quiet(p):
     p.add_argument("-q", "--quiet", action="store_true", help="no live progress or Finished line on stderr")
 
 
-def _for_terminal(x):
-    """Model-written text, as printed to a terminal: no control characters (no escape sequences it
-    could send to the terminal). Elsewhere (a pipe, Neovim) it is printed as it is."""
-    if not live.tty(sys.stdout):
-        return x
+def _shown(x):
+    """x for text a person reads: no control characters (no escape sequences a model's text or a
+    repo's file name could send) in any string, dict keys too. Lookups keep using the real x."""
     if isinstance(x, str):
         return style.printable(x)
     if isinstance(x, list):
-        return [_for_terminal(v) for v in x]
+        return [_shown(v) for v in x]
     if isinstance(x, dict):
-        return {k: _for_terminal(v) for k, v in x.items()}
+        return {_shown(k): _shown(v) for k, v in x.items()}
     return x
+
+
+def _for_terminal(x):
+    """Model-written text as printed to a terminal: _shown. Elsewhere (a pipe, Neovim) it is printed as it is."""
+    return _shown(x) if live.tty(sys.stdout) else x
+
+
+def _show(a, r, text, so):
+    """Print r: its JSON with --json (plus `text`, what it prints without --json, when --color is
+    given: coloured with always), else text(so)."""
+    if a.json:
+        if a.color != "auto":
+            r = dict(r, text=text(style.Style(sys.stdout, a.color)))
+        print(json.dumps(r))
+    else:
+        print(text(so))
+
+
+def _note(r, a, se):
+    """A target that named a concept and code: which was chosen (on stderr; in the JSON as `note`)."""
+    if r.get("note") and not a.json:
+        sys.stderr.write("%s: %s\n" % (se("note", "note"), se.auto(style.printable(r["note"]))))
+
+
+def _color(p):
+    p.add_argument("--color", choices=["auto", "always", "never"], default="auto",
+                   help="colour the text (with --json: add it as `text`, coloured with always)")
 
 
 def _md(text, st):
@@ -116,17 +141,33 @@ def main(argv=None):
     _quiet(p)
     p.add_argument("--doc", help="the concept doc (default: the only one)")
     p.add_argument("--json", action="store_true")
+    _color(p)
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
     p.add_argument("question", nargs="+")
     p = sub.add_parser("touch", help="what changing a concept touches: code, concepts sharing it, tests")
+    p.add_argument("--doc", help="the concept doc (default: the only one; for code: those with an index)")
+    p.add_argument("--json", action="store_true")
+    _color(p)
+    p.add_argument("concept", help="a doc line (L12), a name, or a path like notes/share; or code: auth.py:142, "
+                                   "auth.py:login, a file (the concept covering it)")
+    p = sub.add_parser("graph", help="the code graph, no model: entry points, calls, error paths, data, refs")
+    p.add_argument("what", nargs="?", help="a concept or code (as --concept, else as --unit): the concept first")
+    p.add_argument("--unit", help="one unit's facts: an id like auth.py:login, auth.py:142 (the unit at that line), "
+                                  "a file, or a symbol naming one unit")
+    p.add_argument("--concept", help="the facts of a concept's code (a doc line, a name or a path)")
+    p.add_argument("--doc", help="the concept doc, for a concept (default: the only one)")
+    p.add_argument("--json", action="store_true")
+    _color(p)
+    p = sub.add_parser("tests", help="the tests that reach a concept's code or a unit, no model (a test: what it reaches)")
+    p.add_argument("target", help="a concept, or code: auth.py:142, auth.py:login, a file")
     p.add_argument("--doc", help="the concept doc (default: the only one)")
     p.add_argument("--json", action="store_true")
+    _color(p)
+    p = sub.add_parser("hover", help="a concept at a glance: its status, note and diagnostics, touch and graph")
     p.add_argument("concept", help="a doc line (L12), a name, or a path like notes/share")
-    p = sub.add_parser("graph", help="the code graph, no model: entry points, calls, error paths, data, refs")
-    p.add_argument("--unit", help="one unit's facts: an id like auth.py:login, or a symbol naming one unit")
-    p.add_argument("--concept", help="the facts of a concept's code (a doc line, a name or a path)")
-    p.add_argument("--doc", help="the concept doc, for --concept (default: the only one)")
+    p.add_argument("--doc", help="the concept doc (default: the only one)")
     p.add_argument("--json", action="store_true")
+    _color(p)
     p = sub.add_parser("expand", help="propose a concept's children from its code (never applied here)")
     _quiet(p)
     p.add_argument("--doc", help="the concept doc (default: the only one)")
@@ -245,22 +286,47 @@ def main(argv=None):
                 return 0
             print(so.say("wrote %s: it is yours now; `aic compile --doc %s` indexes the code against it"
                          % (os.path.relpath(concepts.new_doc(root, a.doc), root), a.doc)))
-        elif a.cmd == "graph":
-            r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc)
-            print(json.dumps({k: v for k, v in r.items() if k != "graph"}) if a.json else graph.view_text(r, so))
-        elif a.cmd in ("find", "touch", "expand"):
+        elif a.cmd in ("graph", "tests", "touch", "hover"):
+            if a.cmd == "graph" and len([x for x in (a.what, a.unit, a.concept) if x]) > 1:
+                ap.error("graph: one of WHAT, --unit, --concept")
+            if a.doc:
+                docs.resolve(root, a.doc)
+            if a.cmd == "graph":
+                r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc, what=a.what)
+                _note(r, a, se)
+                v = _shown(r)
+                _show(a, {k: x for k, x in r.items() if k != "graph"}, lambda st: graph.view_text(v, st), so)
+            elif a.cmd == "tests":
+                r = concepts.tests_of(root, a.doc, a.target)
+                _note(r, a, se)
+                _show(a, r, lambda st: concepts.tests_text(_shown(r), st), so)
+            elif a.cmd == "hover":
+                h = _shown(concepts.hover(root, a.doc, a.concept))  # (its comment and messages are text too)
+                if a.json:
+                    st = style.Style(sys.stdout, a.color) if a.color != "auto" else style.PLAIN
+                    t, g = concepts.hover_parts(h, st)
+                    print(json.dumps({"doc": h["doc"], "concept": h["concept"], "touch": t, "graph": g,
+                                      "text": concepts.hover_text(h, st)}))
+                else:
+                    print(concepts.hover_text(h, so))
+            else:
+                try:
+                    r = concepts.touch_any(root, a.doc, a.concept)
+                except concepts.Choose as e:
+                    if a.json:
+                        print(json.dumps({"error": str(e), "choices": e.choices}))
+                    raise
+                _show(a, r, lambda st: concepts.touch_text(_shown(r), st), so)
+        elif a.cmd in ("find", "expand"):
             doc = a.doc or concepts.default_doc(root)
             docs.resolve(root, doc)
-            if a.cmd == "touch":
-                r = concepts.touch(root, doc, a.concept)
-                print(json.dumps(r) if a.json else concepts.touch_text(r, so))
-                return 0
             r = concepts.find(root, doc, " ".join(a.question), a.dry) if a.cmd == "find" else \
                 concepts.expand(root, doc, a.concept, a.dry)
             if a.dry:
                 print(_dry(r, so))
             elif a.json:
-                print(json.dumps(r))
+                _show(a, dict(r, doc=doc), lambda st: concepts.find_text(_shown(r), st), so) \
+                    if a.cmd == "find" else print(json.dumps(r))
             else:
                 r = _for_terminal(r)
                 print(concepts.find_text(r, so) if a.cmd == "find" else fixes.describe(r, so))
@@ -345,7 +411,7 @@ def main(argv=None):
         elif a.cmd == "continue":
             print(so.say(worker.cont(root, _sid(root), " ".join(a.message) or None)))
     except (worker.WorkerError, compiler.CompilerError, docs.DocError, prompts.PromptError) as e:
-        sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(str(e))))
+        sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1
     return 0
 

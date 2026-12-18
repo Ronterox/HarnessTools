@@ -4,7 +4,8 @@ local uv = vim.uv or vim.loop
 
 -- Floats opened by M.float (answers, blame, usage): win -> true. Jumping to
 -- code from one of them closes it; other floats are never closed by aic.
-M.floats = setmetatable({}, { __mode = 'k' })
+-- An entry goes when its window closes (M.track_float).
+M.floats = {}
 
 function M.notify(msg, level)
   vim.notify(msg, level or vim.log.levels.INFO, { title = 'aic' })
@@ -172,6 +173,14 @@ function M.throttle(ms, fn)
   end
 end
 
+-- Remember float `win` as aic's (M.floats) until it closes.
+function M.track_float(win)
+  M.floats[win] = true
+  vim.api.nvim_create_autocmd('WinClosed', { pattern = tostring(win), once = true, callback = function()
+    M.floats[win] = nil
+  end })
+end
+
 -- Centered floating window with a scratch buffer. Returns buf, win.
 function M.float(lines, opts)
   opts = opts or {}
@@ -195,7 +204,7 @@ function M.float(lines, opts)
     title = opts.title,
     title_pos = opts.title and 'center' or nil,
   })
-  M.floats[win] = true
+  M.track_float(win)
   vim.wo[win].wrap = true
   vim.wo[win].linebreak = true
   vim.wo[win].foldenable = false -- markdown folding (or nvim-ufo) would hide answer lines

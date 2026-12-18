@@ -550,6 +550,21 @@ model call; the file is created `O_EXCL`).
 doc as it is now (identity above); an editor matches a concept by its `text`
 (preferring the same line), since lines move between compiles.
 
+- What `touch`, `graph` and `tests` act on (a TARGET): a concept (a doc line
+  `L12`, a name, a path like `notes/share`), or code: `file:line` (the unit
+  whose code holds that line: the innermost, a method rather than its class; a
+  nested function is its enclosing unit's; decorators are their unit's; a
+  foreign unit's pieces each keep their lines), `file:symbol` or a symbol
+  ending naming one unit, or a file (all its units). The file is relative to
+  the project root or the cwd, or absolute, and must be in the project. A
+  name is tried as a concept first; when it names code too, the concept is
+  shown and `note` (stderr; `--json`: `note`) says so. A line between
+  definitions names no unit: an error saying so.
+- `--color always|never` on `touch`, `graph`, `tests`, `find`, `hover`: with
+  `--json`, the JSON also has `text`, what the command prints without
+  `--json`, coloured with `always` (style.py's SGR codes; model text in it
+  has no control characters). Neovim reads that and turns the colours into
+  highlights, so its floats show exactly the terminal's text.
 - `aic touch C` (no model): the concept's code (its own and its children's),
   `shared`: the concepts outside its branch and not its ancestors whose code
   overlaps, and the tests that reach its code (code graph, nearest first);
@@ -564,11 +579,28 @@ doc as it is now (identity above); an editor matches a concept by its `text`
   [id]}], tests: [unit + hops], entries: [{id, kind, label, hops}], callers:
   [{id, calls: [id], concepts: [{line, key}], guessed: [id]}], codes: [{code,
   unit, abort, handled_by: [id]}], error_calls: [{from, to}], data: [{symbol,
-  units: [id], shared: [{line, key, units: [id]}]}], templates: [{id, by}]}`.
-- `aic graph [--unit U | --concept C [--doc D]] [--json]` (no model): the
-  entry points and edge counts; one unit's facts (`U`: an id, or an ending
-  naming one unit); or the facts of a concept's code. `--json`: `{version,
-  entries, units}` (one unit's / the concept's units only, plus `concept`).
+  units: [id], shared: [{line, key, units: [id]}]}], templates: [{id, by}]}`,
+  plus `doc`. C may be code (TARGET): then the concept whose own code holds
+  it, in `--doc` or in every concept doc with an index. Several: exit 1, the
+  list on stderr, and with `--json` `{error, choices: [{doc, line, key,
+  text}]}` on stdout; none: an error naming the unit.
+- `aic graph [WHAT | --unit U | --concept C] [--doc D] [--json]` (no model):
+  the entry points and edge counts; one unit's facts (`U`: code, see TARGET);
+  or the facts of a concept's code; WHAT: either, the concept first.
+  `--json`: `{version, entries, units}` (one unit's / the concept's units
+  only, plus `concept` and `doc`, and `note`).
+- `aic tests TARGET [--doc D] [--json]` (no model): the tests that reach it
+  (`graph.tests_reaching`), nearest first, each `file:start-end  name  (N
+  hops)`; none: `no test reaches X`. When TARGET is tests, the app code they
+  reach instead (`X reaches:`). `--json`: `{label, tests | reaches: [unit +
+  hops]}` (+ `concept`, `doc`, `note`).
+- `aic hover C [--doc D] [--json]` (no model): one concept at a glance, one
+  call: its line, status, comment (its line's `// text` and its `//` lines)
+  and the messages of its diagnostics (`diagnostics.<doc>.json` items on its
+  index line), then touch's and the graph's text without their first line
+  (the concept again); none when it has no code yet. `--json`: `{doc,
+  concept: {line, key, text, note, status, comment, messages}, touch, graph,
+  text}` (touch, graph: text or null).
 - `aic find Q`: one model call (template `find`) over the index; no code is
   sent; each unit's line has its entry's `[label]`. `--json`: `{question,
   matches: [{line, key, text, why, code: [unit]}], cost_usd}`, best first.
@@ -842,8 +874,10 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic concepts [--doc D] [--print]` | write the first concept doc `.aic/docs/D.aic` (default `app`) from the code (template `outline`); refuses when D exists as `.md` or `.aic` | one line |
 | `aic compile --doc D` on a concept doc | re-index the code against D, then match (see Concepts); no worker needed; `--print`: the prompt, or that nothing changed | summary line: concepts and units asked, model calls, seconds, counts |
 | `aic find [--doc D] [--json] [--print] QUESTION...` | concepts that answer a plain-language question, ranked, with their code (D: the only concept doc) | ranked list / JSON |
+| `aic tests [--doc D] [--json] TARGET` | the tests that reach a concept or code, nearest first (a test: the app code it reaches) (no model) | text / JSON |
+| `aic hover [--doc D] [--json] CONCEPT` | a concept's status, comment, diagnostics, touch and graph in one call (no model) | text / JSON |
 | `aic touch [--doc D] [--json] CONCEPT` | what changing a concept touches: code, concepts sharing it, tests; from the code graph: entry points, callers, status codes, error paths, shared data, templates, tests reaching it (no model) | text / JSON |
-| `aic graph [--unit U \| --concept C [--doc D]] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
+| `aic graph [WHAT \| --unit U \| --concept C] [--doc D] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
 | `aic expand [--doc D] [--json] [--print] CONCEPT` | propose the concept's children from its code, as data; never edits the doc | readable proposal / fixes JSON |
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, marks_sent}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |

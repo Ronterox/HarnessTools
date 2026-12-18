@@ -439,6 +439,106 @@ class NewDocTest(Base):
         self.assertIn("several concept docs", str(cm.exception))
 
 
+class TargetTest(Base):
+    """What touch, graph, tests and hover act on: a concept, or code (`file:line`, `file:symbol`, a file)."""
+
+    def setUp(self):
+        super().setUp()
+        self.compile(FIRST)
+        self.put("nested.py", "class Box:\n    @staticmethod\n    def make():\n        def inner():\n"
+                              "            return 1\n        return inner()\n")
+
+    def test_the_unit_at_a_line(self):
+        u = concepts.scan(self.root)
+        at = lambda f, n: concepts.unit_at(u, f, n)  # noqa: E731
+        self.assertEqual(at("server.py", 12), "server.py:failures")
+        self.assertEqual(at("server.py", 4), "server.py:login")  # its decorator
+        self.assertEqual(at("nested.py", 5), "nested.py:Box.make")  # a nested function: its enclosing unit
+        self.assertEqual(at("nested.py", 2), "nested.py:Box.make")  # a method, not its class
+        self.assertEqual(at("nested.py", 1), "nested.py:Box")
+        self.assertIsNone(at("server.py", 2))  # between definitions
+        foreign = {"main.c:main": {"id": "main.c:main", "file": "main.c", "pieces": [(5, 8, "")]},
+                   "main.c:<module>": {"id": "main.c:<module>", "file": "main.c", "pieces": [(1, 3, ""), (10, 12, "")]}}
+        self.assertEqual((concepts.unit_at(foreign, "main.c", 6), concepts.unit_at(foreign, "main.c", 11)),
+                         ("main.c:main", "main.c:<module>"))  # each piece its own lines
+
+    def test_code_targets(self):
+        u = concepts.scan(self.root)
+        ct = lambda q: concepts.code_target(self.root, u, q)  # noqa: E731
+        self.assertEqual(ct("server.py:12"), ["server.py:failures"])
+        self.assertEqual(ct(os.path.join(self.root, "server.py") + ":12"), ["server.py:failures"])  # absolute
+        self.assertEqual(ct("server.py"), ["server.py:LIMIT", "server.py:login", "server.py:failures",
+                                           "server.py:health"])  # a file: its units in order
+        self.assertEqual(ct("failures"), ["server.py:failures"])
+        cwd = os.getcwd()
+        os.chdir(os.path.join(self.root, "tests"))
+        try:
+            self.assertEqual(ct("../server.py:16"), ["server.py:health"])  # relative to the cwd
+        finally:
+            os.chdir(cwd)
+        with tempfile.NamedTemporaryFile(suffix=".py") as f:  # a file outside the project
+            with self.assertRaises(docs.DocError) as cm:
+                ct(f.name + ":1")
+            self.assertIn("names no unit", str(cm.exception))
+        with self.assertRaises(docs.DocError) as cm:
+            ct("server.py:2")
+        self.assertIn("no unit of code at server.py:2", str(cm.exception))
+
+    def test_touch_at_a_line(self):
+        r = concepts.touch_any(self.root, None, "server.py:12")  # one concept covers it
+        self.assertEqual((r["doc"], r["concept"]["key"]), ("app", "server_app/log_in/count_failures"))
+        with self.assertRaises(concepts.Choose) as cm:  # several
+            concepts.touch_any(self.root, None, "server.py:7")
+        self.assertEqual([(c["line"], c["key"]) for c in cm.exception.choices],
+                         [(2, "server_app/log_in"), (5, "server_app/lock_screen")])
+        self.assertIn("server.py:7 (server.py:login): 2 concepts cover it; pick one:\n  L2 server_app/log_in",
+                      str(cm.exception))
+        with self.assertRaises(docs.DocError) as cm:  # none
+            concepts.touch_any(self.root, None, "server.py:16")
+        self.assertEqual(str(cm.exception), "no concept covers server.py:16 (server.py:health)")
+        self.assertEqual(concepts.touch_any(self.root, "app", "lock_screen")["concept"]["line"], 5)  # names as before
+        with self.assertRaises(concepts.Choose):
+            concepts.touch_any(self.root, None, "server.py:login")
+
+    def test_graph_concept_first_and_says_so(self):
+        self.put(".aic/docs/app.aic", DOC + "    health\n")
+        r = concepts.graph_view(self.root, what="health")
+        self.assertEqual((r["concept"]["key"], r["note"]), (
+            "server_app/health", "health names a concept and code (server.py:health): showing the concept"))
+        self.assertEqual(list(concepts.graph_view(self.root, unit="health")["units"]), ["server.py:health"])
+        self.assertEqual(list(concepts.graph_view(self.root, what="server.py:12")["units"]), ["server.py:failures"])
+        self.assertEqual(list(concepts.graph_view(self.root, what="count_failures")["units"]), ["server.py:failures"])
+
+    def test_tests(self):
+        r = concepts.tests_of(self.root, None, "log_in")  # a concept: its code's tests, nearest first
+        self.assertEqual([(t["id"], t["hops"]) for t in r["tests"]], [("tests/test_server.py:test_login", 1)])
+        r = concepts.tests_of(self.root, None, "server.py:12")
+        self.assertEqual([(t["id"], t["hops"]) for t in r["tests"]], [("tests/test_server.py:test_login", 2)])
+        self.assertEqual(concepts.tests_text(r), "tests reaching server.py:failures\n"
+                                                 "  tests/test_server.py:4-5  test_login  (2 hops)")
+        r = concepts.tests_of(self.root, None, "health")
+        self.assertEqual(concepts.tests_text(r), "no test reaches server.py:health")
+        r = concepts.tests_of(self.root, None, "tests/test_server.py:5")  # a test: what it reaches
+        self.assertEqual([(x["id"], x["hops"]) for x in r["reaches"]],
+                         [("server.py:login", 1), ("server.py:LIMIT", 2), ("server.py:failures", 2)])
+        self.assertTrue(concepts.tests_text(r).startswith("tests/test_server.py:test_login reaches:\n"
+                                                          "  server.py:4-8  login  (1 hop)"))
+
+    def test_hover(self):
+        diag = paths.read_json(docs.diag_path(concepts.cdir(self.root), "app"))
+        diag["items"].append({"kind": "mismatch", "severity": "error", "file": "doc", "line": 3, "message": "off"})
+        paths.write_json(docs.diag_path(concepts.cdir(self.root), "app"), diag)
+        h = concepts.hover(self.root, None, "count_failures")
+        self.assertEqual((h["concept"]["comment"], h["concept"]["messages"]), ("per user", ["off"]))
+        t, g = concepts.hover_parts(h)
+        self.assertTrue(t.startswith("code:\n  server.py:11-12  failures"))  # (not the concept again)
+        self.assertTrue(g.startswith("server.py:failures\n"))
+        h = concepts.hover(self.root, None, "export_notes")  # no code yet
+        self.assertEqual((h["concept"]["status"], h["concept"]["comment"], h["touch"]), ("to-build", "to come", None))
+        self.assertEqual(concepts.hover_text(h), "L6 server_app/export_notes to-build\nto come\n"
+                                                 "to build: nothing exports notes")
+
+
 class CliTest(Base):
     def run_cli(self, *argv):
         out = io.StringIO()
@@ -459,6 +559,60 @@ class CliTest(Base):
         self.assertEqual(json.loads(out)["concept"]["line"], 2)
         rc, out = self.run_cli("render", "--prompt", "build", "--doc", "app", "--from", "6", "--json")
         self.assertIn("export_notes", json.loads(out)["body"])
+
+    def test_shown_text_has_no_control_characters(self):
+        self.compile(FIRST)
+        evil = "\x1b]52;c;SGVsbG8=\x07"
+        diag = paths.read_json(docs.diag_path(concepts.cdir(self.root), "app"))
+        diag["items"].append({"file": "doc", "line": 3, "message": "bad%s\nsecond line" % evil})
+        paths.write_json(docs.diag_path(concepts.cdir(self.root), "app"), diag)
+        self.put("ev%sil.py" % evil, "def f():\n    return 1\n")
+        with mock.patch.dict(os.environ, {"CLAUDECODE": "", "AIC_ROLE": ""}):
+            for argv in (["hover", "count_failures"], ["hover", "count_failures", "--json", "--color", "always"],
+                         ["tests", "ev%sil.py:1" % evil], ["graph", "--unit", "ev%sil.py:1" % evil],
+                         ["graph"], ["touch", "ev%sil.py:2" % evil]):
+                err = io.StringIO()
+                with mock.patch("sys.stderr", err):
+                    rc, out = self.run_cli(*argv)
+                shown = out + err.getvalue()
+                self.assertNotIn("\x1b]", shown, argv)
+                self.assertNotIn("\\u001b]", shown, argv)  # (nor escaped in the JSON)
+                if argv != ["graph"]:  # (the summary lists entry points only)
+                    self.assertIn("]52;c;SGVsbG8=", shown, argv)  # (the rest of the text stays)
+        rc, out = self.run_cli("hover", "count_failures", "--json")
+        self.assertIn("second line", json.loads(out)["concept"]["messages"][-1])
+
+    def test_a_plain_name_keeps_the_concept_error(self):
+        self.compile(FIRST)
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            rc, out = self.run_cli("touch", "nosuch")
+        self.assertEqual((rc, err.getvalue()), (1, "aic: no concept 'nosuch' in the doc\n"))
+        self.put(".aic/docs/app.aic", DOC + "    other\n        count_failures\n")
+        u = concepts.scan(self.root)
+        with self.assertRaises(docs.DocError) as cm:  # ambiguous: no "names no unit" after it
+            concepts.target(self.root, None, "count_failures", u)
+        self.assertTrue(str(cm.exception).endswith("(give a line like L12, or a longer path)"), str(cm.exception))
+        with self.assertRaises(docs.DocError) as cm:  # a project file names code: its error
+            concepts.target(self.root, None, "server.py:2", u)
+        self.assertIn("no unit of code at server.py:2", str(cm.exception))
+
+    def test_touch_choices_and_coloured_text(self):
+        self.compile(FIRST)
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            rc, out = self.run_cli("touch", "server.py:7", "--json")
+        self.assertEqual((rc, [c["line"] for c in json.loads(out)["choices"]]), (1, [2, 5]))
+        self.assertIn("2 concepts cover it; pick one", err.getvalue())
+        with mock.patch.dict(os.environ, {"CLAUDECODE": "", "AIC_ROLE": ""}):
+            rc, out = self.run_cli("graph", "server.py:12", "--json", "--color", "always")
+            r = json.loads(out)
+            self.assertIn("\x1b[1mfailures\x1b[0m", r["text"])
+            self.assertEqual(list(r["units"]), ["server.py:failures"])
+            rc, out = self.run_cli("tests", "count_failures", "--color", "always")
+            self.assertIn("\x1b[2m(2 hops)\x1b[0m", out)
+            rc, out = self.run_cli("touch", "count_failures", "--json")
+            self.assertNotIn("text", json.loads(out))  # (only when --color is given)
 
 
 class DocKindTest(Base):
