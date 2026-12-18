@@ -33,7 +33,8 @@ Flags:
 | `--tmux-socket PATH` | pass `-S PATH` to every tmux call (default: plain `tmux`) |
 | `--once` | print a single frame to stdout and exit |
 | `--size COLSxROWS` | frame size for `--once` (default: terminal size, else 200x50) |
-| `--filter NAME` | start with this filter (case-insensitive; works with `--once`) |
+| `--filter NAME` | start with this filter (case-insensitive; `"Working+Editing files"` ticks both; overrides the remembered ticks; works with `--once`) |
+| `--state-file PATH` | remembered filter ticks (default `~/.local/state/aipanel/state.json`) |
 | `--filters-file PATH` | user filters (default `~/.config/aipanel/filters.json`) |
 | `--stash-file PATH` | prompt stash (default `~/.local/state/aipanel/stash.jsonl`) |
 | `--stash` | open the stash view (works with `--once`) |
@@ -54,10 +55,19 @@ Flags:
 | `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
 | `q` / Esc / Ctrl-C | quit |
 
-In the filter picker: `↑` `↓` / `j` `k` move, Enter applies, Esc / `f` / `q` close it.
-Each entry shows how many agents it matches now. The active filter's name is in the
-status bar; the grid shows only matching tiles (so fewer, bigger tiles). A subagent
-that matches is shown even if its parent session does not.
+In the filter picker: `↑` `↓` / `j` `k` move, Space ticks / unticks the filter under the
+cursor (`[x]`), Enter applies all ticked filters together (with none ticked, the one under
+the cursor alone), `c` clears the ticks, Esc / `f` / `q` close it. Each entry shows how many
+agents it matches now, and the bottom line shows the ticked combination and its count.
+Ticked filters combine like the fields of one filter: the same field's values are ORed,
+different fields ANDed — *Working* + *Editing files* = busy agents that are editing,
+*Project · A* + *Project · B* = everything in A or B. A value list is simply the OR of its
+items, negated or not, so *Working* + *Idle* matches everything; *All* adds nothing.
+The status bar shows the combination (`Working + Editing files`, or `Working + 2` when
+long). The ticks are remembered between runs in `~/.local/state/aipanel/state.json`
+(`$XDG_STATE_HOME` aware; filters that no longer exist are dropped); a combination reopens
+ticked, a single filter just puts the cursor on it. The grid shows only matching tiles (so
+fewer, bigger tiles). A subagent that matches is shown even if its parent session does not.
 
 Errors (a failed jump, a broken `filters.json`) show in the bottom status bar.
 
@@ -284,6 +294,7 @@ Filters are data. The built-ins are:
 | Working | `{"status": "busy"}` |
 | Idle | `{"status": "!busy"}`: everything not working (idle, shell, …) |
 | Working · *project* | `{"status": "busy", "project": "<project>"}`, one per project with a live session |
+| Project · *project* | `{"project": "<project>"}`, one per project with a live session |
 | Main sessions only | `{"kind": "main"}` |
 | Subagents only | `{"kind": "sub"}` |
 | Editing files | `{"activity": "editing"}` |

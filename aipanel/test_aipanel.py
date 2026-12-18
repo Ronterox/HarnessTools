@@ -2142,5 +2142,135 @@ def _stash_worker(path, n):
 
 
 
+class MultiFilter(unittest.TestCase):
+    def tiles(self):
+        return [T("s:a", status="busy", project="Pine", activity="editing", text="strat"),
+                T("a:1", kind="sub", status="idle", project="Pine", activity="researching", parent="s:a"),
+                T("s:b", status="idle", project="blob", activity="talking"),
+                T("a:2", kind="sub", status="busy", project="blob", activity="testing", parent="s:b"),
+                T("s:c", status="busy", project="Tea", activity="editing")]
+
+    def ids(self, *names):
+        fs = g.builtin_filters(["Pine", "blob", "Tea"])
+        by = {f["name"]: f for f in fs}
+        m = g.merge_filters([by[n] for n in names])
+        return [t.id for t in self.tiles() if g.matches(m["match"], t)], m
+
+    def test_merge_semantics(self):
+        self.assertEqual(self.ids("Working", "Editing files")[0], ["s:a", "s:c"])      # different fields AND
+        self.assertEqual(self.ids("Project · Pine", "Project · blob")[0], ["s:a", "a:1", "s:b", "a:2"])  # OR
+        self.assertEqual(self.ids("Working · Pine", "Working · Tea")[0], ["s:a", "s:c"])
+        self.assertEqual(self.ids("Working", "Idle")[0], [t.id for t in self.tiles()])  # busy OR !busy
+        self.assertEqual(self.ids("All", "Testing")[0], ["a:2"])                         # All adds nothing
+        ids, m = self.ids("All")
+        self.assertEqual((ids, m["name"], m["match"]), ([t.id for t in self.tiles()], "All", {}))
+        _, m = self.ids("Working", "Editing files", "Testing")
+        self.assertEqual(m["match"], {"status": ["busy"], "activity": ["editing", "testing"]})
+        self.assertEqual(m["name"], "Working + Editing files + Testing")
+        m = g.merge_filters([{"name": "a", "match": {"status": ["busy", "!idle"]}},
+                             {"name": "b", "match": {"status": "busy"}}])
+        self.assertEqual(m["match"], {"status": ["busy", "!idle"]})                     # deduped
+
+    def test_project_builtins(self):
+        names = [f["name"] for f in g.builtin_filters(["Pine", "Tea"])]
+        self.assertEqual(names[names.index("Working · Pine") + 1], "Project · Pine")
+        self.assertIn("Project · Tea", names)
+
+    def test_label(self):
+        self.assertEqual(g.filter_label([], 30), "All")
+        self.assertEqual(g.filter_label(["Working", "Editing files"], 40), "Working + Editing files")
+        self.assertEqual(g.filter_label(["Working", "Editing files", "Testing"], 20), "Working + 2")
+        self.assertEqual(g.dwidth(g.filter_label(["A very long filter name indeed", "x"], 10)), 10)
+
+    def app(self, state=None):
+        app = g.App(FakeSource(self.tiles()), ["tmux"], None)
+        app.state_path = state
+        app.refresh()
+        app.frame(120, 30)
+        return app
+
+    def goto(self, app, name):
+        names = [f["name"] for f in app.filters]
+        app.picker = names.index(name)
+
+    def test_picker_keys_and_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = os.path.join(d, "state", "state.json")
+            app = self.app(st)
+            app.key("filter")
+            self.goto(app, "Working"); app.key("space")
+            self.goto(app, "Editing files"); app.key("space")
+            self.assertEqual(app.ticks, ["Working", "Editing files"])
+            fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
+            self.assertTrue(all(g.dwidth(r) == 120 for r in app.frame(120, 30)))
+            self.assertTrue(any("[x] Working " in r for r in fr))
+            self.assertTrue(any("[ ] Idle" in r for r in fr))
+            self.assertTrue(any("→ Working + Editing files" in r and r.rstrip(" ┃").endswith("2") for r in fr))
+            self.assertIn("space tick  ⏎ apply  c clear  esc close", fr[-1])
+            app.key("enter")
+            self.assertIsNone(app.picker)
+            self.assertEqual([t.id for t in app.tiles], ["s:a", "s:c"])
+            self.assertIn("── grid ── Working + Editing files ──", g.strip_ansi(app.frame(120, 30)[-1]))
+            self.assertEqual(g.load_state(st), ["Working", "Editing files"])
+            # reopening keeps the combination ticked; space unticks; c clears; esc changes nothing
+            app.key("filter")
+            self.assertEqual(app.ticks, ["Working", "Editing files"])
+            self.goto(app, "Working"); app.key("space")
+            self.assertEqual(app.ticks, ["Editing files"])
+            app.key("c")
+            self.assertEqual(app.ticks, [])
+            app.key("esc")
+            self.assertEqual([t.id for t in app.tiles], ["s:a", "s:c"])
+            # no ticks: Enter applies the filter under the cursor alone
+            app.key("filter"); app.key("c")
+            self.goto(app, "Testing"); app.key("enter")
+            self.assertEqual([t.id for t in app.tiles], ["a:2"])
+            self.assertEqual(g.load_state(st), ["Testing"])
+            # ticking All clears the ticks
+            app.key("filter"); self.goto(app, "Working"); app.key("space"); self.goto(app, "All"); app.key("space")
+            self.assertEqual(app.ticks, [])
+            self.assertEqual(g.parse_keys(b" c"), (["space", "c"], b""))
+            # keys meant for the picker never reach the dashboard (p, S, m)
+            app.key("p"); app.key("prompt"); app.key("stash"); app.key("files")
+            self.assertIsNone(app.job); self.assertIsNone(app.stash_open); self.assertIsNone(app.files)
+
+    def test_state_restore(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = os.path.join(d, "state.json")
+            self.assertEqual(g.load_state(st), [])                                    # missing
+            write(st, "{broken")
+            self.assertEqual(g.load_state(st), [])                                    # malformed
+            write(st, {"filters": "Working"})
+            self.assertEqual(g.load_state(st), [])
+            write(st, {"filters": ["Working", 5, "Project · Gone", "Project · Pine"]})
+            app = self.app()
+            app.restore_filters(g.load_state(st))
+            self.assertEqual(app.filter["names"], ["Working", "Project · Pine"])     # vanished name dropped
+            self.assertEqual([t.id for t in app.tiles], ["s:a"])
+            g.save_state(st, ["Idle"])
+            self.assertEqual(g.load_state(st), ["Idle"])
+            self.assertEqual(sorted(os.listdir(d)), ["state.json"])                   # no temp files
+
+    def test_cli_filter_plus_and_override(self):
+        import io as _io, contextlib
+        with tempfile.TemporaryDirectory() as d:
+            st = os.path.join(d, "state.json")
+            write(st, {"filters": ["Idle"]})
+            empty_claude = os.path.join(d, "claude")
+            os.makedirs(empty_claude)
+            out = _io.StringIO()
+            with contextlib.redirect_stdout(out):
+                g.main(["--once", "--size", "100x10", "--claude-dir", empty_claude, "--state-file", st,
+                        "--stash-file", os.path.join(d, "s.jsonl"), "--filter", "Working+ Editing files"])
+            self.assertIn("── Working + Editing files ──", g.strip_ansi(out.getvalue().splitlines()[-1]))
+            self.assertEqual(g.load_state(st), ["Idle"])                              # --filter doesn't save
+            out = _io.StringIO()
+            with contextlib.redirect_stdout(out):
+                g.main(["--once", "--size", "100x10", "--claude-dir", empty_claude, "--state-file", st,
+                        "--stash-file", os.path.join(d, "s.jsonl")])
+            self.assertIn("── Idle ──", g.strip_ansi(out.getvalue().splitlines()[-1]))   # restored
+            with open(os.devnull, "w") as dn, contextlib.redirect_stderr(dn), self.assertRaises(SystemExit):
+                g.main(["--once", "--claude-dir", empty_claude, "--filter", "Working+Nope", "--state-file", st])
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,7 @@ GIT_TTL = 3.0              # files view: seconds a git numstat result is reused
 STAT_BAR = 16              # files view: width of the +/- stat bar
 STASH_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                           "aipanel", "stash.jsonl")
+STATE_FILE = os.path.join(os.path.dirname(STASH_FILE), "state.json")   # remembered filter ticks
 SCISSORS = "# ------------------------ >8 ------------------------"
 CLEAR_KEYS = ("C-u", "C-k")   # kill to line start / end: alternating empties Claude's input box from
                               # any cursor position (verified on Claude Code 2.1.353); never Esc/C-c,
@@ -1019,12 +1020,68 @@ def builtin_filters(projects):
     return ([{"name": "All", "match": {}},
              {"name": "Working", "match": {"status": "busy"}},
              {"name": "Idle", "match": {"status": "!busy"}}]
-            + [{"name": f"Working · {p}", "match": {"status": "busy", "project": p}} for p in projects]
+            + [f for p in projects for f in ({"name": f"Working · {p}", "match": {"status": "busy", "project": p}},
+                                             {"name": f"Project · {p}", "match": {"project": p}})]
             + [{"name": "Main sessions only", "match": {"kind": "main"}},
                {"name": "Subagents only", "match": {"kind": "sub"}},
                {"name": "Editing files", "match": {"activity": "editing"}},
                {"name": "Researching", "match": {"activity": "researching"}},
                {"name": "Testing", "match": {"activity": "testing"}}])
+
+
+def merge_filters(filters):
+    """Several ticked filters as one: the same field's values are unioned (OR), different fields
+    AND. A value list is the OR of its items, negated or not ("busy" + "!busy" = anything).
+    "All" (an empty match) adds nothing; nothing ticked = All."""
+    filters = [f for f in filters if f and f.get("match")]
+    if not filters:
+        return dict(ALL)
+    match = {}
+    for f in filters:
+        for field, want in f["match"].items():
+            vals = match.setdefault(field, [])
+            for v in (want if isinstance(want, list) else [want]):
+                if v not in vals:
+                    vals.append(v)
+    return {"name": " + ".join(f["name"] for f in filters), "match": match,
+            "names": [f["name"] for f in filters]}
+
+
+def filter_label(names, maxw):
+    """'Working + Editing files', cut to 'Working + 2' when it doesn't fit maxw cells."""
+    if not names:
+        return "All"
+    for k in range(len(names), 0, -1):
+        s = " + ".join(names[:k]) + (f" + {len(names) - k}" if k < len(names) else "")
+        if dwidth(s) <= maxw or k == 1:
+            return s if dwidth(s) <= maxw else fit(s, maxw, pad=False)[0]
+
+
+def load_state(path):
+    try:
+        with open(path) as f:
+            d = json.load(f)
+        names = d.get("filters") if isinstance(d, dict) else None
+        return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save_state(path, names):
+    """Atomic write of the remembered filter ticks."""
+    d = os.path.dirname(path)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".state-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump({"filters": list(names)}, f)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def filter_error(f):
@@ -2577,7 +2634,7 @@ def parse_keys(buf):
     single = {b"k": "up", b"j": "down", b"l": "right", b"h": "left", b"\r": "enter", b"\n": "enter",
               b"q": "quit", b"Q": "quit", b"\x03": "ctrl-c", b"f": "filter", b"t": "tree",
               b"m": "files", b"r": "reads", b"p": "prompt", b"S": "stash", b"s": "s", b"e": "e",
-              b"a": "a", b"d": "d", b"y": "y", b"n": "n"}
+              b"a": "a", b"d": "d", b"y": "y", b"n": "n", b" ": "space", b"c": "c"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -2607,7 +2664,7 @@ def parse_keys(buf):
     return keys, b""
 
 
-ALL = {"name": "All", "match": {}}
+ALL = {"name": "All", "match": {}, "names": []}
 
 
 class App:
@@ -2619,6 +2676,9 @@ class App:
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
         self.picker = None                    # cursor index while the filter picker is open
+        self.ticks = []                       # filter names ticked in the picker (in order)
+        self.active = []                      # the applied filters (dicts); their merge is self.filter
+        self.state_path = None                # remembered ticks (set by main)
         self.card_pos = []                    # tree view: (tile index, column, y) per row, reading order
         self.size = (120, 30)                 # last drawn tile area (W, H), for moves between frames
         self.files = None                     # files view state while open (m)
@@ -2642,9 +2702,9 @@ class App:
                 pass
         projects = list(dict.fromkeys(t.project for t in self.all if t.kind == "main" and t.project))
         self.filters, self.filter_err = all_filters(projects, self.filters_path)
-        for f in self.filters:                # pick up edits of the active filter
-            if f["name"] == self.filter["name"]:
-                self.filter = f
+        by_name = {f["name"]: f for f in self.filters}   # pick up edits of the active filters
+        self.active = [by_name.get(f["name"], f) for f in self.active]
+        self.filter = merge_filters(self.active)
         if self.picker is not None:
             self.picker = min(self.picker, len(self.filters) - 1)
         if self.stash is not None:
@@ -2672,8 +2732,22 @@ class App:
         self.sel_id = self.tiles[self.sel].id if self.tiles else None
 
     def set_filter(self, f):
-        self.filter = f
+        self.set_filters([f])
+
+    def set_filters(self, fs, save=False):
+        """Apply several filters at once (merged); optionally remember them for the next run."""
+        self.active = [f for f in fs if f and f.get("match")]
+        self.filter = merge_filters(self.active)
         self.apply_filter()
+        if save and self.state_path:
+            try:
+                save_state(self.state_path, [f["name"] for f in self.active])
+            except OSError as e:
+                self.say(f"couldn't remember the filters: {e}", True)
+
+    def restore_filters(self, names):
+        """Tick these filter names (unknown ones are dropped silently)."""
+        self.set_filters([f for f in (self.find_filter(n) for n in names) if f])
 
     def find_filter(self, name):
         for f in self.filters:
@@ -2717,7 +2791,7 @@ class App:
                     ("r", "reads"), ("m", "back")]
         elif self.picker is not None:
             mode = "filter"
-            keys = [("↑↓", "choose"), ("⏎", "apply"), ("esc", "close")]
+            keys = [("space", "tick"), ("⏎", "apply"), ("c", "clear"), ("esc", "close")]
         else:
             mode = self.view
             keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("p", "prompt"),
@@ -2731,7 +2805,9 @@ class App:
             right = SECOND_C + time.strftime("%H:%M:%S") + RESET
         if dwidth(right) > W // 2:            # a long message keeps at most half the bar
             right = fit(right, W // 2, pad=False)[0]
-        head = [MODE_C + mode + RESET, STATUS_COLOR["busy"] + self.filter["name"] + RESET, LABEL_C + counts + RESET]
+        head = [MODE_C + mode + RESET, STATUS_COLOR["busy"] + filter_label(self.filter.get("names") or [],
+                                                                           max(12, W // 4)) + RESET,
+                LABEL_C + counts + RESET]
 
         def keyseg(ks):
             return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in ks)
@@ -2748,30 +2824,41 @@ class App:
         return fit_rule([head], W, right if not clock_only else "")
 
     def picker_box(self, W, H):
-        """(x, y, lines) of the filter picker, centered."""
+        """(x, y, lines) of the filter picker, centered: [x] tick column, live counts, and the
+        count of the ticked combination at the bottom."""
         names = [f["name"] for f in self.filters]
         counts = [sum(matches(f["match"], t) for t in self.all) for f in self.filters]
-        w = min(W, max(34, max(dwidth(n) for n in names) + 12))
-        h = min(H, len(names) + 2)
-        if w < 8 or h < 3:
+        w = min(W, max(40, max(dwidth(n) for n in names) + 16))
+        h = min(H, len(names) + 4)
+        if w < 12 or h < 5:
             return None
-        iw, vis = w - 2, h - 2
+        iw, vis = w - 2, h - 4
         top = min(max(0, self.picker - vis // 2), len(names) - vis)
         col = SEL_COLOR
         title = " filter "
         lines = [col + "┏━" + title + "━" * (iw - 1 - len(title)) + "┓" + RESET]
+        tick = SEL_COLOR.replace("1;", "")
         for i in range(top, top + vis):
-            mark = "✓" if names[i] == self.filter["name"] else " "
+            on = names[i] in self.ticks
+            box_ = (tick + "[x]" + RESET) if on else GRAY + "[ ]" + RESET
             cnt = f"{counts[i]:>3} "
-            name, used = fit(f" {mark} {names[i]}", iw - len(cnt), pad=False)
+            name, used = fit(f" {box_} {names[i]}", iw - len(cnt), pad=False)
             row = name + " " * (iw - len(cnt) - used) + GRAY + cnt + RESET
             if i == self.picker:
                 row = "\x1b[7m" + strip_ansi(row) + RESET
-            elif counts[i] == 0:
+            elif counts[i] == 0 and not on:
                 row = GRAY + strip_ansi(row) + RESET
             lines.append(col + "┃" + RESET + fit(row, iw) + col + "┃" + RESET)
+        chosen = [f for f in self.filters if f["name"] in self.ticks] or [self.filters[self.picker]]
+        combo = merge_filters(chosen)
+        n = sum(matches(combo["match"], t) for t in self.all)
+        label = filter_label(combo.get("names") or [], max(8, iw - 10))
+        foot = fit(f" {GRAY}→{RESET} {label}", iw - 5, pad=False)
+        lines.append(col + "┃" + RESET + fit(GRAY + "─" * iw + RESET, iw) + col + "┃" + RESET)
+        lines.append(col + "┃" + RESET + foot[0] + " " * (iw - 5 - foot[1]) + BOLD + f"{n:>4} " + RESET
+                     + col + "┃" + RESET)
         lines.append(col + "┗" + "━" * iw + "┛" + RESET)
-        return (W - w) // 2, (H - h) // 2, lines
+        return (W - w) // 2, (H - len(lines)) // 2, lines
 
     def frame(self, W, H):
         if H <= 0:
@@ -3113,16 +3200,7 @@ class App:
         if k == "ctrl-c":
             return "quit"
         if self.picker is not None:
-            if k == "up":
-                self.picker = max(0, self.picker - 1)
-            elif k == "down":
-                self.picker = min(len(self.filters) - 1, self.picker + 1)
-            elif k == "enter":
-                self.set_filter(self.filters[self.picker])
-                self.picker = None
-            elif k in ("esc", "filter", "quit"):
-                self.picker = None
-            return None
+            return self.picker_key(k)
         if k == "prompt":
             t = self.files["tile"] if self.files is not None else (
                 self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None)
@@ -3140,7 +3218,11 @@ class App:
             return None
         if k == "filter":
             names = [f["name"] for f in self.filters]
-            self.picker = names.index(self.filter["name"]) if self.filter["name"] in names else 0
+            active = [f["name"] for f in self.active if f["name"] in names]
+            # a combination opens ticked; a single filter just puts the cursor on it, so
+            # moving + Enter picks another one as before
+            self.ticks = active if len(active) > 1 else []
+            self.picker = names.index(active[0]) if active else 0
             if self.filter_err:
                 self.say(self.filter_err, True)
         elif k == "tree":
@@ -3160,6 +3242,31 @@ class App:
                 self.sel_id = self.tiles[self.sel].id
         elif k == "enter" and self.tiles:
             self.jump(self.tiles[min(self.sel, len(self.tiles) - 1)])
+        return None
+
+    def picker_key(self, k):
+        """Filter picker: space ticks, Enter applies the ticked ones (or the one under the cursor
+        when none is ticked), c clears the ticks, Esc / f / q close."""
+        if k == "up":
+            self.picker = max(0, self.picker - 1)
+        elif k == "down":
+            self.picker = min(len(self.filters) - 1, self.picker + 1)
+        elif k == "space":
+            name = self.filters[self.picker]["name"]
+            if not self.filters[self.picker]["match"]:   # ticking "All" = no ticks
+                self.ticks = []
+            elif name in self.ticks:
+                self.ticks.remove(name)
+            else:
+                self.ticks.append(name)
+        elif k == "c":
+            self.ticks = []
+        elif k == "enter":
+            chosen = [f for f in self.filters if f["name"] in self.ticks] or [self.filters[self.picker]]
+            self.set_filters(chosen, save=True)
+            self.picker = None
+        elif k in ("esc", "filter", "quit"):
+            self.picker = None
         return None
 
     def say(self, msg, err=False):
@@ -3320,6 +3427,7 @@ def main(argv=None):
     ap.add_argument("--view", choices=("grid", "tree"), default="grid", help="start in this view (t toggles)")
     ap.add_argument("--files", metavar="TEXT", help="open the files view of the first agent whose name contains TEXT")
     ap.add_argument("--stash-file", default=STASH_FILE, help=f"prompt stash (default {STASH_FILE})")
+    ap.add_argument("--state-file", default=STATE_FILE, help=f"remembered filters (default {STATE_FILE})")
     ap.add_argument("--stash", action="store_true", help="open the stash view (S)")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
@@ -3334,11 +3442,17 @@ def main(argv=None):
     else:
         gpu.start()
     app.refresh()
-    if a.filter:
-        f = app.find_filter(a.filter)
-        if not f:
-            ap.error(f"unknown filter {a.filter!r}; available: " + ", ".join(x["name"] for x in app.filters))
-        app.set_filter(f)
+    if a.filter:                              # overrides the remembered ticks; "A+B" ticks both
+        chosen = []
+        for name in [n.strip() for n in a.filter.split("+") if n.strip()]:
+            f = app.find_filter(name)
+            if not f:
+                ap.error(f"unknown filter {name!r}; available: " + ", ".join(x["name"] for x in app.filters))
+            chosen.append(f)
+        app.set_filters(chosen)
+    else:
+        app.restore_filters(load_state(a.state_file))
+    app.state_path = a.state_file
     if a.files:
         want = a.files.lower()
         hit = next((t for t in app.tiles if want in strip_ansi(" ".join(
