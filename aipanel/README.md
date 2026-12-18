@@ -100,6 +100,38 @@ card per project, one line per agent. The status bar shows `grid` or `tree`.
   status (`idle · research results · 3D harness …   shell · …`), so *Working* reads as a
   working list plus an idle summary.
 
+## Load: CPU, GPU, context
+
+A strip on top of both views shows the machine: CPU sparkline of the last 8 samples and
+total % (all cores), GPU sparkline, utilization and memory, the number of shown agents and
+their summed context:
+
+```
+ CPU ▃▅▇▆▄▃▅▆ 38%  │  GPU ▁▁▂▁▁▁▁▁ 20% 0.1/6 GB  │  9 agents · ctx 612k
+```
+
+Per agent, as three tiny bars between name and trail in the tree view (`cpu gpu ctx`),
+with exact numbers for the selected row just above the status bar
+(` ▸ Live D1 check · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M`), and in each grid tile's
+bottom border (`└─ cpu ▰▰▱▱▱ 41% ── gpu ─ ── ctx ▰▱▱▱▱ 132k/1M ─┘`; on narrow tiles the
+meters go first, then the labels, then everything). Colors: green under 50 %, yellow
+under 80 %, red from 80 %. `·` = not measurable, `─` = no GPU data.
+
+- **CPU** of a main session = its claude process plus all descendants (MCP servers, Bash
+  tool commands, …), from `/proc/<pid>/stat` utime+stime each tick, as % of one core
+  (230 % = 2.3 cores; the bar is full at one core). Subagents run inside their parent's
+  process, so their CPU can't be separated — except processes whose working directory is
+  inside the subagent's worktree (`worktreePath` in its meta), which count for the
+  subagent and not the parent.
+- **GPU** from `nvidia-smi` in a background thread every 2 s (3 s timeout; the UI never
+  waits for it). Per-process GPU use (`--query-compute-apps`, `pmon`) is attributed through
+  the same process tree. Without `nvidia-smi` the GPU shows `─`. Claude itself uses no GPU,
+  so agents usually show an empty GPU bar.
+- **Context** = the last assistant message's `usage`: input + cache read + cache creation
+  tokens, from the transcript tail. The window size comes from the statusline HUD cache
+  (`~/.claude/hud/cache/stdin.<session>.json`, `context_window_size`) when present, else
+  from `CONTEXT_WINDOW` in `aipanel.py` (1M by default, 200k for Haiku).
+
 ## Filters
 
 Filters are data. The built-ins are:

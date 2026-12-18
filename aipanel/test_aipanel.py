@@ -1,4 +1,4 @@
-import json, os, sys, tempfile, unittest
+import functools, json, os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aipanel as g
@@ -753,6 +753,242 @@ class Cards(unittest.TestCase):
         idle = next(x for x in f if x["name"] == "Idle")
         self.assertEqual(idle["match"], {"status": "!busy"})
         self.assertNotIn("Waiting", [x["name"] for x in f])
+
+
+class FakeProc:
+    """A fake /proc: write(pid, ppid, jiffies, start, cwd) and machine(busy, idle)."""
+
+    def __init__(self, d):
+        self.d = d
+
+    def write(self, pid, ppid, jif, start=1, cwd=None):
+        pd = os.path.join(self.d, str(pid))
+        os.makedirs(pd, exist_ok=True)
+        with open(os.path.join(pd, "stat"), "w") as f:
+            f.write(f"{pid} (a (weird) name) S {ppid} " + " ".join(["0"] * 9)
+                    + f" {jif} 0 0 0 0 0 1 0 {start} 0 0\n")
+        if cwd:
+            link = os.path.join(pd, "cwd")
+            if os.path.lexists(link):
+                os.remove(link)
+            os.symlink(cwd, link)
+
+    def machine(self, busy, idle):
+        with open(os.path.join(self.d, "stat"), "w") as f:
+            f.write(f"cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\ncpu0 1 2 3 4\n")
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+class Cpu(unittest.TestCase):
+    def test_delta_math_and_reuse(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(100, 900)
+            fp.write(10, 1, 1000); fp.write(11, 10, 50); fp.write(12, 10, 7, start=5)
+            ps = g.ProcSampler(root=d, clk=100, clock=clk)
+            ps.sample()
+            self.assertIsNone(ps.pct({10}))                       # one sample: no rate yet
+            clk.t += 2.0
+            fp.machine(400, 1500)                                 # +300 busy of +900 -> 33%
+            fp.write(10, 1, 1100); fp.write(11, 10, 350)          # +100 and +300 jiffies in 2 s
+            fp.write(12, 10, 999, start=6)                        # pid reused: not counted
+            ps.sample()
+            self.assertAlmostEqual(ps.pct({10}), 50.0)            # 100 / (2 * 100) -> 50 % of a core
+            self.assertAlmostEqual(ps.pct({10, 11}), 200.0)       # over 100 %: more than one core
+            self.assertAlmostEqual(ps.pct({12}), 0.0)
+            self.assertAlmostEqual(ps.total, 100 * 300 / 900)
+            self.assertEqual(ps.tree(10), {10, 11, 12})
+            self.assertEqual(list(ps.hist), [ps.total])
+
+    def test_attribution(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as wt:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 0)
+            procs = [(10, 1, "/home"), (11, 10, wt + "/sub"), (13, 11, "/tmp"), (12, 10, "/elsewhere"),
+                     (20, 1, "/x")]
+            for pid, ppid, cwd in procs:
+                fp.write(pid, ppid, 0, cwd=cwd)
+            gpu = g.GpuSampler(cmd="/nonexistent")
+            gpu.data = {"util": 10, "used": 100, "total": 6144, "procs": {13: (40.0, 512.0), 12: (5.0, 0.0)}}
+            m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), gpu)
+            main = g.Tile("s:m", "main", "m", "busy", "%0", pid=10)
+            wsub = g.Tile("a:w", "sub", "w", "busy", "%0", parent="s:m", worktree=wt)
+            sub = g.Tile("a:s", "sub", "s", "busy", "%0", parent="s:m")
+            m.update([main, wsub, sub])
+            clk.t += 1.0
+            for pid, ppid, cwd in procs:
+                fp.write(pid, ppid, {10: 10, 11: 20, 13: 30, 12: 40, 20: 99}[pid], cwd=cwd)
+            m.update([main, wsub, sub])
+            self.assertAlmostEqual(main.cpu, 50.0)                # 10 + 40: itself and pid 12
+            self.assertAlmostEqual(wsub.cpu, 50.0)                # 11 + 13: cwd inside its worktree
+            self.assertIsNone(sub.cpu)                            # inside the parent: not separable
+            self.assertEqual(wsub.gpu, (40.0, 512.0))
+            self.assertEqual(main.gpu, (5.0, 0.0))
+            self.assertIsNone(sub.gpu)
+            gpu.data = None
+            m.update([main])
+            self.assertIsNone(main.gpu)
+
+
+class Gpu(unittest.TestCase):
+    def test_parsers(self):
+        self.assertEqual(g.parse_gpu("21, 63, 6144\n"), (21.0, 63.0, 6144.0))
+        self.assertIsNone(g.parse_gpu(""))
+        self.assertIsNone(g.parse_gpu("NVIDIA-SMI has failed\n[N/A], x"))
+        self.assertEqual(g.parse_apps("123, 512\n123, 100\ngarbage\n456, [N/A]\n"), {123: 612.0})
+        pmon = ("# gpu         pid   type     sm    mem    enc    dec    command\n"
+                "# Idx           #    C/G      %      %      %      %    name\n"
+                "    0       5454     G      -      -      -      -    Xorg\n"
+                "    0        777     C     31      9      -      -    python3\n"
+                "    0          -     -      -      -      -      -    -\n")
+        self.assertEqual(g.parse_pmon(pmon), {5454: 0.0, 777: 31.0})
+        self.assertEqual(g.parse_pmon("junk\n"), {})
+
+    def test_missing_nvidia_smi(self):
+        gs = g.GpuSampler(cmd="/nonexistent/nvidia-smi")
+        gs.poll()
+        self.assertTrue(gs.dead)
+        self.assertIsNone(gs.data)
+
+    def test_failing_nvidia_smi(self):
+        gs = g.GpuSampler(cmd="false")
+        gs.poll()
+        self.assertFalse(gs.dead)
+        self.assertIsNone(gs.data)
+
+
+class Context(unittest.TestCase):
+    def test_usage(self):
+        self.assertEqual(g.usage_tokens({"usage": {"input_tokens": 2, "cache_read_input_tokens": 100,
+                                                    "cache_creation_input_tokens": 30, "output_tokens": 999}}), 132)
+        self.assertIsNone(g.usage_tokens({"usage": "x"}))
+        self.assertIsNone(g.usage_tokens({}))
+        self.assertIsNone(g.usage_tokens({"usage": {"input_tokens": 0}}))
+
+    def test_last_assistant_usage_from_transcript(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.jsonl")
+            write(p, "\n".join([
+                json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5", "content": [],
+                            "usage": {"input_tokens": 5, "cache_read_input_tokens": 1000}}}),
+                json.dumps({"type": "assistant", "message": {"model": "claude-haiku-5-5", "content": [],
+                            "usage": {"input_tokens": 7, "cache_creation_input_tokens": 3}}}),
+                json.dumps({"type": "assistant", "message": {"model": "<synthetic>", "content": [],
+                            "usage": {"input_tokens": 1}}}),
+                json.dumps({"type": "user", "message": {"content": "hi"}})]) + "\n")
+            self.assertEqual(g.transcript_ctx(p), (10, "claude-haiku-5-5"))
+
+    def test_window(self):
+        self.assertEqual(g.context_window("claude-opus-5-5"), 1_000_000)
+        self.assertEqual(g.context_window("claude-haiku-5-5"), 200_000)
+        self.assertEqual(g.context_window(""), g.CONTEXT_DEFAULT)
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, "hud", "cache", "stdin.S1.json"),
+                  {"context_window": {"context_window_size": 200000}})
+            src = g.Source(d, ["tmux"])
+            self.assertEqual(src.hud_window("S1"), 200000)
+            self.assertIsNone(src.hud_window("S2"))
+            self.assertIsNone(src.hud_window(None))
+
+    def test_human(self):
+        self.assertEqual([g.human(n) for n in (999, 12_345, 612_000, 1_000_000, 1_840_000)],
+                         ["999", "12k", "612k", "1M", "1.84M"])
+
+
+def MT(cpu=None, gpu=None, ctx=None, ctx_max=1_000_000):
+    t = g.Tile("s:x", "main", "x", "busy", "%0", ctx=ctx, ctx_max=ctx_max, label="agent x", project="P")
+    t.cpu, t.gpu = cpu, gpu
+    return t
+
+
+class Gauges(unittest.TestCase):
+    def test_bars_and_colors(self):
+        self.assertEqual(g.bar(0), "▁")
+        self.assertEqual(g.bar(1), "█")
+        self.assertEqual(g.bar(5), "█")
+        self.assertEqual(g.bar(-1), "▁")
+        self.assertEqual(g.bar(0.5), "▅")
+        self.assertEqual(g.load_color(49.9), "\x1b[38;5;34m")
+        self.assertEqual(g.load_color(50), "\x1b[38;5;184m")
+        self.assertEqual(g.load_color(79), "\x1b[38;5;184m")
+        self.assertEqual(g.load_color(80), "\x1b[38;5;196m")
+        self.assertEqual(g.load_color(230), "\x1b[38;5;196m")
+        load = {c for _, c in g.LOAD_COLORS}
+        self.assertFalse(load & {v[2] for v in g.ACTIVITY_STYLE.values()})
+        self.assertEqual(g.strip_ansi(g.spark([0, 50, 100])), "▁▅█")
+
+    def test_agent_bars(self):
+        self.assertEqual(g.strip_ansi(g.agent_bars(MT())), "· ─ ·")
+        b = g.agent_bars(MT(cpu=230, gpu=(10, 0), ctx=500_000))
+        self.assertEqual(g.strip_ansi(b), "█ ▁ ▅")
+        self.assertIn("\x1b[38;5;196m█", b)                      # 230 % of a core: red, full bar
+        self.assertEqual(g.dwidth(b), 5)
+
+    def test_meter(self):
+        self.assertEqual(g.strip_ansi(g.meter(41)), "▰▰▱▱▱")
+        self.assertEqual(g.strip_ansi(g.meter(0)), "▱▱▱▱▱")
+        self.assertEqual(g.strip_ansi(g.meter(100)), "▰▰▰▰▰")
+
+    def test_border_degrades(self):
+        t = MT(cpu=41, gpu=None, ctx=132_000)
+        full = g.strip_ansi(g.tile_gauges(t, 200))
+        self.assertEqual(full, "cpu ▰▰▱▱▱ 41% ── gpu ─ ── ctx ▰▱▱▱▱ 132k/1M")
+        self.assertEqual(g.strip_ansi(g.tile_gauges(t, 31)), "cpu 41% ── gpu ─ ── ctx 132k/1M")
+        self.assertEqual(g.strip_ansi(g.tile_gauges(t, 30)), "cpu 41% gpu ─ ctx 132k")
+        self.assertEqual(g.strip_ansi(g.tile_gauges(t, 22)), "cpu 41% gpu ─ ctx 132k")
+        self.assertEqual(g.strip_ansi(g.tile_gauges(t, 20)), "41% ─ 132k")
+        self.assertEqual(g.tile_gauges(t, 9), "")
+        for w in (3, 6, 12, 20, 30, 40, 60):
+            lines = g.box("title", ["x"], w, 4, "busy", False, functools.partial(g.tile_gauges, t))
+            self.assertTrue(all(g.dwidth(l) == w for l in lines), w)
+            self.assertTrue(lines[-1].endswith(g.RESET))
+
+    def test_strip_and_detail(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 100)
+            ps = g.ProcSampler(root=d, clk=100, clock=clk)
+            ps.sample(); clk.t += 1; fp.machine(38, 162); ps.sample()
+            gs = g.GpuSampler(cmd="/nonexistent")
+            strip = g.strip_ansi(g.machine_strip(ps, gs, [MT(ctx=600_000), MT(ctx=12_000)], 100))
+            self.assertTrue(strip.startswith(" CPU ▄ 38%  │  GPU ─  │  2 agents · ctx 612k"), strip)
+            gs.data = {"util": 20, "used": 102, "total": 6144, "procs": {}}
+            gs.hist.extend([10, 20])
+            strip = g.strip_ansi(g.machine_strip(ps, gs, [], 100))
+            self.assertIn("GPU ▁▂ 20% 0.1/6 GB", strip)
+            self.assertEqual(g.dwidth(g.machine_strip(ps, gs, [], 30)), 30)
+        line = g.strip_ansi(g.detail_line(MT(cpu=83, gpu=(31, 1228.8), ctx=12_000), 80))
+        self.assertEqual(line.rstrip(), " ▸ agent x · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M")
+        self.assertEqual(g.strip_ansi(g.detail_line(MT(), 60)).rstrip(), " ▸ agent x · cpu · · gpu ─ · ctx ·")
+
+    def test_frames_with_metrics(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 100)
+            tiles = [CT("s:a", "Tea", status="busy", label="good job"), CT("a:1", "Tea", kind="sub", parent="s:a"),
+                     CT("s:b", "Pine", label="strat")]
+            tiles[0].pid = os.getpid()
+            m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), g.GpuSampler(cmd="/nonexistent"))
+            for view in ("grid", "tree"):
+                app = g.App(FakeSource(tiles), ["tmux"], None, view, m)
+                app.refresh()
+                for W, H in ((200, 50), (120, 30), (80, 24), (40, 8), (20, 5)):
+                    fr = app.frame(W, H)
+                    self.assertEqual(len(fr), H, (view, W, H))
+                    self.assertTrue(all(g.dwidth(r) == W for r in fr), (view, W, H))
+                fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
+                self.assertTrue(fr[0].startswith(" CPU "), view)
+                if view == "tree":
+                    self.assertTrue(fr[-2].startswith(" ▸ "))
+                else:
+                    self.assertTrue(any("ctx" in r and "└" in r or "┗" in r for r in fr))
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, time, tty, unicodedata
+import argparse, collections, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -23,6 +23,13 @@ HEAD_MAX = 4_000_000       # ... grown up to this when the first prompt is furth
 CARD_MIN_INNER = 70        # tree view: a project card is at least this wide inside (else 1 column)
 CARD_GAP = 1               # columns between card columns
 TRAIL_LEN = 6              # tree view: glyphs in an agent's activity trail
+GPU_EVERY = 2.0            # seconds between nvidia-smi samples (background thread)
+GPU_TIMEOUT = 3.0          # nvidia-smi call timeout (s)
+SPARK = "▁▂▃▄▅▆▇█"         # vertical bars: load sparklines and per-agent gauges
+LOAD_COLORS = ((50, 34), (80, 184), (None, 196))   # % below -> 256-color: green, yellow, red
+# Context window by model-id prefix (first match); the session's HUD cache wins when present.
+CONTEXT_WINDOW = [("claude-haiku", 200_000), ("haiku", 200_000)]
+CONTEXT_DEFAULT = 1_000_000
 FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                             "aipanel", "filters.json")
 
@@ -356,9 +363,20 @@ def classify(events):
     return next(a for a in reversed(recent) if counts[a] == best)
 
 
-def parse_events(raw_lines):
+def usage_tokens(msg):
+    """Context size of an assistant message: input + cache read + cache creation tokens, or None."""
+    u = msg.get("usage") if isinstance(msg, dict) else None
+    if not isinstance(u, dict):
+        return None
+    n = sum(u.get(k) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+            if isinstance(u.get(k), int) and not isinstance(u.get(k), bool))
+    return n or None
+
+
+def parse_events(raw_lines, info=None):
     """jsonl lines -> events: ('text', s) | ('tool', name, arg, id, activity) |
-    ('result', id, text, is_error) | ('user', s). Malformed records are skipped."""
+    ('result', id, text, is_error) | ('user', s). Malformed records are skipped.
+    If info is a dict, it gets "ctx" (tokens) and "model" of the last assistant record with usage."""
     ev = []
     for r in raw_lines:
         try:
@@ -368,6 +386,10 @@ def parse_events(raw_lines):
         if not isinstance(e, dict) or e.get("type") not in ("user", "assistant") or e.get("isMeta"):
             continue
         msg = e.get("message")
+        if info is not None and e["type"] == "assistant" and isinstance(msg, dict):
+            n = usage_tokens(msg)
+            if n and _str(msg.get("model")) != "<synthetic>":
+                info["ctx"], info["model"] = n, _str(msg.get("model"))
         c = msg.get("content") if isinstance(msg, dict) else None
         if isinstance(c, str):
             c = [{"type": "text", "text": c}]
@@ -541,9 +563,17 @@ def transcript_events(path):
     hit = _tx_cache.get(path)
     if hit and hit[0] == key:
         return hit[1]
-    ev = parse_events(read_tail(path, st.st_size))
-    _tx_cache[path] = (key, ev)
+    info = {}
+    ev = parse_events(read_tail(path, st.st_size), info)
+    _tx_cache[path] = (key, ev, info)
     return ev
+
+
+def transcript_ctx(path):
+    """(context tokens, model) of a transcript's last assistant record, from the parse cache."""
+    transcript_events(path)
+    info = _tx_cache[path][2]
+    return info.get("ctx"), info.get("model", "")
 
 # ---------------------------------------------------------------- layout
 
@@ -631,7 +661,7 @@ HEAVY = "┏┓┗┛━┃"
 class Tile:
     def __init__(self, tid, kind, title, status, pane, parent=None, lines=None, events=None,
                  project="", activity=None, text="", prompt=None, tx=None, parent_label="",
-                 label="", model="", mtime=0):
+                 label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
@@ -639,6 +669,10 @@ class Tile:
         self.tx = tx if tx is not None else events   # transcript events (tree view trail)
         self.parent_label = parent_label      # subagents: the parent's session name
         self.label, self.model, self.mtime = label, model, mtime   # tree view row name, model, last write
+        self.pid, self.worktree = pid, worktree   # main: claude pid; sub: its worktree (CPU/GPU attribution)
+        self.ctx, self.ctx_max = ctx, ctx_max     # context tokens in use / window
+        self.cpu = None                       # % of one core (None: not measurable)
+        self.gpu = None                       # (sm %, MiB) or None: no GPU data
 
     def body(self, width):
         if self.events is not None:
@@ -650,8 +684,9 @@ def error_tile(tid, what, err):
     return Tile(tid, "main", f"⚠ {what}", "error", None, lines=[f"(unreadable: {type(err).__name__}: {err})"])
 
 
-def box(title, body, w, h, status, selected):
-    """Boxed tile as h strings of exactly w display cells."""
+def box(title, body, w, h, status, selected, gauges=None):
+    """Boxed tile as h strings of exactly w display cells. gauges(room) -> colored text for the
+    bottom border (or "" if nothing fits)."""
     col = SEL_COLOR if selected else STATUS_COLOR.get(status, OTHER_COLOR)
     tl, tr, bl, br, hz, vt = HEAVY if selected else LIGHT
     iw, ih = w - 2, h - 2
@@ -667,7 +702,13 @@ def box(title, body, w, h, status, selected):
     body = body[-ih:] if ih else []
     body = [""] * (ih - len(body)) + body
     side = col + vt + RESET
-    return [top] + [side + fit(l, iw) + side for l in body] + [col + bl + hz * iw + br + RESET]
+    g = gauges(iw - 3) if gauges and iw >= 4 else ""
+    if g:
+        gw = dwidth(g)
+        bottom = col + bl + hz + " " + RESET + g + " " + col + hz * (iw - 3 - gw) + br + RESET
+    else:
+        bottom = col + bl + hz * iw + br + RESET
+    return [top] + [side + fit(l, iw) + side for l in body] + [bottom]
 
 
 def ago(sec):
@@ -694,7 +735,8 @@ def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code session
             body = t.body(w - 2)
         except Exception as e:                # a broken transcript must not kill the dashboard
             body = [f"(render error: {type(e).__name__}: {e})"]
-        for k, line in enumerate(box(t.title, body, w, h, t.status, i == sel)):
+        for k, line in enumerate(box(t.title, body, w, h, t.status, i == sel,
+                                     functools.partial(tile_gauges, t))):
             canvas[y + k].append((x, line))
     if not tiles and H > 0:
         canvas[H // 2].append((0, fit(" " * max(0, (W - dwidth(empty_msg)) // 2) + GRAY + empty_msg, W)))
@@ -828,7 +870,7 @@ def cards_view(tiles, W, H, sel, footer=""):
         dot = (STATUS_COLOR["busy"] + "●" if busy else GRAY + "○") + RESET
         name = ellip(pre + name, namew)
         cell = " " + dot + " " + name + " " * (namew - dwidth(name)) + "  "
-        cell += trail_str(trail(t.tx)) + "  "
+        cell += agent_bars(t) + "   " + trail_str(trail(t.tx)) + "  "
         room = iw - dwidth(cell) - 1
         cell += DIM + ellip(first_line(t.prompt), room) + RESET
         if i == sel:
@@ -1090,6 +1132,23 @@ class Source:
         except Exception:
             return None
 
+    def ctx_of(self, path):
+        try:
+            return transcript_ctx(path) if path else (None, "")
+        except Exception:
+            return None, ""
+
+    def hud_window(self, sid):
+        """Context window size the statusline last reported for this session (HUD cache), or None."""
+        if not sid:
+            return None
+        try:
+            with open(os.path.join(self.dir, "hud", "cache", f"stdin.{sid}.json")) as f:
+                n = (json.load(f).get("context_window") or {}).get("context_window_size")
+            return n if isinstance(n, int) and n > 0 else None
+        except Exception:
+            return None
+
     def prompt_of(self, path):
         try:
             return first_prompt(path) if path else None
@@ -1117,8 +1176,10 @@ class Source:
             mtime = os.path.getmtime(tr) if tr else 0
         except OSError:
             mtime = 0
+        ctx, model = self.ctx_of(tr)
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
-                    prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime)]
+                    prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime, pid=pid,
+                    ctx=ctx, ctx_max=self.hud_window(sid) or context_window(model))]
         for m, j, meta, mt in self.subagents(sid, now):
             aid = os.path.basename(j)[:-len(".jsonl")]
             try:
@@ -1132,9 +1193,13 @@ class Source:
                 sact = classify(ev)
                 title = f"↳ {tag(sact)}{BOLD}{typ}{RESET} ({model}) · {desc} · {ago(age)} ago"
                 sst = "busy" if age < SUB_BUSY_AGE else "idle"
+                sctx, smodel = self.ctx_of(j)
+                wt = _str(meta.get("worktreePath")) or None
                 out.append(Tile("a:" + aid, "sub", title, sst, pane, parent=tid, events=ev, project=proj,
                                 activity=sact, text=f"{desc} {typ}", prompt=self.prompt_of(j),
-                                parent_label=name or proj, label=desc or typ, model=model, mtime=mt))
+                                parent_label=name or proj, label=desc or typ, model=model, mtime=mt,
+                                worktree=wt, ctx=sctx,
+                                ctx_max=context_window(smodel or _str(meta.get("pickedEffortModel")))))
             except Exception as e:
                 out.append(error_tile("a:" + aid, aid, e))
         return out
@@ -1149,6 +1214,345 @@ class Source:
             except Exception as e:            # one odd session file must not kill the dashboard
                 tiles.append(error_tile("err:" + sf, os.path.basename(sf), e))
         return tiles
+
+# ---------------------------------------------------------------- load: CPU, GPU, context
+
+
+def context_window(model):
+    m = (model or "").lower()
+    for prefix, n in CONTEXT_WINDOW:
+        if m.startswith(prefix):
+            return n
+    return CONTEXT_DEFAULT
+
+
+def load_color(pct):
+    for limit, col in LOAD_COLORS:
+        if limit is None or pct < limit:
+            return f"\x1b[38;5;{col}m"
+
+
+def bar(frac):
+    """One vertical bar for a 0..1 fraction (clipped)."""
+    return SPARK[max(0, min(len(SPARK) - 1, int(max(0.0, frac) * len(SPARK))))]
+
+
+def spark(values):
+    """Colored sparkline of percentages (0..100)."""
+    return "".join(load_color(v) + bar(v / 100) + RESET for v in values)
+
+
+def human(n):
+    if n is None:
+        return "?"
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.3g}M".replace(".0M", "M")
+    if n >= 1000:
+        return f"{round(n / 1000)}k"
+    return str(n)
+
+
+class ProcSampler:
+    """Per-tick snapshot of /proc: parent map and CPU jiffies; % = Δjiffies / (Δt · CLK_TCK) · 100."""
+
+    def __init__(self, root="/proc", clk=None, clock=time.monotonic):
+        self.root, self.clock = root, clock
+        self.clk = clk or os.sysconf("SC_CLK_TCK")
+        self.prev, self.prev_t, self.prev_stat = {}, None, None
+        self.cur, self.delta, self.dt = {}, {}, 0.0
+        self.children = {}
+        self.total = None                     # whole machine, 0..100
+        self.hist = collections.deque(maxlen=8)
+        self._cwd = {}
+
+    def _stat(self, pid):
+        with open(os.path.join(self.root, pid, "stat"), "rb") as f:
+            data = f.read().decode("ascii", "replace")
+        rest = data[data.rindex(")") + 2:].split()
+        return int(rest[1]), int(rest[11]) + int(rest[12]), rest[19]    # ppid, utime+stime, starttime
+
+    def sample(self):
+        now = self.clock()
+        cur, children = {}, {}
+        try:
+            names = os.listdir(self.root)
+        except OSError:
+            names = []
+        for name in names:
+            if not name.isdigit():
+                continue
+            try:
+                ppid, jif, start = self._stat(name)
+            except Exception:
+                continue                      # gone, or unreadable
+            pid = int(name)
+            cur[pid] = (ppid, jif, start)
+            children.setdefault(ppid, []).append(pid)
+        self.delta = {}
+        if self.prev_t is not None:
+            for pid, (ppid, jif, start) in cur.items():
+                old = self.prev.get(pid)
+                if old and old[2] == start:   # same process (pid not reused)
+                    self.delta[pid] = max(0, jif - old[1])
+            self.dt = max(1e-6, now - self.prev_t)
+        stat = self._machine()
+        if stat and self.prev_stat:
+            busy = stat[0] - self.prev_stat[0]
+            tot = stat[1] - self.prev_stat[1]
+            if tot > 0:
+                self.total = max(0.0, min(100.0, 100.0 * busy / tot))
+                self.hist.append(self.total)
+        self.prev, self.prev_t, self.prev_stat = cur, now, stat or self.prev_stat
+        self.cur, self.children, self._cwd = cur, children, {}
+
+    def _machine(self):
+        try:
+            with open(os.path.join(self.root, "stat")) as f:
+                v = [int(x) for x in f.readline().split()[1:]]
+            idle = v[3] + (v[4] if len(v) > 4 else 0)
+            tot = sum(v[:8])
+            return tot - idle, tot
+        except Exception:
+            return None
+
+    def tree(self, pid):
+        """pid and all its descendants."""
+        out, todo = set(), [pid]
+        while todo:
+            p = todo.pop()
+            if p in out:
+                continue
+            out.add(p)
+            todo += self.children.get(p, [])
+        return out
+
+    def cwd(self, pid):
+        if pid not in self._cwd:
+            try:
+                self._cwd[pid] = os.readlink(os.path.join(self.root, str(pid), "cwd"))
+            except OSError:
+                self._cwd[pid] = None
+        return self._cwd[pid]
+
+    def pct(self, pids):
+        """CPU % of one core used by pids since the previous sample (None before two samples)."""
+        if self.prev_t is None or not self.dt or not self.delta and not self.prev:
+            return None
+        return 100.0 * sum(self.delta.get(p, 0) for p in pids) / (self.dt * self.clk)
+
+
+def parse_gpu(text):
+    """nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total ... -> (util %, MiB, MiB)."""
+    for line in (text or "").splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        try:
+            return float(parts[0]), float(parts[1]), float(parts[2])
+        except (ValueError, IndexError):
+            continue
+    return None
+
+
+def parse_apps(text):
+    """--query-compute-apps=pid,used_memory -> {pid: MiB}."""
+    out = {}
+    for line in (text or "").splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        try:
+            out[int(parts[0])] = out.get(int(parts[0]), 0.0) + float(parts[1])
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+def parse_pmon(text):
+    """nvidia-smi pmon -c 1 -s u -> {pid: sm %} ('-' counts as 0)."""
+    out = {}
+    for line in (text or "").splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        parts = line.split()
+        try:
+            pid = int(parts[1])
+            sm = 0.0 if parts[3] == "-" else float(parts[3])
+        except (ValueError, IndexError):
+            continue
+        out[pid] = out.get(pid, 0.0) + sm
+    return out
+
+
+class GpuSampler:
+    """nvidia-smi every GPU_EVERY s in a daemon thread (never blocks the UI). .data is
+    {"util", "used", "total", "procs": {pid: (sm %, MiB)}} or None (no GPU / nvidia-smi failed)."""
+
+    def __init__(self, cmd="nvidia-smi", every=GPU_EVERY, timeout=GPU_TIMEOUT):
+        self.cmd, self.every, self.timeout = cmd, every, timeout
+        self.data, self.hist, self.dead = None, collections.deque(maxlen=8), False
+        self.thread = None
+
+    def _run(self, args):
+        p = subprocess.run([self.cmd] + args, capture_output=True, text=True, timeout=self.timeout)
+        return p.stdout if p.returncode == 0 else ""
+
+    def poll(self):
+        try:
+            g = parse_gpu(self._run(["--query-gpu=utilization.gpu,memory.used,memory.total",
+                                     "--format=csv,noheader,nounits"]))
+            if not g:
+                self.data = None
+                return
+            mem = parse_apps(self._run(["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]))
+            sm = parse_pmon(self._run(["pmon", "-c", "1", "-s", "u"]))
+            procs = {pid: (sm.get(pid, 0.0), mem.get(pid, 0.0)) for pid in set(mem) | set(sm)}
+            self.data = {"util": g[0], "used": g[1], "total": g[2], "procs": procs}
+            self.hist.append(g[0])
+        except FileNotFoundError:
+            self.dead, self.data = True, None # no nvidia-smi: stop trying, no error spam
+        except Exception:
+            self.data = None
+
+    def start(self):
+        def loop():
+            while not self.dead:
+                self.poll()
+                time.sleep(self.every)
+        self.thread = threading.Thread(target=loop, name="aipanel-gpu", daemon=True)
+        self.thread.start()
+
+
+class Metrics:
+    """Attach cpu / gpu numbers to tiles: a main session owns its claude pid and all descendants,
+    except processes whose cwd is inside one of its subagents' worktrees (those belong to that
+    subagent). Other subagents run inside the parent process: their CPU is not measurable."""
+
+    def __init__(self, proc=None, gpu=None):
+        self.proc = proc or ProcSampler()
+        self.gpu = gpu
+
+    def update(self, tiles):
+        t0 = time.perf_counter()
+        self.proc.sample()
+        gd = self.gpu.data if self.gpu else None
+        subs = {}
+        for t in tiles:
+            if t.kind == "sub" and t.worktree:
+                subs.setdefault(t.parent, []).append(t)
+        mains = {t.id: t for t in tiles if t.kind == "main"}
+        for t in tiles:
+            t.cpu, t.gpu = None, None
+        for tid, m in mains.items():
+            if not isinstance(m.pid, int):
+                continue
+            pids = self.proc.tree(m.pid)
+            for sub in subs.get(tid, []):
+                root = sub.worktree.rstrip("/") + "/"
+                mine = set()
+                for p in pids - {m.pid}:
+                    c = self.proc.cwd(p)
+                    if c and (c + "/").startswith(root):
+                        mine |= self.proc.tree(p)
+                mine &= pids
+                pids = pids - mine
+                sub.cpu, sub.gpu = self.proc.pct(mine), gpu_of(gd, mine)
+            m.cpu, m.gpu = self.proc.pct(pids), gpu_of(gd, pids)
+        self.cost = time.perf_counter() - t0
+        return self.cost
+
+
+def gpu_of(gd, pids):
+    if not gd:
+        return None
+    sm = sum(gd["procs"][p][0] for p in pids if p in gd["procs"])
+    mem = sum(gd["procs"][p][1] for p in pids if p in gd["procs"])
+    return sm, mem
+
+
+def agent_bars(t):
+    """cpu · gpu · ctx as three tiny colored bars ('·' dim: not measurable, '─' dim: no GPU data)."""
+    out = []
+    if t.cpu is None:
+        out.append(GRAY + "·" + RESET)
+    else:
+        out.append(load_color(t.cpu) + bar(t.cpu / 100) + RESET)
+    if t.gpu is None:
+        out.append(GRAY + "─" + RESET)
+    else:
+        out.append(load_color(t.gpu[0]) + bar(t.gpu[0] / 100) + RESET)
+    if t.ctx and t.ctx_max:
+        pct = 100 * t.ctx / t.ctx_max
+        out.append(load_color(pct) + bar(pct / 100) + RESET)
+    else:
+        out.append(GRAY + "·" + RESET)
+    return " ".join(out)
+
+
+def meter(pct, n=5):
+    k = max(0, min(n, round(pct / 100 * n)))
+    return load_color(pct) + "▰" * k + RESET + GRAY + "▱" * (n - k) + RESET
+
+
+def gauge_parts(t):
+    """[(label, meter or "", value text)] for cpu, gpu, ctx."""
+    if t.cpu is None:
+        cpu = ("cpu", "", GRAY + "·" + RESET)
+    else:
+        cpu = ("cpu", meter(min(t.cpu, 100)), load_color(t.cpu) + f"{t.cpu:.0f}%" + RESET)
+    if t.gpu is None:
+        gpu = ("gpu", "", GRAY + "─" + RESET)
+    else:
+        mem = f" {t.gpu[1] / 1024:.1f}G" if t.gpu[1] else ""
+        gpu = ("gpu", meter(t.gpu[0]), load_color(t.gpu[0]) + f"{t.gpu[0]:.0f}%{mem}" + RESET)
+    if t.ctx and t.ctx_max:
+        pct = 100 * t.ctx / t.ctx_max
+        ctx = ("ctx", meter(pct), load_color(pct) + f"{human(t.ctx)}/{human(t.ctx_max)}" + RESET)
+    else:
+        ctx = ("ctx", "", GRAY + "·" + RESET)
+    return [cpu, gpu, ctx]
+
+
+def tile_gauges(t, room):
+    """Bottom-border gauges that fit in room cells: meters + labels, then labels only, then values
+    only, else nothing."""
+    parts = gauge_parts(t)
+    short = [(lb, m, v.split("/")[0] + RESET if lb == "ctx" and "/" in v else v) for lb, m, v in parts]
+    candidates = [
+        " ── ".join(f"{lb} {m} {v}" if m else f"{lb} {v}" for lb, m, v in parts),
+        " ── ".join(f"{lb} {v}" for lb, m, v in parts),
+        " ".join(f"{lb} {v}" for lb, m, v in short),     # labels kept, ctx without its window
+        " ".join(v for lb, m, v in short),
+    ]
+    for s in candidates:
+        if dwidth(s) <= room:
+            return s
+    return ""
+
+
+def machine_strip(proc, gpu, tiles, W):
+    """' CPU ▃▅▇▆ 38%  │  GPU ▁▁▂ 20% 0.1/6 GB  │  9 agents · ctx 612k' fitted to W."""
+    cpu = " CPU " + (spark(proc.hist) + " " + load_color(proc.total) + f"{proc.total:.0f}%" + RESET
+                     if proc.total is not None else GRAY + "·" + RESET)
+    gd = gpu.data if gpu else None
+    if gd:
+        g = ("GPU " + spark(gpu.hist) + " " + load_color(gd["util"]) + f"{gd['util']:.0f}%" + RESET
+             + f" {gd['used'] / 1024:.1f}/{gd['total'] / 1024:.0f} GB")
+    else:
+        g = "GPU " + GRAY + "─" + RESET
+    ctx = sum(t.ctx or 0 for t in tiles)
+    agents = f"{len(tiles)} agent{'s' if len(tiles) != 1 else ''} · ctx {human(ctx)}"
+    return fit(cpu + "  │  " + g + "  │  " + agents, W)
+
+
+def detail_line(t, W):
+    """' ▸ name · cpu 83% · gpu 31% 1.2 GB · ctx 12k/1M' for the selected agent."""
+    if t is None:
+        return " " * W
+    cpu = "cpu ·" if t.cpu is None else "cpu " + load_color(t.cpu) + f"{t.cpu:.0f}%" + RESET
+    if t.gpu is None:
+        gpu = "gpu ─"
+    else:
+        gpu = "gpu " + load_color(t.gpu[0]) + f"{t.gpu[0]:.0f}%" + RESET + (
+            f" {t.gpu[1] / 1024:.1f} GB" if t.gpu[1] else "")
+    ctx = f"ctx {human(t.ctx)}/{human(t.ctx_max)}" if t.ctx else "ctx ·"
+    return fit(f" ▸ {BOLD}{t.label or t.project}{RESET} · {cpu} · {gpu} · {ctx}", W)
 
 # ---------------------------------------------------------------- app
 
@@ -1195,8 +1599,9 @@ ALL = {"name": "All", "match": {}}
 
 
 class App:
-    def __init__(self, src, tmux_cmd, filters_path=None, view="grid"):
+    def __init__(self, src, tmux_cmd, filters_path=None, view="grid", metrics=None):
         self.src, self.tmux, self.filters_path, self.view = src, tmux_cmd, filters_path, view
+        self.metrics = metrics
         self.all, self.tiles, self.rects, self.sel_id, self.sel = [], [], [], None, 0
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
@@ -1209,6 +1614,11 @@ class App:
             self.all = self.src.tiles(capture=False)
         else:
             self.all = self.src.tiles()
+        if self.metrics:
+            try:
+                self.metrics.update(self.all)
+            except Exception:                 # load numbers are optional; never kill the loop
+                pass
         projects = list(dict.fromkeys(t.project for t in self.all if t.kind == "main" and t.project))
         self.filters, self.filter_err = all_filters(projects, self.filters_path)
         for f in self.filters:                # pick up edits of the active filter
@@ -1297,21 +1707,30 @@ class App:
     def frame(self, W, H):
         if H <= 0:
             return []
-        th = H - 1
+        strip = []
+        if self.metrics and H >= 6:           # machine load strip on top
+            strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W)]
+        th = H - 1 - len(strip)
         self.size = (W, th)
         empty = "no live Claude Code sessions" if not self.all else f"no agents match {self.filter['name']}"
         if self.view == "tree":
             self.rects = []
             shown = {t.id for t in self.tiles}
             footer = hidden_footer([t for t in self.all if t.id not in shown])
-            rows, self.card_pos = cards_view(self.tiles, W, th, self.sel, footer)
+            detail = []
+            if self.metrics and self.tiles and th >= 4:   # exact numbers of the selected row
+                detail = [detail_line(self.tiles[min(self.sel, len(self.tiles) - 1)], W)]
+            rows, self.card_pos = cards_view(self.tiles, W, th - len(detail), self.sel, footer)
             if not self.tiles and th > 0:
                 rows[th // 2] = fit(" " * max(0, (W - dwidth(empty)) // 2) + GRAY + empty, W)
+            rows += detail
         else:
             rows, self.rects = compose(self.tiles, W, th, self.sel, "", empty)
             rows = rows[:th]
+        self.size = (W, th - (len(detail) if self.view == "tree" else 0))
+        rows = strip + rows
         if self.picker is not None:
-            pb = self.picker_box(W, th)
+            pb = self.picker_box(W, H - 1)
             if pb:
                 x, y, lines = pb
                 for k, l in enumerate(lines):
@@ -1464,7 +1883,15 @@ def main(argv=None):
     ap.add_argument("--view", choices=("grid", "tree"), default="grid", help="start in this view (t toggles)")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
-    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view)
+    gpu = GpuSampler()
+    metrics = Metrics(ProcSampler(), gpu)
+    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics)
+    if a.once:
+        gpu.poll()                            # one synchronous GPU sample
+        metrics.proc.sample()                 # CPU needs two samples
+        time.sleep(0.3)
+    else:
+        gpu.start()
     app.refresh()
     if a.filter:
         f = app.find_filter(a.filter)
