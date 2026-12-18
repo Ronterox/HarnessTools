@@ -35,6 +35,7 @@ Flags:
 | `--size COLSxROWS` | frame size for `--once` (default: terminal size, else 200x50) |
 | `--filter NAME` | start with this filter (case-insensitive; works with `--once`) |
 | `--filters-file PATH` | user filters (default `~/.config/aipanel/filters.json`) |
+| `--files TEXT` | open the files view of the first agent whose name contains TEXT |
 | `--view grid\|tree` | start in the tile grid (default) or the tree view; works with `--once` |
 | `--interval SEC` | refresh period (default 1) |
 
@@ -44,6 +45,7 @@ Flags:
 | --- | --- |
 | arrows / `h` `j` `k` `l` | move the selection |
 | Enter | `tmux switch-client -t <pane>` to the tile's pane (a subagent jumps to its parent session); the dashboard keeps running |
+| `m` | files the highlighted agent touched (see *Files view*) |
 | `f` | open the filter picker |
 | `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
 | `q` / Esc / Ctrl-C | quit |
@@ -99,6 +101,54 @@ card per project, one line per agent. The status bar shows `grid` or `tree`.
   `of <session>` after its name. When a filter hides agents, a dim footer lists them by
   status (`idle · research results · 3D harness …   shell · …`), so *Working* reads as a
   working list plus an idle summary.
+
+## Files view
+
+`m` on the highlighted agent (grid or tree) opens every file it touched, like `git diff --stat`;
+`m` / Esc / `q` go back with the selection unchanged.
+
+```
+ files · 3 modified · 1 read · by directory
+╭─ repo ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ● alpha session  ▁ ▁ ·   ✎ ✎ ✎ ✎ ⌕ ✎  Edit the app                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ ./ ──────────────────────────────────────────────────────╮ ╭─ src/ ────────────────────────────────────────────────────╮
+│ ✎ README.md          ✎ ✎  +1 −1  █████▎█████▍  agent +1 −1 │ │ ✎ app.py             ✎ ✎  +2 −1  ██████████▋█████▍  agent +2 −1 │
+╰───────────────────────────────────────────────────────────╯ │ + new.py               ✎  +2     ██████████▋       agent +2    │
+                                                              ╰───────────────────────────────────────────────────────────╯
+read · guide.md   bash edits (sed -i, >, heredocs) not tracked
+```
+
+It is drawn like the tree view: a header line, the agent's own tree row in its project card,
+then one card per directory (relative to the repo root; `~/…` outside it) packed in columns.
+One line per file: `✎` edited / `+` new file (dim when deleted) · name · one `✎` per edit
+call (`✎×14` past 6) · git `+n −m` · stat bar · dim `agent +a −b`. Read-only files fold into
+one dim footer line (`read · hook.py · …`); `r` shows them as `⌕` cards instead. `t` switches
+to a single "all files" card sorted by change. ↑↓ move down each column, ←→ to the nearest
+row in the next column.
+
+
+- **Files** come from the agent's whole transcript (read once, then only the appended bytes):
+  modified = Edit / MultiEdit / Write / NotebookEdit (`✎ n` = number of edit calls), read =
+  Read / NotebookRead. Relative paths are resolved against the agent's cwd (a subagent: its
+  worktree, else its session's cwd). Grouped by directory relative to the repo root; paths
+  outside it are shown with `~` or absolute.
+- **git column**: `git diff --numstat HEAD` per repo — the file's uncommitted change, green
+  `+` / red `−`, with a stat bar scaled to the biggest file. `new +n` = untracked (all lines
+  count as added), `committed` = no uncommitted change, `ignored`, `deleted`, `binary`,
+  `no git` = outside any repo. Only read-only git commands run (`rev-parse`, `diff`,
+  `ls-files`, with `GIT_OPTIONAL_LOCKS=0` so git doesn't even refresh the index); results are
+  reused for 3 s.
+- **agent column**: the agent's own change. Main sessions: the earliest file-history backup
+  (`~/.claude/file-history/<session>/…`; none = new file) against the current file.
+  Subagents (no backups): the Edit / MultiEdit line changes and Write / NotebookEdit lines
+  from their tool calls.
+- **Keys**: `↑` `↓` / `j` `k` move, Enter shows the diff (git diff, or the agent diff from
+  its first backup) in `less -R`; quitting less returns to the view; `t` switches tree ↔ flat list (biggest change first); `r` shows the
+  read files as a full group instead of one dim line. Deleted files are dimmed.
+- Bash edits (`sed -i`, redirects, heredocs) leave no trace in the tool calls, so they are
+  not listed.
+- `--files TEXT` opens it for the first agent whose name contains TEXT (works with `--once`).
 
 ## Load: CPU, GPU, context
 

@@ -990,5 +990,306 @@ class Gauges(unittest.TestCase):
                 else:
                     self.assertTrue(any("ctx" in r and "└" in r or "┗" in r for r in fr))
 
+
+def tu(name, **inp):
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "x", "name": name, "input": inp}]}})
+
+
+def git(root, *args):
+    import subprocess
+    subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+                   + list(args), check=True, capture_output=True)
+
+
+class FilesScan(unittest.TestCase):
+    def lines(self):
+        return [
+            tu("Edit", file_path="/r/a.py", old_string="x\ny\nz", new_string="x\nY\nz\nw"),
+            tu("MultiEdit", file_path="/r/a.py", edits=[{"old_string": "a", "new_string": "b"},
+                                                        {"old_string": "", "new_string": "1\n2"}, 5]),
+            tu("Write", file_path="rel/new.txt", content="1\n2\n3\n"),
+            tu("NotebookEdit", notebook_path="/r/n.ipynb", new_source="print(1)"),
+            tu("Read", file_path="/r/b.py"), tu("NotebookRead", notebook_path="/r/c.ipynb"),
+            tu("Read", file_path="/r/a.py"),
+            tu("Bash", command="sed -i s/a/b/ /r/z.py"),
+            tu("Edit", file_path=5), tu("Edit"), "{broken", "null", json.dumps([1]),
+            json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
+                                                                       "input": "nope"}]}}),
+            json.dumps({"type": "file-history-snapshot", "snapshot": {"trackedFileBackups": {
+                "/r/a.py": {"backupFileName": "aa@v2", "version": 2},
+                "rel/new.txt": {"backupFileName": None, "version": 1, "realParentDir": "/base/rel"},
+                "bad": "x"}}}),
+            json.dumps({"type": "file-history-delta", "trackingPath": "/r/a.py",
+                        "backup": {"backupFileName": "bb@v1", "version": 1}}),
+            json.dumps({"type": "file-history-delta", "trackingPath": "/r/a.py",
+                        "backup": {"backupFileName": "cc@v3", "version": 3}}),
+        ]
+
+    def test_records(self):
+        sc = g.TranscriptFiles()
+        for l in self.lines():
+            try:
+                sc.record(json.loads(l))
+            except ValueError:
+                pass
+        self.assertEqual(sc.edits, {"/r/a.py": 2, "rel/new.txt": 1, "/r/n.ipynb": 1})
+        self.assertEqual(sc.delta["/r/a.py"], [2 + 1 + 2, 1 + 1])   # Edit +Y +w -y; MultiEdit +b -a, +1 +2
+        self.assertEqual(sc.delta["rel/new.txt"], [3, 0])
+        self.assertEqual(sc.delta["/r/n.ipynb"], [1, 0])
+        self.assertEqual(list(sc.reads), ["/r/b.py", "/r/c.ipynb", "/r/a.py"])
+        self.assertEqual(sc.backups["/r/a.py"], (1, "bb@v1"))          # earliest version wins
+        self.assertEqual(sc.backups["/base/rel/new.txt"], (1, None))   # relative key + realParentDir
+
+    def test_incremental_offsets(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.jsonl")
+            with open(p, "w") as f:
+                f.write(tu("Edit", file_path="/a", old_string="1", new_string="2") + "\n")
+                f.write(tu("Read", file_path="/b")[:20])               # partial last line
+            sc = g.TranscriptFiles().feed(p)
+            self.assertEqual(sc.edits, {"/a": 1})
+            off = sc.offset
+            self.assertEqual(off, len(tu("Edit", file_path="/a", old_string="1", new_string="2")) + 1)
+            with open(p, "a") as f:
+                f.write(tu("Read", file_path="/b")[20:] + "\n")
+            sc.feed(p)
+            self.assertEqual(list(sc.reads), ["/b"])
+            sc.feed(p)                                                # nothing new: no double count
+            self.assertEqual(sc.edits, {"/a": 1})
+            with open(p, "w") as f:                                   # truncated: start over
+                f.write(tu("Write", file_path="/c", content="x") + "\n")
+            sc.feed(p)
+            self.assertEqual(sc.edits, {"/c": 1})
+
+    def test_line_delta(self):
+        self.assertEqual(g.line_delta("a\nb\nc", "a\nB\nc\nd"), (2, 1))
+        self.assertEqual(g.line_delta(None, "x"), (1, 0))
+        self.assertEqual(g.line_delta("x", ""), (0, 1))
+
+
+class Git(unittest.TestCase):
+    def test_numstat(self):
+        self.assertEqual(g.parse_numstat("3\t1\ta.py\x0012\t0\tdir/b c.txt\x00-\t-\timg.png\x00"),
+                         {"a.py": (3, 1), "dir/b c.txt": (12, 0), "img.png": (None, None)})
+        self.assertEqual(g.parse_numstat(""), {})
+        self.assertEqual(g.parse_numstat("garbage\x00x\ty\tz\x00"), {})
+
+    def test_repo_states(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
+            root = os.path.realpath(d)
+            git(root, "init", "-q")
+            for name, text in (("mod.py", "a\nb\n"), ("clean.py", "x\n"), ("gone.py", "y\n"), ("bin.dat", "x")):
+                write(os.path.join(root, name), text)
+            write(os.path.join(root, ".gitignore"), "ign.txt\n")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "init")
+            write(os.path.join(root, "mod.py"), "a\nB\nc\n")
+            write(os.path.join(root, "new.py"), "1\n2\n3\n")
+            write(os.path.join(root, "ign.txt"), "i\n")
+            with open(os.path.join(root, "bin.dat"), "wb") as f:
+                f.write(b"\x00\x01\x02")
+            os.remove(os.path.join(root, "gone.py"))
+            outside = os.path.join(out, "o.txt")
+            write(outside, "o\n")
+            gi = g.GitIndex()
+            names = ["mod.py", "clean.py", "gone.py", "bin.dat", "new.py", "ign.txt", "never.py"]
+            info = gi.info([os.path.join(root, n) for n in names] + [outside])
+            st = {n: info[os.path.join(root, n)] for n in names}
+            self.assertEqual(st["mod.py"], ("diff", 2, 1))
+            self.assertEqual(st["clean.py"], ("committed", None, None))
+            self.assertEqual(st["gone.py"], ("diff", 0, 1))
+            self.assertEqual(st["bin.dat"], ("binary", None, None))
+            self.assertEqual(st["new.py"], ("new", 3, 0))
+            self.assertEqual(st["ign.txt"], ("ignored", None, None))
+            self.assertEqual(st["never.py"], ("gone", None, None))
+            self.assertEqual(info[outside], ("nogit", None, None))
+            self.assertIn("+B", g.strip_ansi(gi.diff_text(os.path.join(root, "mod.py"))))
+
+
+def files_tile(d, cwd, kind="main", sid="S1"):
+    return g.Tile("s:" + sid if kind == "main" else "a:x", kind, "t", "busy", "%0", label="agent",
+                  project="proj", path=os.path.join(d, "t.jsonl"), cwd=cwd, sid=sid if kind == "main" else None)
+
+
+class FilesModel(unittest.TestCase):
+    def test_backup_diff_null_and_v1(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as work:
+            claude = os.path.join(d, "claude")
+            write(os.path.join(claude, "file-history", "S1", "aa@v1"), "1\n2\n3\n")
+            write(os.path.join(work, "old.txt"), "1\nTWO\n3\n4\n")
+            write(os.path.join(work, "new.txt"), "x\ny\n")
+            write(os.path.join(d, "t.jsonl"), "\n".join([
+                tu("Edit", file_path=os.path.join(work, "old.txt"), old_string="2", new_string="TWO"),
+                tu("Write", file_path="new.txt", content="x\ny\n"),
+                tu("Read", file_path="lib/r.py"),
+                json.dumps({"type": "file-history-snapshot", "snapshot": {"trackedFileBackups": {
+                    os.path.join(work, "old.txt"): {"backupFileName": "aa@v1", "version": 1},
+                    os.path.join(work, "new.txt"): {"backupFileName": None, "version": 1}}}})]) + "\n")
+            fi = g.FileIndex(claude)
+            m = fi.model(files_tile(d, work))
+            by = {os.path.basename(f["path"]): f for f in m["files"]}
+            self.assertEqual(by["old.txt"]["agent"], (2, 1))          # v1 backup vs now: +TWO +4 -2
+            self.assertEqual(by["new.txt"]["agent"], (2, 0))          # null backup: new file
+            self.assertEqual(by["new.txt"]["path"], os.path.join(work, "new.txt"))   # relative -> cwd
+            self.assertEqual(by["old.txt"]["state"], "nogit")
+            self.assertEqual([r["path"] for r in m["reads"]], [os.path.join(work, "lib/r.py")])
+            self.assertTrue(m["reads"][0]["missing"])
+            txt = g.strip_ansi(fi.diff_text(files_tile(d, work), by["old.txt"]))
+            self.assertIn("+TWO", txt)
+            sub = fi.model(files_tile(d, work, kind="sub"))           # subagent: tool-input deltas
+            self.assertEqual({os.path.basename(f["path"]): f["agent"] for f in sub["files"]},
+                             {"old.txt": (1, 1), "new.txt": (2, 0)})
+
+
+def F(rel, plus=None, minus=None, state="diff", edits=1, agent=None, missing=False):
+    return {"path": "/r/" + rel, "rel": rel, "edits": edits, "state": state, "plus": plus, "minus": minus,
+            "agent": agent, "missing": missing}
+
+
+class FilesRender(unittest.TestCase):
+    def model(self):
+        return {"files": [F("aipanel/aipanel.py", 384, 40, edits=14, agent=(412, 52)),
+                          F("aipanel/README.md", 61, 7, edits=5), F("aipanel/.gitignore", 2, 0, state="new"),
+                          F("docs/notes.md", state="committed"), F("x/gone.py", state="gone", missing=True),
+                          F("~/out.txt", state="nogit", agent=(5, 1))],
+                "reads": [{"path": "/r/aic/hook.py", "rel": "aic/hook.py", "missing": False},
+                          {"path": "/r/aic/watch.py", "rel": "aic/watch.py", "missing": False}], "root": "/r"}
+
+    def tile(self):
+        t = g.Tile("a:1", "sub", "t", "busy", "%0", parent="s:gone", project="HarnessTools",
+                   label="Build live agentgrid TUI", model="opus", prompt="Build it\nmore",
+                   tx=[("tool", "Edit", "", "1", "editing"), ("text", "done")], ctx=40_000, ctx_max=1_000_000)
+        t.cpu, t.gpu = None, None
+        return t
+
+    def plain(self, lines):
+        return [g.strip_ansi(l) for l in lines]
+
+    def test_cards_grouping(self):
+        cards = g.files_cards(self.model(), "tree", False)
+        self.assertEqual([g.strip_ansi(c[0]) for c in cards], ["aipanel/", "docs/", "x/", "~/"])
+        self.assertEqual([n for _, _, n in cards[0][1]], [".gitignore", "README.md", "aipanel.py"])
+        cards = g.files_cards(self.model(), "tree", True)
+        self.assertEqual(g.strip_ansi(cards[-1][0]), "⌕ aic/")
+        self.assertEqual([k for k, _, _ in cards[-1][1]], [("r", "/r/aic/hook.py"), ("r", "/r/aic/watch.py")])
+        flat = g.files_cards(self.model(), "flat", False)
+        self.assertEqual(len(flat), 1)
+        self.assertEqual(g.strip_ansi(flat[0][0]), "all files")
+        self.assertEqual([n for _, _, n in flat[0][1]][:2], ["aipanel/aipanel.py", "aipanel/README.md"])
+
+    def test_look_and_widths(self):
+        for W, H in ((160, 30), (140, 30), (80, 24), (40, 8), (20, 4)):
+            for mode in ("tree", "flat"):
+                for reads in (False, True):
+                    lines, pos = g.files_view(self.model(), W, H, None, mode, reads, self.tile())
+                    self.assertEqual(len(lines), H)
+                    self.assertTrue(all(g.dwidth(l) == W for l in lines), (W, H, mode, reads))
+        lines, pos = g.files_view(self.model(), 160, 30, ("f", "/r/aipanel/aipanel.py"), "tree", False, self.tile())
+        p = self.plain(lines)
+        self.assertTrue(p[0].startswith(" files · 6 modified · 2 read · by directory"))        # header line
+        self.assertTrue(p[1].startswith("╭─ HarnessTools ─"))                 # the agent's own card on top
+        self.assertIn("↳ Build live agentgrid TUI  opus", p[2])
+        self.assertIn("Build it", p[2])
+        self.assertTrue(any(l.startswith("╭─ aipanel/ ─") for l in p))
+        row = next(l for l in p if "aipanel.py" in l)
+        self.assertIn("✎ aipanel.py", row)
+        self.assertIn("✎×14", row)
+        self.assertIn("+384 −40", row)
+        self.assertIn("agent +412 −52", row)
+        self.assertIn("█", row)
+        self.assertTrue(any("✎ ✎ ✎ ✎ ✎" in l and "README.md" in l for l in p))
+        self.assertTrue(any("+ .gitignore" in l and "+2" in l for l in p))  # new file glyph
+        self.assertTrue(any("committed" in l for l in p))
+        self.assertTrue(any("gone.py" in l and "deleted" in l for l in p))
+        self.assertTrue(any(l.startswith("read · hook.py · watch.py") and "not tracked" in l for l in p))
+        self.assertIn("edit", p[-1])                                          # legend like the tree
+        sel = next(l for l in lines if "aipanel.py" in g.strip_ansi(l))
+        self.assertIn("\x1b[7m", sel)
+        gone = next(l for l in lines if "gone.py" in g.strip_ansi(l))
+        self.assertIn(g.GRAY, gone)
+        self.assertEqual([p[0] for p in pos if p[0][0] == "r"], [])           # reads folded
+        readme = next(l for l in lines if "README.md" in g.strip_ansi(l))   # not selected: colored
+        self.assertIn("\x1b[38;5;114m+61", readme)
+        self.assertIn("\x1b[38;5;203m−7", readme)
+        lines, pos = g.files_view(self.model(), 160, 30, None, "tree", True, self.tile())
+        self.assertTrue(any("╭─ ⌕ aic/" in g.strip_ansi(l) for l in lines))
+        self.assertEqual(len([k for k, _, _ in pos if k[0] == "r"]), 2)
+        empty = {"files": [], "reads": [], "root": None}
+        self.assertTrue(any("no files touched yet" in l for l in self.plain(
+            g.files_view(empty, 80, 20, None, "tree", False, self.tile())[0])))
+
+    def test_scroll_keeps_selection(self):
+        many = {"files": [F(f"d{i // 5}/f{i}.py", i, 1) for i in range(60)], "reads": [], "root": "/r"}
+        for i in (0, 30, 59):
+            lines, pos = g.files_view(many, 80, 14, ("f", f"/r/d{i // 5}/f{i}.py"), "tree", False, self.tile())
+            self.assertTrue(any("\x1b[7m" in l and f"f{i}.py" in g.strip_ansi(l) for l in lines), i)
+
+    def test_edit_trail(self):
+        self.assertEqual(g.strip_ansi(g.edit_trail(2)), "        ✎ ✎")
+        self.assertEqual(g.strip_ansi(g.edit_trail(14)).strip(), "✎×14")
+        self.assertEqual(g.dwidth(g.edit_trail(3)), g.dwidth(g.edit_trail(99)))
+
+    def test_stat_bar(self):
+        self.assertEqual(g.strip_ansi(g.stat_bar(10, 0, 10, 16)), "█" * 16)
+        self.assertEqual(g.dwidth(g.stat_bar(3, 1, 10, 16)), 7)
+        self.assertEqual(g.stat_bar(0, 0, 10), "")
+        self.assertEqual(g.strip_ansi(g.stat_bar(1, 0, 1000, 16)), "▏")    # tiny change still visible
+
+    def test_tree_view_unchanged_by_refactor(self):
+        t = [CT("s:a", "Tea", status="busy", label="good job"), CT("a:1", "Tea", kind="sub", parent="s:a")]
+        lines, pos = g.cards_view(t, 120, 10, 0)
+        p = self.plain(lines)
+        self.assertTrue(p[0].startswith("╭─ Tea ─"))
+        self.assertTrue(p[1].startswith("│ ● good job"))
+        self.assertEqual([x[0] for x in pos], [0, 1])
+
+
+class FilesKeys(unittest.TestCase):
+    def test_open_close_toggle(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.realpath(d)
+            git(root, "init", "-q")
+            write(os.path.join(root, "a.py"), "1\n")
+            git(root, "add", "-A"); git(root, "commit", "-q", "-m", "i")
+            write(os.path.join(root, "a.py"), "1\n2\n")
+            write(os.path.join(root, "t.jsonl"), "\n".join([
+                tu("Edit", file_path=os.path.join(root, "a.py"), old_string="1", new_string="1\n2"),
+                tu("Read", file_path=os.path.join(root, "b.py"))]) + "\n")
+            t = files_tile(root, root)
+            other = g.Tile("s:o", "main", "o", "idle", "%1", label="other", project="p")
+            app = g.App(FakeSource([other, t]), ["tmux"], None)
+            app.src.dir = os.path.join(root, "claude")
+            app.refresh()
+            app.frame(120, 30)
+            app.key("right")
+            self.assertEqual(app.sel_id, "s:S1")
+            app.key("files")
+            self.assertIsNotNone(app.files)
+            fr = app.frame(120, 30)
+            self.assertTrue(all(g.dwidth(r) == 120 for r in fr))
+            fr = [g.strip_ansi(r) for r in fr]
+            self.assertTrue(any("a.py" in r and "+1" in r for r in fr))
+            self.assertIn("m back", fr[-1])
+            self.assertEqual(app.files["sel"], ("f", os.path.join(root, "a.py")))
+            app.key("tree"); self.assertEqual(app.files["mode"], "flat")
+            app.key("reads"); self.assertTrue(app.files["reads"])
+            app.frame(120, 30)
+            app.key("down"); self.assertEqual(app.files["sel"], ("r", os.path.join(root, "b.py")))
+            self.assertIsNone(app.key("enter"))                       # no diff for a read file
+            app.key("up")
+            res = app.key("enter")
+            self.assertEqual(res[0], "pager")
+            self.assertIn("+2", g.strip_ansi(res[1]))
+            app.refresh()                                             # live: model refreshed, still open
+            self.assertIsNotNone(app.files)
+            self.assertIsNone(app.key("esc"))
+            self.assertIsNone(app.files)
+            self.assertEqual(app.sel_id, "s:S1")                      # selection unchanged
+            app.key("files"); app.key("files"); self.assertIsNone(app.files)
+            app.key("files"); app.key("quit"); self.assertIsNone(app.files)
+            self.assertEqual(g.parse_keys(b"mr"), (["files", "reads"], b""))
+
+
 if __name__ == "__main__":
     unittest.main()

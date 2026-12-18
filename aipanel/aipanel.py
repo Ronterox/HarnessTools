@@ -5,7 +5,7 @@ Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, collections, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
+import argparse, collections, difflib, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -30,6 +30,10 @@ LOAD_COLORS = ((50, 34), (80, 184), (None, 196))   # % below -> 256-color: green
 # Context window by model-id prefix (first match); the session's HUD cache wins when present.
 CONTEXT_WINDOW = [("claude-haiku", 200_000), ("haiku", 200_000)]
 CONTEXT_DEFAULT = 1_000_000
+FILE_EDIT_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}   # files view: "modified"
+FILE_READ_TOOLS = {"Read", "NotebookRead"}                         # files view: "read"
+GIT_TTL = 3.0              # files view: seconds a git numstat result is reused
+STAT_BAR = 16              # files view: width of the +/- stat bar
 FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                             "aipanel", "filters.json")
 
@@ -661,7 +665,8 @@ HEAVY = "┏┓┗┛━┃"
 class Tile:
     def __init__(self, tid, kind, title, status, pane, parent=None, lines=None, events=None,
                  project="", activity=None, text="", prompt=None, tx=None, parent_label="",
-                 label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None):
+                 label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None,
+                 path=None, cwd=None, sid=None):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
@@ -671,6 +676,7 @@ class Tile:
         self.label, self.model, self.mtime = label, model, mtime   # tree view row name, model, last write
         self.pid, self.worktree = pid, worktree   # main: claude pid; sub: its worktree (CPU/GPU attribution)
         self.ctx, self.ctx_max = ctx, ctx_max     # context tokens in use / window
+        self.path, self.cwd, self.sid = path, cwd, sid   # transcript, base dir of relative paths, session
         self.cpu = None                       # % of one core (None: not measurable)
         self.gpu = None                       # (sm %, MiB) or None: no GPU data
 
@@ -831,65 +837,54 @@ def row_parts(tiles, idx):
     return out
 
 
-def card_columns(ncards, W):
+def card_columns(ncards, W, min_inner=CARD_MIN_INNER):
     """(number of card columns, card width)."""
     if ncards <= 0:
         return 1, W
-    n = max(1, min(ncards, (W + CARD_GAP) // (CARD_MIN_INNER + 2 + CARD_GAP)))
+    n = max(1, min(ncards, (W + CARD_GAP) // (min_inner + 2 + CARD_GAP)))
     return n, (W - CARD_GAP * (n - 1)) // n
 
 
-def cards_view(tiles, W, H, sel, footer=""):
-    """Tree view: (H lines of exactly W cells, positions) where positions lists
-    (tile index, card column, virtual y) for every agent row in reading order (down each column)."""
+CARD_BORDER = "\x1b[38;5;244m"
+
+
+def card_lines(title, rows, w):
+    """One rounded card of outer width w: title in the top border, then the given rows."""
+    iw = max(0, w - 2)
+    t, used = fit(title, max(0, iw - 3), pad=False)
+    out = [CARD_BORDER + "╭─ " + RESET + t + " " + CARD_BORDER + "─" * max(0, iw - 3 - used) + "╮" + RESET]
+    out += [CARD_BORDER + "│" + RESET + fit(r, iw) + CARD_BORDER + "│" + RESET for r in rows]
+    out.append(CARD_BORDER + "╰" + "─" * iw + "╯" + RESET)
+    return [fit(l, w) for l in out]
+
+
+def pack_cards(cards, W, H, sel=None, footer="", min_inner=CARD_MIN_INNER):
+    """Rounded cards flowing in masonry columns (each card goes to the shortest column), scrolled
+    so the selected row stays visible; a dim footer and, if there is room, the activity legend
+    at the bottom. cards: [(title, [(key, row_fn)])] where row_fn(inner width) -> colored row.
+    Returns (H lines of exactly W cells, positions [(key, column, virtual y)] in reading order)."""
     if H <= 0 or W <= 0:
         return [], []
-    cards = build_cards(tiles)
-    ncol, cw = card_columns(len(cards), W)
+    ncol, cw = card_columns(len(cards), W, min_inner)
     iw = max(0, cw - 2)
-    parts = {}
-    for _, idx in cards:
-        parts.update(row_parts(tiles, idx))
-    namew = min(max([dwidth(p + n) for p, n in parts.values()] or [0]), max(12, int(iw * 0.35)), 40)
-    trailw = 2 * TRAIL_LEN - 1
     heights = [0] * ncol
     placed, positions = [], []
-    for proj, idx in cards:                   # masonry: next card goes to the shortest column
+    for title, rows in cards:
         c = heights.index(min(heights))
-        placed.append((c, heights[c], proj, idx))
-        for k, i in enumerate(idx):
-            positions.append((i, c, heights[c] + 1 + k))
-        heights[c] += len(idx) + 2
+        placed.append((c, heights[c], title, rows))
+        for k, (key, _) in enumerate(rows):
+            positions.append((key, c, heights[c] + 1 + k))
+        heights[c] += len(rows) + 2
     positions.sort(key=lambda p: (p[1], p[2]))
     total = max(heights)
-
-    def row(i):
-        t = tiles[i]
-        pre, name = parts[i]
-        busy = t.status == "busy"
-        dot = (STATUS_COLOR["busy"] + "●" if busy else GRAY + "○") + RESET
-        name = ellip(pre + name, namew)
-        cell = " " + dot + " " + name + " " * (namew - dwidth(name)) + "  "
-        cell += agent_bars(t) + "   " + trail_str(trail(t.tx)) + "  "
-        room = iw - dwidth(cell) - 1
-        cell += DIM + ellip(first_line(t.prompt), room) + RESET
-        if i == sel:
-            return "\x1b[7m" + fit(strip_ansi(cell), iw) + RESET
-        return fit(cell, iw)
-
     canvas = {}
-    border = "\x1b[38;5;244m"
-    for c, y, proj, idx in placed:
-        x = c * (cw + CARD_GAP)
-        busy = any(tiles[i].status == "busy" for i in idx)
-        title = (STATUS_COLOR["busy"] if busy else "") + BOLD + proj + RESET
-        t, used = fit(title, max(0, iw - 3), pad=False)
-        lines = [border + "╭─ " + RESET + t + " " + border + "─" * max(0, iw - 3 - used) + "╮" + RESET]
-        lines += [border + "│" + RESET + row(i) + border + "│" + RESET for i in idx]
-        lines.append(border + "╰" + "─" * iw + "╯" + RESET)
-        for k, l in enumerate(lines):
-            canvas.setdefault(y + k, []).append((x, fit(l, cw)))
-
+    for c, y, title, rows in placed:
+        body = []
+        for key, fn in rows:
+            r = fn(iw)
+            body.append("\x1b[7m" + fit(strip_ansi(r), iw) + RESET if key == sel and sel is not None else r)
+        for k, l in enumerate(card_lines(title, body, cw)):
+            canvas.setdefault(y + k, []).append((c * (cw + CARD_GAP), l))
     bottom = []
     if footer:
         bottom.append(fit(GRAY + footer, W))
@@ -902,7 +897,7 @@ def cards_view(tiles, W, H, sel, footer=""):
         off = min(max(0, sy - avail // 2), total - avail)
     out = []
     for y in range(off, off + avail):
-        segs = sorted(canvas.get(y, []))
+        segs = sorted(canvas.get(y, []), key=lambda s: s[0])
         line, used = "", 0
         for x, seg in segs:
             line += " " * (x - used) + seg
@@ -910,6 +905,39 @@ def cards_view(tiles, W, H, sel, footer=""):
         out.append(line + " " * max(0, W - used))
     out += [" " * W] * (avail - len(out))
     return (out + bottom)[:H], positions
+
+
+def agent_row(t, pre, name, namew, iw):
+    """One agent line as the tree view draws it: dot · name · cpu/gpu/ctx bars · trail · prompt head."""
+    dot = (STATUS_COLOR["busy"] + "●" if t.status == "busy" else GRAY + "○") + RESET
+    name = ellip(pre + name, namew)
+    cell = " " + dot + " " + name + " " * (namew - dwidth(name)) + "  "
+    cell += agent_bars(t) + "   " + trail_str(trail(t.tx)) + "  "
+    cell += DIM + ellip(first_line(t.prompt), iw - dwidth(cell) - 1) + RESET
+    return fit(cell, iw)
+
+
+def card_title(name, busy):
+    return (STATUS_COLOR["busy"] if busy else "") + BOLD + name + RESET
+
+
+def cards_view(tiles, W, H, sel, footer=""):
+    """Tree view: (H lines of exactly W cells, positions) where positions lists
+    (tile index, card column, virtual y) for every agent row in reading order (down each column)."""
+    if H <= 0 or W <= 0:
+        return [], []
+    cards = build_cards(tiles)
+    parts = {}
+    for _, idx in cards:
+        parts.update(row_parts(tiles, idx))
+    longest = max([dwidth(p + n) for p, n in parts.values()] or [0])
+
+    def row(i, iw):
+        namew = min(longest, max(12, int(iw * 0.35)), 40)
+        return agent_row(tiles[i], parts[i][0], parts[i][1], namew, iw)
+    packed = [(card_title(proj, any(tiles[i].status == "busy" for i in idx)),
+               [(i, functools.partial(row, i)) for i in idx]) for proj, idx in cards]
+    return pack_cards(packed, W, H, sel, footer)
 
 
 def card_move(positions, cur, key):
@@ -1179,7 +1207,8 @@ class Source:
         ctx, model = self.ctx_of(tr)
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
                     prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime, pid=pid,
-                    ctx=ctx, ctx_max=self.hud_window(sid) or context_window(model))]
+                    ctx=ctx, ctx_max=self.hud_window(sid) or context_window(model),
+                    path=tr, cwd=_str(s.get("cwd")) or None, sid=sid)]
         for m, j, meta, mt in self.subagents(sid, now):
             aid = os.path.basename(j)[:-len(".jsonl")]
             try:
@@ -1199,7 +1228,8 @@ class Source:
                                 activity=sact, text=f"{desc} {typ}", prompt=self.prompt_of(j),
                                 parent_label=name or proj, label=desc or typ, model=model, mtime=mt,
                                 worktree=wt, ctx=sctx,
-                                ctx_max=context_window(smodel or _str(meta.get("pickedEffortModel")))))
+                                ctx_max=context_window(smodel or _str(meta.get("pickedEffortModel"))),
+                                path=j, cwd=wt or _str(s.get("cwd")) or None))
             except Exception as e:
                 out.append(error_tile("a:" + aid, aid, e))
         return out
@@ -1554,6 +1584,456 @@ def detail_line(t, W):
     ctx = f"ctx {human(t.ctx)}/{human(t.ctx_max)}" if t.ctx else "ctx ·"
     return fit(f" ▸ {BOLD}{t.label or t.project}{RESET} · {cpu} · {gpu} · {ctx}", W)
 
+
+# ---------------------------------------------------------------- files view (m)
+
+
+def text_lines(s):
+    return s.splitlines() if isinstance(s, str) else []
+
+
+def line_delta(old, new):
+    """(+lines, -lines) between two texts, like diff (common lines don't count)."""
+    a, b = text_lines(old), text_lines(new)
+    plus = minus = 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "equal":
+            minus += i2 - i1
+            plus += j2 - j1
+    return plus, minus
+
+
+class TranscriptFiles:
+    """Files an agent touched, from its WHOLE transcript, read incrementally: each call parses
+    only the bytes appended since the last one (complete lines only)."""
+
+    def __init__(self):
+        self.offset = 0
+        self.edits = {}       # raw path -> number of edit tool calls
+        self.delta = {}       # raw path -> [+lines, -lines] from the tool inputs
+        self.reads = {}       # raw path -> True (insertion order)
+        self.backups = {}     # abs path -> (version, backupFileName or None): earliest file-history entry
+
+    def feed(self, path):
+        size = os.path.getsize(path)
+        if size < self.offset:                # truncated or replaced: start over
+            self.__init__()
+        if size == self.offset:
+            return self
+        with open(path, "rb") as f:
+            f.seek(self.offset)
+            data = f.read(size - self.offset)
+        end = data.rfind(b"\n") + 1           # complete lines only
+        self.offset += end
+        for line in data[:end].split(b"\n"):
+            if b"tool_use" in line or b"file-history" in line:
+                try:
+                    self.record(json.loads(line))
+                except Exception:
+                    continue
+        return self
+
+    def record(self, e):
+        if not isinstance(e, dict):
+            return
+        typ = e.get("type")
+        if typ == "file-history-snapshot":
+            snap = e.get("snapshot")
+            tracked = snap.get("trackedFileBackups") if isinstance(snap, dict) else None
+            for k, v in (tracked.items() if isinstance(tracked, dict) else ()):
+                self.backup(k, v)
+        elif typ == "file-history-delta":
+            self.backup(e.get("trackingPath"), e.get("backup"))
+        elif typ == "assistant":
+            msg = e.get("message")
+            c = msg.get("content") if isinstance(msg, dict) else None
+            for b in (c if isinstance(c, list) else ()):
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    self.tool(_str(b.get("name")), b.get("input"))
+
+    def backup(self, key, v):
+        if not isinstance(key, str) or not key or not isinstance(v, dict):
+            return
+        parent = _str(v.get("realParentDir"))
+        absp = key if os.path.isabs(key) else os.path.join(parent, os.path.basename(key)) if parent else key
+        ver = v.get("version")
+        if not isinstance(ver, int) or isinstance(ver, bool):
+            return
+        name = v.get("backupFileName") if isinstance(v.get("backupFileName"), str) else None
+        old = self.backups.get(absp)
+        if old is None or ver < old[0]:
+            self.backups[absp] = (ver, name)
+
+    def tool(self, name, inp):
+        if not isinstance(inp, dict):
+            return
+        fp = _str(inp.get("file_path")) or _str(inp.get("notebook_path"))
+        if not fp:
+            return
+        if name in FILE_EDIT_TOOLS:
+            self.edits[fp] = self.edits.get(fp, 0) + 1
+            d = self.delta.setdefault(fp, [0, 0])
+            if name == "Edit":
+                p, m = line_delta(inp.get("old_string"), inp.get("new_string"))
+            elif name == "MultiEdit":
+                p = m = 0
+                for ed in (inp.get("edits") if isinstance(inp.get("edits"), list) else ()):
+                    if isinstance(ed, dict):
+                        a, b = line_delta(ed.get("old_string"), ed.get("new_string"))
+                        p, m = p + a, m + b
+            elif name == "Write":
+                p, m = len(text_lines(inp.get("content"))), 0
+            else:
+                p, m = len(text_lines(inp.get("new_source"))), 0
+            d[0] += p
+            d[1] += m
+        elif name in FILE_READ_TOOLS:
+            self.reads[fp] = True
+
+
+def parse_numstat(text):
+    """git diff --numstat -z -> {path: (+, -)}; binary files give (None, None)."""
+    out = {}
+    for rec in (text or "").split("\0"):
+        parts = rec.split("\t", 2)
+        if len(parts) != 3 or not parts[2]:
+            continue
+        a, b, path = parts
+        if a == "-" and b == "-":
+            out[path] = (None, None)
+        elif a.isdigit() and b.isdigit():
+            out[path] = (int(a), int(b))
+    return out
+
+
+def count_lines(path, cap=5_000_000):
+    try:
+        with open(path, "rb") as f:
+            data = f.read(cap)
+        return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+    except OSError:
+        return 0
+
+
+class GitIndex:
+    """Read-only git queries for the files view (rev-parse, diff --numstat, ls-files), with a
+    short TTL cache. GIT_OPTIONAL_LOCKS=0 keeps git from refreshing the index file."""
+
+    def __init__(self, ttl=GIT_TTL, git="git"):
+        self.ttl, self.git = ttl, git
+        self.roots, self.cache = {}, {}
+        self.env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+
+    def run(self, root, args):
+        p = subprocess.run([self.git, "-C", root] + args, capture_output=True, text=True, timeout=5,
+                           env=self.env, errors="replace")
+        return p.stdout if p.returncode == 0 else None
+
+    def root(self, d):
+        """Top of the git repo containing directory d (walking up to an existing dir), or None."""
+        while d and not os.path.isdir(d):
+            d = os.path.dirname(d)
+        if not d:
+            return None
+        if d not in self.roots:
+            try:
+                out = self.run(d, ["rev-parse", "--show-toplevel"])
+            except Exception:
+                out = None
+            self.roots[d] = out.strip() if out else None
+        return self.roots[d]
+
+    def info(self, paths):
+        """{abs path: (state, +, -)}: state is diff | new | binary | committed | ignored | nogit."""
+        groups, out = {}, {}
+        for pth in paths:
+            r = self.root(os.path.dirname(pth))
+            if r and (pth + "/").startswith(r.rstrip("/") + "/"):
+                groups.setdefault(r, []).append(pth)
+            else:
+                out[pth] = ("nogit", None, None)
+        for r, ps in groups.items():
+            out.update(self.repo_info(r, sorted(ps)))
+        return out
+
+    def repo_info(self, root, paths):
+        key = (root, tuple(paths))
+        hit = self.cache.get(key)
+        if hit and time.monotonic() - hit[0] < self.ttl:
+            return hit[1]
+        rel = {os.path.relpath(p, root): p for p in paths}
+        res = {}
+        try:
+            num = parse_numstat(self.run(root, ["-c", "core.quotePath=false", "diff", "--numstat", "-z",
+                                                "HEAD", "--"] + list(rel)) or "")
+            tracked = set(filter(None, (self.run(root, ["ls-files", "-z", "--"] + list(rel)) or "").split("\0")))
+            untracked = set(filter(None, (self.run(root, ["ls-files", "-z", "--others", "--exclude-standard",
+                                                          "--"] + list(rel)) or "").split("\0")))
+        except Exception:
+            num, tracked, untracked = {}, set(), set()
+        for r, pth in rel.items():
+            if r in num:
+                a, b = num[r]
+                res[pth] = ("binary", None, None) if a is None else ("diff", a, b)
+            elif r in untracked:
+                res[pth] = ("new", count_lines(pth), 0)
+            elif r in tracked:
+                res[pth] = ("committed", None, None)
+            elif not os.path.exists(pth):
+                res[pth] = ("gone", None, None)   # deleted, never committed
+            else:
+                res[pth] = ("ignored", None, None)
+        self.cache[key] = (time.monotonic(), res)
+        return res
+
+    def diff_text(self, pth):
+        root = self.root(os.path.dirname(pth))
+        if not root:
+            return None
+        return self.run(root, ["--no-pager", "diff", "--color=always", "HEAD", "--", os.path.relpath(pth, root)])
+
+
+class FileIndex:
+    """Builds the files-view model of an agent: transcript scan + git + backup diffs (cached)."""
+
+    def __init__(self, claude_dir, git=None):
+        self.dir = claude_dir
+        self.git = git or GitIndex()
+        self.scans, self.backup_cache = {}, {}
+
+    def scan(self, path):
+        sc = self.scans.setdefault(path, TranscriptFiles())
+        try:
+            sc.feed(path)
+        except OSError:
+            pass
+        return sc
+
+    def backup_path(self, sid, name):
+        return os.path.join(self.dir, "file-history", sid, name) if sid and name else None
+
+    def agent_delta(self, t, sc, absp, raw_delta):
+        """The agent's own change: earliest file-history backup vs now (main sessions), else
+        the Edit/Write line deltas from the transcript."""
+        b = sc.backups.get(absp)
+        if t.kind == "main" and b is not None:
+            bp = self.backup_path(t.sid, b[1])
+            if b[1] is None or (bp and os.path.exists(bp)):
+                try:
+                    st = os.stat(absp)
+                    key = (bp, absp, st.st_mtime_ns, st.st_size)
+                except OSError:
+                    key = (bp, absp, None, None)
+                if key not in self.backup_cache:
+                    self.backup_cache[key] = backup_delta(bp, absp)
+                return self.backup_cache[key]
+        return tuple(raw_delta) if raw_delta else None
+
+    def model(self, t):
+        sc = self.scan(t.path) if t.path else TranscriptFiles()
+        base = t.cwd or os.path.expanduser("~")
+
+        def absolute(p):
+            return os.path.normpath(p if os.path.isabs(p) else os.path.join(base, p))
+        edits, delta = {}, {}
+        for p, n in sc.edits.items():
+            a = absolute(p)
+            edits[a] = edits.get(a, 0) + n
+            d = delta.setdefault(a, [0, 0])
+            d[0] += sc.delta.get(p, [0, 0])[0]
+            d[1] += sc.delta.get(p, [0, 0])[1]
+        reads = [a for a in dict.fromkeys(absolute(p) for p in sc.reads) if a not in edits]
+        info = self.git.info(list(edits))
+        root = self.git.root(base) or base
+        files = []
+        for a, n in edits.items():
+            state, plus, minus = info.get(a, ("nogit", None, None))
+            files.append({"path": a, "rel": display_path(a, root), "edits": n, "state": state,
+                          "plus": plus, "minus": minus, "agent": self.agent_delta(t, sc, a, delta.get(a)),
+                          "missing": not os.path.exists(a)})
+        return {"files": files, "reads": [{"path": a, "rel": display_path(a, root),
+                                           "missing": not os.path.exists(a)} for a in reads],
+                "root": root}
+
+    def diff_text(self, t, f):
+        """Unified diff for the pager: git diff (coloured), or the agent's own diff from its
+        first backup."""
+        if f["state"] in ("diff", "binary"):
+            txt = self.git.diff_text(f["path"])
+            if txt:
+                return txt
+        sc = self.scans.get(t.path)
+        b = sc.backups.get(f["path"]) if sc else None
+        if t.kind == "main" and b is not None:
+            bp = self.backup_path(t.sid, b[1])
+            old = read_text(bp) if bp else ""
+            new = read_text(f["path"])
+            name = os.path.basename(f["path"])
+            out = list(difflib.unified_diff(old.splitlines(), new.splitlines(),
+                                            f"a/{name} (before the agent's first edit)", f"b/{name}",
+                                            lineterm=""))
+            return "\n".join(out) + "\n" if out else "(no change since the agent's first backup)\n"
+        return None
+
+
+def read_text(p):
+    try:
+        with open(p, errors="replace") as f:
+            return f.read()
+    except (OSError, TypeError):
+        return ""
+
+
+def backup_delta(backup, current):
+    """(+, -) from a file-history backup (None: the file did not exist) to the current file."""
+    return line_delta(read_text(backup) if backup else "", read_text(current))
+
+
+def display_path(p, root):
+    root = (root or "").rstrip("/")
+    if root and (p + "/").startswith(root + "/"):
+        return os.path.relpath(p, root)
+    home = os.path.expanduser("~")
+    if (p + "/").startswith(home + "/"):
+        return "~/" + os.path.relpath(p, home)
+    return p
+
+
+ADD = "\x1b[38;5;114m"      # files view: added lines (the activity palette's green)
+DEL = "\x1b[38;5;203m"      # files view: removed lines (the error red)
+FILE_CARD_MIN_INNER = 60       # file cards: narrower than project cards, still room for all columns
+
+
+def stat_bar(plus, minus, biggest, width=STAT_BAR):
+    """git --stat-like bar: green + then red −, scaled so `biggest` fills `width` cells."""
+    plus, minus = plus or 0, minus or 0
+    if biggest <= 0 or plus + minus <= 0 or width <= 0:
+        return ""
+    eighths = max(1, round((plus + minus) / biggest * width * 8))
+    pe = round(eighths * plus / (plus + minus))
+    me = eighths - pe
+
+    def blocks(n, col):
+        if n <= 0:
+            return ""
+        full, part = divmod(n, 8)
+        return col + "█" * full + ("▏▎▍▌▋▊▉"[part - 1] if part else "") + RESET
+    return blocks(pe, ADD) + blocks(me, DEL)
+
+
+def plusminus(plus, minus):
+    bits = []
+    if plus:
+        bits.append(f"{ADD}+{plus}{RESET}")
+    if minus:
+        bits.append(f"{DEL}−{minus}{RESET}")
+    return " ".join(bits) or GRAY + "±0" + RESET
+
+
+def git_cell(f):
+    st = f["state"]
+    if st in ("diff", "new"):
+        return plusminus(f["plus"], f["minus"])
+    if st == "binary":
+        return "binary"
+    if st in ("committed", "ignored", "gone"):
+        return GRAY + ("deleted" if st == "gone" else st) + RESET
+    return GRAY + "no git" + RESET
+
+
+def edit_trail(n, cap=TRAIL_LEN):
+    """Edit count as ✎ glyphs (right-aligned in a trail-wide column), or ✎×n past the cap."""
+    col = acolor("editing")
+    s = " ".join([col + "✎" + RESET] * n) if n <= cap else col + f"✎×{n}" + RESET
+    return " " * max(0, 2 * cap - 1 - dwidth(s)) + s
+
+
+def file_glyph(f):
+    if f["missing"]:
+        return GRAY + "✎" + RESET
+    return acolor("editing") + ("+" if f["state"] == "new" else "✎") + RESET
+
+
+def files_cards(model, mode, show_reads):
+    """[(card title, [(key, file dict, display name)])]: one card per directory (or one
+    'all files' card in flat mode), then read-only files as ⌕ cards when expanded."""
+    files = model["files"]
+    cards = []
+    if mode == "flat":
+        fs = sorted(files, key=lambda f: (-((f["plus"] or 0) + (f["minus"] or 0)),
+                                          -sum(f["agent"] or (0, 0)), f["rel"]))
+        if fs:
+            cards.append((BOLD + "all files" + RESET, [(("f", f["path"]), f, f["rel"]) for f in fs]))
+    else:
+        groups = {}
+        for f in sorted(files, key=lambda f: f["rel"]):
+            groups.setdefault(os.path.dirname(f["rel"]), []).append(f)
+        for d, fs in groups.items():
+            cards.append((BOLD + (d + "/" if d else "./") + RESET,
+                          [(("f", f["path"]), f, os.path.basename(f["rel"])) for f in fs]))
+    if show_reads and model["reads"]:
+        groups = {}
+        for r in model["reads"]:
+            groups.setdefault(os.path.dirname(r["rel"]), []).append(r)
+        for d, rs in groups.items():
+            cards.append((acolor("researching") + "⌕ " + (d + "/" if d else "./") + RESET,
+                          [(("r", r["path"]), r, os.path.basename(r["rel"])) for r in rs]))
+    return cards
+
+
+def files_view(model, W, H, sel, mode, show_reads, tile):
+    """Files view: the agent's own tree row in a card on top, then the file cards packed like the
+    tree view. Returns (H lines of exactly W cells, positions [(key, column, y)])."""
+    if H <= 0 or W <= 0:
+        return [], []
+    top = []
+    if H >= 3:
+        n_files, n_reads = len(model["files"]), len(model["reads"])
+        top = [fit(" " + BOLD + "files" + RESET + GRAY + f" · {n_files} modified · {n_reads} read · "
+                   + ("flat list" if mode == "flat" else "by directory") + RESET, W)]
+    if tile is not None and H >= 7:
+        pre, name = row_parts([tile], [0])[0]
+        iw = max(0, W - 2)
+        top += card_lines(card_title(tile.project or "?", tile.status == "busy"),
+                          [agent_row(tile, pre, name, min(dwidth(pre + name), max(12, int(iw * 0.35)), 40), iw)], W)
+    cards = files_cards(model, mode, show_reads)
+    files = model["files"]
+    biggest = max([(f["plus"] or 0) + (f["minus"] or 0) for f in files] + [0]) or \
+        max([sum(f["agent"]) for f in files if f["agent"]] + [0])
+    names = [dwidth(n) for _, rows in cards for _, _, n in rows]
+    gitw = max([dwidth(git_cell(f)) for f in files] + [0])
+    agents = {f["path"]: GRAY + "agent " + plusminus(*f["agent"]) + RESET if f["agent"] else "" for f in files}
+    agentw = max([dwidth(a) for a in agents.values()] + [0])
+
+    def frow(f, name, iw):
+        namew = min(max(names + [8]), max(10, int(iw * 0.4)))
+        nm = ellip(name, namew)
+        head = " " + file_glyph(f) + " " + nm + " " * (namew - dwidth(nm)) + "  " + edit_trail(f["edits"]) + "  "
+        g = git_cell(f)
+        head += g + " " * (gitw - dwidth(g)) + "  "
+        barw = max(0, min(STAT_BAR, iw - dwidth(head) - agentw - 4))
+        bar_ = (stat_bar(f["plus"], f["minus"], biggest, barw) if f["state"] in ("diff", "new")
+                else stat_bar(*(f["agent"] or (0, 0)), biggest, barw) if f["state"] == "nogit" else "")
+        line = head + (bar_ + " " * (barw - dwidth(bar_)) + "  " if barw else "") + agents[f["path"]]
+        return GRAY + strip_ansi(line) + RESET if f["missing"] else line
+
+    def rrow(r, name, iw):
+        col = GRAY if r["missing"] else acolor("researching")
+        return " " + col + "⌕ " + name + RESET
+
+    packed = [(title, [(key, functools.partial(frow if key[0] == "f" else rrow, item, name))
+                       for key, item, name in rows]) for title, rows in cards]
+    note = "bash edits (sed -i, >, heredocs) not tracked"
+    if model["reads"] and not show_reads:
+        footer = "read · " + " · ".join(os.path.basename(r["rel"]) for r in model["reads"]) + "   " + note
+    else:
+        footer = note
+    lines, pos = pack_cards(packed, W, H - len(top), sel, footer, FILE_CARD_MIN_INNER)
+    if not cards and len(lines) > 2:
+        msg = "no files touched yet" if not model.get("error") else f"files unavailable: {model['error']}"
+        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - dwidth(msg)) // 2) + GRAY + msg, W)
+    return top + lines, pos
+
 # ---------------------------------------------------------------- app
 
 
@@ -1565,7 +2045,8 @@ def parse_keys(buf):
     seqs = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left",
             b"\x1bOA": "up", b"\x1bOB": "down", b"\x1bOC": "right", b"\x1bOD": "left"}
     single = {b"k": "up", b"j": "down", b"l": "right", b"h": "left", b"\r": "enter", b"\n": "enter",
-              b"q": "quit", b"Q": "quit", b"\x03": "quit", b"f": "filter", b"t": "tree"}
+              b"q": "quit", b"Q": "quit", b"\x03": "quit", b"f": "filter", b"t": "tree",
+              b"m": "files", b"r": "reads"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -1608,6 +2089,8 @@ class App:
         self.picker = None                    # cursor index while the filter picker is open
         self.card_pos = []                    # tree view: (tile index, column, y) per row, reading order
         self.size = (120, 30)                 # last drawn tile area (W, H), for moves between frames
+        self.files = None                     # files view state while open (m)
+        self.findex = None                    # FileIndex, made on first use
 
     def refresh(self):
         if self.view == "tree":
@@ -1627,6 +2110,8 @@ class App:
         if self.picker is not None:
             self.picker = min(self.picker, len(self.filters) - 1)
         self.apply_filter()
+        if self.files is not None:
+            self.files_model()
 
     def apply_filter(self):
         old = {t.id: t for t in self.tiles}
@@ -1659,10 +2144,15 @@ class App:
         counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
-        hints = ("↑↓ choose · ⏎ apply · esc close" if self.picker is not None
-                 else ("↑↓/jk" if self.view == "tree" else "←↓↑→/hjkl")
-                 + " move · ⏎ jump · f filter · t tree/grid · q quit")
-        left = (f" aipanel │ {self.view} │ \x1b[1m{self.filter['name']}\x1b[22m │ {counts} │ {hints} ")
+        if self.files is not None:
+            hints = ("↑↓ move · ⏎ diff · t " + ("tree" if self.files["mode"] == "flat" else "flat")
+                     + " · r reads · m back")
+        else:
+            hints = ("↑↓ choose · ⏎ apply · esc close" if self.picker is not None
+                     else ("↑↓/jk" if self.view == "tree" else "←↓↑→/hjkl")
+                     + " move · ⏎ jump · f filter · t tree/grid · m files · q quit")
+        mode = "files" if self.files is not None else self.view
+        left = (f" aipanel │ {mode} │ \x1b[1m{self.filter['name']}\x1b[22m │ {counts} │ {hints} ")
         if self.msg and time.time() < self.msg_until:
             right = ("\x1b[1;38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + " "
         elif self.filter_err:
@@ -1711,6 +2201,8 @@ class App:
         if self.metrics and H >= 6:           # machine load strip on top
             strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W)]
         th = H - 1 - len(strip)
+        if self.files is not None:
+            return self.files_frame(W, H, strip)
         self.size = (W, th)
         empty = "no live Claude Code sessions" if not self.all else f"no agents match {self.filter['name']}"
         if self.view == "tree":
@@ -1739,8 +2231,69 @@ class App:
         rows.append(fit(self.status_bar(W), W))
         return rows
 
+    def open_files(self, t):
+        if self.findex is None:
+            self.findex = FileIndex(self.src.dir if hasattr(self.src, "dir") else os.path.expanduser("~/.claude"))
+        self.files = {"tile": t, "mode": "tree", "reads": False, "sel": None, "pos": [], "model": None}
+        self.files_model()
+
+    def files_model(self):
+        fv = self.files
+        live = {t.id: t for t in self.all}
+        fv["tile"] = live.get(fv["tile"].id, fv["tile"])   # keep the last known one if it finished
+        try:
+            fv["model"] = self.findex.model(fv["tile"])
+        except Exception as e:
+            fv["model"] = {"files": [], "reads": [], "root": None, "error": str(e)}
+
+    def files_layout(self, W, H):
+        fv = self.files
+        lines, fv["pos"] = files_view(fv["model"], W, H, fv["sel"], fv["mode"], fv["reads"], fv["tile"])
+        keys = [p[0] for p in fv["pos"]]
+        if fv["sel"] not in keys:             # first open, toggles, or the file went away
+            fv["sel"] = keys[0] if keys else None
+            lines, fv["pos"] = files_view(fv["model"], W, H, fv["sel"], fv["mode"], fv["reads"], fv["tile"])
+        return lines
+
+    def files_frame(self, W, H, strip):
+        th = H - 1 - len(strip)
+        self.fsize = (W, th)
+        return strip + self.files_layout(W, th) + [fit(self.status_bar(W), W)]
+
+    def files_selected(self):
+        fv = self.files
+        if not fv["sel"]:
+            return None
+        kind, path = fv["sel"]
+        items = fv["model"]["files"] if kind == "f" else fv["model"]["reads"]
+        hit = next((x for x in items if x["path"] == path), None)
+        return (kind, hit) if hit else None
+
+    def files_key(self, k):
+        fv = self.files
+        if k in ("files", "esc", "quit"):
+            self.files = None
+        elif k in ("up", "down", "left", "right"):
+            self.files_layout(*getattr(self, "fsize", self.size))   # positions for the current model
+            if fv["pos"]:
+                fv["sel"] = card_move(fv["pos"], fv["sel"], k)
+        elif k == "tree":
+            fv["mode"] = "flat" if fv["mode"] == "tree" else "tree"
+        elif k == "reads":
+            fv["reads"] = not fv["reads"]
+        elif k == "enter":
+            hit = self.files_selected()
+            if not hit or hit[0] != "f":
+                return None
+            txt = self.findex.diff_text(fv["tile"], hit[1])
+            if not txt:
+                self.say("no diff to show for this file (outside git, no backup)", True)
+                return None
+            return ("pager", txt)
+        return None
+
     def key(self, k):
-        """Handle one key; returns "quit" when the app should exit."""
+        """Handle one key; returns "quit" when the app should exit, or ("pager", text)."""
         if self.picker is not None:
             if k == "up":
                 self.picker = max(0, self.picker - 1)
@@ -1752,8 +2305,13 @@ class App:
             elif k in ("esc", "filter", "quit"):
                 self.picker = None
             return None
+        if self.files is not None:
+            return self.files_key(k)
         if k in ("quit", "esc"):
             return "quit"
+        if k == "files" and self.tiles:
+            self.open_files(self.tiles[min(self.sel, len(self.tiles) - 1)])
+            return None
         if k == "filter":
             names = [f["name"] for f in self.filters]
             self.picker = names.index(self.filter["name"]) if self.filter["name"] in names else 0
@@ -1849,8 +2407,12 @@ def run_tty(app, interval):
                         keys.append("esc")  # bare Esc: nothing followed it
                     pending = b""           # else a broken sequence: drop it
                 for k in keys:
-                    if app.key(k) == "quit":
+                    res = app.key(k)
+                    if res == "quit":
                         return
+                    if isinstance(res, tuple) and res[0] == "pager":
+                        suspended(fd_in, old, out, lambda: run_pager(res[1]))
+                        redraw = True
                 redraw = redraw or bool(keys)
             if redraw:
                 draw()
@@ -1862,6 +2424,29 @@ def run_tty(app, interval):
             termios.tcsetattr(fd_in, termios.TCSADRAIN, old)
         except termios.error:               # the terminal is already gone
             pass
+
+
+def run_pager(text):
+    """Show a diff in less."""
+    return subprocess.run(["less", "-R"], input=text.encode("utf-8", "replace"))
+
+
+def suspended(fd_in, cooked, out, fn):
+    """Run fn (less) on the normal screen with the terminal as it was, then come back.
+    Ctrl+C meanwhile belongs to the child, not to aipanel."""
+    out.write(b"\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+    out.flush()
+    termios.tcsetattr(fd_in, termios.TCSADRAIN, cooked)
+    old_int = signal.signal(signal.SIGINT, lambda *a: None)   # a handler (not SIG_IGN): reset on exec
+    try:
+        return fn(), None
+    except Exception as e:
+        return None, e
+    finally:
+        signal.signal(signal.SIGINT, old_int)
+        tty.setcbreak(fd_in)
+        out.write(b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J")
+        out.flush()
 
 
 def parse_size(s):
@@ -1881,6 +2466,7 @@ def main(argv=None):
     ap.add_argument("--filter", help="start with this filter (name, case-insensitive)")
     ap.add_argument("--filters-file", default=FILTERS_FILE, help=f"user filters (default {FILTERS_FILE})")
     ap.add_argument("--view", choices=("grid", "tree"), default="grid", help="start in this view (t toggles)")
+    ap.add_argument("--files", metavar="TEXT", help="open the files view of the first agent whose name contains TEXT")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
     gpu = GpuSampler()
@@ -1898,6 +2484,14 @@ def main(argv=None):
         if not f:
             ap.error(f"unknown filter {a.filter!r}; available: " + ", ".join(x["name"] for x in app.filters))
         app.set_filter(f)
+    if a.files:
+        want = a.files.lower()
+        hit = next((t for t in app.tiles if want in strip_ansi(" ".join(
+            [t.label or "", t.text or "", t.project or "", t.title or ""])).lower()), None)
+        if not hit:
+            ap.error(f"no agent matches {a.files!r}")
+        app.sel, app.sel_id = app.tiles.index(hit), hit.id
+        app.open_files(hit)
     if a.once:
         if a.size:
             W, H = a.size
