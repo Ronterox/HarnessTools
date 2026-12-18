@@ -1,4 +1,4 @@
-import datetime, functools, json, os, sys, tempfile, unittest
+import datetime, functools, json, os, sys, tempfile, time, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aipanel as g
@@ -761,11 +761,11 @@ class FakeProc:
     def __init__(self, d):
         self.d = d
 
-    def write(self, pid, ppid, jif, start=1, cwd=None):
+    def write(self, pid, ppid, jif=0, start=1, cwd=None, state="S", pgrp=0, tpgid=0):
         pd = os.path.join(self.d, str(pid))
         os.makedirs(pd, exist_ok=True)
         with open(os.path.join(pd, "stat"), "w") as f:
-            f.write(f"{pid} (a (weird) name) S {ppid} " + " ".join(["0"] * 9)
+            f.write(f"{pid} (a (weird) name) {state} {ppid} {pgrp} 0 0 {tpgid} " + " ".join(["0"] * 5)
                     + f" {jif} 0 0 0 0 0 1 0 {start} 0 0\n")
         if cwd:
             link = os.path.join(pd, "cwd")
@@ -1413,13 +1413,13 @@ class Bars(unittest.TestCase):
         app.refresh()
         bar = app.status_bar(160)
         p = g.strip_ansi(bar)
-        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  f filter  t tree  m files  q quit ──"), p)
+        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  p prompt  f filter  t tree  m files  S stash  q quit ──"), p)
         self.assertRegex(p, r"─ \d\d:\d\d:\d\d$")
         self.assertIn(g.MODE_C + "grid", bar)
         self.assertIn("\x1b[38;5;214mAll", bar)                           # filter in busy orange
         self.assertIn("\x1b[38;5;51mf" + g.RESET + " " + g.SECOND_C + "filter", bar)
         self.assertNotIn("\x1b[48", bar)
-        narrow = g.strip_ansi(app.status_bar(93))
+        narrow = g.strip_ansi(app.status_bar(112))
         self.assertNotRegex(narrow, r"\d\d:\d\d")                         # the clock goes first
         self.assertIn("q quit", narrow)
         app.say("jump to %3 failed: no server", True)
@@ -1455,6 +1455,691 @@ class Bars(unittest.TestCase):
                     self.assertTrue(g.strip_ansi(fr[0]).startswith("── CPU") or W < 20, (view, W))
                     self.assertTrue(g.strip_ansi(fr[-1]).startswith("── " + ("filter" if view == "picker" else view)),
                                     (view, W, g.strip_ansi(fr[-1])))
+
+
+RULE120 = "─" * 120
+STATUS_LINES = ["   ◆ WO  [OMC#5.8.4L] | Model: Haiku 5.5 | effort:medium", "  ctx:[----------]0%",
+                "  ⏵⏵ auto mode on (shift+tab to cycle)", " " * 110 + "0 tokens"]
+
+
+def screen(box_lines, above=("❯ reply with just OK", "● OK", "", "✻ Sautéed for 2s · done 23:29", "")):
+    """A real Claude Code screen (captured from 2.1.353 at 120 columns)."""
+    return list(above) + [RULE120] + list(box_lines) + [RULE120] + STATUS_LINES
+
+
+class InputBox(unittest.TestCase):
+    def test_single_and_empty(self):
+        self.assertEqual(g.input_box(screen(["❯\xa0hello there"]))["text"], "hello there")
+        b = g.input_box(screen(["❯\xa0"]))
+        self.assertEqual((b["text"], b["opaque"], b["width"]), ("", False, 120))
+
+    def test_multiline_and_wrap(self):
+        b = g.input_box(screen([
+            "❯\xa0first pending line",
+            "  second line with some more words to see how wrapping works when the text gets quite long, longer than the pane width",
+            "  of one hundred twenty columns for sure",
+            "  third"]))
+        self.assertEqual(b["text"], "first pending line\nsecond line with some more words to see how wrapping works when "
+                                    "the text gets quite long, longer than the pane width of one hundred twenty columns "
+                                    "for sure\nthird")
+        b = g.input_box(screen(["❯\xa0" + "x" * 118, "  yyy"]))           # a long word cut mid-way
+        self.assertEqual(b["text"], "x" * 118 + "yyy")
+        b = g.input_box(screen(["❯\xa0# Heading", "  ", "    indented code"]))
+        self.assertEqual(b["text"], "# Heading\n\n  indented code")
+
+    def test_opaque_and_none(self):
+        self.assertTrue(g.input_box(screen(["❯\xa0[Pasted text #1 +3 lines]"]))["opaque"])
+        self.assertTrue(g.input_box(screen(["❯\xa0look [Image #2] here"]))["opaque"])
+        self.assertIsNone(g.input_box(["just output", "no box here"]))
+        self.assertIsNone(g.input_box([RULE120, "❯\xa0unterminated"]))
+        # a previous prompt echo (no rule above) is not the input box
+        self.assertEqual(g.input_box(screen(["❯\xa0now"], above=("❯ old prompt", "● reply")))["text"], "now")
+
+
+def PT(tid="s:1", kind="main", status="busy", label="good job", project="Tea", sid="S1", pane="%1", parent=None,
+       tx=None, prompt="Start it all", model=""):
+    return g.Tile(tid, kind, tid, status, pane, parent=parent, project=project, label=label, sid=sid if kind == "main"
+                  else None, prompt=prompt, model=model, ctx=164_000, ctx_max=1_000_000,
+                  tx=tx if tx is not None else [
+                      ("user", "Please fix\nthe bug\nnow\nand more"), ("text", "\n".join(f"line {i}" for i in range(20))),
+                      ("tool", "Read", "packages/a.ts", "1", "researching")])
+
+
+class Template(unittest.TestCase):
+    def test_build_and_parse(self):
+        t = PT()
+        txt = g.build_template("# My heading\n\nfix **this**", t)
+        self.assertTrue(txt.startswith("# My heading\n\nfix **this**\n\n" + g.SCISSORS + "\n"))
+        self.assertIn("# Target: Tea · good job (busy → it will be queued)", txt)
+        self.assertIn("Last from Claude:\n  line 8\n", txt)                 # last 12 lines
+        self.assertNotIn("  line 7\n", txt)
+        self.assertIn("Your previous prompt:\n  Please fix\n  the bug\n  now\n", txt)
+        self.assertIn("Now: ⌕ Read packages/a.ts · ctx 164k/1M", txt)
+        self.assertEqual(g.parse_template(txt), "# My heading\n\nfix **this**")   # markdown '#' survives
+        self.assertEqual(g.parse_template("a  \n\n  \n" + g.SCISSORS + "\nignored"), "a")
+        self.assertEqual(g.parse_template("no scissors\n"), "no scissors")
+        sub = PT("a:1", "sub", label="D1 island physics", parent="s:1", model="opus")
+        txt = g.build_template("", t, sub, note="something")
+        self.assertIn("# Re: subagent D1 island physics (opus)", txt)
+        self.assertIn("# Note: something", txt)
+        self.assertEqual(g.parse_template(txt), "")
+
+
+class FakeIO:
+    """Scripted pane: box text; keys and pastes are recorded and applied. Failure modes:
+    problems: reasons returned by successive problem() calls (None = OK; the last one repeats);
+    paste_mode: normal | ignore | dialog | placeholder | garble; fail: {"paste", "keys", "enter"};
+    stuck: Enter doesn't submit."""
+
+    def __init__(self, text="", width=120):
+        self.text, self.width, self.log, self.boxless = text, width, [], False
+        self.problems, self.paste_mode, self.fail, self.stuck = [None], "normal", set(), False
+
+    def problem(self, pane, pid, strict=True):
+        self.log.append(("check", strict))
+        return self.problems.pop(0) if len(self.problems) > 1 else self.problems[0]
+
+    def box(self, pane):
+        if self.boxless:
+            return None
+        lines = self.text.split("\n")
+        return g.input_box(screen(["❯\xa0" + lines[0]] + ["  " + l for l in lines[1:]]))
+
+    def keys(self, pane, *keys):
+        if keys == ("Enter",):
+            if "enter" in self.fail:
+                return False
+            self.log.append(("keys", pane) + keys)
+            if not self.stuck:
+                self.log.append(("sent", self.text))
+                self.text = ""
+            return True
+        if "keys" in self.fail:
+            return False
+        self.log.append(("keys", pane) + keys)
+        for k in keys:                        # a crude C-u / C-k model: each pair removes one line
+            if k == "C-k":
+                self.text = "\n".join(self.text.split("\n")[:-1])
+        return True
+
+    def paste(self, pane, text):
+        if "paste" in self.fail:
+            return False
+        self.log.append(("paste", pane, text))
+        if self.paste_mode == "normal":
+            self.text += text
+        elif self.paste_mode == "placeholder":
+            self.text += "[Pasted text #3 +4 lines]"
+        elif self.paste_mode == "dialog":
+            self.boxless = True
+        elif self.paste_mode == "garble":
+            self.text += text[: len(text) // 2]
+        return True
+
+    def keys_after(self, n):
+        return [e for e in self.log[n:] if e[0] in ("keys", "paste")]
+
+
+class PromptFlow(unittest.TestCase):
+    def app(self, io, tiles=None, stash_dir=None):
+        tiles = tiles or [PT(), PT("a:1", "sub", label="D1 helper", parent="s:1", model="opus")]
+        app = g.App(FakeSource(tiles), ["tmux"], None)
+        app.io = io
+        app.stash = g.Stash(os.path.join(stash_dir, "stash.jsonl")) if stash_dir else None
+        app.refresh()
+        app.frame(120, 30)
+        return app
+
+    def edit(self, app, res, new=None):
+        """Play the editor: new=None quits without saving."""
+        self.assertEqual(res[0], "edit")
+        self.assertEqual(oct(os.stat(res[1]).st_mode & 0o777), "0o600")
+        if new is not None:
+            with open(res[1]) as f:
+                body = f.read()
+            with open(res[1], "w") as f:
+                f.write(new(body))
+            st = os.stat(res[1])
+            os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+        return app.after_edit()
+
+    def test_quit_without_saving_cancels(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("half typed")
+            app = self.app(io, stash_dir=d)
+            res = app.key("prompt")
+            with open(res[1]) as f:
+                self.assertTrue(f.read().startswith("half typed\n\n" + g.SCISSORS))
+            self.edit(app, res)
+            self.assertFalse(app.action)
+            self.assertIsNone(app.job)
+            self.assertFalse(os.path.exists(res[1]))
+            self.assertEqual(io.text, "half typed")                     # untouched
+            self.assertEqual(io.keys_after(0), [])
+            self.assertEqual(app.stash.load(), [])
+
+    def test_save_send(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("half typed\nsecond")
+            app = self.app(io, stash_dir=d)
+            res = app.key("prompt")
+            self.edit(app, res, lambda b: b.replace("half typed\nsecond", "# Plan\nfinished prompt", 1))
+            self.assertTrue(app.action)
+            bar = g.strip_ansi(app.frame(120, 30)[-1])
+            self.assertTrue(bar.startswith("── send to good job? ── ⏎ send  s stash  e edit again  esc stash  ^C discard"), bar)
+            app.send_job(sleep=lambda s: None)
+            self.assertIn(("sent", "# Plan\nfinished prompt"), io.log)
+            self.assertIn(("paste", "%1", "# Plan\nfinished prompt"), io.log)
+            self.assertFalse(app.action)
+            self.assertIn("sent to good job (queued)", app.msg)
+
+    def test_subagent_targets_parent(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("")
+            app = self.app(io, stash_dir=d)
+            app.sel = 1
+            res = app.key("prompt")
+            with open(res[1]) as f:
+                body = f.read()
+            self.assertIn("# Re: subagent D1 helper (opus)", body)
+            self.assertEqual(app.job["target"].id, "s:1")
+            self.edit(app, res, lambda b: "go on\n" + b)
+            app.key("enter")
+            self.assertIn(("paste", "%1", "go on"), io.log)
+
+    def test_empty_save_cancels_and_ctrl_c_discards(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("x")
+            app = self.app(io, stash_dir=d)
+            self.edit(app, app.key("prompt"), lambda b: "\n\n" + b[b.index(g.SCISSORS):])
+            self.assertIsNone(app.job)
+            self.assertIn("empty", app.msg)
+            self.edit(app, app.key("prompt"), lambda b: "new text\n" + b)
+            app.key("ctrl-c")
+            self.assertIsNone(app.job)
+            self.assertEqual(app.stash.load(), [])
+            self.assertEqual(io.text, "x")
+            self.assertEqual(g.parse_keys(b"\x03"), (["ctrl-c"], b""))
+
+    def test_stash_keys_and_edit_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("")
+            app = self.app(io, stash_dir=d)
+            self.edit(app, app.key("prompt"), lambda b: "draft one\n" + b)
+            res = app.key("e")                                          # edit again
+            self.assertFalse(app.action)
+            self.edit(app, res)                                         # :q -> back to the bar
+            self.assertTrue(app.action)
+            app.key("esc")                                              # esc = stash
+            st = app.stash.load()
+            self.assertEqual([(e["text"], e["sid"], e["pane"], e["project"], e["session"]) for e in st],
+                             [("draft one", "S1", "%1", "Tea", "good job")])
+            self.edit(app, app.key("prompt"), lambda b: "draft two\n" + b)
+            app.key("s")
+            self.assertEqual(len(app.stash.load()), 2)
+            self.assertEqual(io.keys_after(0), [])                       # nothing sent
+
+    def test_recapture_abort_stashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeIO("orig")
+            app = self.app(io, stash_dir=d)
+            self.edit(app, app.key("prompt"), lambda b: b.replace("orig", "orig plus more", 1))
+            io.text = "user typed meanwhile"
+            app.key("enter")
+            self.assertEqual(io.text, "user typed meanwhile")           # not touched
+            self.assertEqual([e["text"] for e in app.stash.load()], ["orig plus more"])
+            self.assertIn("input changed", app.msg)
+            self.assertTrue(app.msg_err)
+            # opaque pending input: never overwritten
+            io.text = "[Pasted text #1 +3 lines]"
+            res = app.key("prompt")
+            with open(res[1]) as f:
+                self.assertIn("pasted text", f.read())
+            self.edit(app, res, lambda b: "mine\n" + b)
+            app.key("enter")
+            self.assertEqual(io.text, "[Pasted text #1 +3 lines]")
+            self.assertEqual(len(app.stash.load()), 2)
+            # session gone
+            self.edit(app, app.key("prompt"), lambda b: "late\n" + b)
+            app.all, app.tiles = [], []
+            app.key("enter")
+            self.assertIn("ended", app.msg)
+            self.assertEqual(len(app.stash.load()), 3)
+
+    def test_clear_box(self):
+        io = FakeIO("a\nb\nc")
+        self.assertTrue(g.clear_box(io, "%1", sleep=lambda s: None))
+        self.assertEqual(io.text, "")
+        keys = [k for entry in io.log if entry[0] == "keys" for k in entry[2:]]
+        self.assertEqual(set(keys), {"C-u", "C-k"})
+        io = FakeIO("x")
+        io.boxless = True
+        self.assertFalse(g.clear_box(io, "%1", sleep=lambda s: None))
+
+
+class StashFile(unittest.TestCase):
+    def test_crud_atomic_malformed(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sub", "stash.jsonl")
+            st = g.Stash(path, clock=lambda: 1000.0)
+            self.assertEqual(st.load(), [])
+            e1 = st.add("first\nprompt", PT())
+            e2 = st.add("second", PT("s:2", sid="S2", label="other", project="Pine"))
+            self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
+            with open(path, "a") as f:
+                f.write("{broken\n[1]\n" + json.dumps({"id": 5, "text": "x"}) + "\n")
+            self.assertEqual([e["text"] for e in st.load()], ["first\nprompt", "second"])
+            st.update(e1["id"], "first edited")
+            st.remove(e2["id"])
+            self.assertEqual([(e["text"], e["created"]) for e in st.load()], [("first edited", 1000.0)])
+            self.assertEqual(sorted(os.listdir(os.path.dirname(path))), ["stash.jsonl", "stash.jsonl.lock"])
+            with open(path) as f:
+                self.assertEqual(len(f.read().splitlines()), 1)        # malformed lines dropped on write
+
+    def test_failed_write_keeps_old_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = g.Stash(os.path.join(d, "stash.jsonl"))
+            st.add("keep me", PT())
+
+            class Boom:
+                def __getattr__(self, k):
+                    raise RuntimeError("boom")
+            with self.assertRaises(Exception):
+                st.save([{"id": "x", "text": Boom()}])
+            self.assertEqual([e["text"] for e in st.load()], ["keep me"])
+            self.assertEqual(sorted(os.listdir(d)), ["stash.jsonl", "stash.jsonl.lock"])
+
+
+class StashView(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.st = g.Stash(os.path.join(self.d, "stash.jsonl"), clock=lambda: time.time() - 300)
+        self.e1 = self.st.add("# Heading\nfirst prompt text", PT())
+        self.e2 = self.st.add("for the gone one", PT("s:9", sid="S9", label="ended session", project="Old"))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.d)
+
+    def app(self, io=None):
+        app = g.App(FakeSource([PT(), PT("s:2", sid="S2", label="other", project="Pine", pane="%2")]), ["tmux"], None)
+        app.io = io or FakeIO("")
+        app.stash = self.st
+        app.refresh()
+        app.frame(120, 30)
+        return app
+
+    def test_render_and_badges(self):
+        app = self.app()
+        self.assertEqual([t.stash_n for t in app.all], [1, 0])
+        grid = [g.strip_ansi(r) for r in app.frame(120, 30)]
+        self.assertTrue(any("━ ✉1 s:1 ━" in r for r in grid))           # grid tile header
+        app.view = "tree"
+        tree = [g.strip_ansi(r) for r in app.frame(120, 30)]
+        self.assertTrue(any("good job ✉1" in r for r in tree))
+        app.key("stash")
+        for W, H in ((160, 30), (120, 30), (80, 24), (40, 10)):
+            fr = app.frame(W, H)
+            self.assertEqual(len(fr), H)
+            self.assertTrue(all(g.dwidth(r) == W for r in fr), (W, H))
+        p = [g.strip_ansi(r) for r in app.frame(120, 30)]
+        self.assertTrue(any("╭─ Tea ─" in r for r in p))
+        row = next(r for r in p if "→ good job" in r)
+        self.assertRegex(row, r"✉\s+5m  → good job  # Heading")
+        ended = next(r for r in p if "ended session" in r)
+        self.assertIn("(ended)", ended)
+        self.assertTrue(p[-1].startswith("── stash ── "))
+
+    def test_keys(self):
+        io = FakeIO("")
+        app = self.app(io)
+        app.key("stash")
+        app.frame(120, 30)
+        sel = app.stash_open["sel"]
+        app.key("down")
+        self.assertNotEqual(app.stash_open["sel"], sel)
+        while app.stash_open["sel"] != self.e2["id"]:
+            app.key("up")
+        self.assertIsNone(app.key("enter"))                         # its session ended
+        self.assertIn("press a", app.msg)
+        res = app.key("a")                                          # to the agent selected before S
+        self.assertEqual(res[0], "edit")
+        self.assertEqual(app.job["target"].id, "s:1")
+        with open(res[1]) as f:
+            self.assertTrue(f.read().startswith("for the gone one\n"))
+        app.after_edit()                                            # :q -> stash entry as it was
+        self.assertIsNone(app.job)
+        self.assertEqual(len(self.st.load()), 2)
+        while app.stash_open["sel"] != self.e1["id"]:
+            app.key("down")
+        res = app.key("enter")
+        with open(res[1]) as f:
+            body = f.read()
+        with open(res[1], "w") as f:
+            f.write(body.replace("first prompt text", "first prompt edited", 1))
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        app.after_edit()
+        app.key("s")                                                # update in place
+        self.assertEqual({e["id"]: e["text"] for e in self.st.load()}[self.e1["id"]], "# Heading\nfirst prompt edited")
+        res = app.key("enter")
+        with open(res[1], "a") as f:
+            f.write(" ")
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        app.after_edit()
+        app.key("ctrl-c")                                           # entry unchanged
+        self.assertEqual(len(self.st.load()), 2)
+        res = app.key("enter")
+        with open(res[1], "a") as f:
+            f.write(" ")
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        app.after_edit()
+        app.send_job(sleep=lambda s: None)                          # sent -> removed from the stash
+        self.assertIn(("sent", "# Heading\nfirst prompt edited"), io.log)
+        self.assertEqual([e["id"] for e in self.st.load()], [self.e2["id"]])
+        app.frame(120, 30)
+        app.key("d")
+        self.assertTrue(g.strip_ansi(app.status_bar(120)).startswith("── delete this stash? ── y yes  n no"))
+        app.key("n")
+        self.assertEqual(len(self.st.load()), 1)
+        app.key("d"); app.key("y")
+        self.assertEqual(self.st.load(), [])
+        # a stashed prompt never overwrites text waiting in the session's input box
+        e3 = self.st.add("from stash", PT())
+        io.text = "user's own draft"
+        app.frame(120, 30)
+        res = app.key("enter")
+        with open(res[1]) as f:
+            self.assertIn("already holds text", f.read())
+        with open(res[1], "a") as f:
+            f.write(" ")
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        app.after_edit()
+        app.key("enter")
+        self.assertEqual(io.text, "user's own draft")
+        self.assertEqual([e["id"] for e in self.st.load()], [e3["id"]])
+        self.assertIn("isn't empty", app.msg)
+        app.key("stash")
+        self.assertIsNone(app.stash_open)
+        self.assertEqual(g.parse_keys(b"pSseadyn"), (["prompt", "stash", "s", "e", "a", "d", "y", "n"], b""))
+
+
+
+class SendSafety(unittest.TestCase):
+    """Every failure ends in 'not sent — stashed' with no key sent after the failing check."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def ready(self, io, tiles=None):
+        app = g.App(FakeSource(tiles or [PT()]), ["tmux"], None)
+        app.io = io
+        app.stash = g.Stash(os.path.join(self.d, "stash.jsonl"))
+        app.refresh()
+        app.frame(120, 30)
+        res = app.key("prompt")
+        with open(res[1]) as f:
+            body = f.read()
+        with open(res[1], "w") as f:
+            f.write("my prompt\n" + body)
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        app.after_edit()
+        self.assertTrue(app.action)
+        return app, res[1]
+
+    def send(self, app):
+        app.send_job(sleep=lambda s: None)
+
+    def assert_stashed(self, app, io, reason, n_log, path, text="my prompt"):
+        self.assertIn("not sent — stashed", app.msg)
+        self.assertIn(reason, app.msg)
+        self.assertTrue(app.msg_err)
+        self.assertNotIn(("keys", "%1", "Enter"), io.log[n_log:])
+        self.assertEqual([e["text"] for e in app.stash.load()], [text])
+        self.assertFalse(os.path.exists(path))                     # safely in the stash
+        self.assertFalse(app.action)
+
+    def test_owner_or_state_problem_before_anything(self):
+        for reason in ("doesn't belong to this session", "is stopped", "copy mode", "synchronize-panes",
+                       "isn't in the foreground"):
+            io = FakeIO("")
+            app, path = self.ready(io)
+            io.problems = [reason]
+            n = len(io.log)
+            self.send(app)
+            self.assert_stashed(app, io, reason, n, path)
+            self.assertEqual(io.keys_after(n), [])                  # not a single key
+            os.unlink(app.stash.path)
+
+    def test_problem_appears_after_clear_or_paste(self):
+        for seq, label in (([None, "copy mode"], "after clear"), ([None, None, "is stopped"], "after paste")):
+            io = FakeIO("some text")
+            app, path = self.ready(io)
+            io.problems = list(seq)
+            n = len(io.log)
+            self.send(app)
+            self.assert_stashed(app, io, seq[-1], n, path, "my prompt\nsome text")
+            self.assertNotIn(("keys", "%1", "Enter"), io.log)
+            self.assertIn("some text", app.stash.load()[0]["text"])   # the user's own words are in the stash
+            if label == "after clear":
+                self.assertFalse([e for e in io.log[n:] if e[0] == "paste"])
+            os.unlink(app.stash.path)
+
+    def test_paste_not_landing(self):
+        for mode, reason in (("ignore", "didn't show up"), ("dialog", "a dialog"), ("garble", "didn't show up")):
+            io = FakeIO("half typed")
+            app, path = self.ready(io)
+            io.paste_mode = mode
+            n = len(io.log)
+            self.send(app)
+            self.assert_stashed(app, io, reason, n, path, "my prompt\nhalf typed")
+            self.assertTrue(app.stash.load()[0]["text"].startswith("my prompt"))
+            self.assertIn("half typed", app.stash.load()[0]["text"])   # cleared text preserved
+            os.unlink(app.stash.path)
+
+    def test_placeholder_counts_as_landed(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        io.paste_mode = "placeholder"
+        self.send(app)
+        self.assertIn(("keys", "%1", "Enter"), io.log)
+        self.assertIn("sent to", app.msg)
+
+    def test_tmux_failures(self):
+        for fail, reason in (("paste", "paste failed"), ("enter", "Enter failed"), ("keys", "couldn't clear")):
+            io = FakeIO("abc" if fail == "keys" else "")
+            app, path = self.ready(io)
+            io.fail = {fail}
+            n = len(io.log)
+            self.send(app)
+            self.assertIn(reason, app.msg)
+            self.assertIn("not sent — stashed", app.msg)
+            self.assertNotIn(("keys", "%1", "Enter"), io.log[n:])
+            self.assertEqual(len(app.stash.load()), 1)
+            os.unlink(app.stash.path)
+
+    def test_enter_not_submitting(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        io.stuck = True
+        self.send(app)
+        self.assertIn("couldn't confirm it was submitted", app.msg)
+        self.assertNotIn("not sent", app.msg)               # it may well have been sent
+        self.assertEqual([e["text"] for e in app.stash.load()], ["my prompt"])
+
+    def test_stash_remove_failure_after_send_cannot_resend(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        app.job["stash_id"] = "x1"
+        def boom(_id):
+            raise OSError("disk full")
+        app.stash.remove = boom
+        self.send(app)
+        self.assertIsNone(app.job)                          # a second enter has nothing to send
+        self.assertIn("couldn't remove it from the stash", app.msg)
+        n = len(io.log)
+        app.key("enter")
+        self.assertNotIn(("keys", "%1", "Enter"), io.log[n:])
+
+    def test_duplicate_session_ids_refused(self):
+        io = FakeIO("")
+        a, b = PT("s:S1", label="dupA", pane="%1"), PT("s:S1@2", label="dupB", pane="%2")
+        a.pid, b.pid = 1, 2
+        app, path = self.ready(io, [a, b])
+        n = len(io.log)
+        self.send(app)
+        self.assertIn("two live sessions share this session id", app.msg)
+        self.assertEqual(io.keys_after(n), [])
+
+    def test_restarted_session_refused(self):
+        io = FakeIO("")
+        t = PT()
+        t.pid = 10
+        app, path = self.ready(io, [t])
+        t2 = PT()
+        t2.pid = 11                                                 # same session id, new process
+        app.src = FakeSource([t2]); app.refresh()
+        n = len(io.log)
+        self.send(app)
+        self.assertIn("ended (or restarted)", app.msg)
+        self.assertEqual(io.keys_after(n), [])
+
+    def test_stash_write_failure_keeps_template(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        ro = os.path.join(self.d, "ro")
+        os.makedirs(ro)
+        os.chmod(ro, 0o500)
+        try:
+            app.stash = g.Stash(os.path.join(ro, "sub", "stash.jsonl"))
+            app.key("s")
+            self.assertIn("your prompt is kept in " + path, app.msg)
+            self.assertTrue(os.path.exists(path))
+            self.assertTrue(app.action)                               # still on the bar: can retry
+            io.problems = ["copy mode"]
+            app.key("enter")                                          # send -> stash fails -> no crash
+            self.assertTrue(os.path.exists(path))
+            self.assertIn("kept in", app.msg)
+        finally:
+            os.chmod(ro, 0o700)
+            if os.path.exists(path):
+                os.unlink(path)
+
+    def test_q_does_not_discard(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        self.assertIsNone(app.key("quit"))
+        self.assertTrue(app.action)
+        self.assertTrue(os.path.exists(path))
+        app.key("ctrl-c")
+        self.assertFalse(app.action)
+        self.assertFalse(os.path.exists(path))
+
+    def test_control_chars_never_pasted(self):
+        io = FakeIO("")
+        app, path = self.ready(io)
+        app.job["prompt"] = g.clean_prompt_text("look: \x1b[201~\nsecond\x1b[Z\r\nthird\x07")
+        self.assertEqual(app.job["prompt"], "look: [201~\nsecond[Z\nthird")
+        self.send(app)
+        pasted = [e[2] for e in io.log if e[0] == "paste"][0]
+        self.assertNotIn("\x1b", pasted)
+
+    def test_editor_outcomes(self):
+        io = FakeIO("")
+        app = g.App(FakeSource([PT()]), ["tmux"], None)
+        app.io, app.stash = io, g.Stash(os.path.join(self.d, "stash.jsonl"))
+        app.refresh(); app.frame(120, 30)
+        res = app.key("prompt")
+        with open(res[1], "a") as f:
+            f.write("changed")
+        app.after_edit(rc=1)                                          # :cq
+        self.assertIn("status 1: cancelled", app.msg)
+        self.assertFalse(os.path.exists(res[1]))
+        res = app.key("prompt")
+        app.after_edit(error=FileNotFoundError("no such editor"))
+        self.assertIn("couldn't run the editor", app.msg)
+        self.assertTrue(app.msg_err)
+        with self.assertRaises(FileExistsError):                      # O_EXCL
+            g.write_private(os.path.join(self.d, "stash.jsonl.x"), "a") or \
+                g.write_private(os.path.join(self.d, "stash.jsonl.x"), "b")
+        os.symlink(os.path.join(self.d, "target"), os.path.join(self.d, "link"))
+        with self.assertRaises(OSError):                              # never follows a symlink
+            g.write_private(os.path.join(self.d, "link"), "x")
+        self.assertFalse(os.path.exists(os.path.join(self.d, "target")))
+
+
+class PaneOwnership(unittest.TestCase):
+    def info(self, pane_pid, **kw):
+        d = {"pane_pid": pane_pid, "in_mode": False, "dead": False, "sync": False}
+        d.update(kw)
+        return d
+
+    def test_pane_problem(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp = FakeProc(d)
+            fp.write(1, 0); fp.write(100, 1)                          # 100: the pane's shell
+            fp.write(200, 100, pgrp=200, tpgid=200)                   # 200: claude, foreground
+            fp.write(300, 1, pgrp=300, tpgid=300)                     # a claude in another pane/server
+            P = lambda info, pid, strict=True: g.pane_problem(info, pid, strict, d)
+            self.assertIsNone(P(self.info(100), 200))
+            self.assertIsNone(P(self.info(200), 200))                 # claude is the pane's process
+            self.assertIn("doesn't belong", P(self.info(100), 300))
+            self.assertIn("doesn't belong", P(self.info(100), None))
+            self.assertIn("can't read", P(None, 200))
+            self.assertIn("dead", P(self.info(100, dead=True), 200))
+            self.assertIn("copy mode", P(self.info(100, in_mode=True), 200))
+            self.assertIsNone(P(self.info(100, in_mode=True), 200, strict=False))   # jumping is fine
+            self.assertIn("synchronize-panes", P(self.info(100, sync=True), 200))
+            fp.write(200, 100, state="T", pgrp=200, tpgid=200)
+            self.assertIn("stopped", P(self.info(100), 200))
+            fp.write(200, 100, state="S", pgrp=200, tpgid=100)        # backgrounded: bash owns the tty
+            self.assertIn("foreground", P(self.info(100), 200))
+            self.assertIsNone(P(self.info(100), 200, strict=False))
+            self.assertEqual(g.ancestors(200, d), [200, 100, 1])
+
+    def test_jump_checks_ownership(self):
+        io = FakeIO("")
+        io.problems = ["that tmux pane doesn't belong to this session (another tmux server?)"]
+        app = g.App(FakeSource([PT()]), ["tmux-that-must-not-run"], None)
+        app.io = io
+        app.refresh()
+        app.jump(app.all[0])
+        self.assertIn("not jumping", app.msg)
+        self.assertEqual(io.log, [("check", False)])
+
+    def test_duplicate_session_tiles_get_unique_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            for pid in (os.getpid(), os.getppid()):
+                write(os.path.join(d, "sessions", f"{pid}.json"),
+                      {"pid": pid, "sessionId": "DUP", "cwd": "/x/p", "status": "idle", "tmux": "s:@0.%1"})
+            ids = [t.id for t in g.Source(d, ["tmux"]).tiles(capture=False)]
+            self.assertEqual(len(ids), 2)
+            self.assertEqual(len(set(ids)), 2)
+
+
+class StashLocking(unittest.TestCase):
+    def test_concurrent_adds_and_readd(self):
+        import multiprocessing
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "stash.jsonl")
+            ps = [multiprocessing.Process(target=_stash_worker, args=(path, n)) for n in range(3)]
+            [p.start() for p in ps]; [p.join() for p in ps]
+            self.assertEqual(len(g.Stash(path).load()), 150)
+            st = g.Stash(path)
+            st.update("gone-id", "re-added text", PT())
+            self.assertIn(("gone-id", "re-added text"), [(e["id"], e["text"]) for e in st.load()])
+            with self.assertRaises(ValueError):
+                st.update("other-gone", "x")
+
+
+def _stash_worker(path, n):
+    st = g.Stash(path)
+    for i in range(50):
+        st.add(f"w{n}-{i}", PT())
+
 
 
 if __name__ == "__main__":

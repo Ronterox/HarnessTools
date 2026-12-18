@@ -35,6 +35,8 @@ Flags:
 | `--size COLSxROWS` | frame size for `--once` (default: terminal size, else 200x50) |
 | `--filter NAME` | start with this filter (case-insensitive; works with `--once`) |
 | `--filters-file PATH` | user filters (default `~/.config/aipanel/filters.json`) |
+| `--stash-file PATH` | prompt stash (default `~/.local/state/aipanel/stash.jsonl`) |
+| `--stash` | open the stash view (works with `--once`) |
 | `--files TEXT` | open the files view of the first agent whose name contains TEXT |
 | `--view grid\|tree` | start in the tile grid (default) or the tree view; works with `--once` |
 | `--interval SEC` | refresh period (default 1) |
@@ -46,6 +48,8 @@ Flags:
 | arrows / `h` `j` `k` `l` | move the selection |
 | Enter | `tmux switch-client -t <pane>` to the tile's pane (a subagent jumps to its parent session); the dashboard keeps running |
 | `m` | files the highlighted agent touched (see *Files view*) |
+| `p` | write a prompt for the highlighted agent's session in your editor (see *Prompting*) |
+| `S` | the prompt stash (see *Prompting*) |
 | `f` | open the filter picker |
 | `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
 | `q` / Esc / Ctrl-C | quit |
@@ -149,6 +153,68 @@ row in the next column.
 - Bash edits (`sed -i`, redirects, heredocs) leave no trace in the tool calls, so they are
   not listed.
 - `--files TEXT` opens it for the first agent whose name contains TEXT (works with `--once`).
+
+## Prompting
+
+`p` on the highlighted agent (grid, tree or files view) writes a prompt for its session,
+git-commit style. A subagent's prompt goes to its parent session (only main sessions have an
+input box); the template mentions the subagent.
+
+1. aipanel reads what is already typed in the session's input box (from its tmux screen) and
+   opens `$VISUAL` / `$EDITOR` (else `vi`) on a private temp file (`$XDG_RUNTIME_DIR`, mode 600):
+
+   ```
+   <what was typed in the session's input box>
+
+   # ------------------------ >8 ------------------------
+   # Everything below this line is ignored.
+   # Save + quit = choose send/stash · Quit without saving = cancel (the session's input stays as it was)
+   # Target: TeaWithGPT · 2026-12-09 good job transcript (busy → it will be queued)
+
+   Last from Claude:
+     <the last 12 lines of Claude's last message>
+   Your previous prompt:
+     <its first 3 lines>
+   Now: ⌕ Read packages/a.ts · ctx 164k/1M
+   ```
+
+   The prompt is everything above the scissors line (markdown `#` headings are kept).
+2. Quit without saving (`:q`), exit with an error (`:cq`) or a saved empty prompt → nothing
+   happens (an editor that can't start is reported as an error).
+   Saved → the bottom bar asks
+   `── send to <session>? ── ⏎ send  s stash  e edit again  esc stash  ^C discard ──`.
+   Only `^C` discards; `q` does nothing there.
+3. Sending — every step is checked, and anything unexpected means **not sent — stashed: <reason>**
+   (the prompt, including any text of yours that was cleared from the box, goes to the stash):
+   - the session is pinned by session id + process: it must still be the same live process,
+     and no other live session may share its id;
+   - before every key or paste: the tmux pane must belong to the session (its process is the
+     claude process or one of its parents — a `%N` pane id alone could be on another tmux
+     server), not be dead, not be in copy mode, not have synchronize-panes on, and claude must
+     not be stopped (Ctrl+Z) and must be the terminal's foreground process;
+   - the input box must look exactly as when the editor opened;
+   - it empties the box (alternating `Ctrl+U` / `Ctrl+K`, checked after each round — never
+     Esc or Ctrl+C, which interrupt a busy turn), pastes with bracketed paste (control
+     characters are removed from the prompt first, so it can't end the paste early), and
+     presses Enter only if the box then shows exactly the prompt (or Claude's
+     `[Pasted text #n +k lines]` placeholder); after Enter the box must no longer hold it;
+   - every tmux call's result is checked.
+   A busy session queues the prompt. If even the stash can't be written, the template file
+   is kept and its path shown. The Enter jump also refuses a pane that isn't the session's.
+
+Limits of reading the input box: the screen shows it wrapped, so wrapped lines are re-joined by
+width (a real line break right after an almost full line is joined too). Pasted text Claude
+shows as `[Pasted text #n …]` and images can't be read back — then sending stashes instead of
+overwriting them, and so does sending a stashed prompt to a session whose box isn't empty.
+
+**Stash** (aipanel's own; Claude's Ctrl+S is untouched): `~/.local/state/aipanel/stash.jsonl`
+(`$XDG_STATE_HOME` aware, rewritten atomically under a lock, so several aipanels can share it). Prompts go there with `s` / Esc in the bar,
+when a send is aborted, or when the session has ended. `S` shows them, one card per project
+(`✉ 40m  → session  first line`; dim `(ended)` when the session is gone). Enter edits one for
+its session (`:q` leaves it as it was; sent → removed; `s` / Esc → updated; `^C` → unchanged);
+`a` does the same for the agent you had selected (for ended sessions); `d` deletes (y/n);
+`S` / Esc / `q` go back. Sessions with stashed prompts show `✉n` in their grid header and tree
+row.
 
 ## Load: CPU, GPU, context
 

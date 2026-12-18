@@ -5,7 +5,7 @@ Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, collections, datetime, difflib, functools, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
+import argparse, collections, datetime, difflib, fcntl, functools, shlex, tempfile, uuid, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -34,6 +34,12 @@ FILE_EDIT_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}   # files view:
 FILE_READ_TOOLS = {"Read", "NotebookRead"}                         # files view: "read"
 GIT_TTL = 3.0              # files view: seconds a git numstat result is reused
 STAT_BAR = 16              # files view: width of the +/- stat bar
+STASH_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                          "aipanel", "stash.jsonl")
+SCISSORS = "# ------------------------ >8 ------------------------"
+CLEAR_KEYS = ("C-u", "C-k")   # kill to line start / end: alternating empties Claude's input box from
+                              # any cursor position (verified on Claude Code 2.1.353); never Esc/C-c,
+                              # which interrupt a busy turn
 USAGE_FILE = ("plugins", "oh-my-claudecode", ".usage-cache-anthropic.json")   # under the claude dir
 USAGE_EVERY = 10.0         # seconds between re-reads of the usage files
 USAGE_STALE = 1800         # older than this (s): shown dim with its age
@@ -746,7 +752,8 @@ def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code session
             body = t.body(w - 2)
         except Exception as e:                # a broken transcript must not kill the dashboard
             body = [f"(render error: {type(e).__name__}: {e})"]
-        for k, line in enumerate(box(t.title, body, w, h, t.status, i == sel,
+        for k, line in enumerate(box(stash_badge(t).strip() + (" " if stash_badge(t) else "") + t.title,
+                                     body, w, h, t.status, i == sel,
                                      functools.partial(tile_gauges, t))):
             canvas[y + k].append((x, line))
     if not tiles and H > 0:
@@ -915,7 +922,8 @@ def pack_cards(cards, W, H, sel=None, footer="", min_inner=CARD_MIN_INNER):
 def agent_row(t, pre, name, namew, iw):
     """One agent line as the tree view draws it: dot · name · cpu/gpu/ctx bars · trail · prompt head."""
     dot = (STATUS_COLOR["busy"] + "●" if t.status == "busy" else GRAY + "○") + RESET
-    name = ellip(pre + name, namew)
+    badge = stash_badge(t)
+    name = ellip(pre + name, max(0, namew - dwidth(badge))) + badge
     cell = " " + dot + " " + name + " " * (namew - dwidth(name)) + "  "
     cell += agent_bars(t) + "   " + trail_str(trail(t.tx)) + "  "
     cell += DIM + ellip(first_line(t.prompt), iw - dwidth(cell) - 1) + RESET
@@ -935,7 +943,7 @@ def cards_view(tiles, W, H, sel, footer=""):
     parts = {}
     for _, idx in cards:
         parts.update(row_parts(tiles, idx))
-    longest = max([dwidth(p + n) for p, n in parts.values()] or [0])
+    longest = max([dwidth(p + n) + dwidth(stash_badge(tiles[i])) for i, (p, n) in parts.items()] or [0])
 
     def row(i, iw):
         namew = min(longest, max(12, int(iw * 0.35)), 40)
@@ -1205,6 +1213,9 @@ class Source:
         else:
             lines = self.capture(pane) if pane else ["(no tmux pane)"]
         tid = "s:" + (sid or f"pid{pid}")
+        if tid in self.seen_ids:              # the same session id live twice: keep tile ids unique
+            tid += f"@{pid}"
+        self.seen_ids.add(tid)
         try:
             mtime = os.path.getmtime(tr) if tr else 0
         except OSError:
@@ -1229,7 +1240,9 @@ class Source:
                 sst = "busy" if age < SUB_BUSY_AGE else "idle"
                 sctx, smodel = self.ctx_of(j)
                 wt = _str(meta.get("worktreePath")) or None
-                out.append(Tile("a:" + aid, "sub", title, sst, pane, parent=tid, events=ev, project=proj,
+                sub_id = "a:" + aid + (f"@{pid}" if "a:" + aid in self.seen_ids else "")
+                self.seen_ids.add(sub_id)
+                out.append(Tile(sub_id, "sub", title, sst, pane, parent=tid, events=ev, project=proj,
                                 activity=sact, text=f"{desc} {typ}", prompt=self.prompt_of(j),
                                 parent_label=name or proj, label=desc or typ, model=model, mtime=mt,
                                 worktree=wt, ctx=sctx,
@@ -1242,6 +1255,7 @@ class Source:
     def tiles(self, capture=True):
         """All tiles; capture=False skips the tmux screen captures (the tree view needs none)."""
         now = time.time()
+        self.seen_ids = set()
         tiles = []
         for sf, s, pid in self.sessions():
             try:
@@ -2185,6 +2199,371 @@ def files_view(model, W, H, sel, mode, show_reads, tile):
         lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - dwidth(msg)) // 2) + GRAY + msg, W)
     return top + lines, pos
 
+
+# ---------------------------------------------------------------- prompt an agent (p) and stash (S)
+
+
+def stash_badge(t):
+    n = getattr(t, "stash_n", 0)
+    return f" {acolor('talking')}✉{n}{RESET}" if n else ""
+
+
+_PLACEHOLDER = re.compile(r"\[(Pasted text|Image) #\d+")
+
+
+def input_box(lines):
+    """Pending text in Claude's input box from a plain pane capture: the lines between the rule
+    above the ❯ line and the closing rule below it (searching from the bottom). Returns
+    {"text", "lines", "opaque", "width"} or None if no input box is visible.
+    Limits: the screen shows the box wrapped, so wrapped lines are re-joined by a width rule
+    (a line continues the previous one if its first word would not have fitted there) — a real
+    newline right after an almost full line is joined too; pasted text Claude shows as
+    "[Pasted text #n …]" (and images) can't be read back ("opaque")."""
+    plain = [strip_ansi(l).rstrip() for l in lines]
+    for i in range(len(plain) - 1, 0, -1):
+        if plain[i].lstrip().startswith("❯") and is_rule(plain[i - 1]):
+            j = next((k for k in range(i + 1, len(plain)) if is_rule(plain[k])), None)
+            if j is None:
+                return None
+            width = dwidth(plain[i - 1])
+            body = []
+            for k, l in enumerate(plain[i:j]):
+                if k == 0:
+                    l = l.lstrip()[1:]
+                    l = l[1:] if l[:1] in ("\xa0", " ") else l
+                else:
+                    l = l[2:] if l.startswith("  ") else l.lstrip(" ")
+                body.append(l)
+            cw = max(1, width - 2)
+            text, prev = "", None
+            for l in body:
+                if prev is None:
+                    text = l
+                elif l and not l.startswith(" ") and dwidth(prev) >= cw:
+                    text += l                 # a long word wrapped mid-way
+                elif l and not l.startswith(" ") and dwidth(prev) + 1 + dwidth(l.split(" ")[0]) > cw:
+                    text += " " + l           # wrapped at a space
+                else:
+                    text += "\n" + l
+                prev = l
+            text = text.rstrip()
+            return {"text": text, "lines": tuple(body), "opaque": bool(_PLACEHOLDER.search(text)), "width": width}
+    return None
+
+
+def proc_fields(pid, root="/proc"):
+    """Fields after the command name of /proc/<pid>/stat (index 0 = state, 1 = ppid, 2 = pgrp,
+    5 = tpgid), or None."""
+    try:
+        with open(os.path.join(root, str(pid), "stat"), "rb") as f:
+            data = f.read().decode("ascii", "replace")
+        return data[data.rindex(")") + 2:].split()
+    except (OSError, ValueError):
+        return None
+
+
+def ancestors(pid, root="/proc", limit=64):
+    """pid and its parents up to init."""
+    out = []
+    while isinstance(pid, int) and pid > 0 and len(out) < limit:
+        out.append(pid)
+        f = proc_fields(pid, root)
+        if not f:
+            break
+        pid = int(f[1]) if f[1].isdigit() else 0
+    return out
+
+
+def pane_problem(info, pid, strict, root="/proc"):
+    """Why keys must not go to this pane for the session whose claude process is pid (None: OK).
+    The pane must belong to the session: its shell is the claude process or one of its parents
+    (a %N pane id alone could be on another tmux server). strict (sending keys): not dead, not
+    in copy mode, no synchronize-panes, claude not stopped and in the terminal's foreground."""
+    if not info:
+        return "can't read the session's tmux pane"
+    if info["dead"]:
+        return "the session's pane is dead"
+    if not isinstance(pid, int) or info["pane_pid"] not in ancestors(pid, root):
+        return "that tmux pane doesn't belong to this session (another tmux server?)"
+    if strict:
+        if info["in_mode"]:
+            return "the session's pane is in copy mode"
+        if info["sync"]:
+            return "synchronize-panes is on in that window"
+        f = proc_fields(pid, root)
+        if not f:
+            return "the session's process is gone"
+        if f[0] in ("T", "t"):
+            return "the session is stopped (Ctrl+Z?)"
+        if f[2] != f[5]:
+            return "the session isn't in the foreground of its terminal"
+    return None
+
+
+class PaneIO:
+    """The tmux side of sending a prompt: pane info, input box, keys, bracketed paste.
+    keys / paste return True only if every tmux call succeeded."""
+
+    def __init__(self, tmux, proc_root="/proc"):
+        self.tmux, self.proc_root = tmux, proc_root
+
+    def run(self, args, input=None):
+        return subprocess.run(self.tmux + args, input=input, capture_output=True, text=True, timeout=3)
+
+    def info(self, pane):
+        try:
+            p = self.run(["display", "-p", "-t", pane,
+                          "#{pane_pid} #{pane_in_mode} #{pane_dead} #{synchronize-panes}"])
+            parts = p.stdout.split()
+            if p.returncode or len(parts) != 4 or not all(x.isdigit() for x in parts):
+                return None
+            return {"pane_pid": int(parts[0]), "in_mode": parts[1] != "0", "dead": parts[2] != "0",
+                    "sync": parts[3] != "0"}
+        except Exception:
+            return None
+
+    def problem(self, pane, pid, strict=True):
+        return pane_problem(self.info(pane), pid, strict, self.proc_root)
+
+    def box(self, pane):
+        try:
+            p = self.run(["capture-pane", "-p", "-t", pane])
+        except Exception:
+            return None
+        return input_box(p.stdout.split("\n")) if p.returncode == 0 else None
+
+    def keys(self, pane, *keys):
+        try:
+            return self.run(["send-keys", "-t", pane] + list(keys)).returncode == 0
+        except Exception:
+            return False
+
+    def paste(self, pane, text):
+        buf = f"aipanel-{os.getpid()}"
+        try:
+            ok = self.run(["load-buffer", "-b", buf, "-"], input=text).returncode == 0
+            ok = ok and self.run(["paste-buffer", "-p", "-d", "-b", buf, "-t", pane]).returncode == 0
+        except Exception:
+            ok = False
+        if not ok:
+            try:
+                self.run(["delete-buffer", "-b", buf])
+            except Exception:
+                pass
+        return ok
+
+
+def clear_box(io, pane, sleep=time.sleep, rounds=6):
+    """Empty the input box with alternating C-u / C-k, checking after each round."""
+    for _ in range(rounds):
+        b = io.box(pane)
+        if b is None:
+            return False
+        if not b["text"]:
+            return True
+        if not io.keys(pane, *(list(CLEAR_KEYS) * (len(b["lines"]) + 2))):
+            return False
+        sleep(0.15)
+    b = io.box(pane)
+    return bool(b) and not b["text"]
+
+
+def clean_prompt_text(text):
+    """What may be pasted: no control characters except newline and tab (an ESC could end the
+    bracketed paste early and turn the rest of the prompt into keystrokes)."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f\x80-\x9f]", "", text.replace("\r\n", "\n").replace("\r", "\n"))
+
+
+def same_text(a, b):
+    return " ".join((a or "").split()) == " ".join((b or "").split())
+
+
+_PLACEHOLDERS_ONLY = re.compile(r"^(\s*\[(Pasted text #\d+( \+\d+ lines)?|Image #\d+)\]\s*)+$")
+
+
+def paste_landed(box, prompt):
+    """After the paste: the box shows exactly the prompt (whitespace-normalised, as the screen
+    re-wraps it) or only Claude's [Pasted text #n +k lines] placeholder."""
+    return bool(box) and (same_text(box["text"], prompt) or bool(_PLACEHOLDERS_ONLY.match(box["text"] or "")))
+
+
+def build_template(pending, target, ctx_tile=None, note=""):
+    """The editor file: the prompt on top, a scissors line, then context that is ignored."""
+    src = ctx_tile or target
+    tx = src.tx or []
+    last = next((e[1] for e in reversed(tx) if e[0] == "text"), "")
+    prev = next((e[1] for e in reversed(tx) if e[0] == "user"), None) or src.prompt or ""
+    tool = next((e for e in reversed(tx) if e[0] == "tool"), None)
+    busy = target.status == "busy"
+    out = [pending or "", "", SCISSORS,
+           "# Everything below this line is ignored.",
+           "# Save + quit = choose send/stash · Quit without saving = cancel"
+           " (the session's input stays as it was)",
+           f"# Target: {target.project} · {target.label} ({target.status}"
+           + (" → it will be queued)" if busy else ")")]
+    if ctx_tile is not None and ctx_tile is not target:
+        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its session gets the prompt")
+    if note:
+        out.append("# Note: " + note)
+    out.append("")
+    if last:
+        out.append("Last from Claude:")
+        out += ["  " + l for l in last.splitlines()[-12:]]
+    if prev:
+        out.append("Your previous prompt:")
+        out += ["  " + l for l in prev.splitlines()[:3]]
+    now = []
+    if tool:
+        glyph = ACTIVITY_STYLE[tool[4]][0] + " " if len(tool) > 4 and tool[4] in ACTIVITY_STYLE else ""
+        now.append(f"{glyph}{tool[1]} {tool[2]}"[:120])
+    if src.ctx:
+        now.append(f"ctx {human(src.ctx)}/{human(src.ctx_max)}")
+    if now:
+        out.append("Now: " + " · ".join(now))
+    return "\n".join(out) + "\n"
+
+
+def parse_template(text):
+    """The prompt: everything above the scissors line (all of it if the line was deleted),
+    trailing whitespace stripped. '#' lines are kept: prompts contain markdown headings."""
+    lines = text.split("\n")
+    if SCISSORS in [l.strip() for l in lines]:
+        lines = lines[:[l.strip() for l in lines].index(SCISSORS)]
+    while lines and not lines[0].strip():     # leading blank lines go, like git
+        lines.pop(0)
+    return "\n".join(lines).rstrip()
+
+
+def runtime_dir():
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    return d if d and os.path.isdir(d) and os.access(d, os.W_OK) else tempfile.gettempdir()
+
+
+def write_private(path, text):
+    """Create a new private file (never follows or reuses an existing path)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+
+
+def file_state(path):
+    try:
+        with open(path, "rb") as f:
+            return os.stat(path).st_mtime_ns, f.read()
+    except OSError:
+        return None, None
+
+
+class Stash:
+    """aipanel's own prompt stash: one JSON object per line, rewritten atomically (temp file +
+    rename, mode 600). Malformed lines are skipped (and dropped on the next write)."""
+
+    def __init__(self, path=STASH_FILE, clock=time.time):
+        self.path, self.clock = path, clock
+
+    def load(self):
+        out = []
+        try:
+            with open(self.path) as f:
+                for line in f:
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("text"), str):
+                        out.append(e)
+        except OSError:
+            pass
+        return out
+
+    def save(self, entries):
+        d = os.path.dirname(self.path)
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=d, prefix=".stash-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w") as f:
+                for e in entries:
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, self.path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def locked(self):
+        """Exclusive lock around a read-modify-write (other aipanels share the file)."""
+        d = os.path.dirname(self.path)
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        fd = os.open(self.path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return fd
+
+    def unlock(self, fd):
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+    def entry(self, text, target, eid=None):
+        now = self.clock()
+        return {"id": eid or uuid.uuid4().hex[:12], "text": text, "sid": target.sid, "pane": target.pane,
+                "project": target.project, "session": target.label, "created": now, "updated": now}
+
+    def add(self, text, target):
+        lk = self.locked()
+        try:
+            e = self.entry(text, target)
+            self.save(self.load() + [e])
+            return e
+        finally:
+            self.unlock(lk)
+
+    def update(self, eid, text, target=None):
+        """Replace an entry's text; if it vanished (deleted elsewhere), add it again."""
+        lk = self.locked()
+        try:
+            entries = self.load()
+            hit = [e for e in entries if e["id"] == eid]
+            for e in hit:
+                e["text"], e["updated"] = text, self.clock()
+            if not hit:
+                if target is None:
+                    raise ValueError("stash entry vanished and no target to re-add it")
+                entries.append(self.entry(text, target, eid))
+            self.save(entries)
+        finally:
+            self.unlock(lk)
+
+    def remove(self, eid):
+        lk = self.locked()
+        try:
+            self.save([e for e in self.load() if e["id"] != eid])
+        finally:
+            self.unlock(lk)
+
+
+def stash_view(entries, alive, W, H, sel, now):
+    """Stash view: one card per project, one row per stashed prompt, like the tree.
+    Returns (H lines of exactly W cells, positions [(id, column, y)])."""
+    groups = {}
+    for e in sorted(entries, key=lambda e: -_num(e.get("updated"))):
+        groups.setdefault(_str(e.get("project")) or "?", []).append(e)
+
+    def row(e, iw):
+        ended = e.get("sid") not in alive
+        age = ago_short(now - _num(e.get("updated"))) if now - _num(e.get("updated")) >= 60 else "now"
+        line = (f" {acolor('talking')}✉{RESET} {GRAY}{age:>4}{RESET}  → {BOLD}{_str(e.get('session')) or '?'}{RESET}"
+                + (f" {GRAY}(ended){RESET}" if ended else "") + "  ")
+        line += DIM + ellip(first_line(e["text"]), iw - dwidth(line) - 1) + RESET
+        return GRAY + strip_ansi(line) + RESET if ended else line
+    cards = [(card_title(p, False), [(e["id"], functools.partial(row, e)) for e in es]) for p, es in groups.items()]
+    lines, pos = pack_cards(cards, W, H, sel, f"{len(entries)} stashed prompt{'s' if len(entries) != 1 else ''} · kept until sent or deleted")
+    if not entries and len(lines) > 2:
+        msg = "nothing stashed"
+        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - len(msg)) // 2) + GRAY + msg, W)
+    return lines, pos
+
 # ---------------------------------------------------------------- app
 
 
@@ -2196,8 +2575,9 @@ def parse_keys(buf):
     seqs = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left",
             b"\x1bOA": "up", b"\x1bOB": "down", b"\x1bOC": "right", b"\x1bOD": "left"}
     single = {b"k": "up", b"j": "down", b"l": "right", b"h": "left", b"\r": "enter", b"\n": "enter",
-              b"q": "quit", b"Q": "quit", b"\x03": "quit", b"f": "filter", b"t": "tree",
-              b"m": "files", b"r": "reads"}
+              b"q": "quit", b"Q": "quit", b"\x03": "ctrl-c", b"f": "filter", b"t": "tree",
+              b"m": "files", b"r": "reads", b"p": "prompt", b"S": "stash", b"s": "s", b"e": "e",
+              b"a": "a", b"d": "d", b"y": "y", b"n": "n"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -2243,6 +2623,12 @@ class App:
         self.size = (120, 30)                 # last drawn tile area (W, H), for moves between frames
         self.files = None                     # files view state while open (m)
         self.findex = None                    # FileIndex, made on first use
+        self.io = PaneIO(tmux_cmd)            # input box / keys / paste in a session's pane
+        self.stash = None                     # Stash (set by main / tests)
+        self.job = None                       # prompt being written: template file, target, ...
+        self.action = False                   # the send/stash action bar is showing
+        self.stash_open = None                # stash view state while open (S)
+        self.confirm = None                   # (question, callback) waiting for y/n
 
     def refresh(self):
         if self.view == "tree":
@@ -2261,6 +2647,10 @@ class App:
                 self.filter = f
         if self.picker is not None:
             self.picker = min(self.picker, len(self.filters) - 1)
+        if self.stash is not None:
+            counts = collections.Counter(e.get("sid") for e in self.stash.load())
+            for t in self.all:
+                t.stash_n = counts.get(t.sid, 0) if t.kind == "main" and t.sid else 0
         self.apply_filter()
         if self.files is not None:
             self.files_model()
@@ -2291,13 +2681,37 @@ class App:
                 return f
         return None
 
+    def special_bar(self, W):
+        """The y/n confirm or the send/stash action bar in the bottom rule, else None."""
+        def ks(pairs):
+            return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in pairs)
+        msg = ""
+        if self.msg and time.time() < self.msg_until:
+            msg = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
+        if self.confirm:
+            return fit_rule([[MODE_C + self.confirm[0] + RESET, ks([("y", "yes"), ("n", "no")])]], W, msg)
+        if self.action and self.job:
+            who = self.job["target"].label or self.job["target"].project or "?"
+            return fit_rule([[MODE_C + f"send to {who}?" + RESET,
+                              ks([("⏎", "send"), ("s", "stash"), ("e", "edit again"), ("esc", "stash"),
+                                  ("^C", "discard")])],
+                             [MODE_C + "send?" + RESET, ks([("⏎", "send"), ("s", "stash"), ("e", "edit"),
+                                                           ("^C", "discard")])]], W, msg)
+        return None
+
     def status_bar(self, W):
         """── mode ── filter ── counts ── keys ───── clock (or a message)."""
+        special = self.special_bar(W)
+        if special:
+            return special
         nm = sum(t.kind == "main" for t in self.tiles)
         counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
-        if self.files is not None:
+        if self.stash_open is not None:
+            mode = "stash"
+            keys = [("↑↓", "move"), ("⏎", "edit"), ("a", "to selected agent"), ("d", "delete"), ("S", "back")]
+        elif self.files is not None:
             mode = "files"
             keys = [("↑↓", "move"), ("⏎", "diff"), ("t", "tree" if self.files["mode"] == "flat" else "flat"),
                     ("r", "reads"), ("m", "back")]
@@ -2306,8 +2720,9 @@ class App:
             keys = [("↑↓", "choose"), ("⏎", "apply"), ("esc", "close")]
         else:
             mode = self.view
-            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("f", "filter"),
-                    ("t", "grid" if self.view == "tree" else "tree"), ("m", "files"), ("q", "quit")]
+            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("p", "prompt"),
+                    ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"), ("m", "files"),
+                    ("S", "stash"), ("q", "quit")]
         if self.msg and time.time() < self.msg_until:
             right = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
         elif self.filter_err:
@@ -2365,6 +2780,8 @@ class App:
         if self.metrics and H >= 6:           # machine load strip on top
             strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W, self.usage)]
         th = H - 1 - len(strip)
+        if self.stash_open is not None:
+            return strip + self.stash_layout(W, th) + [fit(self.status_bar(W), W)]
         if self.files is not None:
             return self.files_frame(W, H, strip)
         self.size = (W, th)
@@ -2456,8 +2873,245 @@ class App:
             return ("pager", txt)
         return None
 
+    # ---- prompt (p) / stash (S)
+
+    def main_of(self, t):
+        """The main session tile a prompt for t goes to (a subagent's parent), or None."""
+        if t.kind == "main":
+            return t
+        return next((x for x in self.all if x.id == t.parent), None)
+
+    def start_prompt(self, t, text=None, stash_id=None):
+        """Write the template for t's session and ask run_tty to open the editor."""
+        target = self.main_of(t)
+        if target is None or not target.pane:
+            return self.say("no tmux pane for this session", True)
+        problem = self.io.problem(target.pane, target.pid, strict=False)
+        box = self.io.box(target.pane) if not problem else None
+        note = ""
+        if problem:
+            note = problem + "; sending will stash instead"
+        elif box is None:
+            note = "the session isn't showing its input box right now (a dialog?); sending will stash instead"
+        elif box["opaque"]:
+            note = "the session's input holds pasted text or images aipanel can't read; sending will stash instead"
+        elif text is not None and box["text"]:
+            note = ("the session's input already holds text, which this prompt would replace; sending will "
+                    "stash instead (send or clear it there first)")
+        if self.twins(target):
+            note = "two live sessions share this session id; sending will stash instead"
+        pending = text if text is not None else (box["text"] if box and not box["opaque"] else "")
+        path = os.path.join(runtime_dir(), f"aipanel-prompt-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
+        try:
+            write_private(path, build_template(pending, target, t if t is not target else None, note))
+        except OSError as e:
+            return self.say(f"can't write the prompt file: {e}", True)
+        self.job = {"path": path, "target": target, "sid": target.sid, "pid": target.pid, "box": box,
+                    "stash_id": stash_id, "before": file_state(path), "prompt": None, "prefilled": text is None}
+        self.action = False
+        return ("edit", path)
+
+    def twins(self, target):
+        return target.sid is not None and sum(
+            1 for x in self.all if x.kind == "main" and x.sid == target.sid) > 1
+
+    def after_edit(self, rc=0, error=None):
+        """Called when the editor exits: cancel (unchanged / empty / editor failed) or show the bar."""
+        job = self.job
+        if not job:
+            return
+        if error is not None:
+            return self.end_job(f"couldn't run the editor: {error}", err=True)
+        if rc:
+            if job["prompt"] is None:
+                return self.end_job(f"editor exited with status {rc}: cancelled", err=False)
+            self.action = True                # :cq on "edit again": back to the bar, same prompt
+            return
+        state = file_state(job["path"])
+        if state == job["before"]:
+            if job["prompt"] is None:         # :q on the first edit: nothing happens
+                return self.end_job("cancelled", err=False)
+            self.action = True                # :q on "edit again": back to the bar, same prompt
+            return
+        prompt = clean_prompt_text(parse_template((state[1] or b"").decode("utf-8", "replace"))).rstrip()
+        if not prompt:
+            return self.end_job("empty prompt: cancelled", err=False)
+        job["prompt"], job["before"] = prompt, state
+        self.action = True
+
+    def end_job(self, msg, err=False, keep_file=False):
+        if self.job and not keep_file:
+            try:
+                os.unlink(self.job["path"])
+            except OSError:
+                pass
+        self.job, self.action = None, False
+        if msg:
+            self.say(msg, err)
+
+    def stash_job(self, why="", msg=None):
+        """Save the prompt to the stash. why: the reason a send didn't happen; msg: the whole
+        message instead of "not sent — stashed: <why>"."""
+        job = self.job
+        if self.stash is None:
+            raise OSError("no stash file configured")
+        if job["stash_id"]:
+            self.stash.update(job["stash_id"], job["prompt"], job["target"])
+        else:
+            self.stash.add(job["prompt"], job["target"])
+        self.end_job(msg or (f"not sent — stashed: {why}" if why else "stashed (S to see it)"),
+                     err=bool(why or msg))
+
+    def send_target(self):
+        """The live session the prompt was written for, pinned by session id + pid; or a reason."""
+        job = self.job
+        same = [x for x in self.all if x.kind == "main" and x.sid == job["sid"]]
+        if len(same) > 1:
+            return None, "two live sessions share this session id"
+        if not same or (job["pid"] is not None and same[0].pid != job["pid"]):
+            return None, "the session ended (or restarted)"
+        if not same[0].pane:
+            return None, "the session has no tmux pane"
+        return same[0], None
+
+    def send_job(self, sleep=time.sleep):
+        """Send with checks before every key: pane ownership and state, the box unchanged since
+        the editor opened, the paste landed. Anything off: no Enter, the prompt goes to the stash."""
+        job = self.job
+        target, why = self.send_target()
+        if why:
+            return self.stash_job(why)
+        pane, pid, io = target.pane, target.pid, self.io
+
+        def check():
+            return io.problem(pane, pid, strict=True)
+        why = check()
+        if why:
+            return self.stash_job(why)
+        box = io.box(pane)
+        if box is None:
+            return self.stash_job("the session isn't showing its input box")
+        if job["box"] is None or box["lines"] != job["box"]["lines"]:
+            return self.stash_job("the session's input changed since you opened the editor")
+        if box["opaque"]:
+            return self.stash_job("the session's input holds pasted text aipanel can't read")
+        if box["text"] and not job["prefilled"]:   # the prompt doesn't include what's in the box
+            return self.stash_job("the session's input isn't empty")
+        if not clear_box(io, pane, sleep):
+            return self.stash_job("couldn't clear the session's input box")
+        why = check()
+        if why:
+            return self.stash_job(why)
+        if not io.paste(pane, job["prompt"]):
+            return self.stash_job("tmux paste failed")
+        landed = None
+        for _ in range(20):                   # wait until the paste shows up in the box
+            sleep(0.05)
+            landed = io.box(pane)
+            if paste_landed(landed, job["prompt"]):
+                break
+        if not paste_landed(landed, job["prompt"]):
+            return self.stash_job("the paste didn't show up in the input box as written"
+                                  + (" (a dialog?)" if landed is None else
+                                     "; the box may now hold part of it"))
+        why = check()
+        if why:
+            return self.stash_job(why + " (the prompt is typed in the box, Enter not pressed)")
+        if not io.keys(pane, "Enter"):
+            return self.stash_job("tmux send-keys Enter failed (the prompt is typed in the box)")
+        for _ in range(20):                   # submitted: the box no longer holds the prompt
+            sleep(0.05)
+            after = io.box(pane)
+            if after is not None and not paste_landed(after, job["prompt"]):
+                break
+        else:
+            return self.stash_job(msg="Enter pressed but couldn't confirm it was submitted — check the "
+                                      "session before resending (a copy is in the stash)")
+        stash_id = job["stash_id"]
+        # the job ends before the stash cleanup: a failing remove must not leave a job a second
+        # ⏎ could send again
+        self.end_job(f"sent to {target.label or target.project}" + (" (queued)" if target.status == "busy" else ""))
+        if stash_id and self.stash is not None:
+            try:
+                self.stash.remove(stash_id)
+            except Exception as e:
+                self.say(f"sent, but couldn't remove it from the stash: {e}", True)
+
+    def action_key(self, k):
+        """The send / stash bar. Only ^C discards; q does nothing. Any failure keeps the file."""
+        try:
+            if k == "enter":
+                self.send_job()
+            elif k in ("s", "esc"):
+                self.stash_job()
+            elif k == "e":
+                self.action = False
+                self.job["before"] = file_state(self.job["path"])
+                return ("edit", self.job["path"])
+            elif k == "ctrl-c":
+                self.end_job("discarded", err=False)
+        except Exception as e:                # never lose the prompt, never crash
+            path = self.job["path"] if self.job else "?"
+            self.action = bool(self.job)
+            self.say(f"error: {type(e).__name__}: {e} — your prompt is kept in {path}", True)
+        return None
+
+    def stash_layout(self, W, H):
+        sv = self.stash_open
+        entries = self.stash.load() if self.stash else []
+        alive = {t.sid for t in self.all if t.kind == "main" and t.sid}
+        lines, sv["pos"] = stash_view(entries, alive, W, H, sv["sel"], time.time())
+        ids = [p[0] for p in sv["pos"]]
+        if sv["sel"] not in ids:
+            sv["sel"] = ids[0] if ids else None
+            lines, sv["pos"] = stash_view(entries, alive, W, H, sv["sel"], time.time())
+        self.ssize = (W, H)
+        return lines
+
+    def stash_key(self, k):
+        sv = self.stash_open
+        entries = {e["id"]: e for e in (self.stash.load() if self.stash else [])}
+        e = entries.get(sv["sel"])
+        if k in ("stash", "esc", "quit"):
+            self.stash_open = None
+        elif k in ("up", "down", "left", "right"):
+            self.stash_layout(*getattr(self, "ssize", self.size))
+            if sv["pos"]:
+                sv["sel"] = card_move(sv["pos"], sv["sel"], k)
+        elif k == "enter" and e:
+            target = next((t for t in self.all if t.kind == "main" and t.sid == e.get("sid")), None)
+            if target is None:
+                return self.say("that session ended: press a to send it to the agent you had selected", True)
+            return self.start_prompt(target, e["text"], e["id"])
+        elif k == "a" and e:
+            t = sv.get("agent")
+            if t is None:
+                return self.say("no agent was selected", True)
+            return self.start_prompt(t, e["text"], e["id"])
+        elif k == "d" and e:
+            def delete():
+                try:
+                    self.stash.remove(e["id"])
+                    self.say("stash deleted")
+                except Exception as err:
+                    self.say(f"couldn't delete: {type(err).__name__}: {err}", True)
+            self.confirm = ("delete this stash?", delete)
+        return None
+
     def key(self, k):
-        """Handle one key; returns "quit" when the app should exit, or ("pager", text)."""
+        """Handle one key; returns "quit" when the app should exit, ("pager", text) or ("edit", path)."""
+        if self.confirm:
+            q, fn = self.confirm
+            self.confirm = None
+            if k == "y":
+                fn()
+            return None
+        if self.action:
+            return self.action_key(k)
+        if self.stash_open is not None:
+            return self.stash_key(k)
+        if k == "ctrl-c":
+            return "quit"
         if self.picker is not None:
             if k == "up":
                 self.picker = max(0, self.picker - 1)
@@ -2468,6 +3122,14 @@ class App:
                 self.picker = None
             elif k in ("esc", "filter", "quit"):
                 self.picker = None
+            return None
+        if k == "prompt":
+            t = self.files["tile"] if self.files is not None else (
+                self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None)
+            return self.start_prompt(t) if t else None
+        if k == "stash":
+            self.stash_open = {"sel": None, "pos": [], "agent": self.tiles[min(self.sel, len(self.tiles) - 1)]
+                               if self.tiles else None}
             return None
         if self.files is not None:
             return self.files_key(k)
@@ -2506,6 +3168,11 @@ class App:
     def jump(self, t):
         if not t.pane:
             return self.say("no tmux pane for this session", True)
+        owner = self.main_of(t) if t.kind == "sub" else t
+        problem = self.io.problem(t.pane, owner.pid if owner else None, strict=False) if owner else \
+            "its session is gone"
+        if problem:
+            return self.say(f"not jumping: {problem}", True)
         try:
             p = subprocess.run(self.tmux + ["switch-client", "-t", t.pane], capture_output=True, text=True, timeout=3)
         except Exception as e:
@@ -2526,6 +3193,14 @@ def run_tty(app, interval):
     os.set_blocking(rpipe, False)
     signal.signal(signal.SIGWINCH, lambda *a: None)
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    ctrl_c = []
+
+    def on_int(*a):                         # Ctrl+C: a key for the action bar, else quit
+        if app.action or app.confirm:
+            ctrl_c.append(1)
+        else:
+            raise KeyboardInterrupt
+    signal.signal(signal.SIGINT, on_int)
     old_wake = signal.set_wakeup_fd(wpipe)
 
     def draw():
@@ -2558,6 +3233,9 @@ def run_tty(app, interval):
                 except BlockingIOError:
                     pass
                 redraw = True               # SIGWINCH (or other signal): relayout now
+                if ctrl_c:                  # Ctrl+C while the action bar / a confirm was showing
+                    ctrl_c.clear()
+                    app.key("ctrl-c")
             if fd_in in r:
                 try:
                     data = os.read(fd_in, 1024)
@@ -2572,6 +3250,10 @@ def run_tty(app, interval):
                     pending = b""           # else a broken sequence: drop it
                 for k in keys:
                     res = app.key(k)
+                    while isinstance(res, tuple) and res[0] == "edit":
+                        rc, err = suspended(fd_in, old, out, lambda: run_editor(res[1]))
+                        res = app.after_edit(rc or 0, err)
+                        redraw = True
                     if res == "quit":
                         return
                     if isinstance(res, tuple) and res[0] == "pager":
@@ -2596,7 +3278,7 @@ def run_pager(text):
 
 
 def suspended(fd_in, cooked, out, fn):
-    """Run fn (less) on the normal screen with the terminal as it was, then come back.
+    """Run fn (less, the editor) on the normal screen with the terminal as it was, then come back.
     Ctrl+C meanwhile belongs to the child, not to aipanel."""
     out.write(b"\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
     out.flush()
@@ -2611,6 +3293,12 @@ def suspended(fd_in, cooked, out, fn):
         tty.setcbreak(fd_in)
         out.write(b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J")
         out.flush()
+
+
+def run_editor(path):
+    """Run $VISUAL / $EDITOR / vi on path; returns its exit status (raises if it can't start)."""
+    cmd = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
+    return subprocess.run(shlex.split(cmd) + [path]).returncode
 
 
 def parse_size(s):
@@ -2631,11 +3319,14 @@ def main(argv=None):
     ap.add_argument("--filters-file", default=FILTERS_FILE, help=f"user filters (default {FILTERS_FILE})")
     ap.add_argument("--view", choices=("grid", "tree"), default="grid", help="start in this view (t toggles)")
     ap.add_argument("--files", metavar="TEXT", help="open the files view of the first agent whose name contains TEXT")
+    ap.add_argument("--stash-file", default=STASH_FILE, help=f"prompt stash (default {STASH_FILE})")
+    ap.add_argument("--stash", action="store_true", help="open the stash view (S)")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
     gpu = GpuSampler()
     metrics = Metrics(ProcSampler(), gpu)
     app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics)
+    app.stash = Stash(a.stash_file)
     if a.once:
         gpu.poll()                            # one synchronous GPU sample
         metrics.proc.sample()                 # CPU needs two samples
@@ -2656,6 +3347,8 @@ def main(argv=None):
             ap.error(f"no agent matches {a.files!r}")
         app.sel, app.sel_id = app.tiles.index(hit), hit.id
         app.open_files(hit)
+    if a.stash:
+        app.key("stash")
     if a.once:
         if a.size:
             W, H = a.size
