@@ -85,8 +85,29 @@ fi
 icon=dialog-information
 [[ -n $session ]] && icon=$(session_icon "$session" "$project")
 
-notify-send -a "Claude Code" -u "$urgency" -i "$icon" \
-  "$title — $project" "$body" 2>/dev/null
+# GNOME pins critical notifications on screen until clicked and ignores -t, so
+# a detached helper sends it over D-Bus, keeps its id and closes it after
+# NOTIFY_LINGER seconds (default 20). Normal ones go as before.
+if [[ $urgency == critical ]]; then
+  setsid -f python3 - "$icon" "$title — $project" "$body" "${NOTIFY_LINGER:-20}" \
+    >/dev/null 2>&1 <<'PY'
+import sys, time
+from gi.repository import Gio, GLib
+icon, summary, body, linger = sys.argv[1:5]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def call(method, args, reply=None):
+    return bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                         "org.freedesktop.Notifications", method, args, reply,
+                         Gio.DBusCallFlags.NONE, -1)
+nid = call("Notify", GLib.Variant("(susssasa{sv}i)", ("Claude Code", 0, icon, summary, body, [],
+           {"urgency": GLib.Variant("y", 2)}, -1)), GLib.VariantType("(u)")).unpack()[0]
+time.sleep(float(linger))
+call("CloseNotification", GLib.Variant("(u)", (nid,)))
+PY
+else
+  notify-send -a "Claude Code" -u "$urgency" -i "$icon" \
+    "$title — $project" "$body" 2>/dev/null
+fi
 
 # Read the finished turn aloud (see speak): its tone replaces the sound below.
 # CLAUDE_SPEAK=0 turns it off; CLAUDE_SPEAK_VOICE picks another Piper model.

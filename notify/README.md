@@ -6,7 +6,9 @@ and spoken replies for any harness.
 - `notify.sh`: the Stop, StopFailure and Notification hook. It shows a
   `notify-send` popup with the session's badge icon, plays a sound from
   `~/.claude/sounds/<finished|error|attention>/`, and queues the pane for
-  `tmux-notifications.sh`.
+  `tmux-notifications.sh`. Critical ones (permission prompts, errors) would
+  stay on screen until clicked, so they're closed over D-Bus after
+  `NOTIFY_LINGER` seconds (default 20).
 - `speak`: reads text from stdin aloud with Piper. It shows a popup with the
   text it will say, highlighting the sentence being read, in the category's
   colour (closing it, or pressing Super+Shift+X anywhere, stops the speech and
