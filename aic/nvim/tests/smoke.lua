@@ -952,6 +952,58 @@ state.refresh_concepts()
 local dd = vim.diagnostic.get(db, { namespace = spec.ns })
 ok(#dd == 1 and dd[1].lnum == 2 and dd[1].message:find('to build', 1, true) ~= nil,
   'concept diagnostics land on the .aic buffer')
+-- gl: the line's diagnostics in a float (no LSP attaches to aic docs, so no gl of its own)
+do
+  local function gl_float()
+    vim.api.nvim_feedkeys('gl', 'x', false)
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      if vim.api.nvim_win_get_config(w).relative ~= '' then
+        local t = table.concat(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, -1, false), '\n')
+        vim.api.nvim_win_close(w, true)
+        return t
+      end
+    end
+  end
+  ok(dd[1].message == '[to build] no export', 'one item text: [to build] what is missing: ' .. dd[1].message)
+  ok(vim.fn.maparg('gl', 'n', false, true).buffer == 1, 'gl mapped in a concept doc')
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  local t = gl_float() or ''
+  ok(t:find('aic: [to build] no export', 1, true) ~= nil, "gl: the line's diagnostic with its source, in a float: " .. t)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  ok(gl_float() == nil, 'gl on a line without diagnostics: no float')
+  spec.resolve_items('demo', 5, { 1 })
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  ok(gl_float() == nil, 'an item fixed with :Aic fix stays hidden from gl')
+  spec.resolve_items('demo', 5, { 1 }, true)
+  local function doc_buf(name)
+    local b = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(b, root .. '/.aic/docs/' .. name)
+    return b
+  end
+  local b1 = doc_buf('glmine.md')
+  vim.keymap.set('n', 'gl', '<Cmd>let g:mine = 1<CR>', { buffer = b1 })
+  spec.attach(b1)
+  ok(vim.api.nvim_buf_call(b1, function() return vim.fn.maparg('gl', 'n') end) == '<Cmd>let g:mine = 1<CR>',
+    "a buffer's own gl is kept")
+  vim.keymap.set('n', 'gl', '<Cmd>let g:global = 1<CR>')
+  local b2 = doc_buf('glglobal.md')
+  spec.attach(b2)
+  ok(vim.api.nvim_buf_call(b2, function() return vim.fn.maparg('gl', 'n', false, true).buffer end) == 0, 'a global gl is kept')
+  vim.keymap.del('n', 'gl')
+  require('aic.config').options.keymaps = false
+  local b3 = doc_buf('glnone.md')
+  spec.attach(b3)
+  ok(vim.api.nvim_buf_call(b3, function() return vim.fn.maparg('gl', 'n') end) == '', 'keymaps = false: no gl')
+  require('aic.config').options.keymaps = true
+  local b4 = doc_buf('glmd.md')
+  spec.attach(b4)
+  ok(vim.api.nvim_buf_call(b4, function() return vim.fn.maparg('gl', 'n', false, true).buffer end) == 1, 'gl mapped in a .md doc')
+  for _, b in ipairs({ b1, b2, b3, b4 }) do
+    vim.api.nvim_buf_delete(b, { force = true })
+  end
+  ok(vim.api.nvim_buf_call(code0, function() return vim.fn.maparg('gl', 'n') end) == '', 'no gl in a code buffer')
+  ok(vim.fn.maparg('<Plug>(aic-line-diagnostics)', 'n') ~= '', '<Plug>(aic-line-diagnostics)')
+end
 -- diagnostics by doc kind: a .aic doc's only from .aic/concepts/, a .md doc's only from the session
 write(dir .. '/diagnostics.demo.json', vim.json.encode({ doc = 'demo', compiled_at = 6, summary = 'worker side', items = {} }))
 state.refresh()

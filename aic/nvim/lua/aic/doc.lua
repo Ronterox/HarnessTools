@@ -300,6 +300,15 @@ function M.counts(d)
   return c
 end
 
+-- An item's text, the same in the quickfix list, virtual text and gl's float: `[kind] message`
+-- (a to-build item: `[to build] what is missing`).
+local function item_text(it)
+  local msg = type(it.message) == 'string' and it.message or ''
+  local todo, unchecked = msg:match('^to build:%s*(.*)$'), msg:match('^not checked:%s*(.*)$')
+  return todo and ('[to build] ' .. todo) or unchecked and ('[not checked] ' .. unchecked)
+    or ('[%s] %s'):format(it.kind or '?', it.message or '')
+end
+
 -- An item about a line of the compiled doc.
 local function on_doc(it)
   return it.file == 'doc'
@@ -351,7 +360,7 @@ local function qf_items(name, d)
         lnum = tonumber(lnum) or 1,
         col = 1,
         type = sev_type[it.severity] or 'I',
-        text = ('[%s] %s'):format(it.kind or '?', it.message or ''),
+        text = item_text(it),
         user_data = it,
       })
     end
@@ -388,7 +397,7 @@ function M.apply_diagnostics(buf)
         lnum = math.max(0, math.min(l, n) - 1),
         col = 0,
         severity = sev_diag[it.severity] or vim.diagnostic.severity.INFO,
-        message = ('[%s] %s'):format(it.kind or '?', it.message or ''),
+        message = item_text(it),
         source = 'aic',
       })
     end
@@ -452,6 +461,13 @@ function M.on_diagnostics(name, d, initial)
   )
 end
 
+-- gl: the cursor line's diagnostics in a float, as an LSP's gl shows them (with their source
+-- unless your vim.diagnostic float config says otherwise). Hidden items (fixed) are not there.
+function M.line_diagnostics()
+  local f = vim.diagnostic.config().float
+  vim.diagnostic.open_float({ scope = 'line', source = not (type(f) == 'table' and f.source ~= nil) or nil })
+end
+
 ---------------------------------------------------------------------------
 -- anchors
 
@@ -463,6 +479,12 @@ function M.attach(buf)
   vim.b[buf].aic_doc = true
   vim.bo[buf].swapfile = false
   require('aic.anchors').attach(buf)
+  -- (no LSP attaches here, so no gl: aic's, unless there is one; an LSP's later replaces it)
+  if config.options.keymaps and api.nvim_buf_call(buf, function()
+    return vim.fn.maparg('gl', 'n') == ''
+  end) then
+    vim.keymap.set('n', 'gl', M.line_diagnostics, { buffer = buf, desc = "aic: the line's diagnostics (float)" })
+  end
   api.nvim_create_autocmd('BufWritePost', {
     buffer = buf,
     callback = function()

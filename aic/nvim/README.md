@@ -93,6 +93,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>/` | `:Aic find[!] [QUESTION]`: the concepts that answer a question (a model call) | `(aic-find)` |
 | `<prefix>G` | `:Aic graph [TARGET]`: the code graph of what is under the cursor | `(aic-graph)` |
 | `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
+| `gl` (buffer-local, aic docs) | the line's diagnostics in a float, as an LSP's `gl` shows them (only where there is no `gl` yet; an LSP's replaces it) | `(aic-line-diagnostics)` |
 | `K` (buffer-local, concept docs) | `:Aic hover`: the concept on the line at a glance | `(aic-hover)` |
 
 Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
