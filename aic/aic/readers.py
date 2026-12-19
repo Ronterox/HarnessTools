@@ -75,6 +75,17 @@ errors = []  # [{reader, error}] of the last export
 refusal = None
 _said = set()
 _last = {}  # realpath(root) -> the active extensions' fingerprint of its last export (graph.signature)
+_act = {}  # realpath(root) -> (discover()'s extensions, activate()'s answer) of its last export (hints reuse them)
+KNOWN = os.path.join(TOP, "known-frameworks.json")
+# the project manifests whose dependencies name a framework (hints): their base names
+MANIFESTS = re.compile(r"(?:requirements[^/]*\.txt|pyproject\.toml|Pipfile|setup\.cfg|package\.json|go\.mod|"
+                       r"Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj|"
+                       r"pubspec\.yaml|mix\.exs)\Z")
+# no tags query and no call-like node type the node-type rule finds; a language with a tags query reads calls
+# when one of its .scm files captures @reference.call/send
+NO_CALLS = {"godot_scene", "perl", "tcl"}
+HINTS = False  # the CLI sets it for compile --doc, concepts and graph (not --json): scan() then says new hints
+_hinted = set()  # roots whose hints this process said (or had nothing new for)
 
 
 def say():
@@ -512,6 +523,231 @@ def fingerprint(root=None):
     return "%s %s %s" % (engine_version(), ",".join(packages()), _last.get(os.path.realpath(root), "") if root else "")
 
 
+# -- hints: what is read generically, which frameworks have no extension ------
+def level(lang):
+    """How well the base layer alone reads a language: a tags query gives units and calls, unless it captures
+    none; the node-type rule units and the calls of call-like nodes; scenes, languages
+    with no call-like node (NO_CALLS) and those whose extension is off, units only."""
+    d = os.path.join(TOP, "queries", lang)
+    if lang in NO_CALLS or lang == "python" or lang in ANALYZED:
+        return "units only: calls aren't read"
+    if os.path.isfile(os.path.join(d, "tags.scm")):
+        scm = "".join(paths.read_text(os.path.join(d, n)) for n in sorted(os.listdir(d)) if n.endswith(".scm"))
+        return "units + calls" if re.search(r"@reference\.(?:call|send)\b", scm) else "units only: calls aren't read"
+    return "units + rough calls: no tags query"
+
+
+def known():
+    """[{name, language, packages}] of known-frameworks.json ([] when unreadable)."""
+    try:
+        with open(KNOWN, encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [x for x in got if isinstance(x, dict) and isinstance(x.get("name"), str) and isinstance(
+        x.get("language"), str) and isinstance(x.get("packages"), list)] if isinstance(got, list) else []
+
+
+def _pep508(s):
+    m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", s) if isinstance(s, str) else None
+    return re.sub(r"[-_.]+", "-", m.group(1)).lower() if m else None
+
+
+def _toml_names(text, py):
+    """A TOML manifest's dependency names without a TOML parser (Python before 3.11): the keys of the sections
+    whose header names dependencies or packages (`[dependencies]`, `[tool.poetry.group.dev.dependencies]`,
+    `[dev-packages]`), the NAME of `[dependencies.NAME]`, and in Python's the names of the quoted requirement
+    strings in arrays (`dependencies = ["django>=5"]`)."""
+    out, sect = set(), ""
+    for line in text.splitlines():
+        m = re.match(r"\s*\[+\s*([^\]]+?)\s*\]+\s*(?:#.*)?$", line)
+        if m:
+            sect = m.group(1).lower()
+            parts = sect.split(".")
+            if len(parts) > 1 and parts[-2].endswith(("dependencies", "packages")):
+                out.add(parts[-1].strip('"\''))
+            continue
+        if sect.rsplit(".", 1)[-1].endswith(("dependencies", "packages")):
+            m = re.match(r"\s*[\"']?([A-Za-z0-9][\w.-]*)[\"']?\s*=", line)
+            if m:
+                out.add(m.group(1))
+    if py:
+        out.update(re.findall(r"[\[,]\s*[\"']([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]\"']*\])?\s*(?:[<>=!~;@ (]|"
+                              r"[\"'])", text))  # (in an array: `name = "app"` is not one)
+    return out
+
+
+def _toml_deps(base, doc):
+    """The dependency names of a parsed pyproject.toml / Pipfile / Cargo.toml."""
+    def keys(x):
+        return list(x) if isinstance(x, dict) else []
+
+    def reqs(x):
+        return [_pep508(s) for s in x] if isinstance(x, list) else []
+
+    def get(*path):
+        x = doc
+        for k in path:
+            x = x.get(k) if isinstance(x, dict) else None
+        return x
+    out = []
+    if base == "pyproject.toml":
+        out += reqs(get("project", "dependencies"))
+        for groups in (get("project", "optional-dependencies"), get("dependency-groups")):
+            for v in groups.values() if isinstance(groups, dict) else ():
+                out += reqs(v)
+        out += keys(get("tool", "poetry", "dependencies")) + keys(get("tool", "poetry", "dev-dependencies"))
+        groups = get("tool", "poetry", "group")
+        for g in groups.values() if isinstance(groups, dict) else ():
+            out += keys(g.get("dependencies") if isinstance(g, dict) else None)
+    elif base == "Pipfile":
+        out += keys(get("packages")) + keys(get("dev-packages"))
+    else:
+        targets = list(get("target").values()) if isinstance(get("target"), dict) else []
+        for t in [doc, get("workspace")] + targets:
+            for k in ("dependencies", "dev-dependencies", "build-dependencies"):
+                out += keys(t.get(k) if isinstance(t, dict) else None)
+    return out
+
+
+def manifest_deps(rel, text):
+    """The dependency names a project manifest declares (lowercase; Python's normalized: `Django_X` ->
+    `django-x`). A broken file declares what can still be read of it, or nothing."""
+    base = rel.rsplit("/", 1)[-1]
+    py = base.startswith("requirements") or base in ("pyproject.toml", "Pipfile", "setup.cfg")
+    names = []
+    try:
+        if base.startswith("requirements"):
+            names = [_pep508(x) for x in text.splitlines() if not x.lstrip().startswith(("-", "#"))]
+        elif base == "setup.cfg":
+            for block in re.findall(r"^\s*install_requires\s*=([^\n]*(?:\n[ \t]+[^\n]*)*)", text, re.M):
+                names += [_pep508(x) for x in block.split("\n")]
+        elif base in ("pyproject.toml", "Pipfile", "Cargo.toml"):
+            try:
+                import tomllib
+                names = _toml_deps(base, tomllib.loads(text))
+            except ImportError:  # (Python before 3.11)
+                names = list(_toml_names(text, py))
+        elif base in ("package.json", "composer.json"):
+            doc = json.loads(text)
+            for k in ("dependencies", "devDependencies") if base == "package.json" else ("require", "require-dev"):
+                names += list(doc.get(k) or {}) if isinstance(doc, dict) and isinstance(doc.get(k), dict) else []
+        elif base == "go.mod":
+            names = re.findall(r"^\s*(?:require\s+)?([A-Za-z0-9.-]+\.[A-Za-z]{2,}/\S+)\s+v\d", text, re.M)
+        elif base == "Gemfile":
+            names = re.findall(r"""^\s*gem\s+['"]([^'"]+)['"]""", text, re.M)
+        elif base == "pom.xml":
+            for g, a in re.findall(r"<groupId>\s*([^<\s]+)\s*</groupId>\s*<artifactId>\s*([^<\s]+)\s*</artifactId>",
+                                   text):
+                names += [g, "%s:%s" % (g, a)]
+            names += re.findall(r"<(?:groupId|artifactId)>\s*([^<\s]+)\s*<", text)
+        elif base.startswith("build.gradle"):
+            for g, a in re.findall(r"""['"]([\w.-]+):([\w.-]+)(?::[^'"]*)?['"]""", text):
+                names += [g, a, "%s:%s" % (g, a)]
+            names += re.findall(r"""\bid\s*\(?\s*['"]([\w.-]+)['"]""", text)
+        elif base.endswith(".csproj"):
+            names = re.findall(r"""<Project\s[^>]*\bSdk\s*=\s*["']([^"']+)["']""", text) + re.findall(
+                r"""<PackageReference\s[^>]*\bInclude\s*=\s*["']([^"']+)["']""", text)
+        elif base == "pubspec.yaml":
+            for block in re.findall(r"^(?:dev_)?dependencies:[ \t]*\n((?:[ \t]+[^\n]*\n?|[ \t]*\n)*)", text, re.M):
+                lead = re.match(r"[ \t]*", block).group(0)
+                names += re.findall(r"^%s([A-Za-z_]\w*)\s*:" % re.escape(lead), block, re.M)
+        elif base == "mix.exs":
+            names = re.findall(r"\{\s*:(\w+)\s*,", text)
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        pass
+    return {(re.sub(r"[-_.]+", "-", n) if py else n).lower() for n in names if isinstance(n, str) and n}
+
+
+def _pkg(dep, pat):
+    """Does dependency `dep` name package `pat` (or a glob, or a path under it: github.com/labstack/echo/v4)?"""
+    pat = pat.lower()
+    return dep == pat or dep.startswith(pat + "/") or "*" in pat and fnmatch.fnmatchcase(dep, pat)
+
+
+def hints(root, texts, rels=None, found=None, act=None):
+    """What reading the project's code lacks, for `aic readers` and the one-time notice. -> {"generic":
+    [{language, files, level}]: the languages here no active extension reads (the base layer alone), "frameworks":
+    [{name, language, manifest, command}]: the known frameworks (known-frameworks.json) a manifest here depends
+    on that no extension covers: none of that name, none whose detect names one of its packages (built-in or
+    yours, active or not)}. Reuses the last export's extensions and activation when the caller has none."""
+    if (found is None or act is None) and root:
+        found, act = _act.get(os.path.realpath(root)) or (None, None)
+    if found is None or act is None:
+        found = discover()[0]
+        act = activate(root, texts, found, rels)
+    count = {}
+    for rel, t in texts.items():
+        lg = language(rel, t)
+        if lg:
+            count[lg] = count.get(lg, 0) + 1
+    read = {lg for n, a in act.items() if a.get("state") == "active" for lg in found[n]["languages"]}
+    generic = [{"language": lg, "files": n, "level": level(lg)} for lg, n in sorted(count.items()) if lg not in read]
+    deps = {}
+    for rel in sorted(texts):
+        if MANIFESTS.match(rel.rsplit("/", 1)[-1]):
+            for d in manifest_deps(rel, texts[rel]):
+                deps.setdefault(d, rel)
+    detects = {d.lower() for r in found.values() for k in ("imports", "package") for d in r["detect"].get(k, ())}
+    bases = {lg: n for n, r in found.items() if not r.get("error") and not r["detect"] and not r["extends"]
+             for lg in r["languages"]}
+    frameworks = []
+    for k in known():
+        pats = [p for p in k["packages"] if isinstance(p, str)]
+        hit = [deps[d] for d in sorted(deps) if any(_pkg(d, p) for p in pats)]
+        if not hit or k["name"] in found or any(_pkg(d, p) for d in detects for p in pats):
+            continue
+        base = bases.get(k["language"])
+        frameworks.append({"name": k["name"], "language": k["language"], "manifest": hit[0],
+                           "command": "aic readers new %s --language %s%s" % (
+                               k["name"], k["language"], " --extends " + base if base else "")})
+    return {"generic": generic, "frameworks": frameworks}
+
+
+def hint_line(h, st=style.PLAIN):
+    """The one-line notice of hints `h`: `note: rust read generically (units + calls); django has no extension
+    yet — see `aic readers`` (None: nothing to say)."""
+    g, f = h["generic"], h["frameworks"]
+    parts = []
+    if len(g) == 1:
+        parts.append("%s read generically (%s)" % (g[0]["language"], g[0]["level"]))
+    elif g:
+        parts.append("%s read generically" % ", ".join("%s (%s)" % (x["language"], x["level"]) for x in g))
+    if f:
+        parts.append("%s %s no extension yet" % (", ".join(x["name"] for x in f), "has" if len(f) == 1 else "have"))
+    if not parts:
+        return None
+    return "%s: %s" % (st("yellow", "note"), st("dim", "; ".join(parts) + " — see `aic readers`"))
+
+
+def say_hints(root, texts, rels=None):
+    """Print the hints' notice on stderr the first time a project has each of them: what was said is kept per
+    project in aic's per-user state (userstate: `readers/hints.json`, the names said); a new name is said
+    again, alone. Once per process and root; never raises (it is a hint)."""
+    from . import userstate
+    real = os.path.realpath(root)
+    if real in _hinted:
+        return
+    _hinted.add(real)
+    try:
+        h = hints(root, texts, rels)
+        names = {"language:" + x["language"]: x for x in h["generic"]}
+        names.update({"framework:" + x["name"]: x for x in h["frameworks"]})
+        p = userstate.path(root, "readers", "hints.json")
+        old = userstate.read_json(p)
+        said = set(old.get("said") or ()) if isinstance(old, dict) and isinstance(old.get("said"), list) else set()
+        new = set(names) - said
+        if not new:
+            return
+        line = hint_line({"generic": [x for x in h["generic"] if "language:" + x["language"] in new],
+                          "frameworks": [x for x in h["frameworks"] if "framework:" + x["name"] in new]},
+                         style.Style(sys.stderr))
+        userstate.write_json(p, {"said": sorted(said | set(names))})
+        sys.stderr.write(line + "\n")
+    except (OSError, ValueError, TypeError):
+        pass
+
+
 # -- the private cache (JSON, the user's: never the project) ------------------
 def _private(st):
     return stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & 0o022
@@ -633,6 +869,7 @@ def export(root, texts, rels=None):
     code = sorted(r for r, t in texts.items() if engine_reads(r, t))
     real = os.path.realpath(root)
     _last[real] = ""
+    _act.pop(real, None)
     if not code:
         return {}
     pys = [r for r in code if is_python(r, texts[r])]
@@ -641,6 +878,7 @@ def export(root, texts, rels=None):
         len(code) - len(pys)) if len(code) > len(pys) else "") if x) + " stay one unit each"
     found, refused, _ = discover()
     act = activate(root, texts, found, rels)
+    _act[real] = (found, act)
     req = _request(found, act, code, texts, rels or texts)
     _last[real] = " ".join("%s=%s" % (x["name"], x["hash"]) for x in req["readers"])
     lines = ["aic: reader extension %s refused: %s" % (p, why) for p, why in refused]
@@ -734,10 +972,11 @@ def _project_texts(root):
 def listing(root):
     """`aic readers`: the engine's status; each extension, active here or not and why; refused directories."""
     found, refused, overridden = discover()
-    act = {}
+    act, h = {}, {"generic": [], "frameworks": []}
     if root:
         texts, rels = _project_texts(root)
         act = activate(root, texts, found, rels)
+        h = hints(root, texts, rels, found, act)
     rs = []
     for name, r in found.items():
         a = act.get(name) or {"state": "error" if r.get("error") else "available", "files": [],
@@ -747,7 +986,8 @@ def listing(root):
                    "overrides": name in overridden, "description": r["description"]})
     unknown = sorted(set(settings(root)) - set(found)) if root else []
     return {"engine": status(), "root": root, "readers": rs, "refused": [list(x) for x in refused],
-            "user_dir": _short(user_dir()), "unknown_settings": unknown}
+            "user_dir": _short(user_dir()), "unknown_settings": unknown, "generic": h["generic"],
+            "frameworks": h["frameworks"]}
 
 
 STATE = {"active": "good", "inactive": "dim", "off": "dim", "available": "dim", "error": "error"}
@@ -780,6 +1020,19 @@ def listing_text(r, st=style.PLAIN):
                                              st.auto(x["why"]) if x["why"] else ""))
     if not r["readers"]:
         lines.append(st.aside("no reader extension (built-in: aic/readers/builtin; yours: %s)" % r["user_dir"]))
+    if r.get("generic"):
+        lines.append(st("head", "read generically:") + " " + st.aside("(no extension: what the base layer reads, no "
+                                                                       "framework facts)"))
+        for x in r["generic"]:
+            rough = x["level"] != "units + calls"
+            lines.append("  %s %s %s" % (st.pad("bold", x["language"], 12), st.pad(
+                "dim", "%d file%s" % (x["files"], "" if x["files"] == 1 else "s"), 9),
+                st("yellow" if rough else "good", x["level"])))
+    if r.get("frameworks"):
+        lines.append(st("head", "no extension yet:") + " " + st.aside("(a manifest here depends on it)"))
+        for x in r["frameworks"]:
+            lines.append("  %s %s %s  %s" % (st.pad("bold", x["name"], 12), st.pad("dim", x["language"], 9),
+                                             st.path(x["manifest"]), st("cyan", "`%s`" % x["command"])))
     for p, why in r["refused"]:
         lines.append("%s %s %s" % (st("error", "refused:"), st.path(p), why))
     for n in r["unknown_settings"]:

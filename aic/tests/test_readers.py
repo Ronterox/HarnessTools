@@ -4,6 +4,7 @@ The engine's own tests (moved from aiblob's tests/test_generic_split.py with the
 in its venv (${XDG_DATA_HOME}/aic/readers-venv, made by `aic init`); they are skipped without it. The rest
 fakes the engine's answer where it can."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -852,6 +853,160 @@ class InitTest(unittest.TestCase):
     def test_the_pins(self):
         self.assertEqual(dict(readers.pins())["tree-sitter"], "0.26.0")
         self.assertEqual(dict(readers.pins())["tree-sitter-language-pack"], "0.13.0")
+
+
+class HintsTest(XdgCase):
+    """`aic readers`'s "read generically" and "no extension yet", and the one-time note of compile, concepts, graph."""
+
+    def setUp(self):
+        super().setUp()
+        self.state = os.path.join(os.path.dirname(self.root), "state")
+        p = mock.patch.dict(os.environ, {"XDG_STATE_HOME": self.state})
+        p.start()
+        self.addCleanup(p.stop)
+        p = mock.patch.object(readers, "venv_python", lambda: "/nonexistent/python")  # (no engine run: cheap)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(readers._hinted.clear)
+        self.addCleanup(setattr, readers, "HINTS", False)
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        self.put("src/main.rs", "fn main() { helper(); }\nfn helper() {}\n")
+        self.put("App.kt", "fun main() { greet() }\nfun greet() {}\n")
+        self.put("web/urls.py", "from django.urls import path\nurlpatterns = []\n")
+        self.put("requirements.txt", "# web\nDjango==5.0\nflask>=3\n")
+
+    def cli(self, *argv, env=None):
+        """`aic ARGV` as a new process would run it -> (code, stdout, stderr)."""
+        readers._hinted.clear()
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def notes(self, err):
+        return [x for x in err.splitlines() if "see `aic readers`" in x]
+
+    def test_readers_lists_generic_languages_and_frameworks_with_no_extension(self):
+        r = readers.listing(self.root)
+        self.assertEqual(r["generic"], [
+            {"language": "kotlin", "files": 1, "level": "units + rough calls: no tags query"},
+            {"language": "rust", "files": 1, "level": "units + calls"}])  # (not python: its extension reads it)
+        self.assertEqual(r["frameworks"], [{"name": "django", "language": "python", "manifest": "requirements.txt",
+                                            "command": "aic readers new django --language python --extends python"}])
+        text = readers.listing_text(r)
+        self.assertIn("read generically:", text)
+        self.assertRegex(text, r"\n  rust +1 file +units \+ calls\n")
+        self.assertRegex(text, r"\n  django +python +requirements\.txt  `aic readers new django --language python "
+                               r"--extends python`")
+        self.assertNotRegex(text, r"\n  (python|flask) +\d+ file")
+        code, out, _ = self.cli("readers", "--json")
+        self.assertEqual(json.loads(out)["frameworks"][0]["name"], "django")
+
+    def test_a_framework_an_extension_covers_is_not_listed(self):
+        self.put("go.mod", "module x\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.9.1\n"
+                           "\tgithub.com/labstack/echo/v4 v4.11.0\n)\n")
+        self.put("package.json", '{"dependencies": {"koa": "2", "next": "14"}, "devDependencies": {"vue": "3"}}')
+        self.put("Cargo.toml", '[package]\nname = "x"\n\n[dependencies]\naxum = "0.7"\ntokio = { version = "1" }\n')
+        names = lambda: [x["name"] for x in readers.listing(self.root)["frameworks"]]  # noqa: E731
+        # flask (built-in flask), gin and echo (go-http's detect), koa (express's): covered, though inactive here
+        self.assertEqual(names(), ["django", "next", "vue", "axum"])
+        self.ext("django", {"language": "python", "extends": "python", "detect": {"imports": ["nothing-here"]}})
+        self.ext("vue-sfc", {"language": "javascript", "detect": {"package": ["vue"]}})
+        self.assertEqual(names(), ["next", "axum"])  # (yours: by its name, or by what its detect names)
+
+    def test_manifests_of_every_kind_and_broken_ones(self):
+        cases = {
+            "requirements-dev.txt": ("-r base.txt\nFast_API[all]>=0.1 ; python_version>'3'\n", {"fast-api"}),
+            "pyproject.toml": ('[project]\nname = "app"\ndependencies = ["starlette>=0.3", "uvicorn"]\n'
+                               '[tool.poetry.dependencies]\ntornado = "^6"\n', {"starlette", "uvicorn", "tornado"}),
+            "Pipfile": ('[packages]\naiohttp = "*"\n[dev-packages]\npytest = "*"\n', {"aiohttp", "pytest"}),
+            "setup.cfg": ("[options]\ninstall_requires =\n    django>=4\n    requests\n", {"django", "requests"}),
+            "go.mod": ("module m\nrequire github.com/gofiber/fiber/v2 v2.1.0\n", {"github.com/gofiber/fiber/v2"}),
+            "Cargo.toml": ('[dependencies]\nrocket = "0.5"\n[dependencies.actix-web]\nversion = "4"\n',
+                           {"rocket", "actix-web"}),
+            "Gemfile": ("source 'https://rubygems.org'\ngem 'rails', '~> 7'\ngem \"sinatra\"\n", {"rails", "sinatra"}),
+            "composer.json": ('{"require": {"laravel/framework": "^10"}, "require-dev": {"phpunit/phpunit": "1"}}',
+                              {"laravel/framework", "phpunit/phpunit"}),
+            "pom.xml": ("<project><parent><groupId>org.springframework.boot</groupId>"
+                        "<artifactId>spring-boot-starter-parent</artifactId></parent></project>",
+                        {"org.springframework.boot", "spring-boot-starter-parent",
+                         "org.springframework.boot:spring-boot-starter-parent"}),
+            "build.gradle.kts": ('plugins { id("io.micronaut.application") }\n'
+                                 'dependencies { implementation("io.ktor:ktor-server-core:2.3") }\n',
+                                 {"io.micronaut.application", "io.ktor", "ktor-server-core",
+                                  "io.ktor:ktor-server-core"}),
+            "App.csproj": ('<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Serilog" />'
+                           "</ItemGroup></Project>", {"microsoft.net.sdk.web", "serilog"}),
+            "pubspec.yaml": ("name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.0\nflutter:\n"
+                             "  uses-material-design: true\n", {"flutter", "http"}),
+            "mix.exs": ('defp deps do\n  [{:phoenix, "~> 1.7"}, {:ecto, "~> 3"}]\nend\n', {"phoenix", "ecto"}),
+        }
+        for rel, (text, want) in cases.items():
+            self.assertEqual(readers.manifest_deps(rel, text), want, rel)
+        for rel in ("package.json", "composer.json", "pyproject.toml", "Cargo.toml", "pom.xml", "pubspec.yaml"):
+            readers.manifest_deps(rel, "{[<\x00 broken")  # (no exception: whatever can be read, or nothing)
+        self.assertEqual(readers.manifest_deps("package.json", "[1, 2]"), set())
+
+    def test_the_note_is_said_once_then_only_for_a_new_name(self):
+        code, out, err = self.cli("graph")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.notes(err), ["note: kotlin (units + rough calls: no tags query), rust (units + calls) "
+                                           "read generically; django has no extension yet — see `aic readers`"])
+        self.assertNotIn("see `aic readers`", out)
+        self.assertEqual(self.notes(self.cli("graph")[2]), [])  # (said: quiet)
+        self.put("lib/x.jl", "function f()\n  1\nend\n")
+        self.put("Gemfile", "gem 'rails'\n")
+        self.assertEqual(self.notes(self.cli("graph")[2]), [
+            "note: julia read generically (units + rough calls: no tags query); rails has no extension yet — see "
+            "`aic readers`"])
+        self.assertEqual(self.notes(self.cli("graph")[2]), [])
+        said = os.path.join(self.state, "aic", hashlib.sha256(self.root.encode()).hexdigest(), "readers", "hints.json")
+        self.assertEqual(paths.read_json(said)["said"], ["framework:django", "framework:rails", "language:julia",
+                                                         "language:kotlin", "language:rust"])
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".aic", "readers")))  # (never in the project)
+
+    def test_never_in_json_output(self):
+        code, out, err = self.cli("graph", "--json")
+        self.assertEqual(code, 0)
+        self.assertNotIn("read generically", out + err)
+        self.assertIn("entries", json.loads(out))
+        code, out, err = self.cli("readers", "--json")
+        self.assertNotIn("see `aic readers`", err)
+        self.assertEqual(len(self.notes(self.cli("graph")[2])), 1)  # (--json said nothing: still to say)
+
+    def test_plain_under_no_color_and_for_an_agent(self):
+        bare = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "AIC_ROLE", "NO_COLOR")}
+        with mock.patch.dict(os.environ, bare, clear=True):
+            err = self.cli("graph", env={"FORCE_COLOR": "1"})[2]
+            self.assertIn("\x1b[33mnote\x1b[0m: \x1b[2mkotlin", err)
+            for env in ({"NO_COLOR": "1"}, {"CLAUDECODE": "1", "FORCE_COLOR": "1"}):
+                shutil.rmtree(self.state)
+                err = self.cli("graph", env=env)[2]
+                self.assertEqual(len(self.notes(err)), 1, env)
+                self.assertNotIn("\x1b", err, env)
+
+    def test_compile_and_concepts_say_it_and_their_prompts_do_not_hold_it(self):
+        os.unlink(os.path.join(self.root, "web", "urls.py"))  # (no Python: a compile without the engine runs)
+        self.put(".aic/docs/app.aic", "app\n")
+        code, out, err = self.cli("compile", "--doc", "app", "--print")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.notes(err)), 1)
+        self.assertNotIn("read generically", out)  # (the prompt)
+        shutil.rmtree(self.state)
+        os.unlink(os.path.join(self.root, ".aic", "docs", "app.aic"))
+        sent = []
+
+        def run(root, t, prompt, *a, **k):  # (no model call)
+            sent.append(prompt)
+            return {"tree": "app // a tool\n    greet"}, {}
+        with mock.patch.object(concepts, "_run", run):
+            code, out, err = self.cli("concepts")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.notes(err)), 1)
+        self.assertNotIn("read generically", sent[0])
 
 
 class SignatureTest(unittest.TestCase):

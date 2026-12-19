@@ -281,6 +281,7 @@ function M.outline(name)
   util.notify(('aic: writing %s.aic from the code (a model call, a minute or two)'):format(name))
   backend.run({ 'concepts', '-q', '--doc', name }, root, function(ok, out, err)
     M.outlining = nil
+    err = M.readers_note(err)
     if not ok then
       local msg = vim.trim(err ~= '' and err or out):gsub('^aic: ', '')
       return util.notify('aic: ' .. util.oneline(msg ~= '' and msg or 'aic concepts failed'), vim.log.levels.WARN)
@@ -301,6 +302,21 @@ end
 -- Always runs `aic compile --doc`: during a running compile the backend queues
 -- one more pass of that doc and exits 0 with "compile queued: ...".
 local running = 0
+
+-- The one-time note `aic compile --doc` / `aic concepts` print on stderr when the project first has a language
+-- read generically, a framework with no reader extension or code nothing reads (the CLI remembers what it said:
+-- shown once).
+-- -> err without it.
+function M.readers_note(err)
+  err = err or ''
+  local s, e = err:find('note: [^\n]*see `aic readers`\n?')
+  if not s then
+    return err
+  end
+  util.notify('aic: ' .. err:sub(s + 6, e):gsub('\n$', ''), vim.log.levels.INFO)
+  return err:sub(1, s - 1) .. err:sub(e + 1)
+end
+
 function M.compile(name)
   name = name or M.current()
   if not state.root then
@@ -310,6 +326,7 @@ function M.compile(name)
   state.set_local_compiling(true)
   backend.run({ 'compile', '--doc', name }, state.root, function(ok, out, err, code)
     running = running - 1
+    err = M.readers_note(err)
     if ok and out:match('^%s*compile queued') then
       state.compile_queued = true
       util.notify('aic: compile queued')

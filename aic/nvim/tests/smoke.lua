@@ -182,6 +182,7 @@ EOT
     *) echo "**answer**" ;;
   esac ;;
   compile) if [ -f noengine ]; then echo "aic: Python is read by the readers engine, which isn't set up: run \`aic init\` (downloads tree-sitter, once)" >&2; exit 1; fi
+    if [ -f hintnote ]; then echo "note: rust read generically (units + calls) — see \`aic readers\`" >&2; fi
     if [ -f queue ]; then echo "compile queued: it runs again on your latest spec when the current one finishes"; else echo "ok compile"; fi ;;
   usage) cat quota.json ;;
   compact) if [ "$2" = worker ] && [ -f refuse ]; then echo "dialog open" >&2; exit 1; fi
@@ -762,6 +763,24 @@ ok(wait(3000, function()
 end), ':w refused for want of the readers engine: notifies its one line as a warning')
 vim.notify = real_notify
 os.remove(root .. '/noengine')
+wait(3000, function()
+  return not state.local_compiling
+end)
+
+-- :w when the CLI prints its one-time readers note on stderr: one INFO notification of it
+write(root .. '/hintnote', '')
+levels = {}
+vim.notify = function(msg, level, ...)
+  levels[msg] = level
+  return real_notify(msg, level, ...)
+end
+vim.cmd('silent write')
+local hint = 'aic: rust read generically (units + calls) — see `aic readers`'
+ok(wait(3000, function()
+  return levels[hint] == vim.log.levels.INFO
+end), ':w shows the readers note as an INFO notification')
+vim.notify = real_notify
+os.remove(root .. '/hintnote')
 wait(3000, function()
   return not state.local_compiling
 end)

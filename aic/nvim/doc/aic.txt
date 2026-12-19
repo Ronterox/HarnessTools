@@ -203,8 +203,13 @@ The results open in one float: `<CR>` goes to what is under the cursor,
 Code (Python, JS/TS, C, Go, shell, Rust, GDScript and Godot scenes, Java, C#,
 ...) is read by aic's readers engine, which `aic init` sets up once (it
 downloads tree-sitter); reader extensions add what a framework means, such as
-Flask's or Express's routes or Godot's signals. `:Aic readers` shows which are active in the project and
-why; writing one: `aic/readers/README.md`.
+Flask's or Express's routes or Godot's signals. `:Aic readers` shows which
+extensions are active in the project and why, the languages "read generically"
+(no extension: units, and calls when the language's level says so) and the
+frameworks a manifest names that have "no extension yet", each with the
+`aic readers new ...` that starts one. The first time a project has any of
+them, `:w` on a concept doc shows it once in a notification. Writing one:
+`aic/readers/README.md`.
 
 ==============================================================================
 7. PAGES AND LOOKS                                                   *aic-ui*

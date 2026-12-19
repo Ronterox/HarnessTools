@@ -353,6 +353,8 @@ def scan(root):
         if text is not None and not run_file(rel, text):
             texts[rel] = text
     other = readers.export(root, texts, rels)
+    if readers.HINTS:  # (compile --doc, concepts, graph: once a project has a generic language or framework)
+        readers.say_hints(root, texts, rels)
     units = {}
     for rel, text in texts.items():
         got = (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text)) or \

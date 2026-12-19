@@ -119,13 +119,41 @@ and compares the facts it made, as sorted `unit: fact` lines, with `expected.jso
 ## The tools
 
 - `aic readers`: the engine (venv, versions), each extension active here and why (`godot ... project.godot`,
-  `flask ... app.py, auth.py import flask`), the inactive ones, overrides and refused directories.
+  `flask ... app.py, auth.py import flask`), the inactive ones, overrides and refused directories. Then two
+  hints (below): the languages here **read generically** and the frameworks with **no extension yet**.
   `:Aic readers` in Neovim.
 - `aic readers new NAME --language L [--extends X]`: a new extension in your directory: reader.json, an empty
   `<L>.scm` listing the captures, `samples/` with a sample file and its `expected.json`.
 - `aic readers test [NAME]`: every sample (no NAME: every extension, built-ins too); a failure prints the diff.
 - `aic graph FILE --why`: for each fact of each unit, which reader made it and where (`godot gdscript.scm:4`,
   `godot reader.py:109`, `base gdscript queries/gdscript/tags.scm:8`).
+
+### Read generically, no extension yet
+
+A language with no active extension is still read, by the base layer alone (split.py), at one of three levels:
+
+- `units + calls`: a `queries/<grammar>/tags.scm` that captures calls;
+- `units + rough calls: no tags query`: the node-type rule cuts it, its calls are the call-like nodes' callees;
+- `units only: calls aren't read`: Godot scenes, a tags query with no call pattern, a language with no call-like
+  node the rule can read (perl, tcl: aic's `readers.NO_CALLS`), and Python, JS/TS, C, Go or shell with their
+  extension switched off.
+
+`aic readers` lists them under "read generically", with their file counts. Under "no extension yet" it lists
+the frameworks of `known-frameworks.json` (one line each: name, language, the manifest package names that
+signal it; a glob or a path prefix: `io.quarkus*`, `github.com/labstack/echo`) that a manifest of the project
+depends on and no extension covers: none of that name, none whose `detect` names one of its packages (gin is
+go-http's, koa express's), built-in or yours, active or not. Each line gives the manifest and the command that
+starts one (`aic readers new django --language python --extends python`). Manifests read: requirements*.txt,
+pyproject.toml, Pipfile, setup.cfg, package.json (dependencies, devDependencies), go.mod, Cargo.toml, Gemfile,
+composer.json, pom.xml, build.gradle(.kts), *.csproj, pubspec.yaml, mix.exs (stdlib only; a broken one says
+what can still be read of it, or nothing).
+
+`aic compile --doc` (also `--after-turn`), `aic concepts` and `aic graph` print one line on stderr the first
+time a project has one of them, then stay quiet: `note: rust read generically (units + calls); django has no
+extension yet — see `aic readers``. What was said is kept per project in
+aic's per-user state (`${XDG_STATE_HOME:-~/.local/state}/aic/<project>/readers/hints.json`, the names said): a
+new name is said again, alone. Never with `--json`, never in a prompt, the hook's output or the project. Neovim
+shows it once, as a notification, when `:w` compiles.
 
 Changing an extension changes facts, not units: the graph's signature holds the engine's version and the
 active extensions' file hashes, so the next compile takes the new facts as its baseline and asks nothing.

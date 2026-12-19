@@ -269,6 +269,10 @@ def main(argv=None):
             ap.error("compile: --after-turn takes no FILE, --doc or --print")
         if not a.file and not getattr(a, "after_turn", None):
             a.doc = a.doc or docs.DEFAULT
+    # the one-time note on stderr (generic languages, frameworks with no extension): never in --json output, and
+    # never on --after-turn, whose stderr `aic watch` discards (the note would be marked said without being seen)
+    readers.HINTS = (a.cmd == "concepts" or a.cmd == "compile" and not a.file and not getattr(a, "after_turn", None)
+                     or a.cmd == "graph" and not a.json)
     try:
         if a.cmd in ("compile", "fix") and a.file:
             return _file_cmd(a)
