@@ -1,9 +1,12 @@
 import datetime, functools, json, os, subprocess, sys, tempfile, time, unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aipanel as g
 
 R = g.RESET
+# Fixture pane IDs like %1 can identify real panes on the developer's server.
+NO_TMUX = ["/bin/false"]
 
 
 class Fit(unittest.TestCase):
@@ -167,7 +170,7 @@ class Layout(unittest.TestCase):
 
     def test_tiny_and_zero_sizes(self):
         # regression: --size 5x0 with no tiles raised IndexError
-        app = g.App(FakeSource([]), ["tmux"])
+        app = g.App(FakeSource([]), NO_TMUX)
         app.refresh()
         self.assertEqual(app.frame(5, 0), [])
         self.assertEqual([g.dwidth(r) for r in app.frame(5, 1)], [5])
@@ -287,7 +290,7 @@ class Discovery(unittest.TestCase):
                 with open(os.path.join(sub, aid + ".jsonl"), "w") as f:
                     f.write(json.dumps({"type": "assistant", "message": {"content": [
                         {"type": "text", "text": "hi"}]}}) + "\n")
-            tiles = g.Source(d, ["tmux"]).tiles()
+            tiles = g.Source(d, NO_TMUX).tiles()
             self.assertEqual([t.id for t in tiles], ["s:S1", "a:agent-a1"])
             self.assertEqual(tiles[0].lines, ["(no tmux pane)"])
             self.assertIn("executor", g.strip_ansi(tiles[1].title))
@@ -328,7 +331,7 @@ class Robustness(unittest.TestCase):
                   "\n".join(json.dumps(x) for x in (sub_lines or [])) + "\n")
 
     def frame_ok(self, d):
-        app = g.App(g.Source(d, ["tmux", "-S", os.path.join(d, "no-socket")]), ["tmux"])
+        app = g.App(g.Source(d, ["tmux", "-S", os.path.join(d, "no-socket")]), NO_TMUX)
         app.refresh()
         for W, H in ((120, 30), (40, 10), (5, 3)):
             fr = app.frame(W, H)
@@ -383,7 +386,7 @@ class ProcStart(unittest.TestCase):
                 if ps is not None:
                     s["procStart"] = ps
                 write(os.path.join(d, "sessions", "1.json"), s)
-                self.assertEqual(bool(g.Source(d, ["tmux"]).sessions()), alive, ps)
+                self.assertEqual(bool(g.Source(d, NO_TMUX).sessions()), alive, ps)
 
 
 class TailWindow(unittest.TestCase):
@@ -509,7 +512,7 @@ class Filters(unittest.TestCase):
 
     def test_app_filtering_selection_and_picker(self):
         with tempfile.TemporaryDirectory() as d:
-            app = g.App(FakeSource(self.tiles()), ["tmux"], os.path.join(d, "none.json"))
+            app = g.App(FakeSource(self.tiles()), NO_TMUX, os.path.join(d, "none.json"))
             app.refresh()
             app.frame(120, 30)                                     # rects exist after a frame
             app.key("right")                                       # select a:1
@@ -538,7 +541,7 @@ class Filters(unittest.TestCase):
             self.assertEqual(app.key("esc"), "quit")
 
     def test_empty_result(self):
-        app = g.App(FakeSource(self.tiles()[:1]), ["tmux"], None)
+        app = g.App(FakeSource(self.tiles()[:1]), NO_TMUX, None)
         app.refresh()
         app.set_filter({"name": "Testing", "match": {"activity": "testing"}})
         frame = app.frame(80, 20)
@@ -727,7 +730,7 @@ class Cards(unittest.TestCase):
         self.assertEqual(g.dwidth(lines[-2]), 80)
 
     def test_app_tree(self):
-        app = g.App(FakeSource(self.tiles()), ["tmux"], None)
+        app = g.App(FakeSource(self.tiles()), NO_TMUX, None)
         app.refresh()
         app.frame(120, 30)
         app.key("right")                                          # grid selection
@@ -892,7 +895,7 @@ class Context(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             write(os.path.join(d, "hud", "cache", "stdin.S1.json"),
                   {"context_window": {"context_window_size": 200000}})
-            src = g.Source(d, ["tmux"])
+            src = g.Source(d, NO_TMUX)
             self.assertEqual(src.hud_window("S1"), 200000)
             self.assertIsNone(src.hud_window("S2"))
             self.assertIsNone(src.hud_window(None))
@@ -979,7 +982,7 @@ class Gauges(unittest.TestCase):
             tiles[0].pid = os.getpid()
             m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), g.GpuSampler(cmd="/nonexistent"))
             for view in ("grid", "tree"):
-                app = g.App(FakeSource(tiles), ["tmux"], None, view, m)
+                app = g.App(FakeSource(tiles), NO_TMUX, None, view, m)
                 app.refresh()
                 for W, H in ((200, 50), (120, 30), (80, 24), (40, 8), (20, 5)):
                     fr = app.frame(W, H)
@@ -1265,7 +1268,7 @@ class FilesKeys(unittest.TestCase):
                 tu("Read", file_path=os.path.join(root, "b.py"))]) + "\n")
             t = files_tile(root, root)
             other = g.Tile("s:o", "main", "o", "idle", "%1", label="other", project="p")
-            app = g.App(FakeSource([other, t]), ["tmux"], None)
+            app = g.App(FakeSource([other, t]), NO_TMUX, None)
             app.src.dir = os.path.join(root, "claude")
             app.refresh()
             app.frame(120, 30)
@@ -1413,17 +1416,17 @@ class Bars(unittest.TestCase):
         self.assertEqual(g.dwidth(g.fit_rule([["x" * 50]], 10)), 10)
 
     def test_bottom_bar(self):
-        app = g.App(FakeSource([CT("s:a", "Tea", status="busy")]), ["tmux"], None)
+        app = g.App(FakeSource([CT("s:a", "Tea", status="busy")]), NO_TMUX, None)
         app.refresh()
         bar = app.status_bar(160)
         p = g.strip_ansi(bar)
-        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  p prompt  f filter  t tree  m files  S stash  q quit ──"), p)
+        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  p prompt  a ask  A asks  f filter  t tree  m files  S stash  q quit ──"), p)
         self.assertRegex(p, r"─ \d\d:\d\d:\d\d$")
         self.assertIn(g.MODE_C + "grid", bar)
         self.assertIn("\x1b[38;5;214mAll", bar)                           # filter in busy orange
         self.assertIn("\x1b[38;5;51mf" + g.RESET + " " + g.SECOND_C + "filter", bar)
         self.assertNotIn("\x1b[48", bar)
-        narrow = g.strip_ansi(app.status_bar(112))
+        narrow = g.strip_ansi(app.status_bar(126))
         self.assertNotRegex(narrow, r"\d\d:\d\d")                         # the clock goes first
         self.assertIn("q quit", narrow)
         app.say("jump to %3 failed: no server", True)
@@ -1444,7 +1447,7 @@ class Bars(unittest.TestCase):
             m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), g.GpuSampler(cmd="/nonexistent"))
             usage_dir(d, plugin_doc())
             for view in ("grid", "tree", "files", "picker"):
-                app = g.App(FakeSource(tiles), ["tmux"], None, "tree" if view == "tree" else "grid", m)
+                app = g.App(FakeSource(tiles), NO_TMUX, None, "tree" if view == "tree" else "grid", m)
                 app.usage = g.Usage(d, clock=lambda: NOW)
                 app.refresh()
                 if view == "files":
@@ -1587,7 +1590,7 @@ class FakeIO:
 class PromptFlow(unittest.TestCase):
     def app(self, io, tiles=None, stash_dir=None):
         tiles = tiles or [PT(), PT("a:1", "sub", label="D1 helper", parent="s:1", model="opus")]
-        app = g.App(FakeSource(tiles), ["tmux"], None)
+        app = g.App(FakeSource(tiles), NO_TMUX, None)
         app.io = io
         app.stash = g.Stash(os.path.join(stash_dir, "stash.jsonl")) if stash_dir else None
         app.refresh()
@@ -1766,7 +1769,7 @@ class StashView(unittest.TestCase):
         shutil.rmtree(self.d)
 
     def app(self, io=None):
-        app = g.App(FakeSource([PT(), PT("s:2", sid="S2", label="other", project="Pine", pane="%2")]), ["tmux"], None)
+        app = g.App(FakeSource([PT(), PT("s:2", sid="S2", label="other", project="Pine", pane="%2")]), NO_TMUX, None)
         app.io = io or FakeIO("")
         app.stash = self.st
         app.refresh()
@@ -1893,7 +1896,7 @@ class SendSafety(unittest.TestCase):
         shutil.rmtree(self.d, ignore_errors=True)
 
     def ready(self, io, tiles=None):
-        app = g.App(FakeSource(tiles or [PT()]), ["tmux"], None)
+        app = g.App(FakeSource(tiles or [PT()]), NO_TMUX, None)
         app.io = io
         app.stash = g.Stash(os.path.join(self.d, "stash.jsonl"))
         app.refresh()
@@ -1999,7 +2002,10 @@ class SendSafety(unittest.TestCase):
         self.assertIsNone(app.job)                          # a second enter has nothing to send
         self.assertIn("couldn't remove it from the stash", app.msg)
         n = len(io.log)
-        app.key("enter")
+        # Back on the dashboard, Enter jumps directly, bypassing FakeIO.
+        with patch.object(app, "jump") as jump:
+            app.key("enter")
+        jump.assert_called_once_with(app.tiles[app.sel])
         self.assertNotIn(("keys", "%1", "Enter"), io.log[n:])
 
     def test_duplicate_session_ids_refused(self):
@@ -2067,7 +2073,7 @@ class SendSafety(unittest.TestCase):
 
     def test_editor_outcomes(self):
         io = FakeIO("")
-        app = g.App(FakeSource([PT()]), ["tmux"], None)
+        app = g.App(FakeSource([PT()]), NO_TMUX, None)
         app.io, app.stash = io, g.Stash(os.path.join(self.d, "stash.jsonl"))
         app.refresh(); app.frame(120, 30)
         res = app.key("prompt")
@@ -2121,7 +2127,7 @@ class PaneOwnership(unittest.TestCase):
     def test_jump_checks_ownership(self):
         io = FakeIO("")
         io.problems = ["that tmux pane doesn't belong to this session (another tmux server?)"]
-        app = g.App(FakeSource([PT()]), ["tmux-that-must-not-run"], None)
+        app = g.App(FakeSource([PT()]), NO_TMUX, None)
         app.io = io
         app.refresh()
         app.jump(app.all[0])
@@ -2133,7 +2139,7 @@ class PaneOwnership(unittest.TestCase):
             for pid in (os.getpid(), os.getppid()):
                 write(os.path.join(d, "sessions", f"{pid}.json"),
                       {"pid": pid, "sessionId": "DUP", "cwd": "/x/p", "status": "idle", "tmux": "s:@0.%1"})
-            ids = [t.id for t in g.Source(d, ["tmux"]).tiles(capture=False)]
+            ids = [t.id for t in g.Source(d, NO_TMUX).tiles(capture=False)]
             self.assertEqual(len(ids), 2)
             self.assertEqual(len(set(ids)), 2)
 
@@ -2201,7 +2207,7 @@ class MultiFilter(unittest.TestCase):
         self.assertEqual(g.dwidth(g.filter_label(["A very long filter name indeed", "x"], 10)), 10)
 
     def app(self, state=None):
-        app = g.App(FakeSource(self.tiles()), ["tmux"], None)
+        app = g.App(FakeSource(self.tiles()), NO_TMUX, None)
         app.state_path = state
         app.refresh()
         app.frame(120, 30)
@@ -2289,6 +2295,282 @@ class MultiFilter(unittest.TestCase):
             self.assertIn("── Idle ──", g.strip_ansi(out.getvalue().splitlines()[-1]))   # restored
             with open(os.devnull, "w") as dn, contextlib.redirect_stderr(dn), self.assertRaises(SystemExit):
                 g.main(["--once", "--claude-dir", empty_claude, "--filter", "Working+Nope", "--state-file", st])
+
+
+
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "ask_stream.jsonl")
+
+
+def AT(tid="s:1", kind="main", label="good job", project="Tea", sid="S1", model="claude-opus-5-5", parent=None,
+       cwd="/repo", worktree=None, path=None):
+    t = g.Tile(tid, kind, tid, "busy", "%1", parent=parent, project=project, label=label, sid=sid if kind == "main"
+               else None, model=model, cwd=cwd, worktree=worktree, path=path, ctx=497_000, ctx_max=1_000_000,
+               tx=[("text", "Done with the island.\nNext: brakes."), ("tool", "Read", "a.ts", "1", "researching")])
+    return t
+
+
+class AskCommand(unittest.TestCase):
+    def test_main(self):
+        argv, cwd = g.ask_command("draw it", AT(), None, "opus", 100, "claude")
+        self.assertEqual(cwd, "/repo")
+        self.assertEqual(argv[:9], ["claude", "-p", "--restricted", "--resume", "S1", "--fork-session",
+                                    "--no-session-persistence", "--model", "opus"])
+        for flag in ("--output-format", "--verbose", "--include-partial-messages", "--append-system-prompt"):
+            self.assertIn(flag, argv)
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob,Bash")
+        allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+        self.assertIn("Bash(git diff:*)", allowed)
+        self.assertNotIn("Bash", allowed)                                     # no unrestricted shell
+        denied = argv[argv.index("--disallowedTools") + 1:argv.index("--append-system-prompt")]
+        self.assertEqual(set(denied), {"Edit", "Write", "NotebookEdit", "MultiEdit"})
+        self.assertEqual(argv[-2:], ["--", "draw it"])                         # a question starting with - is safe
+        note = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn("100 columns", note)
+        self.assertIn("never images or mermaid", note)
+        self.assertIn("Do not modify any files", note)
+
+    def test_subagent(self):
+        with tempfile.TemporaryDirectory() as wt:
+            sub = AT("a:1", "sub", label="D1 island", model="opus", parent="s:1", worktree=wt,
+                     path="/home/u/.claude/projects/p/S1/subagents/agent-1.jsonl")
+            argv, cwd = g.ask_command("why?", AT(), sub, "sonnet")
+            self.assertEqual(cwd, wt)                                         # its worktree
+            self.assertEqual(argv[argv.index("--resume") + 1], "S1")           # the parent session
+            self.assertEqual(argv[argv.index("--add-dir") + 1], "/home/u/.claude/projects/p/S1/subagents")
+            note = argv[argv.index("--append-system-prompt") + 1]
+            self.assertIn("subagent 'D1 island' (opus)", note)
+            self.assertIn("agent-1.jsonl", note)
+        sub = AT("a:1", "sub", parent="s:1", worktree="/gone/worktree")
+        self.assertEqual(g.ask_command("q", AT(cwd="/parent"), sub)[1], "/parent")   # no worktree: parent cwd
+
+    def test_template_and_model_line(self):
+        txt = g.build_ask_template(AT(), None, "opus")
+        self.assertIn("forks the session (~497k tokens of context) — that context is billed as input", txt)
+        self.assertIn("\nmodel: opus\n", txt)
+        self.assertIn("Last from Claude:\n  Done with the island.", txt)
+        q, m = g.parse_ask_template("# Draw\nthe graph of X\n" + txt.replace("model: opus", "model:  haiku "), "opus")
+        self.assertEqual((q, m), ("# Draw\nthe graph of X", "haiku"))
+        self.assertEqual(g.parse_ask_template(txt, "opus"), ("", "opus"))
+        self.assertEqual(g.parse_ask_template("q\nmodel: x\n", "opus"), ("q\nmodel: x", "opus"))  # above: question
+        self.assertEqual([g.model_family(m) for m in ("claude-opus-5-5", "claude-haiku-5-5", "", "custom")],
+                         ["opus", "haiku", "opus", "custom"])
+        sub = AT("a:1", "sub", label="D1", model="sonnet", parent="s:1")
+        self.assertIn("# Re: subagent D1 (sonnet)", g.build_ask_template(AT(), sub, "sonnet"))
+
+
+class AskStream(unittest.TestCase):
+    def test_fixture(self):
+        a = g.Ask(question="q")
+        partial = []
+        with open(FIXTURE) as f:
+            for line in f:
+                a.feed(line)
+                partial.append(a.text)
+        self.assertEqual(a.status, "done")
+        self.assertAlmostEqual(a.cost, 0.00686451)
+        self.assertEqual([t[0] for t in a.tools], ["Bash", "Read", "Glob"])
+        self.assertEqual(a.denied, 1)
+        self.assertIn("9196d68 add notes with the secret word", a.text)
+        self.assertTrue(a.text.endswith("| notes.txt |\n+-----------+\n```"))
+        growing = [p for p in partial if p and "box diagram" in p and "+---" not in p]
+        self.assertTrue(growing, "text streams in before the message is complete")
+        a.feed("not json"); a.feed("[1]"); a.feed('{"type": "stream_event"}')   # ignored
+
+    def test_finish_codes(self):
+        a = g.Ask(); a.finish(0); self.assertEqual(a.status, "done")
+        a = g.Ask(); a.finish(-15); self.assertEqual(a.status, "stopped")
+        a = g.Ask(); a.finish(1, "boom\n"); self.assertEqual((a.status, a.error), ("error", "boom"))
+        a = g.Ask(); a.feed('{"type":"result","is_error":true,"result":"bad","subtype":"error"}')
+        self.assertEqual((a.status, a.error), ("error", "bad"))
+        a.finish(0); self.assertEqual(a.status, "error")                      # the result event wins
+
+
+class AskStoreTest(unittest.TestCase):
+    def test_roundtrip_atomic_malformed(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = g.AskStore(os.path.join(d, "asks"))
+            a = g.Ask(question="why", target_id="s:1", target={"label": "x", "project": "P"}, model="haiku")
+            with open(FIXTURE) as f:
+                for line in f:
+                    a.feed(line)
+            st.save(a)
+            r = g.Ask(question="still going", status="running")
+            st.save(r)
+            write(os.path.join(d, "asks", "bad.json"), "{nope")
+            write(os.path.join(d, "asks", "list.json"), [1])
+            got = {x.id: x for x in st.load()}
+            self.assertEqual(set(got), {a.id, r.id})
+            self.assertEqual((got[a.id].text, got[a.id].tools), (a.text, a.tools))
+            self.assertEqual(got[r.id].status, "error")                       # was running when aipanel quit
+            self.assertIn("interrupted", got[r.id].error)
+            self.assertFalse([n for n in os.listdir(os.path.join(d, "asks")) if n.endswith(".tmp")])
+            st.delete(a.id); st.delete("nope")
+            self.assertEqual([x.id for x in st.load()], [r.id])
+
+
+class AskRender(unittest.TestCase):
+    TEXT = ("# Answer\nSome `code` and a long paragraph " + "word " * 40 + "\n\n```\n" + "x" * 150 +
+            "\n  indented   spaced\n```\n┌──────┐\n│ box " + "y" * 100 + "│\n└──────┘\n+---+---+\n| a | b |\n")
+
+    def test_wrap_keeps_fences_and_boxes(self):
+        lines = [g.strip_ansi(l) for l in g.render_answer(self.TEXT, 60)]
+        self.assertEqual(lines[0], "Answer")                                  # heading bold, # dropped
+        self.assertTrue(all(len(l) <= 60 for l in lines[1:4]))
+        self.assertIn("x" * 150, lines)                                       # fenced: never wrapped
+        self.assertIn("  indented   spaced", lines)
+        self.assertIn("│ box " + "y" * 100 + "│", lines)                      # box drawing untouched
+        self.assertIn("| a | b |", lines)
+        self.assertIn(g.CODE + "code", g.render_answer("Some `code`", 60)[0])
+
+    def test_output_view_widths_and_follow(self):
+        a = g.Ask(question="draw the graph", target={"label": "good job", "project": "Tea"})
+        a.text = self.TEXT * 3
+        for W, H in ((160, 30), (80, 24), (40, 10)):
+            lines, n, top = g.ask_output(a, W, H, None, time.time())
+            self.assertEqual(len(lines), H)
+            self.assertTrue(all(g.dwidth(l) == W for l in lines), (W, H))
+            self.assertEqual(top, max(0, n - (H - 1)))                        # following: the tail
+        lines, n, top = g.ask_output(a, 80, 24, 0, time.time())
+        self.assertEqual(top, 0)
+        self.assertRegex(g.strip_ansi(lines[0]), r"^── ask ── [◐◓◑◒] running ── good job ── draw the graph ──")
+        self.assertIn("Answer", g.strip_ansi(lines[1]))
+        lines, n, top = g.ask_output(a, 80, 24, None, time.time())
+        self.assertIn("thinking", g.strip_ansi(lines[-1]))                     # spinner at the tail
+
+
+class FakeRunner:
+    def __init__(self):
+        self.started, self.stopped = [], []
+
+    def start(self, ask, argv, cwd):
+        self.started.append((ask, argv, cwd))
+
+    def stop(self, ask):
+        self.stopped.append(ask.id)
+        ask.status = "stopped"
+
+
+class AskApp(unittest.TestCase):
+    def app(self, d):
+        tiles = [AT(), AT("a:1", "sub", label="D1 island", model="opus", parent="s:1")]
+        app = g.App(FakeSource(tiles), NO_TMUX, None)
+        app.ask_store = g.AskStore(os.path.join(d, "asks"))
+        app.runner = FakeRunner()
+        app.refresh(); app.frame(120, 30)
+        return app
+
+    def edit(self, app, res, question):
+        with open(res[1]) as f:
+            body = f.read()
+        with open(res[1], "w") as f:
+            f.write(question + body)
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        return app.after_edit()
+
+    def test_ask_flow_keys_and_badge(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = self.app(d)
+            res = app.key("a")
+            self.assertEqual(res[0], "edit")
+            app.after_edit()                                                  # :q
+            self.assertIn("cancelled", app.msg)
+            self.assertEqual(app.runner.started, [])
+            res = app.key("a")
+            app.after_edit(rc=1)                                              # :cq
+            self.assertEqual(app.runner.started, [])
+            app.sel = 1                                                       # the subagent
+            res = app.key("a")
+            with open(res[1]) as f:
+                self.assertIn("model: opus", f.read())
+            self.edit(app, res, "explain the brake design\n")
+            self.assertFalse(os.path.exists(res[1]))                          # launched at once, file gone
+            ask, argv, cwd = app.runner.started[0]
+            self.assertEqual(argv[argv.index("--resume") + 1], "S1")
+            self.assertEqual(ask.target_id, "a:1")
+            self.assertIn("asking D1 island", app.msg)
+            app.refresh()
+            self.assertEqual([t.ask_n for t in app.all], [0, 1])
+            self.assertIn("?1", "".join(g.strip_ansi(r) for r in app.frame(120, 30)))
+            # asks view and output view
+            app.key("asks")
+            fr = app.frame(120, 30)
+            self.assertTrue(all(g.dwidth(r) == 120 for r in fr))
+            self.assertTrue(any("explain the brake design" in g.strip_ansi(r) for r in fr))
+            app.key("enter")
+            self.assertIsNotNone(app.ask_out)
+            ask.text = "\n".join(f"line {i}" for i in range(100))
+            fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
+            self.assertIn("line 99", fr[-3])                                  # following the tail
+            app.key("up"); app.key("up")
+            self.assertIsNotNone(app.ask_out["top"])
+            ask.text += "\nline 100"
+            fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
+            self.assertNotIn("line 100", "".join(fr))                         # scrolled up: no follow
+            app.key("G")
+            fr = [g.strip_ansi(r) for r in app.frame(120, 30)]
+            self.assertIn("line 100", "".join(fr))
+            app.key("g"); app.frame(120, 30)
+            self.assertEqual(app.ask_out["top"], 0)
+            app.key("pgdn"); app.frame(120, 30)
+            self.assertGreater(app.ask_out["top"], 0)
+            self.assertEqual(app.key("o"), ("pager_text", ask.text))
+            app.key("x")
+            self.assertEqual(app.runner.stopped, [ask.id])
+            ask.status = "done"
+            app.key("d"); app.key("n")
+            self.assertIn(ask.id, app.asks)
+            app.key("d"); app.key("y")
+            self.assertNotIn(ask.id, app.asks)
+            self.assertIsNone(app.ask_out)
+            app.key("asks")
+            self.assertIsNone(app.asks_open)
+            self.assertEqual(g.parse_keys(b"aAgGoxy\x1b[5~\x1b[6~"),
+                             (["a", "asks", "g", "G", "o", "x", "y", "pgup", "pgdn"], b""))
+
+    def test_done_message(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = self.app(d)
+            a = g.Ask(question="what changed in the physics", target_id="s:1", target={"label": "good job"})
+            a.status = "done"
+            app.asks[a.id] = a
+            app.ask_event(a, True)
+            app.refresh()
+            self.assertIn("ask done: what changed in the physics — A to read", app.msg)
+
+    def test_real_runner_with_fake_claude(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "fakeclaude")
+            with open(fake, "w") as f:
+                f.write(f"#!/bin/sh\ncat {FIXTURE}\n")
+            os.chmod(fake, 0o755)
+            events = []
+            st = g.AskStore(os.path.join(d, "asks"))
+            runner = g.AskRunner(st, lambda a, done: events.append(done))
+            a = g.Ask(question="q")
+            runner.start(a, [fake], d)
+            for _ in range(100):
+                if events and events[-1]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(a.status, "done")
+            self.assertEqual(st.load()[0].text, a.text)
+            self.assertTrue(events[-1])
+
+    def test_ask_children_are_not_agents(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = subprocess.Popen(["sleep", "30"], env=dict(os.environ, AIPANEL_ASK="1"))
+            try:
+                self.assertTrue(g.is_ask_process(p.pid))
+                self.assertFalse(g.is_ask_process(os.getpid()))
+                write(os.path.join(d, "sessions", f"{p.pid}.json"),
+                      {"pid": p.pid, "sessionId": "ASK", "cwd": "/x", "status": "busy"})
+                write(os.path.join(d, "sessions", "me.json"),
+                      {"pid": os.getpid(), "sessionId": "ME", "cwd": "/x", "status": "busy"})
+                self.assertEqual([t.id for t in g.Source(d, NO_TMUX).tiles(capture=False)], ["s:ME"])
+            finally:
+                p.kill(); p.wait()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -38,6 +38,9 @@ Flags:
 | `--filters-file PATH` | user filters (default `~/.config/aipanel/filters.json`) |
 | `--stash-file PATH` | prompt stash (default `~/.local/state/aipanel/stash.jsonl`) |
 | `--stash` | open the stash view (works with `--once`) |
+| `--asks-dir DIR` | side questions and answers (default `~/.local/state/aipanel/asks`) |
+| `--claude-bin PATH` | the `claude` used for asks |
+| `--asks` | open the asks view (works with `--once`) |
 | `--files TEXT` | open the files view of the first agent whose name contains TEXT |
 | `--view grid\|tree` | start in the tile grid (default) or the tree view; works with `--once` |
 | `--interval SEC` | refresh period (default 1) |
@@ -51,6 +54,8 @@ Flags:
 | `m` | files the highlighted agent touched (see *Files view*) |
 | `p` | write a prompt for the highlighted agent's session in your editor (see *Prompting*) |
 | `S` | the prompt stash (see *Prompting*) |
+| `a` | ask a side question about the highlighted agent's work (see *Asking*) |
+| `A` | the asks and their answers (see *Asking*) |
 | `f` | open the filter picker |
 | `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
 | `q` / Esc / Ctrl-C | quit |
@@ -229,6 +234,53 @@ its session (`:q` leaves it as it was; sent → removed; `s` / Esc → updated; 
 `a` does the same for the agent you had selected (for ended sessions); `d` deletes (y/n);
 `S` / Esc / `q` go back. Sessions with stashed prompts show `✉n` in their grid header and tree
 row.
+
+## Asking
+
+`a` on the highlighted agent (grid, tree or files view) asks a side question about its work —
+"draw a graph of X", "explain what you changed" — in a separate `claude -p` that starts from a
+fork of the agent's session, so it knows the conversation, without touching the session itself.
+
+1. Your editor opens with the same template as `p`: the question above the scissors line,
+   context below it, including how much context the fork loads (it is billed as input), and
+   one line that counts: `model: opus` (the agent's own model family; change it to e.g.
+   `haiku` for a cheaper answer). `:q` or an empty question cancels; `:wq` asks right away.
+2. aipanel runs, in the agent's directory (a subagent: its worktree, else its session's):
+
+   ```
+   claude -p --restricted --resume <session id> --fork-session --no-session-persistence
+     --model <m> --output-format stream-json --verbose --include-partial-messages
+     --permission-mode dontAsk --tools Read,Grep,Glob,Bash
+     --allowedTools Read Grep Glob "Bash(git log:*)" "Bash(git diff:*)" "Bash(git show:*)"
+                    "Bash(git status:*)" "Bash(git blame:*)"
+     --disallowedTools Edit Write NotebookEdit MultiEdit
+     --append-system-prompt "<side question from a dashboard; plain text for N columns;
+                              box-drawing diagrams, no images/mermaid; don't modify files>"
+     -- "<question>"
+   ```
+
+   - `--fork-session` + `--no-session-persistence`: the original transcript is not touched and
+     no new transcript is written (checked: size and mtime unchanged, no new files).
+   - Read-only: `--restricted` ignores your settings and hooks and confines file tools to the
+     working directory; in `dontAsk` mode everything not allowed above is denied without a
+     prompt (checked: a file-creating command and `git commit` were denied, the repo unchanged).
+     Plain `git log/diff/show/status/blame` are allowed; `git -C <dir> …` doesn't match these
+     rules and is denied, so the model falls back to reading files.
+   - A subagent has no resumable session of its own: its parent session is forked and the
+     system note names the subagent, its model, worktree and transcript (readable via `--add-dir`).
+   - The child gets `AIPANEL_ASK=1` in its environment, so its session file never shows up as
+     an agent tile.
+3. Asks run in the background (several at once) and are kept in
+   `~/.local/state/aipanel/asks/<id>.json` (question, target, cwd, model, status, times, cost,
+   usage, answer), so answers survive restarts. When one finishes while you're elsewhere the
+   status bar says `ask done: <question> — A to read`. Agents with asks show `?n`.
+
+`A` lists the asks in cards like the tree: status (spinner running, `✓` done, `✗` error, `■`
+stopped) · age · agent · question · trail of its tool calls · cost. Enter opens the answer:
+streamed live, word-wrapped (headings bold, `code` coloured; fenced blocks and box drawings
+are never wrapped), following the end while it runs unless you scroll up. Keys: `↑` `↓` / `j`
+`k`, PgUp / PgDn, `g` / `G` top / end (G follows again), `o` the whole answer in `$PAGER`, `y`
+copy (wl-copy, xclip or xsel), `x` stop a running ask, `d` delete (y/n), Esc / `q` back.
 
 ## Load: CPU, GPU, context
 

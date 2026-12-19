@@ -37,6 +37,17 @@ STAT_BAR = 16              # files view: width of the +/- stat bar
 STASH_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                           "aipanel", "stash.jsonl")
 STATE_FILE = os.path.join(os.path.dirname(STASH_FILE), "state.json")   # remembered filter ticks
+ASKS_DIR = os.path.join(os.path.dirname(STASH_FILE), "asks")            # side questions (a / A)
+ASK_ENV = "AIPANEL_ASK"    # set in the environment of ask children so they never show up as agents
+# An ask is `claude -p` resumed from a fork of the session, read-only: --restricted ignores the
+# user's settings and hooks and confines file tools to the working dirs; dontAsk denies anything
+# not allowed below (verified with Claude Code 2.1.353; note `git -C <dir> …` doesn't match these
+# prefixes, so it is denied too and the model falls back to reading files).
+ASK_TOOLS = "Read,Grep,Glob,Bash"
+ASK_ALLOWED = ["Read", "Grep", "Glob", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
+               "Bash(git status:*)", "Bash(git blame:*)"]
+ASK_DENIED = ["Edit", "Write", "NotebookEdit", "MultiEdit"]
+ASK_MODEL_LINE = re.compile(r"^\s*model:\s*(\S+)\s*$")
 SCISSORS = "# ------------------------ >8 ------------------------"
 CLEAR_KEYS = ("C-u", "C-k")   # kill to line start / end: alternating empties Claude's input box from
                               # any cursor position (verified on Claude Code 2.1.353); never Esc/C-c,
@@ -1199,6 +1210,8 @@ class Source:
             ps = s.get("procStart")
             if isinstance(ps, (str, int)) and not isinstance(ps, bool) and str(ps) != proc_start(pid):
                 continue                      # the pid now belongs to another process
+            if is_ask_process(pid):
+                continue                      # a side question started by aipanel, not an agent
             out.append((sf, s, pid))
         out.sort(key=lambda x: (_num(x[1].get("startedAt")), x[2]))
         return out
@@ -1281,7 +1294,7 @@ class Source:
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
                     prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime, pid=pid,
                     ctx=ctx, ctx_max=self.hud_window(sid) or context_window(model),
-                    path=tr, cwd=_str(s.get("cwd")) or None, sid=sid)]
+                    path=tr, cwd=_str(s.get("cwd")) or None, sid=sid, model=model or "")]
         for m, j, meta, mt in self.subagents(sid, now):
             aid = os.path.basename(j)[:-len(".jsonl")]
             try:
@@ -2265,8 +2278,10 @@ def files_view(model, W, H, sel, mode, show_reads, tile):
 
 
 def stash_badge(t):
-    n = getattr(t, "stash_n", 0)
-    return f" {acolor('talking')}✉{n}{RESET}" if n else ""
+    """Small badges after an agent's name: ✉n stashed prompts, ?n side questions (asks)."""
+    n, q = getattr(t, "stash_n", 0), getattr(t, "ask_n", 0)
+    return ((f" {acolor('talking')}✉{n}{RESET}" if n else "")
+            + (f" {acolor('researching')}?{q}{RESET}" if q else ""))
 
 
 _PLACEHOLDER = re.compile(r"\[(Pasted text|Image) #\d+")
@@ -2625,6 +2640,373 @@ def stash_view(entries, alive, W, H, sel, now):
         lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - len(msg)) // 2) + GRAY + msg, W)
     return lines, pos
 
+# ---------------------------------------------------------------- side questions (a / A)
+
+
+def is_ask_process(pid, root="/proc"):
+    """True for a `claude -p` that aipanel started for an ask (marked in its environment)."""
+    try:
+        with open(os.path.join(root, str(pid), "environ"), "rb") as f:
+            return (ASK_ENV + "=1").encode() in f.read().split(b"\0")
+    except OSError:
+        return False
+
+
+def model_family(model):
+    m = (model or "").lower()
+    return next((f for f in ("opus", "sonnet", "haiku", "fable") if f in m), m or "opus")
+
+
+def build_ask_template(target, ctx_tile=None, model="opus"):
+    """The editor file for `a`: the question on top; below the scissors only the model line counts."""
+    src = ctx_tile or target
+    tx = src.tx or []
+    last = next((e[1] for e in reversed(tx) if e[0] == "text"), "")
+    tool = next((e for e in reversed(tx) if e[0] == "tool"), None)
+    ctx = f"~{human(target.ctx)} tokens" if target.ctx else "its"
+    out = ["", "", SCISSORS,
+           "# Everything below this line is ignored, except the model line.",
+           "# Save + quit = ask now (a separate, read-only `claude -p`) · Quit without saving = cancel",
+           f"# Target: {target.project} · {target.label}",
+           f"# This forks the session ({ctx} of context) — that context is billed as input.",
+           "# The original session is not touched; the answer shows up under A."]
+    if ctx_tile is not None and ctx_tile is not target:
+        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its parent session is forked")
+    out += ["", f"model: {model}", ""]
+    if last:
+        out.append("Last from Claude:")
+        out += ["  " + l for l in last.splitlines()[-12:]]
+    now = []
+    if tool:
+        glyph = ACTIVITY_STYLE[tool[4]][0] + " " if len(tool) > 4 and tool[4] in ACTIVITY_STYLE else ""
+        now.append(f"{glyph}{tool[1]} {tool[2]}"[:120])
+    if src.ctx:
+        now.append(f"ctx {human(src.ctx)}/{human(src.ctx_max)}")
+    if now:
+        out.append("Now: " + " · ".join(now))
+    return "\n".join(out) + "\n"
+
+
+def parse_ask_template(text, default_model):
+    """(question, model): the question above the scissors, the model from a `model: x` line below."""
+    lines = text.split("\n")
+    stripped = [l.strip() for l in lines]
+    below = lines[stripped.index(SCISSORS) + 1:] if SCISSORS in stripped else []
+    model = next((m.group(1) for m in map(ASK_MODEL_LINE.match, below) if m), None) or default_model
+    return clean_prompt_text(parse_template(text)).rstrip(), model
+
+
+def ask_note(width, sub=None):
+    note = (f"This is a side question asked from aipanel, a terminal dashboard, about this session's work. "
+            f"Answer in plain text for a terminal panel about {width} columns wide. Draw any diagram with "
+            f"ASCII or Unicode box-drawing characters inside a fenced code block — never images or mermaid. "
+            f"Do not modify any files: you are read-only. You are already in the right directory: run git "
+            f"commands plainly (git log, git diff, git show, git status), without -C or cd.")
+    if sub is not None:
+        note += (f" The question is about the subagent '{sub.label}' ({sub.model or '?'}) of this session"
+                 + (f", working in {sub.worktree}" if sub.worktree else "")
+                 + (f"; read its transcript {sub.path} if needed" if sub.path else "") + ".")
+    return note
+
+
+def ask_command(question, main, sub=None, model="opus", width=100, claude="claude"):
+    """(argv, cwd) of the read-only forked `claude -p` for a side question."""
+    argv = [claude, "-p", "--restricted", "--resume", main.sid, "--fork-session", "--no-session-persistence",
+            "--model", model, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+            "--permission-mode", "dontAsk", "--tools", ASK_TOOLS,
+            "--allowedTools", *ASK_ALLOWED, "--disallowedTools", *ASK_DENIED,
+            "--append-system-prompt", ask_note(width, sub)]
+    if sub is not None and sub.path:
+        argv += ["--add-dir", os.path.dirname(sub.path)]   # file tools are confined to working dirs
+    cwd = (sub.worktree if sub is not None and sub.worktree and os.path.isdir(sub.worktree) else None) \
+        or main.cwd or os.path.expanduser("~")
+    return argv + ["--", question], cwd
+
+
+class Ask:
+    """One side question: fed stream-json lines; thread-safe snapshot via .lock."""
+
+    FIELDS = ("id", "question", "target_id", "target", "cwd", "model", "status", "started", "ended",
+              "cost", "usage", "text", "tools", "error", "denied", "session")
+
+    def __init__(self, **kw):
+        self.lock = threading.Lock()
+        self.id = kw.get("id") or uuid.uuid4().hex[:12]
+        self.question, self.target_id = kw.get("question", ""), kw.get("target_id")
+        self.target = kw.get("target") or {}
+        self.cwd, self.model = kw.get("cwd"), kw.get("model")
+        self.status = kw.get("status", "running")
+        self.started, self.ended = kw.get("started") or time.time(), kw.get("ended")
+        self.cost, self.usage, self.error = kw.get("cost"), kw.get("usage"), kw.get("error")
+        self.text = kw.get("text") or ""
+        self.tools = [tuple(x) for x in kw.get("tools") or [] if isinstance(x, (list, tuple)) and len(x) == 2]
+        self.denied, self.session = kw.get("denied") or 0, kw.get("session")
+        self.blocks = {}                      # (message id, index) -> text being streamed
+        self.final_texts = []                 # complete assistant texts, in order
+        self.proc = None
+
+    def to_json(self):
+        with self.lock:
+            return {k: getattr(self, k) for k in self.FIELDS}
+
+    @classmethod
+    def from_json(cls, d):
+        if not isinstance(d, dict) or not isinstance(d.get("id"), str):
+            raise ValueError("not an ask")
+        return cls(**{k: d.get(k) for k in cls.FIELDS})
+
+    def feed(self, line):
+        """One stream-json line. Text is streamed from partial deltas and settled by the full
+        assistant messages; tool calls become trail items; the result event ends it."""
+        try:
+            e = json.loads(line)
+        except ValueError:
+            return
+        if not isinstance(e, dict):
+            return
+        with self.lock:
+            t = e.get("type")
+            if t == "system" and e.get("subtype") == "init":
+                self.session = e.get("session_id")
+            elif t == "system" and e.get("subtype") == "permission_denied":
+                self.denied += 1
+            elif t == "stream_event":
+                ev = e.get("event") or {}
+                key = (e.get("api_message_id") or "", ev.get("index"))
+                if ev.get("type") == "content_block_start" and (ev.get("content_block") or {}).get("type") == "text":
+                    self.blocks[key] = ""
+                elif ev.get("type") == "content_block_delta":
+                    d = ev.get("delta") or {}
+                    if d.get("type") == "text_delta" and key in self.blocks:
+                        self.blocks[key] += _str(d.get("text"))
+            elif t == "assistant":
+                msg = e.get("message") or {}
+                for b in msg.get("content") or []:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "text" and _str(b.get("text")).strip():
+                        self.final_texts.append(b["text"].strip())
+                    elif b.get("type") == "tool_use":
+                        name = _str(b.get("name"), "?")
+                        self.tools.append((name, tool_activity(name, b.get("input"))))
+                self.blocks = {k: v for k, v in self.blocks.items() if k[0] != _str(e.get("api_message_id"))
+                               and k[0] != _str(msg.get("id"))}
+            elif t == "result":
+                self.cost = e.get("total_cost_usd")
+                self.usage = e.get("usage")
+                self.status = "error" if e.get("is_error") else "done"
+                if e.get("is_error"):
+                    self.error = _str(e.get("result")) or _str(e.get("subtype"))
+                if not self.final_texts and _str(e.get("result")):
+                    self.final_texts.append(e["result"].strip())
+                self.ended = time.time()
+            self.text = "\n\n".join(self.final_texts + [v.strip() for v in self.blocks.values() if v.strip()])
+
+    def finish(self, rc, stderr=""):
+        with self.lock:
+            if self.status == "running":
+                self.status = "stopped" if rc in (-signal.SIGTERM, 143) else ("done" if rc == 0 else "error")
+                if self.status == "error":
+                    self.error = (stderr or "").strip()[-500:] or f"claude exited with status {rc}"
+            self.ended = self.ended or time.time()
+
+
+class AskStore:
+    """One JSON file per ask in ~/.local/state/aipanel/asks, written atomically."""
+
+    def __init__(self, path=ASKS_DIR):
+        self.path = path
+
+    def save(self, ask):
+        os.makedirs(self.path, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.path, prefix=".ask-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(ask.to_json(), f, ensure_ascii=False)
+            os.replace(tmp, os.path.join(self.path, ask.id + ".json"))
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def load(self):
+        out = []
+        for p in glob.glob(os.path.join(self.path, "*.json")):
+            try:
+                with open(p) as f:
+                    a = Ask.from_json(json.load(f))
+            except (OSError, ValueError, TypeError):
+                continue
+            if a.status == "running":          # aipanel ended while it ran
+                a.status, a.error = "error", a.error or "interrupted (aipanel was closed)"
+            out.append(a)
+        return sorted(out, key=lambda a: _num(a.started))
+
+    def delete(self, aid):
+        try:
+            os.unlink(os.path.join(self.path, aid + ".json"))
+        except FileNotFoundError:
+            pass
+
+
+class AskRunner:
+    """Runs asks in the background: one reader thread per child, saves as it goes, and calls
+    notify(ask) for redraws (throttled) and when one finishes."""
+
+    def __init__(self, store, notify=lambda ask, done: None):
+        self.store, self.notify = store, notify
+
+    def start(self, ask, argv, cwd):
+        env = dict(os.environ, **{ASK_ENV: "1"})
+        ask.proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, start_new_session=True)
+        self.store.save(ask)
+        threading.Thread(target=self.read, args=(ask,), name=f"ask-{ask.id}", daemon=True).start()
+        return ask
+
+    def read(self, ask):
+        last = 0.0
+        err = []
+        threading.Thread(target=lambda: err.append(ask.proc.stderr.read().decode("utf-8", "replace")),
+                         daemon=True).start()
+        for raw in ask.proc.stdout:
+            ask.feed(raw.decode("utf-8", "replace"))
+            now = time.monotonic()
+            if now - last > 0.1:
+                last = now
+                self.notify(ask, False)
+                if now - getattr(ask, "_saved", 0) > 2:
+                    ask._saved = now
+                    self.safe_save(ask)
+        rc = ask.proc.wait()
+        time.sleep(0.05)
+        ask.finish(rc, "".join(err))
+        self.safe_save(ask)
+        self.notify(ask, True)
+
+    def safe_save(self, ask):
+        try:
+            self.store.save(ask)
+        except OSError:
+            pass
+
+    def stop(self, ask):
+        if ask.proc and ask.proc.poll() is None:
+            try:
+                os.killpg(ask.proc.pid, signal.SIGTERM)
+            except OSError:
+                ask.proc.terminate()
+            with ask.lock:
+                ask.status = "stopped"
+
+
+_FENCE = re.compile(r"^\s*(```|~~~)")
+_BOXY = re.compile(r"[─│┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬━┃┏┓┗┛▶◀▲▼→←↑↓]|^\s*[+|].*[+|]\s*$")
+
+
+def render_answer(text, width):
+    """Answer text -> display lines (colored, not yet fitted): paragraphs word-wrapped with light
+    markdown (headings bold, `code`), fenced blocks and box drawings kept verbatim (never wrapped)."""
+    out, fence = [], False
+    for line in (text or "").split("\n"):
+        if _FENCE.match(line):
+            fence = not fence
+            out.append(GRAY + line + RESET)
+        elif fence:
+            out.append(CODE + line + RESET)
+        elif _BOXY.search(line):
+            out.append(line)
+        elif not line.strip():
+            out.append("")
+        else:
+            out += [md_line(l) for l in wrap(line, max(10, width))]
+    return out
+
+
+def ask_spinner(now):
+    return "◐◓◑◒"[int(now * 4) % 4]
+
+
+def ask_status_glyph(a, now):
+    if a.status == "running":
+        return STATUS_COLOR["busy"] + ask_spinner(now) + RESET
+    if a.status == "done":
+        return ADD + "✓" + RESET
+    if a.status == "stopped":
+        return GRAY + "■" + RESET
+    return DEL + "✗" + RESET
+
+
+def asks_view(asks, W, H, sel, now):
+    """Asks view: one card per target project, one row per ask (status · age · agent · question ·
+    tool trail · cost). Returns (H lines of exactly W cells, positions)."""
+    groups = {}
+    for a in sorted(asks, key=lambda a: -_num(a.started)):
+        groups.setdefault(_str(a.target.get("project")) or "?", []).append(a)
+
+    def row(a, iw):
+        acts = [x[1] for x in a.tools if x[1]]
+        cost = f"${a.cost:.3f}" if isinstance(a.cost, (int, float)) else ""
+        age = ago_short(now - _num(a.started)) if now - _num(a.started) >= 60 else "now"
+        head = (f" {ask_status_glyph(a, now)} {GRAY}{age:>6}{RESET}  "
+                f"{BOLD}{ellip(_str(a.target.get('label')) or '?', 24)}{RESET}  ")
+        tail = "  " + trail_str(acts) + "  " + GRAY + f"{cost:>7}" + RESET
+        q = ellip(first_line(a.question), max(0, iw - dwidth(head) - dwidth(tail) - 1))
+        return head + q + " " * max(0, iw - dwidth(head) - dwidth(q) - dwidth(tail) - 1) + tail
+    cards = [(card_title(p, any(a.status == "running" for a in as_)), [(a.id, functools.partial(row, a))
+                                                                       for a in as_])
+             for p, as_ in groups.items()]
+    lines, pos = pack_cards(cards, W, H, sel, f"{len(asks)} ask{'s' if len(asks) != 1 else ''} · ⏎ read · "
+                                              "answers kept until deleted")
+    if not asks and len(lines) > 2:
+        msg = "no questions asked yet — a on an agent asks one"
+        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - dwidth(msg)) // 2) + GRAY + msg, W)
+    return lines, pos
+
+
+def ask_output(a, W, H, top, now):
+    """Output view: header rule, the answer (wrapped), streaming while running. top = first
+    body line shown, or None to follow the tail. Returns (lines, body line count, top used)."""
+    with a.lock:
+        text, status, cost = a.text, a.status, a.cost
+    body = render_answer(text or ("…" if status == "running" else "(no answer)"), W - 2)
+    if status == "running":
+        body.append(GRAY + ask_spinner(now) + " thinking…" + RESET)
+    elif a.error:
+        body += ["", DEL + "✗ " + a.error + RESET]
+    avail = max(0, H - 1)
+    top = max(0, len(body) - avail) if top is None else max(0, min(top, max(0, len(body) - avail)))
+    segs = [MODE_C + "ask" + RESET, ask_status_glyph(a, now) + " " + LABEL_C + status + RESET,
+            LABEL_C + (_str(a.target.get("label")) or "?") + RESET]
+    if isinstance(cost, (int, float)):
+        segs.append(SECOND_C + f"${cost:.3f}" + RESET)
+    segs.append(SECOND_C + ellip(first_line(a.question), max(10, W // 3)) + RESET)
+    lines = [fit_rule([segs, segs[:3]], W)] if H > 0 else []
+    lines += [fit(" " + l, W) for l in body[top:top + avail]]
+    lines += [" " * W] * (H - len(lines))
+    return lines[:H], len(body), top
+
+
+def copy_to_clipboard(text):
+    """(ok, message) — wl-copy / xclip / xsel, whichever exists."""
+    import shutil
+    cands = []
+    if os.environ.get("WAYLAND_DISPLAY"):
+        cands.append(["wl-copy"])
+    cands += [["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]]
+    for c in cands:
+        if shutil.which(c[0]):
+            try:
+                p = subprocess.run(c, input=text.encode("utf-8"), timeout=3, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)   # xclip stays to serve the selection
+                if p.returncode == 0:
+                    return True, f"copied with {c[0]}"
+            except Exception:
+                continue
+    return False, "no clipboard tool found (wl-copy, xclip or xsel)"
+
 # ---------------------------------------------------------------- app
 
 
@@ -2634,11 +3016,13 @@ def parse_keys(buf):
     sequences are ignored."""
     keys, i = [], 0
     seqs = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left",
+            b"\x1b[5~": "pgup", b"\x1b[6~": "pgdn", b"\x1b[H": "g", b"\x1b[F": "G",
             b"\x1bOA": "up", b"\x1bOB": "down", b"\x1bOC": "right", b"\x1bOD": "left"}
     single = {b"k": "up", b"j": "down", b"l": "right", b"h": "left", b"\r": "enter", b"\n": "enter",
               b"q": "quit", b"Q": "quit", b"\x03": "ctrl-c", b"f": "filter", b"t": "tree",
               b"m": "files", b"r": "reads", b"p": "prompt", b"S": "stash", b"s": "s", b"e": "e",
-              b"a": "a", b"d": "d", b"y": "y", b"n": "n", b" ": "space", b"c": "c"}
+              b"a": "a", b"d": "d", b"y": "y", b"n": "n", b" ": "space", b"c": "c", b"A": "asks",
+              b"g": "g", b"G": "G", b"o": "o", b"x": "x"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -2693,6 +3077,14 @@ class App:
         self.action = False                   # the send/stash action bar is showing
         self.stash_open = None                # stash view state while open (S)
         self.confirm = None                   # (question, callback) waiting for y/n
+        self.asks = {}                        # id -> Ask (loaded + started)
+        self.ask_store = None                 # AskStore (set by main / tests)
+        self.runner = None                    # AskRunner
+        self.claude_bin = "claude"
+        self.asks_open = None                 # asks view state while open (A)
+        self.ask_out = None                   # output view: {"id", "top" (None = follow)}
+        self.wake = lambda: None              # run_tty: redraw now (from reader threads)
+        self.done_queue = []                  # asks finished since the last refresh
 
     def refresh(self):
         if self.view == "tree":
@@ -2711,6 +3103,13 @@ class App:
         self.filter = merge_filters(self.active)
         if self.picker is not None:
             self.picker = min(self.picker, len(self.filters) - 1)
+        acount = collections.Counter(a.target_id for a in self.asks.values())
+        for t in self.all:
+            t.ask_n = acount.get(t.id, 0)
+        while self.done_queue:
+            a = self.done_queue.pop(0)
+            if not (self.ask_out and self.ask_out["id"] == a.id):
+                self.say(f"ask {a.status}: {ellip(first_line(a.question), 40)} — A to read", a.status == "error")
         if self.stash is not None:
             counts = collections.Counter(e.get("sid") for e in self.stash.load())
             for t in self.all:
@@ -2786,7 +3185,14 @@ class App:
         counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
-        if self.stash_open is not None:
+        if self.ask_out is not None:
+            mode = "answer"
+            keys = [("↑↓", "scroll"), ("g/G", "top/end"), ("o", "pager"), ("y", "copy"), ("x", "stop"),
+                    ("d", "delete"), ("esc", "back")]
+        elif self.asks_open is not None:
+            mode = "asks"
+            keys = [("↑↓", "move"), ("⏎", "read"), ("x", "stop"), ("d", "delete"), ("A", "back")]
+        elif self.stash_open is not None:
             mode = "stash"
             keys = [("↑↓", "move"), ("⏎", "edit"), ("a", "to selected agent"), ("d", "delete"), ("S", "back")]
         elif self.files is not None:
@@ -2799,8 +3205,8 @@ class App:
         else:
             mode = self.view
             keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("p", "prompt"),
-                    ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"), ("m", "files"),
-                    ("S", "stash"), ("q", "quit")]
+                    ("a", "ask"), ("A", "asks"), ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"),
+                    ("m", "files"), ("S", "stash"), ("q", "quit")]
         if self.msg and time.time() < self.msg_until:
             right = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
         elif self.filter_err:
@@ -2871,6 +3277,10 @@ class App:
         if self.metrics and H >= 6:           # machine load strip on top
             strip = [machine_strip(self.metrics.proc, self.metrics.gpu, self.tiles, W, self.usage)]
         th = H - 1 - len(strip)
+        if self.ask_out is not None:
+            return strip + self.ask_out_layout(W, th) + [fit(self.status_bar(W), W)]
+        if self.asks_open is not None:
+            return strip + self.asks_layout(W, th) + [fit(self.status_bar(W), W)]
         if self.stash_open is not None:
             return strip + self.stash_layout(W, th) + [fit(self.status_bar(W), W)]
         if self.files is not None:
@@ -3006,11 +3416,58 @@ class App:
         return target.sid is not None and sum(
             1 for x in self.all if x.kind == "main" and x.sid == target.sid) > 1
 
+    def start_ask(self, t):
+        """`a`: write the question template for t and ask run_tty to open the editor."""
+        target = self.main_of(t)
+        if target is None or not target.sid:
+            return self.say("can't ask: no resumable session for this agent", True)
+        model = model_family(t.model if t.kind == "sub" else target.model)
+        path = os.path.join(runtime_dir(), f"aipanel-ask-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
+        try:
+            write_private(path, build_ask_template(target, t if t is not target else None, model))
+        except OSError as e:
+            return self.say(f"can't write the question file: {e}", True)
+        self.job = {"kind": "ask", "path": path, "target": target, "about": t, "model": model,
+                    "before": file_state(path), "prompt": None}
+        return ("edit", path)
+
+    def launch_ask(self, question, model):
+        job = self.job
+        target, about = job["target"], job["about"]
+        sub = about if about.kind == "sub" else None
+        argv, cwd = ask_command(question, target, sub, model, max(40, self.size[0] - 4), self.claude_bin)
+        a = Ask(question=question, target_id=about.id, cwd=cwd, model=model,
+                target={"label": about.label, "project": about.project, "kind": about.kind, "sid": target.sid})
+        if self.runner is None:
+            self.runner = AskRunner(self.ask_store or AskStore(), self.ask_event)
+        try:
+            self.runner.start(a, argv, cwd)
+        except Exception as e:
+            return self.end_job(f"couldn't start claude: {e}", err=True)
+        self.asks[a.id] = a
+        self.end_job(f"asking {about.label or about.project}… (A to watch)")
+
+    def ask_event(self, ask, done):
+        """From a reader thread: redraw soon; remember finished asks for a status message."""
+        if done:
+            self.done_queue.append(ask)
+        self.wake()
+
     def after_edit(self, rc=0, error=None):
         """Called when the editor exits: cancel (unchanged / empty / editor failed) or show the bar."""
         job = self.job
         if not job:
             return
+        if job.get("kind") == "ask":
+            if error is not None:
+                return self.end_job(f"couldn't run the editor: {error}", err=True)
+            state = file_state(job["path"])
+            if rc or state == job["before"]:
+                return self.end_job("cancelled", err=False)
+            question, model = parse_ask_template((state[1] or b"").decode("utf-8", "replace"), job["model"])
+            if not question:
+                return self.end_job("empty question: cancelled", err=False)
+            return self.launch_ask(question, model)
         if error is not None:
             return self.end_job(f"couldn't run the editor: {error}", err=True)
         if rc:
@@ -3147,6 +3604,91 @@ class App:
             self.say(f"error: {type(e).__name__}: {e} — your prompt is kept in {path}", True)
         return None
 
+    def asks_list(self):
+        return list(self.asks.values())
+
+    def asks_layout(self, W, H):
+        av = self.asks_open
+        lines, av["pos"] = asks_view(self.asks_list(), W, H, av["sel"], time.time())
+        ids = [p[0] for p in av["pos"]]
+        if av["sel"] not in ids:
+            av["sel"] = ids[0] if ids else None
+            lines, av["pos"] = asks_view(self.asks_list(), W, H, av["sel"], time.time())
+        self.asize = (W, H)
+        return lines
+
+    def ask_out_layout(self, W, H):
+        ao = self.ask_out
+        a = self.asks.get(ao["id"])
+        if a is None:
+            self.ask_out = None
+            return [" " * W] * H
+        lines, ao["n"], used = ask_output(a, W, H, ao["top"], time.time())
+        if ao["top"] is not None:
+            ao["top"] = used
+        ao["h"] = max(1, H - 1)
+        return lines
+
+    def delete_ask(self, a):
+        def go():
+            try:
+                (self.ask_store or AskStore()).delete(a.id)
+                self.asks.pop(a.id, None)
+                self.ask_out = None
+                self.say("ask deleted")
+            except Exception as e:
+                self.say(f"couldn't delete: {e}", True)
+        self.confirm = ("delete this ask?", go)
+
+    def asks_key(self, k):
+        av = self.asks_open
+        a = self.asks.get(av["sel"]) if av["sel"] else None
+        if k in ("asks", "esc", "quit"):
+            self.asks_open = None
+        elif k in ("up", "down", "left", "right"):
+            self.asks_layout(*getattr(self, "asize", self.size))
+            if av["pos"]:
+                av["sel"] = card_move(av["pos"], av["sel"], k)
+        elif k == "enter" and a:
+            self.ask_out = {"id": a.id, "top": None, "n": 0, "h": 20}
+        elif k == "x" and a and self.runner:
+            self.runner.stop(a)
+        elif k == "d" and a:
+            if a.status == "running":
+                return self.say("stop it first (x)", True)
+            self.delete_ask(a)
+        return None
+
+    def ask_out_key(self, k):
+        ao = self.ask_out
+        a = self.asks.get(ao["id"])
+        n, h = ao.get("n", 0), ao.get("h", 20)
+        last_top = max(0, n - h)
+        top = last_top if ao["top"] is None else ao["top"]
+        step = {"up": -1, "down": 1, "pgup": -max(1, h - 2), "pgdn": max(1, h - 2)}
+        if k in ("esc", "quit"):
+            self.ask_out = None
+        elif k in step:
+            top = max(0, min(last_top, top + step[k]))
+            ao["top"] = None if top >= last_top else top      # at the end: follow the tail again
+        elif k == "g":
+            ao["top"] = 0
+        elif k == "G":
+            ao["top"] = None
+        elif k == "o" and a:
+            with a.lock:
+                return ("pager_text", a.text or "")
+        elif k == "y" and a:
+            ok, msg = copy_to_clipboard(a.text or "")
+            self.say(msg, not ok)
+        elif k == "x" and a and self.runner:
+            self.runner.stop(a)
+        elif k == "d" and a:
+            if a.status == "running":
+                return self.say("stop it first (x)", True)
+            self.delete_ask(a)
+        return None
+
     def stash_layout(self, W, H):
         sv = self.stash_open
         entries = self.stash.load() if self.stash else []
@@ -3201,6 +3743,10 @@ class App:
             return self.action_key(k)
         if self.stash_open is not None:
             return self.stash_key(k)
+        if self.ask_out is not None:
+            return self.ask_out_key(k)
+        if self.asks_open is not None:
+            return self.asks_key(k)
         if k == "ctrl-c":
             return "quit"
         if self.picker is not None:
@@ -3212,6 +3758,13 @@ class App:
         if k == "stash":
             self.stash_open = {"sel": None, "pos": [], "agent": self.tiles[min(self.sel, len(self.tiles) - 1)]
                                if self.tiles else None}
+            return None
+        if k == "a":
+            t = self.files["tile"] if self.files is not None else (
+                self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None)
+            return self.start_ask(t) if t else None
+        if k == "asks":
+            self.asks_open = {"sel": None, "pos": []}
             return None
         if self.files is not None:
             return self.files_key(k)
@@ -3314,6 +3867,13 @@ def run_tty(app, interval):
     signal.signal(signal.SIGINT, on_int)
     old_wake = signal.set_wakeup_fd(wpipe)
 
+    def wake():                             # reader threads: redraw soon
+        try:
+            os.write(wpipe, b"w")
+        except OSError:
+            pass
+    app.wake = wake
+
     def draw():
         W, H = os.get_terminal_size(sys.stdout.fileno())
         rows = app.frame(W, H)
@@ -3369,6 +3929,11 @@ def run_tty(app, interval):
                         return
                     if isinstance(res, tuple) and res[0] == "pager":
                         suspended(fd_in, old, out, lambda: run_pager(res[1]))
+                        redraw = True
+                    if isinstance(res, tuple) and res[0] == "pager_text":
+                        suspended(fd_in, old, out, lambda: subprocess.run(
+                            os.environ.get("PAGER") or "less -R", shell=True,
+                            input=res[1].encode("utf-8", "replace"), env=pager_env()))
                         redraw = True
                 redraw = redraw or bool(keys)
             if redraw:
@@ -3453,6 +4018,9 @@ def main(argv=None):
     ap.add_argument("--files", metavar="TEXT", help="open the files view of the first agent whose name contains TEXT")
     ap.add_argument("--stash-file", default=STASH_FILE, help=f"prompt stash (default {STASH_FILE})")
     ap.add_argument("--state-file", default=STATE_FILE, help=f"remembered filters (default {STATE_FILE})")
+    ap.add_argument("--asks-dir", default=ASKS_DIR, help=f"side questions (default {ASKS_DIR})")
+    ap.add_argument("--claude-bin", default="claude", help="claude executable used for asks")
+    ap.add_argument("--asks", action="store_true", help="open the asks view (A)")
     ap.add_argument("--stash", action="store_true", help="open the stash view (S)")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
@@ -3460,6 +4028,8 @@ def main(argv=None):
     metrics = Metrics(ProcSampler(), gpu)
     app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics)
     app.stash = Stash(a.stash_file)
+    app.ask_store, app.claude_bin = AskStore(a.asks_dir), a.claude_bin
+    app.asks = {x.id: x for x in app.ask_store.load()}
     if a.once:
         gpu.poll()                            # one synchronous GPU sample
         metrics.proc.sample()                 # CPU needs two samples
@@ -3488,6 +4058,8 @@ def main(argv=None):
         app.open_files(hit)
     if a.stash:
         app.key("stash")
+    if a.asks:
+        app.key("asks")
     if a.once:
         if a.size:
             W, H = a.size
