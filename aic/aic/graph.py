@@ -22,9 +22,9 @@ import os
 import posixpath
 import re
 
-from . import paths, style
+from . import markup, paths, style
 
-VERSION = 2
+VERSION = 3
 ROUTE_VERBS = {"route", "get", "post", "put", "delete", "patch"}
 HOOKS = {"before_request", "after_request", "teardown_request", "before_app_request", "after_app_request",
          "teardown_app_request", "teardown_appcontext", "before_first_request", "context_processor",
@@ -731,17 +731,9 @@ def _module_name(out, name, value):
 
 def _file_facts(rel, text):
     """A template's references: {% extends/include/import/from %}, url_for(...)."""
-    if rel.rsplit(".", 1)[-1].lower() not in TEMPLATE_EXT:
+    if not markup.syntax(rel):
         return {"kind": "file"}
-    out = {"kind": "file", "templates": [a or b for a, b in JINJA_REF.findall(text)], "endpoints": [], "static": []}
-    for m in URL_FOR.finditer(text):
-        ep = m.group(1) or m.group(2)
-        if ep == "static":
-            if m.group(3) or m.group(4):
-                out["static"].append(m.group(3) or m.group(4))
-        else:
-            out["endpoints"].append(ep)
-    return out
+    return {"kind": "file", "parts": markup.facts(rel, text)}
 
 
 def facts(rel, text, test=False):
@@ -1177,15 +1169,7 @@ def link(files, units):
             add(uid, "data", d)
         for p in r.get("refs") or []:
             add(uid, "refs", p if p in units else None)
-    for rel, f in files.items():  # templates
-        if f.get("kind") != "file" or rel not in out:
-            continue
-        for lit in f.get("templates", []):
-            add(rel, "refs", _template(rel, lit, index))
-        for ep in f.get("endpoints", []):
-            add(rel, "refs", endpoints.get(ep))
-        for lit in f.get("static", []):
-            add(rel, "refs", _match_path("static/" + lit.lstrip("/"), index))
+    _template_edges(files, out, add, index, routes, endpoints)
     for x in out.values():
         for k in ("calls", "error_calls", "refs", "uses", "data", "codes", "aborts", "handled_by", "guessed"):
             if k in x:
@@ -1211,6 +1195,79 @@ def link(files, units):
     order = {k: i for i, k in enumerate(KIND_ORDER)}
     ents = sorted((e for e in entries if e in out), key=lambda e: (order.get(entries[e]["kind"], 9), e))
     return {"version": VERSION, "entries": ents, "units": out}
+
+
+def _template_edges(files, out, add, index, routes, endpoints):
+    """A template's units' edges (markup.facts, per unit of it). Rendering a template runs the pieces it holds
+    (`calls`) and what it includes (`refs`); macro calls are `calls`. The layout it extends, the layout's block
+    it overrides and a template it imports are `uses`: reached, never walked into, so a page's tests reach its
+    own pieces but not its layout's (else `base.html:nav` would list every test: tests_through_layouts keeps
+    those apart); the layout's own unit, asked about itself, still has them (a use counts into the units asked
+    about)."""
+    tpl = {rel: f["parts"] for rel, f in files.items() if f.get("kind") == "file" and isinstance(f.get("parts"), dict)
+           and rel in out}
+
+    def uid(rel, sym):
+        return ("%s:%s" % (rel, sym)) if sym else rel
+
+    parent = {}  # the template each template extends
+    for rel, parts in tpl.items():
+        for x in parts.values():
+            for lit in x.get("extends", [])[:1]:
+                parent[rel] = _template(rel, lit, index)
+    for rel, parts in tpl.items():
+        aliases, names = {}, {}  # {% import "f" as alias %}, {% from "f" import name as n %}
+        for x in parts.values():
+            for lit, alias, pairs in x.get("imports", []):
+                t = _template(rel, lit, index)
+                if t and alias:
+                    aliases[alias] = t
+                for name, as_ in pairs if t else ():
+                    names[as_] = "%s:macro %s" % (t, name)
+        for sym, x in parts.items():
+            me = uid(rel, sym)
+            if me not in out:  # (the scan did not split it as the facts say: the file's own unit)
+                me = rel
+            for c in x.get("children", []):
+                add(me, "calls", uid(rel, c) if uid(rel, c) in out else None)
+            for lit in x.get("extends", []):
+                add(me, "uses", _template(rel, lit, index))
+                add(me, "extends", _template(rel, lit, index))  # (which uses are a layout: tests_through_layouts)
+            for lit in x.get("includes", []):
+                add(me, "refs", _template(rel, lit, index))
+            for lit, _, _ in x.get("imports", []):
+                add(me, "uses", _template(rel, lit, index))
+            for b in x.get("blocks", []):  # the nearest layout up the {% extends %} chain with that block
+                p, seen = parent.get(rel), {rel}
+                while p and p not in seen and "%s:block %s" % (p, b) not in out:
+                    seen.add(p)
+                    p = parent.get(p)
+                add(me, "uses", "%s:block %s" % (p, b) if p and p not in seen else None)
+                add(me, "extends", "%s:block %s" % (p, b) if p and p not in seen else None)
+            for name in x.get("calls", []):
+                head, _, tail = name.partition(".")
+                t = ("%s:macro %s" % (aliases[head], tail)) if tail and head in aliases else \
+                    names.get(name) or ("%s:macro %s" % (rel, name)) if not tail else None
+                add(me, "calls", t if t in out else None)
+            for ep in x.get("endpoints", []):
+                add(me, "refs", endpoints.get(ep))
+            for lit in x.get("static", []):
+                add(me, "refs", _match_path("static/" + lit.lstrip("/"), index))
+            for method, url in x.get("forms", []):
+                for t in _routes_for(routes, method, url):
+                    add(me, "refs", t)
+            for url in x.get("assets", []):
+                p = _match_path(url, index)
+                name = None if p else markup.asset_name(url)
+                add(me, "refs", p)
+                add(me, "data", "asset:" + name if name else None)
+            for d in x.get("data", []):
+                add(me, "data", d)
+
+
+def is_template(uid):
+    """Is uid a template's unit (the file's own, or a piece of it)?"""
+    return bool(markup.syntax(uid.split(":", 1)[0]))
 
 
 def _foreign_entry(u, e):
@@ -1293,6 +1350,34 @@ def tests_reaching(g, ids):
     return {t: d for t, d in good.items() if (U[t].get("entry") or {}).get("kind") == "test"}
 
 
+def tests_through_layouts(g, ids):
+    """The tests that reach `ids` only through a template a page uses (the layout it extends, a block it
+    overrides, a macro file it imports): tests_reaching's walk, also taking a template's `used_by` where it
+    is not one of `ids`. -> ({test id: hops} not in tests_reaching(g, ids), [(verb, template file)] crossed,
+    verb `extend` or `import`). Kept apart so a layout's nav is not listed with every test of the app."""
+    U = g["units"]
+    ids = [i for i in ids if i in U]
+    direct = tests_reaching(g, ids)
+    good, todo, via = {i: 0 for i in ids}, collections.deque(ids), set()
+    while todo:
+        y = todo.popleft()
+        x = U[y]
+        preds = list(x.get("called_by", []))
+        if "entry" not in x:
+            preds += x.get("refd_by", [])
+            if y in ids or is_template(y):
+                for p in x.get("used_by", []):
+                    preds.append(p)
+                    if y not in ids and p in U:
+                        via.add(("extend" if y in U[p].get("extends", []) else "import", y.split(":", 1)[0]))
+        for p in preds:
+            if p in U and p not in good:
+                good[p] = good[y] + 1
+                todo.append(p)
+    tests = {t: d for t, d in good.items() if (U[t].get("entry") or {}).get("kind") == "test" and t not in direct}
+    return tests, sorted(via) if tests else []
+
+
 def _handler(codes):
     return {"kind": "error-handler", "codes": codes,
             "label": "error handler " + ",".join(str(c) for c in codes) if codes else "error handler"}
@@ -1300,16 +1385,17 @@ def _handler(codes):
 
 def _routes_for(routes, method, url):
     """Route units a test's client.get/post(url) reaches: same segments, a
-    route's <var> or the test's {…} matching any one."""
+    route's <var> or the test's {…} matching any one. Routes with that method first; among them, those
+    matching every segment as written first (`/notes/new` is `/notes/new`, not also `/notes/<int:id>`)."""
     segs = url.rstrip("/").split("/") if url != "/" else [""]
-    hits, any_method = [], []
+    tiers = ([], [], [], [])  # (method, exact), (method, a var), (other method, exact), (other method, a var)
     for uid, e in routes:
         for meths, rurl in e["routes"]:
             rs = rurl.rstrip("/").split("/") if rurl != "/" else [""]
             if len(rs) == len(segs) and all(a == b or (a.startswith("<") and a.endswith(">")) or "{}" in b
                                             for a, b in zip(rs, segs)):
-                (hits if method in meths else any_method).append(uid)
-    return sorted(set(hits or any_method))
+                tiers[(0 if method in meths else 2) + (0 if rs == segs else 1)].append(uid)
+    return sorted(set(next((t for t in tiers if t), [])))
 
 
 def _fixture(fixtures, rel, name):
@@ -1391,7 +1477,11 @@ def find_unit(g, q):
     """A unit id from an id, or a symbol / file:symbol ending naming one unit."""
     if q in g["units"]:
         return q
-    hits = [i for i in g["units"] if i.endswith(":" + q) or i.endswith("." + q) or i.endswith("/" + q)]
+    # (a template's piece: its symbol whole, `nav`, or with the end of its file, `base.html:nav`; never a `.` or
+    # `/` inside the symbol, so `login` does not name `templates/login.html:form /auth/login`)
+    hits = [i for i in g["units"] if i.endswith(":" + q) or (
+        i.endswith("." + q) or i.endswith("/" + q) if not (":" in i and is_template(i)) else
+        ":" in q and i.endswith("/" + q) and i[:-len(q) - 1].count(":") == 0)]
     if len(hits) == 1:
         return hits[0]
     raise KeyError("%r names %s" % (q, ("%d units: %s" % (len(hits), ", ".join(sorted(hits)[:8]))) if hits
@@ -1445,9 +1535,12 @@ def facts_line(g, uid, limit=6, hide=(), shown=()):
     if x.get("codes"):
         out.append("codes " + ", ".join("%d%s" % (c, " (abort)" if c in x.get("aborts", []) else "")
                                          for c in x["codes"]))
-    data = x.get("uses", []) + x.get("data", [])
+    tpl = [i for i in x.get("uses", []) if is_template(i)]  # (the layout, block or macros a template uses)
+    data = [i for i in x.get("uses", []) if i not in tpl] + x.get("data", [])
     if data:
         out.append("data " + _short(data, uid, limit))
+    if tpl:
+        out.append("uses " + _short(tpl, uid, limit))
     if x.get("refs"):
         out.append("refs " + _short(x["refs"], uid, limit))
     other = [(e, d) for e, d in reached(g, uid) if e != uid]

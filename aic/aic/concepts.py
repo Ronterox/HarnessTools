@@ -19,7 +19,8 @@ import sys
 import tempfile
 import time
 
-from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, paths, prompts, style, userstate
+from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, markup, paths, prompts, style, \
+    userstate
 
 DEFAULT_DOC = "app"
 SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "instance", "build", "dist"}
@@ -403,13 +404,31 @@ def scan(root):
     units = {}
     for rel, text in texts.items():
         py = rel.endswith(".py") or graph.python_script(rel, text)
-        got = (_py_units(rel, text) if py else _foreign_units(rel, text, other.get(rel))) or \
+        got = (_py_units(rel, text) if py else (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text))) or \
             [_unit(rel, None, "file", 1, max(1, text.count("\n") + (not text.endswith("\n"))), text)]
         test = _is_test(rel) or any((r.get("entry") or {}).get("kind") == "test" for r in other.get(rel) or ())
         for u in got:
             u["test"] = test
             units[u["id"]] = u
     return units
+
+
+def _markup_units(rel, text):
+    """A template's units (markup.split): its pieces (`templates/x.html:nav`) and the rest as the file's own
+    unit (`templates/x.html`), each with its pieces' real lines. None: not a template, or no piece in it."""
+    parts = markup.split(rel, text)
+    if not parts:
+        return None
+    lines = text.split("\n")
+    out = []
+    for p in parts:
+        pieces = [(a, b, "\n".join(lines[a - 1:b])) for a, b in p["pieces"]]
+        u = _unit(rel, p["symbol"], p["kind"], *pieces[0])
+        if len(pieces) > 1:
+            u["pieces"] = []
+            _join(u, pieces)
+        out.append(u)
+    return out
 
 
 def _foreign_units(rel, text, recs):
@@ -917,7 +936,8 @@ def _reach(g, units, nodes, by_key, code, skip):
 
     def data_of(i):
         x = U.get(i) or {}
-        return set(x.get("data", []) + x.get("uses", [])) | ({i} if (units.get(i) or {}).get("kind") == "name" else set())
+        return set(x.get("data", []) + [d for d in x.get("uses", []) if not graph.is_template(d)]) | (
+            {i} if (units.get(i) or {}).get("kind") == "name" else set())  # (a layout used: under templates)
 
     by_sym = {}
     for j in U:
@@ -932,12 +952,12 @@ def _reach(g, units, nodes, by_key, code, skip):
                 shared.setdefault((o["line"], o["key"]), []).append(j)
         data.append({"symbol": d, "units": [i for i in mine if d in data_of(i)],
                      "shared": [{"line": k[0], "key": k[1], "units": v} for k, v in sorted(shared.items())]})
-    templates, todo = [], [(t, i) for i in mine for t in U[i].get("refs", []) if ":" not in t]
-    while todo:
+    templates, todo = [], [(t, i) for i in mine for t in U[i].get("refs", []) + U[i].get("uses", []) if ":" not in t]
+    while todo:  # (files referred to, and the layouts templates use; never their pieces)
         t, by = todo.pop(0)
         if t in U and all(x["id"] != t for x in templates):
             templates.append({"id": t, "by": by})
-            todo += [(x, t) for x in U[t].get("refs", []) if ":" not in x]
+            todo += [(x, t) for x in U[t].get("refs", []) + U[t].get("uses", []) if ":" not in x]
     return {
         "callers": [{"id": c, "calls": v, "concepts": owners.get(c, []),
                      "guessed": [i for i in v if i in U[c].get("guessed", [])]} for c, v in sorted(callers.items())],
@@ -980,8 +1000,36 @@ def touch(root, doc, query, units=None, g=None, current=None):
     r = {"doc": doc, "concept": {"line": node["line"], "key": node["key"], "text": node["text"], "note": node["note"],
                                  "status": (by_key.get(node["key"]) or {}).get("status", "not indexed")},
          "code": [dict(syms[i]) for i in code], "shared": shared, "tests": tests}
+    r.update(_through(g, units, code))
     r.update(_reach(g, units, nodes, by_key, code, keys))
     return r
+
+
+def _through(g, units, ids):
+    """{layout_tests: [span + hops], nearest first, through: [[verb, template]]}: the tests that reach `ids`
+    only through a page that extends or imports their template (graph.tests_through_layouts). Shown as one
+    line (_through_line) in touch, hover and build, listed by `aic tests`."""
+    near, via = graph.tests_through_layouts(g, ids)
+    return {"layout_tests": [dict(span(units[t]), hops=near[t]) for t in sorted(near, key=lambda t: (near[t], t))
+                             if t in units], "through": [list(v) for v in via]}
+
+
+def _through_line(r, own=True):
+    """`none of its own; 18 reach it through pages that extend templates/base.html` ('' when none do).
+    own: whether it has tests of its own (then `+18 reach it …`)."""
+    n = len(r.get("layout_tests") or ())
+    if not n:
+        return ""
+    return "%s%d reach%s it through pages that %s" % ("+" if own else "none of its own; ", n, "es" if n == 1 else "",
+                                                       _through_how(r))
+
+
+def _through_how(r):
+    """`extend templates/base.html` (or `… or import templates/macros.html`)."""
+    verbs = {}
+    for verb, f in r.get("through") or ():
+        verbs.setdefault(verb, []).append(f)
+    return " or ".join("%s %s" % (v, ", ".join(fs)) for v, fs in sorted(verbs.items()))
 
 
 # -- what a command acts on: a concept, or code ------------------------------
@@ -1009,13 +1057,15 @@ def project_file(root, f):
 
 def unit_at(units, rel, line):
     """The unit whose code holds line `line` of file `rel`: the innermost (a method, not its class; a
-    nested function is its enclosing unit's; decorators are their unit's). None: no unit there."""
+    nested function is its enclosing unit's; decorators are their unit's; a template's piece, not the file's own
+    unit, on the one line they share when no line is left to the file, markup.py). None: no unit there."""
     best = None
     for u in units.values():
         if u["file"] == rel:
             for a, b, _ in u["pieces"]:
-                if a <= line <= b and (best is None or b - a < best[0]):
-                    best = (b - a, u["id"])
+                k = (u.get("symbol") is None and u.get("kind") == "file", b - a)
+                if a <= line <= b and (best is None or k < best[0]):
+                    best = (k, u["id"])
     return best and best[1]
 
 
@@ -1179,17 +1229,29 @@ def tests_of(root, doc, query):
         return r
     near = graph.tests_reaching(g, ids)
     r["tests"] = [dict(span(units[x]), hops=near[x]) for x in sorted(near, key=lambda x: (near[x], x)) if x in units]
+    r.update(_through(g, units, ids))
     return r
 
 
 def tests_text(r, st=style.PLAIN):
+    """The tests reaching it, nearest first; then, under their own heading, those that reach it only through
+    pages that extend or import its template (_through)."""
     what = _ref(r["concept"]["line"], r["concept"]["key"], st) if "concept" in r else st.auto(r["label"])
-    rows = r.get("reaches", r.get("tests"))
-    if not rows:
+    rows, lay = r.get("reaches", r.get("tests")) or [], r.get("layout_tests") or []
+
+    def row(s):
+        return "%s  %s" % (_span(s, st).rstrip(), st.aside(_hops(s["hops"])))
+    if not rows and not lay:
         return ("%s %s" % (what, st("dim", "reaches no app code"))) if "reaches" in r else \
             "%s %s" % (st("dim", "no test reaches"), what)
-    head = "%s %s" % (what, st("head", "reaches:")) if "reaches" in r else "%s %s" % (st("head", "tests reaching"), what)
-    return "\n".join([head] + ["%s  %s" % (_span(s, st).rstrip(), st.aside(_hops(s["hops"]))) for s in rows])
+    if "reaches" in r:
+        return "\n".join(["%s %s" % (what, st("head", "reaches:"))] + [row(s) for s in rows])
+    out = ["%s %s" % (st("head", "tests reaching"), what)] + [row(s) for s in rows] if rows else \
+        ["%s %s" % (st("dim", "no test of its own reaches"), what)]
+    if lay:
+        out.append(st("head", "%d through pages that %s:" % (len(lay), _through_how(r))))
+        out += [row(s) for s in lay]
+    return "\n".join(out)
 
 
 def hover(root, doc, query):
@@ -1267,7 +1329,9 @@ def touch_text(r, st=style.PLAIN):
     lines += ["  %s  %s %s" % (_ref(s["line"], s["key"], st), st("dim", "via"), _ids(s["code"], st))
               for s in r["shared"]] or ["  " + st.aside("(nothing)")]
     lines.append(st("head", "tests:"))
-    lines += [_span(s, st) for s in r["tests"]] or ["  " + st.aside("(none)")]
+    lay = _through_line(r, bool(r["tests"]))
+    lines += [_span(s, st) for s in r["tests"]] + (["  " + st.aside(lay)] if lay else []) or \
+        ["  " + st.aside("(none)")]
     lines += _reach_lines(r, st)
     return "\n".join(l.rstrip() for l in lines)
 
@@ -1654,8 +1718,9 @@ def _touches(ctx, target, skip=()):
     if shared:
         out.append("- shared with: " + ", ".join("%s (line %d)" % (s["key"], s["line"]) for s in shared))
     names = [s["symbol"] or s["file"] for s in r["tests"]]
-    out.append("- tests: " + (", ".join(names[:8]) + (" +%d more" % (len(names) - 8) if len(names) > 8 else "")
-                               or "(none)"))
+    lay = _through_line(r, bool(names))
+    out.append("- tests: " + ((", ".join(names[:8]) + (" +%d more" % (len(names) - 8) if len(names) > 8 else "")
+                               + ("; " + lay if names and lay else "")) or lay or "(none)"))
     return out
 
 

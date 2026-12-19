@@ -226,7 +226,7 @@ class GraphTest(Base):
     def test_templates_and_refs(self):
         u = self.graph()["units"]
         self.assertEqual(u["web.py:login"]["refs"], ["templates/login.html", "web.py:home"])  # url_for("auth.home")
-        self.assertEqual(u["templates/login.html"]["refs"], ["templates/base.html"])  # {% extends %}
+        self.assertEqual(u["templates/login.html"]["uses"], ["templates/base.html"])  # {% extends %}: a use
         self.assertEqual(u["templates/home.html"]["refs"], ["templates/base.html"])  # {% include %}
         self.assertEqual(u["templates/base.html"]["refs"], ["web.py:login"])
 

@@ -3078,6 +3078,23 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   ok(vim.fn.hlexists('AicExploreHead') == 1 and vim.api.nvim_get_hl(0, { name = 'AicExploreBad' }).link == 'DiagnosticError',
     'explore highlight groups are linked to standard ones')
 
+  -- a template's piece: its id goes on after a space when the index has it (`block content`), else not
+  do
+    local ipath = proj .. '/.aic/concepts/app.index.json'
+    local saved = table.concat(vim.fn.readfile(ipath, 'b'), '\n')
+    write(proj .. '/templates/base.html', '<html>\n<body>\n{% block content %}\n<p>x</p>\n{% endblock %}\n</body>\n</html>\n')
+    local idx = vim.json.decode(saved)
+    table.insert(idx.symbols, { id = 'templates/base.html:block content', file = 'templates/base.html',
+      symbol = 'block content', start = 3, ['end'] = 5, kind = 'block', test = false, what = '' })
+    write(ipath, vim.json.encode(idx))
+    local ts = explore.tokens({ root = proj }, '  calls: templates/base.html:block content, templates/base.html:nav x')
+    ok(#ts == 2 and ts[1].id == 'templates/base.html:block content' and ts[1].symbol == 'block content'
+      and ts[1].s == 9 and ts[1].e == 42 and ts[2].id == 'templates/base.html:nav' and ts[2].e == 67,
+      'a template piece with a space in its id is one token: ' .. vim.inspect(ts))
+    write(ipath, saved)
+    os.remove(proj .. '/templates/base.html')
+  end
+
   -- touch from a doc line: the key from the buffer (an unsaved line above it does not matter)
   vim.cmd.edit(vim.fn.fnameescape(proj .. '/.aic/docs/app.aic'))
   local docbuf = vim.api.nvim_get_current_buf()

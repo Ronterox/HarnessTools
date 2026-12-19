@@ -188,7 +188,8 @@ and have the AI build what you add. The code stays the truth.
   `__main__` block, with decorators. The rest of a module's code (calls such
   as `app.register_blueprint`, try/with/for/if blocks, tuple assignments) is
   one `file:<module>` unit, so it is hashed too. Same-named definitions are
-  one unit. Every other text file is one unit. Unit ids are `file:symbol`,
+  one unit. Templates are split into pieces (below). Every other text file is
+  one unit. Unit ids are `file:symbol`,
   the same as `@file:symbol` anchors.
 - **What the model is asked.** Concepts that are new, or whose line, note,
   ancestors' lines, children or code changed; and units whose content hash
@@ -236,7 +237,7 @@ and have the AI build what you add. The code stays the truth.
   code it calls (and on which error paths), the status codes it produces and
   the handlers that answer them, the data it touches (module names, SQL
   tables, env vars, session/g/config keys, opened files), the files and routes
-  it refers to (templates, `url_for`, `{% extends %}`), and, derived, its
+  it refers to (templates, `url_for`, `{% include %}`), and, derived, its
   callers and the entry points and tests that reach it. A test reaches a route
   through the URL it requests and through its pytest fixtures, so touch finds
   tests the model never mapped.
@@ -256,7 +257,7 @@ and have the AI build what you add. The code stays the truth.
     helper, at a call each, while the helper's concept is still right (the
     new caller is a changed unit, asked anyway, with its facts). The index
     records the graph reader's signature (its version and a hash of
-    graph.py): an index from before the graph, or made by another version of
+    graph.py and markup.py): an index from before the graph, or made by another version of
     the reader, takes the new hashes as its baseline, so changing the reader
     asks nothing.
   - **Tests come from the graph, not the model.** The model mapped 3 tests
@@ -265,6 +266,61 @@ and have the AI build what you add. The code stays the truth.
     no longer sent or mapped: a concept's tests are those the graph finds
     reaching its code, nearest first (touch, the build brief, the index).
     The full-index prompt of the demo went from 69 kB to 49 kB.
+  - **Templates in pieces** (`aic/markup.py`). One unit per template made
+    `look/theme`, `head`, `nav` and `flash_messages` all map to
+    `templates/base.html:1-34`: touch said they share code, each listed every
+    test, a build sent the whole file. HTML with Jinja2/Django syntax
+    (`.html .htm .jinja .jinja2 .j2`) is split, deterministically, by a small
+    scanner of aic's own (html.parser's output moves between Python
+    versions; unit ids must not), after Jinja's syntax is blanked out
+    (offsets kept). Pieces: `<head>`, each `<style>` and inline `<script>`,
+    `{% block X %}`, `{% macro X %}`, `<form>`, `<nav> <header> <main>
+    <footer> <aside> <dialog>`, any element with a clean `id`. Symbols:
+    `head`, `style`, `nav`, `TAG#ID`, `form NAME|ENDPOINT|/path`, `block X`,
+    `macro X`, ` 2`… for repeats in document order. A piece spans 3+
+    non-blank lines and leaves its parent 3+ of its own; one that only wraps
+    another gives way to it (a head that is only a style is `style`). A piece
+    inside a piece is its own unit and the outer keeps the rest, in pieces;
+    what no piece holds keeps the file's id, so mappings made when the file
+    was one unit stay valid and `render_template("x.html")` still names it;
+    when nothing is left (a file of macros) it is the first line, not the
+    whole file again (which repeated every macro in the prompt and changed
+    with each). A file with no piece is one unit, byte for byte as before
+    (not re-asked). Reading stays linear: under the 200 kB cap, the worst
+    of 28 adversarial inputs (one per tag kind, built to backtrack or
+    rescan) splits in 0.16 s; three did not before (an
+    unclosed `{% endcomment` run: 37 s, unquoted `<a b=<a b=…`: 12 s, deep
+    one-line blocks: 2.5 s).
+    Broken markup only loses pieces (unclosed or crossing ones); over 200 kB
+    or 120 pieces it is one unit. `.vue`, `.svelte`, `.erb`, `.php` stay one
+    unit: a syntax is one entry in `markup.SYNTAXES` (how to blank it, its
+    block tags); the HTML side is shared.
+    - Edges: a template `calls` the pieces it holds (rendering runs them) and
+      its macros where called, `refs` what it includes, routes (`url_for`, a
+      form's literal action with its method) and static files. The layout it
+      `{% extends %}`, the layout's block it overrides and a template it
+      imports are `uses`: reached, never walked into. So a page's tests reach
+      its own pieces (`login.html:form`: the 7 tests of the login route) and
+      not its layout's, while `base.html` itself, asked about, keeps every
+      page's tests (a use counts into the units asked about). Every page
+      still renders the nav, so its tests are not dropped but kept apart
+      (`graph.tests_through_layouts`: the walk also taking a template's
+      `used_by`): touch, hover and a build message say it in one line
+      (`tests: none of its own; 18 reach it through pages that extend
+      templates/base.html`, or `+18 …` after its own), `aic tests` and `gt`
+      list them after its own under that heading, nearest first; a partial
+      the layout includes likewise. They stay out of "reached from" and
+      "shares code". Data:
+      `asset:pico.min.css` (a stylesheet or script URL outside the project),
+      `meta:NAME`, `css:--var` (custom properties defined or used).
+    - Upgrade: on the Flask demo, 9 template units became 15 (`base.html`:
+      file, `head`, `style`, `nav`; `login`, `register`, `notes/form`: file
+      and `form`); the 5 others are unchanged. The first compile after it
+      asks the 5 concepts mapped to those 4 templates and the 10 new or
+      changed units (and, as after any code change, the 3 to-build
+      concepts): 25.6 kB instead of 16.5 kB for what was pending anyway. The
+      full-index prompt grew 3% (49.4 → 50.9 kB). The new graph reader alone
+      asks nothing.
   - **Other languages through aiblob.** C, JS/TS, Go and shell are read by
     aiblob's analyzer (tree-sitter), run as a subprocess
     (`aiblob/export_graph.py`), so aic stays stdlib-only; Python stays on

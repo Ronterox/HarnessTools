@@ -604,6 +604,32 @@ model call; the file is created `O_EXCL`).
   file is one unit, except an extensionless script whose first line is a
   python shebang (`bin/aic`), split like a `.py` file, and files in aiblob's
   languages (below).
+- **Templates** (`.html .htm .jinja .jinja2 .j2`: HTML with Jinja2/Django
+  syntax; `aic/markup.py`, no model, nothing run): pieces are the `<head>`,
+  each `<style>` and inline `<script>`, `{% block X %}`, `{% macro X %}`,
+  `<form>`, `<nav> <header> <main> <footer> <aside> <dialog>` and elements
+  with an `id`. Every name from the file (the tag, the id, a form's name or
+  action, a block's or macro's name) must be made of `[A-Za-z0-9_.#/-]`, 48
+  at most, else the piece is none (the id alone: the element is a plain
+  landmark). Blocks and macros nested deeper than 256 are no pieces. A piece spans at least 3
+  non-blank lines and leaves the piece or file around it at least 3 of its
+  own; a piece that only wraps another gives way to it. Ids:
+  `file:head`, `file:style`, `file:nav`, `file:TAG#ID`, `file:form NAME`
+  (its `name`, else the endpoint of its `url_for` action, else its literal
+  `/path` action), `file:block X`, `file:macro X`; a repeat gets ` 2`, ` 3`
+  in document order (`graph.split_id` takes the file from the known files,
+  so spaces and colons in a symbol are fine). A piece inside a piece is its
+  own unit and the outer one keeps the rest; what no piece holds is the
+  file's own unit (id `file`, kind `file`), in pieces; when nothing is left
+  (a file of macros) it is the file's first non-blank line, shared with the
+  piece there (a `file:line` lookup gives the piece), so it neither repeats
+  the pieces in a prompt nor changes with them. A tag's facts go to the
+  innermost piece holding its offset, not its line's (`{% block content
+  %}<form>`: the override is not the form's). Kinds: `element`, `block`, `macro`. A file with no piece,
+  over 200 kB or with more than 120 pieces is one unit. Jinja comments,
+  `{% comment %}` and every `{{ }}`/`{% %}` are blanked before the HTML is
+  read; `{% raw %}`/`{% verbatim %}` content is HTML, never Jinja; an
+  element or block never closed, or crossing another, is no piece.
 - **Other languages** (C, JS/TS, Go, shell: by extension, or a shebang
   naming sh, bash, dash, zsh or ksh; `aic/foreign.py`): aiblob's analyzer runs
   as a subprocess, `<aiblob>/.venv/bin/python <aiblob>/export_graph.py ROOT
@@ -685,16 +711,37 @@ model call; the file is created `O_EXCL`).
     of that name and its module is imported (never for generic names like
     `get`, `save`, `delete`, `commit`, `execute`); such edges are also in
     `guessed`, and touch marks them `(guessed)`. A test's `client.get/post(…)("/url")` (f-strings too) calls the
-    route with that URL; a test or fixture's parameters call the pytest
+    route with that URL (with that method first; one matching every segment as
+    written beats those whose `<var>` it fits: `/notes/new` is not also
+    `/notes/<int:id>`); a test or fixture's parameters call the pytest
     fixtures of that name (same file, else a `conftest.py` above). Calls the
     project cannot place (stdlib, packages) are not edges.
   - `refs`: functions passed as values, `url_for` endpoints (routes),
     string literals naming project files (`render_template("notes/view.html")`
     → `templates/notes/view.html`: the path, the path below `templates/` or
-    `static/`, or a unique basename), and a template's `{% extends/include/
-    import/from %}` and `url_for(...)`.
+    `static/`, or a unique basename), and a template unit's `{% include %}`,
+    `url_for(...)` (a route, or `static` with its filename), its form's
+    literal action (the route with that URL and the form's method) and a
+    stylesheet or script URL that is a project file.
   - `uses`: module-level names (unit ids) it reads or writes, also through
     `NAME.method()` and `NAME.attr.method()`; not framework objects (`Blueprint(...)`, `Flask(...)`).
+    A template unit uses the template it `{% extends %}`, the nearest
+    layout's `block X` unit its own `{% block X %}` overrides, and what it
+    `{% import %}`s / `{% from … import %}`s (in the prompt: `uses …`, not
+    `data`). A template `calls` the pieces it holds and the macros it calls
+    (`m.field(…)` through an import alias, `field(…)` from a `from` import or
+    its own file). So a route reaches the page it renders and that page's
+    pieces, but only the file-level unit of its layout: a layout's pieces
+    (and what the layout includes) get no page's tests as their own; the
+    layout's own unit does, asked about itself. Those tests are kept apart,
+    `graph.tests_through_layouts` (the same walk, also through a template's
+    `used_by`): touch / hover JSON `layout_tests` (span + hops) and `through`
+    (`[["extend" | "import", template]]`), one line in touch, hover and a
+    build message (`none of its own; N reach it through pages that extend
+    T`, or `+N …` after its own tests), and `aic tests` lists them after its
+    own under `N through pages that extend T:`.
+    `data` also gets `asset:NAME` (a stylesheet or script URL outside the
+    project), `meta:NAME`, `css:--var`.
   - `data`: `table:x` (SQL-looking string literals, aiblob's rule; also the
     tables of a module-level SQL string it uses), `env:X` (`os.environ`,
     `getenv`), `session:k` / `session` (`clear()`), `g:k` (Flask's, only when

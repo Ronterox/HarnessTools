@@ -327,16 +327,36 @@ local function keys_of(v)
   return out
 end
 
+-- The unit ids in the concept docs' indexes -> their first line.
+local function unit_lines(root)
+  local out = {}
+  for _, d in ipairs(concept_docs(root)) do
+    for _, s in ipairs((index(root, d) or {}).symbols or {}) do
+      if type(s) == 'table' and type(s.id) == 'string' then
+        out[s.id] = s.start
+      end
+    end
+  end
+  return out
+end
+
+-- A template's file (its units' symbols are no names to search for: `nav`, `block content`).
+local function template(f)
+  local ext = (f:match('%.(%w+)$') or ''):lower()
+  return ext == 'html' or ext == 'htm' or ext == 'jinja' or ext == 'jinja2' or ext == 'j2'
+end
+
 -- Tokens of `line` (s, e: 0-based byte columns, end exclusive): span (file:10-20), unit
 -- (file:symbol), concept (L12 [key], or a key), file. keys: keys_of(v), when the caller has it.
 function M.tokens(v, line, keys)
-  local out = {}
+  local out, upto, ids = {}, 0, nil
   for s, w in line:gmatch('()([^%s,;()%[%]]+)') do
     w = w:gsub('[:%.]+$', '')
     local e = s - 1 + #w
     local f, a, b = w:match('^(.-):(%d+)%-?(%d*)$')
     local t
-    if w:match('^L%d+$') then
+    if s - 1 < upto then -- (a word of the template piece before: `block content`)
+    elseif w:match('^L%d+$') then
       t = { kind = 'concept', line = tonumber(w:sub(2)) }
     elseif f and is_file(v.root, f) then
       t = { kind = 'span', file = f, line = tonumber(a), ['end'] = tonumber(b) }
@@ -346,6 +366,22 @@ function M.tokens(v, line, keys)
           t = { kind = 'unit', file = w:sub(1, i - 1), id = w, symbol = w:sub(i + 1) }
           break
         end
+      end
+      if t and template(t.file) then -- a piece's id may go on after a space: the longest one the index has
+        ids = ids or unit_lines(v.root)
+        local id, pos = t.id, e + 1
+        for _ = 1, 3 do
+          local word = line:match('^ ([^%s,;()%[%]]+)', pos)
+          if not word then
+            break
+          end
+          word = word:gsub('[:%.]+$', '')
+          id, pos = id .. ' ' .. word, pos + 1 + #word
+          if ids[id] then
+            t.id, t.symbol, e = id, id:sub(#t.file + 2), pos - 1
+          end
+        end
+        upto = e
       end
     elseif is_file(v.root, w) then
       t = { kind = 'file', file = w, id = w }
@@ -414,6 +450,9 @@ local function jump(v, t)
   elseif t.kind == 'span' then
     return view.open_code(abs(v, t.file), t.line)
   elseif t.kind == 'unit' then
+    if template(t.file) then -- (a piece of it: its first line, from the index)
+      return view.open_code(abs(v, t.file), unit_lines(v.root)[t.id] or 1)
+    end
     if t.symbol:match('^[%a_][%w_%.]*$') then
       return require('aic.anchors').follow({ kind = 'symbol', abs = vim.fs.normalize(abs(v, t.file)), symbol = t.symbol })
     end
