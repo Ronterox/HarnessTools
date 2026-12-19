@@ -171,7 +171,7 @@ class Engine:
         for rel, units in self.units.items():
             for sym in units:
                 if sym:
-                    self.names.setdefault((self.langs[rel], re.split(r"[./]", sym)[-1]), set()).add(
+                    self.names.setdefault((self.langs[rel], re.split(r"[./]", sym)[-1].lstrip("$")), set()).add(
                         "%s:%s" % (rel, sym))
         self.recs = {r["id"]: r for r in recs}
         facts = [f for r in recs for f in r.pop("_facts")]

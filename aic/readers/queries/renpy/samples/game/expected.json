@@ -1,0 +1,9 @@
+[
+ "script.rpy:label start: calls script.rpy:award",
+ "script.rpy:label start: calls script.rpy:label ending",
+ "script.rpy:label start: calls script.rpy:label middle",
+ "script.rpy:label start: calls script.rpy:screen hud",
+ "script.rpy:label start: refs script.rpy:transform slide_in",
+ "script.rpy:screen hud: calls script.rpy:label ending",
+ "script.rpy:screen hud: calls script.rpy:screen clock"
+]

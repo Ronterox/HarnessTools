@@ -1,0 +1,4 @@
+[
+ "boot.asm:_start: calls boot.asm:print",
+ "boot.asm:_start: calls boot.asm:print_nl"
+]

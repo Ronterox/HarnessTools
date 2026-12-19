@@ -35,15 +35,20 @@ newlines kept), so `>` in an expression or a tag in a Jinja comment never
 reaches the HTML scanner; `{% raw %}` content is HTML, never Jinja. Broken
 markup only loses pieces: an element or block never closed is no piece, and
 one that crosses another is dropped. Over MAX_CHARS, or more than MAX_PARTS
-pieces: one unit. Another syntax (ERB, PHP, Vue, Svelte: one unit each for
-now) would be one more entry in SYNTAXES (how to blank it and its block tags);
-the HTML side is shared. See DESIGN.md "Concept programming".
+pieces: one unit. ERB (`.erb`, `.html.erb`; EEx / HEEx, same delimiters) is the
+other syntax: its `<% %>` / `<%= %>` / `<%# %>` tags are blanked (_erb) and its
+pages split by the HTML side alone (ERB has no block tags). Twig is Jinja's
+syntax. Another syntax (PHP: one unit each for now; Vue, Svelte and Astro are
+read as code by the readers engine) would be one more entry in SYNTAXES (how to
+blank it and its block tags); the HTML side is shared. See DESIGN.md "Concept
+programming".
 """
 import bisect
 import hashlib
 import re
 
-EXTS = {"html", "htm", "jinja", "jinja2", "j2"}  # HTML with Jinja2/Django syntax
+EXTS = {"html", "htm", "jinja", "jinja2", "j2", "twig"}  # HTML with Jinja2/Django (or Twig) syntax
+ERB_EXTS = {"erb", "rhtml", "eex", "heex", "leex"}  # HTML with ERB's (or Elixir EEx's) `<% %>` tags
 MAX_CHARS = 200000
 MAX_PARTS = 120
 MAX_DEPTH = 256  # open elements tracked (deeper ones are no pieces)
@@ -74,9 +79,10 @@ PATH = re.compile(r"/[\w./~@+-]{0,200}\Z", re.A)  # a form's literal action
 
 # per syntax: its extensions, the tags whose content is never output (blanked with them), the tags whose content is
 # text (not the syntax's), and the tags whose blocks are pieces. Comments `{# #}` and `{{ }}`/`{% %}` are Jinja's
-# (_jinja); a syntax with other delimiters (ERB's <% %>) would add them here.
+# (_jinja); ERB's `<% %>` are blanked by _erb (`erb`: True), and it has no block tags.
 SYNTAXES = {"jinja": {"exts": EXTS, "comment_tags": ("comment",), "raw_tags": ("raw", "verbatim"),
-                      "blocks": ("block", "macro")}}
+                      "blocks": ("block", "macro")},
+            "erb": {"exts": ERB_EXTS, "erb": True, "comment_tags": (), "raw_tags": (), "blocks": ()}}
 
 _cache = {}
 
@@ -169,6 +175,26 @@ def _jinja(text, syn):
         last = pos = end
     out.append(text[last:])
     return "".join(out), tags
+
+
+def _erb(text):
+    """(text with ERB's tags blanked: `<% %>`, `<%= %>`, `<%- -%>`, `<%# %>`; `<%%` is a literal `<%`, [])."""
+    out, pos, last = [], 0, 0
+    while True:
+        a = text.find("<%", pos)
+        if a < 0:
+            break
+        if text.startswith("<%%", a):
+            pos = a + 3
+            continue
+        b = text.find("%>", a + 2)
+        if b < 0:  # (unclosed: text)
+            break
+        out.append(text[last:a])
+        out.append(_blanked(text[a:b + 2]))
+        last = pos = b + 2
+    out.append(text[last:])
+    return "".join(out), []
 
 
 def _stmt(inner):
@@ -400,7 +426,7 @@ def _uniq(xs):
 def _analyse(text, syn):
     """[{symbol, kind, pieces, facts}], the file's own first: alone (all the facts) when no piece is kept, or
     more than MAX_PARTS would be."""
-    masked, tags = _jinja(text, syn)
+    masked, tags = _erb(text) if syn.get("erb") else _jinja(text, syn)
     facts = []
     cands = _html(text, masked, facts) + _jinja_cands(tags, syn, facts)
     lines = text.split("\n")

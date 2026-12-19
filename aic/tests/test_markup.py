@@ -286,9 +286,22 @@ class SplitTest(unittest.TestCase):
         self.assertEqual([p["pieces"] for p in markup.split("templates/x.html", t) if p["symbol"]], [[[256, 346]]])
 
     def test_other_syntaxes_stay_one_unit(self):
-        for rel in ("x.vue", "x.svelte", "x.erb", "x.php", "x.txt", "templates/base"):
+        for rel in ("x.vue", "x.svelte", "x.php", "x.txt", "templates/base"):
             self.assertIsNone(markup.split(rel, BASE), rel)
         self.assertEqual(markup.syntax("a/B.HTML"), "jinja")
+
+    def test_erb_tags_are_blanked_and_the_html_split(self):
+        page = ('<!DOCTYPE html>\n<html>\n<head>\n  <title><%= @title %></title>\n  <%= stylesheet_link_tag "app" %>\n'
+                '</head>\n<body>\n  <nav>\n    <%= link_to "Home", root_path %>\n    <a href="/posts">Posts</a>\n'
+                '  </nav>\n  <main>\n    <% @posts.each do |p| %> <%# a > in a comment %>\n'
+                '      <p><%= p.title %></p>\n'
+                '    <% end %>\n  </main>\n  <p><%% literal %></p>\n</body>\n</html>\n')
+        for rel in ("app/views/layouts/application.html.erb", "x.rhtml", "lib/x_web/page.html.heex", "x.eex"):
+            self.assertEqual(markup.syntax(rel), "erb", rel)
+            self.assertEqual([(p["symbol"], p["pieces"]) for p in markup.split(rel, page)], [
+                (None, [[1, 2], [7, 7], [17, 19]]), ("head", [[3, 6]]), ("nav", [[8, 11]]), ("main", [[12, 16]])])
+        self.assertIsNone(markup.split("config/database.yml.erb", "production:\n  url: <%= ENV['DB'] %>\n"))
+        self.assertEqual(markup.syntax("x.twig"), "jinja")  # (Twig is Jinja's syntax)
 
 
 class Project(unittest.TestCase):

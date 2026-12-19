@@ -1,0 +1,18 @@
+---
+import { clamp } from "./util";
+function title(n: number) {
+  return "Page " + clamp(n, 1, 9);
+}
+const heading = title(3);
+---
+<html>
+  <body>
+    <h1>{heading}</h1>
+    <script>
+      function hello() {
+        console.log("hi");
+      }
+      hello();
+    </script>
+  </body>
+</html>

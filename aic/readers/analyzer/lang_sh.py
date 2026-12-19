@@ -1,4 +1,6 @@
-"""Shell scripts for analyze.py: `.sh` / `.bash` files and extensionless files with a sh / bash shebang.
+"""Shell scripts for analyze.py: `.sh` / `.bash` files and extensionless files with a sh / bash shebang, and bats
+tests (`.bats`: each `@test "name" { ... }` a function `<test name>`, a test; `load x` sources x.bash; `run cmd`
+runs cmd).
 
 ShLang(Func, lang_for, path_index, match_path) implements the hooks PyLang has (see analyze.py). Module names come
 from paths: `scripts/fetch-deps.sh` -> `scripts.fetch-deps_sh`, `x.bash` -> `x_bash`, an extensionless `bin/deploy`
@@ -30,7 +32,9 @@ from tree_sitter import Parser
 from tree_sitter_language_pack import get_language
 
 _SH = Parser(get_language('bash'))
-EXTS = ('.sh', '.bash')
+EXTS = ('.sh', '.bash', '.bats')
+# bats: `@test "name" {` opens a test, a function to bash (parsed as `__bats_test_N() {`, its unit `<test name>`)
+BATS_TEST = re.compile(r'''^([ \t]*)@test[ \t]+(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)')[ \t]*\{''', re.M)
 SHEBANG = re.compile(r'#![ \t]*(?:/\S*/)?(?:env[ \t]+(?:-\S+[ \t]+)*)?(?:ba|da)?sh(?:[ \t]|$)')
 
 BUILTINS = frozenset('''
@@ -69,6 +73,7 @@ SPECIAL = frozenset('''BASH_SOURCE BASH_REMATCH BASH_LINENO BASH_VERSION BASH_VE
 BASH_COMMAND BASH_SUBSHELL BASHPID BASHOPTS LINENO FUNCNAME RANDOM SRANDOM SECONDS EPOCHSECONDS EPOCHREALTIME
 PIPESTATUS IFS OPTARG OPTIND OPTERR REPLY PWD OLDPWD PPID UID EUID GROUPS SHLVL HOSTTYPE OSTYPE MACHTYPE DIRSTACK
 SHELLOPTS COLUMNS LINES COMP_WORDS COMP_CWORD COMPREPLY'''.split())
+BATS_VARS = frozenset({'output', 'status', 'lines', 'stderr', 'stderr_lines'})   # what bats' `run` sets
 DEFAULT_OPS = frozenset({':-', '-', ':=', '=', ':?', '?', ':+', '+'})
 ERROR_CALLEE = re.compile(r'(?:[\w-]*[_-])?(?:die|fatal|panic|error|err|fail|abort|bail)')   # die, log_error; not failover
 BRANCH_TYPES = frozenset({'if_statement', 'elif_clause', 'for_statement', 'c_style_for_statement',
@@ -121,7 +126,8 @@ class ShLang:
     def is_test(self, mod, rel):
         parts = rel.split('/')
         stem = posixpath.splitext(parts[-1])[0]
-        return bool({'test', 'tests'} & set(parts[:-1])) or stem.startswith('test_') or stem.endswith('_test')
+        return bool({'test', 'tests'} & set(parts[:-1])) or stem.startswith('test_') or stem.endswith('_test') or \
+            rel.endswith('.bats')
 
     def parse_module(self, rel, text):
         return _Module(self, rel, text).info
@@ -227,6 +233,14 @@ class _Module:
 
     def __init__(self, lang, rel, text):
         self.lang, self.Func, self.rel = lang, lang.Func, rel
+        self.tests = {}           # bats: `__bats_test_N` -> `<test name>`
+        self.bats = rel.endswith('.bats')
+        if self.bats:
+            def test(m):
+                name = '__bats_test_%d' % (len(self.tests) + 1)
+                self.tests[name] = '<test %s>' % ' '.join((m.group(2) or m.group(3) or '').split())
+                return '%s%s() {' % (m.group(1), name)
+            text = BATS_TEST.sub(test, text)
         self.src = src = text.encode('utf-8', 'surrogateescape')    # merge3 texts may carry escaped bytes
         root = _SH.parse(src).root_node
         self.mod = mod = modname(rel)
@@ -430,7 +444,7 @@ class _Module:
         if not name or name in self.seen:       # a second definition (if / else twins): the first one
             return
         self.seen.add(name)
-        f = self.Func(self.mod, name, n, self.src)
+        f = self.Func(self.mod, self.tests.get(name, name), n, self.src)
         self.new(f)
         saved = (self.cwd, dict(self.vals))
         body = n.child_by_field_name('body')
@@ -449,7 +463,8 @@ class _Module:
         if nm is None:
             return
         name = _text(nm, src)
-        if name in SPECIAL or not re.fullmatch(r'[A-Za-z_]\w*', name):
+        if name in SPECIAL or not re.fullmatch(r'[A-Za-z_]\w*', name) or self.bats and (
+                name in BATS_VARS or name.startswith('BATS_')):
             return
         dflt = n.type == 'expansion' and any(n.field_name_for_child(i) == 'operator' and _text(c, src) in DEFAULT_OPS
                                              for i, c in enumerate(n.children))
@@ -646,9 +661,15 @@ class _Module:
             if name == 'cd':
                 self.cd(rest)
                 return
-            if name in ('source', '.'):
+            if self.bats and name == 'run':           # bats: `run [-N] [!] cmd args` runs cmd
+                words = rest
+                while words and re.fullmatch(r'-\S*|!', _text(words[0], src)):
+                    words = words[1:]
+                continue
+            if name in ('source', '.') or self.bats and name == 'load':
                 if rest:
-                    c = self.cands(self.value(rest[0]))
+                    v = self.value(rest[0])          # (bats: `load helper` sources helper.bash)
+                    c = self.cands(v + '.bash' if name == 'load' and v and not v.endswith(('.bash', '.sh')) else v)
                     self.info['sources'].append(c)
                     for p in c:
                         dep = modname(p)

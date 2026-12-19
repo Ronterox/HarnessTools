@@ -200,15 +200,19 @@ The results open in one float: `<CR>` goes to what is under the cursor,
 `t` `r` `gt` show its touch, graph or tests in place, `<BS>` goes back,
 `q` closes.
 
-Code (Python, JS/TS, C, Go, shell, Rust, GDScript and Godot scenes, Java, C#,
-...) is read by aic's readers engine, which `aic init` sets up once (it
-downloads tree-sitter); reader extensions add what a framework means, such as
-Flask's or Express's routes or Godot's signals. `:Aic readers` shows which
-extensions are active in the project and why, the languages "read generically"
-(no extension: units, and calls when the language's level says so) and the
-frameworks a manifest names that have "no extension yet", each with the
-`aic readers new ...` that starts one. The first time a project has any of
-them, `:w` on a concept doc shows it once in a notification. Writing one:
+Code (Python, JS/TS and Vue/Svelte/Astro components, C, Go, shell and bats,
+Rust, GDScript and Godot scenes, Java, C#, Zig, Erlang, the Lisps, Haskell,
+OCaml, Ren'Py, assembly, ... about 90 languages) is read by aic's readers
+engine, which `aic init` sets up once (it downloads tree-sitter); reader
+extensions add what a framework means, such as Flask's or Express's routes or
+Godot's signals. Templates (HTML with Jinja or Twig, ERB) are cut into their
+pieces by aic itself. `:Aic readers` shows which extensions are active in the
+project and why, the languages "read generically" (no extension: units, and
+calls when the language's level says so), the frameworks a manifest names that
+have "no extension yet", each with the `aic readers new ...` that starts one,
+and the code nothing reads ("not read": one unit per file). The first time a
+project has any of them, `:w` on a concept doc shows it once in a
+notification. Writing one, and every language with its level:
 `aic/readers/README.md`.
 
 ==============================================================================

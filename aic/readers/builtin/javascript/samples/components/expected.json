@@ -1,0 +1,9 @@
+[
+ "src/Counter.vue:increment: calls src/util.ts:clamp",
+ "src/Toggle.svelte:toggle: calls src/util.ts:clamp",
+ "src/Toggle.svelte:toggle: data global:src/Toggle.svelte:on",
+ "src/index.astro:<module>: calls src/index.astro:hello",
+ "src/index.astro:<module>: calls src/index.astro:title",
+ "src/index.astro:<module>: entry [src.index_astro]",
+ "src/index.astro:title: calls src/util.ts:clamp"
+]

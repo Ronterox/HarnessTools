@@ -41,7 +41,8 @@ the code against it, and a Claude Code worker builds what the code does not do y
   `aic touch CONCEPT`         what changing it touches: code, shared concepts, callers, routes, tests
   `aic graph` · `aic tests TARGET` · `aic hover CONCEPT`
   `aic readers`               which reader extensions read the code here, and why; the languages read
-                              generically and the frameworks with no extension yet (`aic/readers/README.md`)
+                              generically, the frameworks with no extension yet and the code nothing reads
+                              (`aic/readers/README.md`: every language and its level)
   `aic expand CONCEPT`        proposes a concept's children from its code (you add them)
 
 ## Pages and looks

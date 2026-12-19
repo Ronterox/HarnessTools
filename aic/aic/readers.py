@@ -34,7 +34,7 @@ import sys
 import tempfile
 import time
 
-from . import graph, paths, style
+from . import graph, markup, paths, style
 
 TOP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "readers")
 BUILTIN = os.path.join(TOP, "builtin")
@@ -81,9 +81,15 @@ KNOWN = os.path.join(TOP, "known-frameworks.json")
 MANIFESTS = re.compile(r"(?:requirements[^/]*\.txt|pyproject\.toml|Pipfile|setup\.cfg|package\.json|go\.mod|"
                        r"Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj|"
                        r"pubspec\.yaml|mix\.exs)\Z")
-# no tags query and no call-like node type the node-type rule finds; a language with a tags query reads calls
-# when one of its .scm files captures @reference.call/send
-NO_CALLS = {"godot_scene", "perl", "tcl"}
+# no tags query and no call-like node type the node-type rule finds (tests/test_readers.py checks it against the
+# grammars); a language with a tags query reads calls when one of its .scm files captures @reference.call/send
+NO_CALLS = {"godot_scene", "perl", "tcl", "firrtl", "magik", "uxntal"}
+LINES = {"renpy", "asm"}  # cut line by line, calls too (aic/readers/split.py _renpy, _asm)
+# extensions of code that nothing in aic reads (each file one unit): with those of the engine's languages and of
+# templates, the "source-looking" ones `aic readers` lists as not read (never data, assets, documents, binaries)
+UNREAD_CODE = {"groovy", "gvy", "gradle", "cob", "cbl", "cpy", "cr", "coffee", "lean", "idr", "sml", "mli", "fsi",
+               "vb", "vbs", "bas", "f", "for", "f77", "pyi", "pyx", "pxd", "raku", "rakumod", "p6", "pm6",
+               "hy", "zsh", "ksh", "bat", "cmd", "ahk", "applescript", "pde", "res", "resi"}
 HINTS = False  # the CLI sets it for compile --doc, concepts and graph (not --json): scan() then says new hints
 _hinted = set()  # roots whose hints this process said (or had nothing new for)
 
@@ -158,9 +164,45 @@ def _ext(rel):
     return base.rsplit(".", 1)[-1].lower() if "." in base else ""
 
 
-def grammar(rel):
-    """The engine grammar of a file, by its extension (None: the engine does not read it)."""
-    return languages().get(_ext(rel))
+def _clash(rx, yes, no=None):
+    return lambda t: yes if re.search(rx, t, re.M) and not (no and re.search(no, t, re.M)) else None
+
+
+SFC_TS = r"<script\b[^>]*\blang\s*=\s*[\"']?ts\b"
+# extensions two languages share, or a language and something else (languages.json lists such an extension under
+# each language it may be): the file's text decides -> its grammar, or None (not read: never a wrong grammar's
+# garbage units)
+CLASH = {
+    "m": lambda t: None if re.search(r"^:-\s*module\b", t, re.M) else (  # (Mercury)
+        "objc" if re.search(r"^\s*(?:#\s*(?:import|include)\b|@(?:interface|implementation|protocol)\b)", t, re.M)
+        else "matlab" if re.search(r"^\s*(?:function|classdef)\b|^\s*%", t, re.M) else None),
+    "v": lambda t: "verilog" if re.search(r"\bendmodule\b", t) else None if re.search(
+        r"^\s*(?:Theorem|Lemma|Proof|Qed|Require|Inductive|Fixpoint)\b", t, re.M) else (  # (Coq)
+        "v" if re.search(r"^\s*(?:pub\s+)?fn\s+\w|^\s*module\s+\w+\s*$|^\s*import\s+\w", t, re.M) else None),
+    "fs": lambda t: "glsl" if re.search(r"#\s*version\b|\bgl_Frag\w*|^\s*(?:uniform|varying|in|out)\s+\w+\s+\w+\s*;|"
+                                        r"\bvoid\s+main\s*\(", t, re.M) else (
+        "fsharp" if re.search(r"^\s*(?:let|module|namespace|open|type|member)\b", t, re.M) else None),  # (Forth)
+    "cl": _clash(r"\A(?:\s|;[^\n]*\n)*\(", "commonlisp", r"\b__kernel\b|^\s*kernel\s+void\b"),  # (OpenCL)
+    "pl": _clash(r"", "perl",  # (Prolog: a clause `head :- body` before any Perl)
+                 r"\A(?:(?!\buse\s|\bmy\s|\bsub\s|\$\w)[\s\S])*^(?::-|\w+(?:\([^\n]*\))?\s*:-)"),
+    "pp": lambda t: "pascal" if re.search(r"^\s*(?:unit|program|library)\s+\w+\s*;|^\s*begin\b", t, re.M | re.I) else (
+        "puppet" if re.search(r"^\s*(?:class|define|node)\s+[\w:'\"]|=>", t, re.M) else None),
+    "d": _clash(r"", "d", r"^[^\s:#]+\.o\s*:"),  # (a make dependency file)
+    "scm": _clash(r"", "scheme", r"\)\s*@[\w.]+|\(#(?:eq|match|any-of|not-eq)\?"),  # (a tree-sitter query)
+    "cls": _clash(r"\b(?:class|interface|enum)\s+\w+", "apex", r"\\(?:NeedsTeXFormat|ProvidesClass|LoadClass)\b|"
+                                                                r"^VERSION\s+1\.0\s+CLASS"),  # (LaTeX, VBA)
+    "vue": lambda t: "typescript" if re.search(SFC_TS, t) else "javascript",
+    "svelte": lambda t: "typescript" if re.search(SFC_TS, t) else "javascript",
+}
+
+
+def grammar(rel, text=None):
+    """The engine grammar of a file, by its extension (None: the engine does not read it); one CLASH names by its
+    text (without the text: None)."""
+    ext = _ext(rel)
+    if ext in CLASH:
+        return CLASH[ext](text) if text is not None else None
+    return languages().get(ext)
 
 
 def is_python(rel, text):
@@ -174,19 +216,19 @@ def shell_script(rel, text):
 
 def analyzed(rel, text):
     """Is this a JS/TS, C, Go or shell file (read by aic/readers/analyzer/)?"""
-    return grammar(rel) in ANALYZED or not is_python(rel, text) and shell_script(rel, text)
+    return grammar(rel, text) in ANALYZED or not is_python(rel, text) and shell_script(rel, text)
 
 
 def engine_reads(rel, text):
     """Is this a file for the engine? (Python, a language of languages.json, or a shell script)"""
-    return is_python(rel, text) or grammar(rel) is not None or shell_script(rel, text)
+    return is_python(rel, text) or grammar(rel, text) is not None or shell_script(rel, text)
 
 
 def language(rel, text):
     """A file's language, as reader.json names it: an engine grammar, or `python` (None: not code it reads)."""
     if is_python(rel, text):
         return "python"
-    return grammar(rel) or ("bash" if shell_script(rel, text) else None)
+    return grammar(rel, text) or ("bash" if shell_script(rel, text) else None)
 
 
 def engine_version():
@@ -202,7 +244,8 @@ def engine_version():
             h.update(b"-")
     top = os.path.join(TOP, "queries")
     for rel in sorted(os.path.relpath(os.path.join(d, n), top).replace(os.sep, "/")
-                      for d, _, ns in os.walk(top) for n in ns):
+                      for d, _, ns in os.walk(top) for n in ns
+                      if "samples" not in os.path.relpath(d, top).split(os.sep)):  # (samples are no part of it)
         with open(os.path.join(top, rel), "rb") as f:
             h.update(rel.encode("utf-8") + b"\0" + f.read())
     return "%d-%s" % (FORMAT, h.hexdigest()[:12])
@@ -525,16 +568,25 @@ def fingerprint(root=None):
 
 # -- hints: what is read generically, which frameworks have no extension ------
 def level(lang):
-    """How well the base layer alone reads a language: a tags query gives units and calls, unless it captures
-    none; the node-type rule units and the calls of call-like nodes; scenes, languages
+    """How well the base layer alone reads a language: a tags query (or a line rule, LINES) gives units and
+    calls, unless it captures none; the node-type rule units and the calls of call-like nodes; scenes, languages
     with no call-like node (NO_CALLS) and those whose extension is off, units only."""
     d = os.path.join(TOP, "queries", lang)
     if lang in NO_CALLS or lang == "python" or lang in ANALYZED:
         return "units only: calls aren't read"
+    if lang in LINES:
+        return "units + calls"
     if os.path.isfile(os.path.join(d, "tags.scm")):
         scm = "".join(paths.read_text(os.path.join(d, n)) for n in sorted(os.listdir(d)) if n.endswith(".scm"))
         return "units + calls" if re.search(r"@reference\.(?:call|send)\b", scm) else "units only: calls aren't read"
     return "units + rough calls: no tags query"
+
+
+def source_looking(rel):
+    """Is this file's extension one of code (an engine language's, a template's, UNREAD_CODE), so that, read by
+    nothing, it is worth saying (never a data file, an asset, a document or a binary)?"""
+    ext = _ext(rel)
+    return ext in UNREAD_CODE or ext in CLASH or ext in NOT_ENGINE or ext in languages() or bool(markup.syntax(rel))
 
 
 def known():
@@ -683,6 +735,11 @@ def hints(root, texts, rels=None, found=None, act=None):
             count[lg] = count.get(lg, 0) + 1
     read = {lg for n, a in act.items() if a.get("state") == "active" for lg in found[n]["languages"]}
     generic = [{"language": lg, "files": n, "level": level(lg)} for lg, n in sorted(count.items()) if lg not in read]
+    left = {}  # source-looking files nothing reads: one unit each
+    for rel, t in texts.items():
+        if source_looking(rel) and not markup.syntax(rel) and not engine_reads(rel, t):
+            left[_ext(rel)] = left.get(_ext(rel), 0) + 1
+    unread = [{"extension": e, "files": n} for e, n in sorted(left.items())]
     deps = {}
     for rel in sorted(texts):
         if MANIFESTS.match(rel.rsplit("/", 1)[-1]):
@@ -701,13 +758,13 @@ def hints(root, texts, rels=None, found=None, act=None):
         frameworks.append({"name": k["name"], "language": k["language"], "manifest": hit[0],
                            "command": "aic readers new %s --language %s%s" % (
                                k["name"], k["language"], " --extends " + base if base else "")})
-    return {"generic": generic, "frameworks": frameworks}
+    return {"generic": generic, "frameworks": frameworks, "unread": unread}
 
 
 def hint_line(h, st=style.PLAIN):
     """The one-line notice of hints `h`: `note: rust read generically (units + calls); django has no extension
-    yet — see `aic readers`` (None: nothing to say)."""
-    g, f = h["generic"], h["frameworks"]
+    yet; .cob not read (one unit per file) — see `aic readers`` (None: nothing to say)."""
+    g, f, u = h["generic"], h["frameworks"], h.get("unread") or []
     parts = []
     if len(g) == 1:
         parts.append("%s read generically (%s)" % (g[0]["language"], g[0]["level"]))
@@ -715,6 +772,8 @@ def hint_line(h, st=style.PLAIN):
         parts.append("%s read generically" % ", ".join("%s (%s)" % (x["language"], x["level"]) for x in g))
     if f:
         parts.append("%s %s no extension yet" % (", ".join(x["name"] for x in f), "has" if len(f) == 1 else "have"))
+    if u:
+        parts.append("%s not read (one unit per file)" % ", ".join("." + x["extension"] for x in u))
     if not parts:
         return None
     return "%s: %s" % (st("yellow", "note"), st("dim", "; ".join(parts) + " — see `aic readers`"))
@@ -733,6 +792,7 @@ def say_hints(root, texts, rels=None):
         h = hints(root, texts, rels)
         names = {"language:" + x["language"]: x for x in h["generic"]}
         names.update({"framework:" + x["name"]: x for x in h["frameworks"]})
+        names.update({"unread:" + x["extension"]: x for x in h["unread"]})
         p = userstate.path(root, "readers", "hints.json")
         old = userstate.read_json(p)
         said = set(old.get("said") or ()) if isinstance(old, dict) and isinstance(old.get("said"), list) else set()
@@ -740,7 +800,8 @@ def say_hints(root, texts, rels=None):
         if not new:
             return
         line = hint_line({"generic": [x for x in h["generic"] if "language:" + x["language"] in new],
-                          "frameworks": [x for x in h["frameworks"] if "framework:" + x["name"] in new]},
+                          "frameworks": [x for x in h["frameworks"] if "framework:" + x["name"] in new],
+                          "unread": [x for x in h["unread"] if "unread:" + x["extension"] in new]},
                          style.Style(sys.stderr))
         userstate.write_json(p, {"said": sorted(said | set(names))})
         sys.stderr.write(line + "\n")
@@ -851,8 +912,8 @@ def _request(found, act, code, texts, rels):
                    "queries": [[f, t] for f, t in sorted(r["files"].items()) if f.endswith(".scm")],
                    "python": [PYTHON_HALF, r["files"][PYTHON_HALF]] if PYTHON_HALF in r["files"] else None})
     req = {"files": {r: texts[r] for r in code}, "paths": sorted(rels), "readers": rs, "version": engine_version(),
-           "langs": {r: "python" if is_python(r, texts[r]) else "bash" for r in code if not r.endswith(".py") and (
-                     is_python(r, texts[r]) or not grammar(r))}}
+           "langs": {r: language(r, texts[r]) for r in code if not r.endswith(".py") and (
+                     is_python(r, texts[r]) or not grammar(r, texts[r]) or _ext(r) in CLASH)}}
     if any(analyzed(r, texts[r]) for r in code):  # (what tells the analyzer how JS/TS/C/Go/shell runs)
         req["context"] = {r: t for r, t in texts.items() if r.rsplit("/", 1)[-1] in CONTEXT_NAMES
                           or _ext(r) in ("html", "htm")}
@@ -972,7 +1033,7 @@ def _project_texts(root):
 def listing(root):
     """`aic readers`: the engine's status; each extension, active here or not and why; refused directories."""
     found, refused, overridden = discover()
-    act, h = {}, {"generic": [], "frameworks": []}
+    act, h = {}, {"generic": [], "frameworks": [], "unread": []}
     if root:
         texts, rels = _project_texts(root)
         act = activate(root, texts, found, rels)
@@ -987,7 +1048,7 @@ def listing(root):
     unknown = sorted(set(settings(root)) - set(found)) if root else []
     return {"engine": status(), "root": root, "readers": rs, "refused": [list(x) for x in refused],
             "user_dir": _short(user_dir()), "unknown_settings": unknown, "generic": h["generic"],
-            "frameworks": h["frameworks"]}
+            "frameworks": h["frameworks"], "unread": h["unread"]}
 
 
 STATE = {"active": "good", "inactive": "dim", "off": "dim", "available": "dim", "error": "error"}
@@ -1033,6 +1094,11 @@ def listing_text(r, st=style.PLAIN):
         for x in r["frameworks"]:
             lines.append("  %s %s %s  %s" % (st.pad("bold", x["name"], 12), st.pad("dim", x["language"], 9),
                                              st.path(x["manifest"]), st("cyan", "`%s`" % x["command"])))
+    if r.get("unread"):
+        lines.append(st("head", "not read:") + " " + st.aside("(code no reader of aic reads)"))
+        for x in r["unread"]:
+            lines.append("  %s %s %s" % (st.pad("bold", "." + x["extension"], 12), st.pad("dim", "%d file%s" % (
+                x["files"], "" if x["files"] == 1 else "s"), 9), st("yellow", "one unit per file")))
     for p, why in r["refused"]:
         lines.append("%s %s %s" % (st("error", "refused:"), st.path(p), why))
     for n in r["unknown_settings"]:
@@ -1105,6 +1171,13 @@ def _samples(r):
     return sorted(d for d, _, ns in os.walk(top) if EXPECTED in ns)
 
 
+def base_samples():
+    """{language: its directory} of the languages whose base layer has samples (queries/<language>/samples/: what
+    the engine alone makes of a language no extension reads; `aic readers test` runs them as `base <language>`)."""
+    top = os.path.join(TOP, "queries")
+    return {d: os.path.join(top, d) for d in sorted(os.listdir(top)) if os.path.isdir(os.path.join(top, d, "samples"))}
+
+
 def _read_tree(d):
     out = {}
     for p, _, ns in os.walk(d):
@@ -1127,7 +1200,8 @@ def test(name=None, update=False):
     if not os.access(venv_python(), os.X_OK):
         raise ValueError("the readers engine is not set up: `aic init` sets it up (it downloads tree-sitter)")
     found, refused, _ = discover()
-    if name and name not in found:
+    base = base_samples()
+    if name and name not in found and name not in base:
         why = [w for p, w in refused if p.rstrip("/").endswith("/" + name)]
         raise ValueError("no reader extension %r%s" % (name, " (refused: %s)" % why[0] if why else ""))
     out = []
@@ -1152,26 +1226,36 @@ def test(name=None, update=False):
             act = {x["name"]: {"state": "active", "files": [f for f in code if language(f, texts[f]) in x["languages"]]}
                    for x in chain}
             req = _request({x["name"]: x for x in chain}, act, code, texts, texts)
-            rel = os.path.relpath(s, r["dir"])
-            try:
-                doc = run(req)
-            except RuntimeError as e:
-                out.append({"name": n, "sample": rel, "ok": False, "facts": 0, "diff": [], "errors": [str(e)]})
-                continue
-            got = facts_of(doc, n)
-            errs = ["%s: %s" % (e.get("reader"), e.get("error")) for e in doc.get("errors") or []]
-            exp_path = os.path.join(s, EXPECTED)
-            if update and not errs:
-                paths.write_text(exp_path, json.dumps(got, indent=1, ensure_ascii=False) + "\n")
-                os.chmod(exp_path, 0o600 if r["source"] == "user" else 0o644)
-            want = paths.read_json(exp_path)
-            if not (isinstance(want, list) and all(isinstance(x, str) for x in want)):
-                errs.append("%s is not a list of `unit: fact` strings" % EXPECTED)
-                want = []
-            diff = list(difflib.unified_diff(sorted(want), got, "expected", "got", lineterm="", n=1))
-            out.append({"name": n, "sample": rel, "ok": not diff and not errs, "facts": len(got), "diff": diff,
-                        "errors": errs})
+            out.append(_sample(n, n, s, os.path.relpath(s, r["dir"]), req, update, r["source"]))
+    for lang, d in base.items():
+        if name and name != lang:
+            continue
+        for s in sorted(x for x, _, ns in os.walk(os.path.join(d, "samples")) if EXPECTED in ns):
+            texts = _read_tree(s)
+            code = sorted(x for x, t in texts.items() if engine_reads(x, t))
+            req = _request({}, {}, code, texts, texts)
+            out.append(_sample("base " + lang, "base " + lang, s, os.path.relpath(s, d), req, update, "built-in"))
     return out
+
+
+def _sample(n, by, s, rel, req, update, source):
+    """One sample project `s` through the engine: its facts made by `by` against its expected.json."""
+    try:
+        doc = run(req)
+    except RuntimeError as e:
+        return {"name": n, "sample": rel, "ok": False, "facts": 0, "diff": [], "errors": [str(e)]}
+    got = facts_of(doc, by)
+    errs = ["%s: %s" % (e.get("reader"), e.get("error")) for e in doc.get("errors") or []]
+    exp_path = os.path.join(s, EXPECTED)
+    if update and not errs:
+        paths.write_text(exp_path, json.dumps(got, indent=1, ensure_ascii=False) + "\n")
+        os.chmod(exp_path, 0o600 if source == "user" else 0o644)
+    want = paths.read_json(exp_path)
+    if not (isinstance(want, list) and all(isinstance(x, str) for x in want)):
+        errs.append("%s is not a list of `unit: fact` strings" % EXPECTED)
+        want = []
+    diff = list(difflib.unified_diff(sorted(want), got, "expected", "got", lineterm="", n=1))
+    return {"name": n, "sample": rel, "ok": not diff and not errs, "facts": len(got), "diff": diff, "errors": errs}
 
 
 def test_text(res, st=style.PLAIN):

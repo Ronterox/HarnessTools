@@ -1,0 +1,7 @@
+[
+ "test/math.bats:<test adds two numbers>: calls test/helper.bash:add",
+ "test/math.bats:<test adds two numbers>: entry [test <test adds two numbers>]",
+ "test/math.bats:<test scales by SCALE>: calls test/helper.bash:scale",
+ "test/math.bats:<test scales by SCALE>: entry [test <test scales by SCALE>]",
+ "test/math.bats:setup: data env:SCALE"
+]

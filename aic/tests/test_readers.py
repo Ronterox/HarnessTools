@@ -280,14 +280,18 @@ class EngineTest(unittest.TestCase):
 
     def test_every_query_compiles_and_every_language_loads(self):
         got = json.loads(venv_py(
-            "import json, os, split as g\nlangs = set(g.languages().values()) - {g.SCENE}\n"
-            "dirs = [d for d in os.listdir(g.QUERIES) if os.path.isdir(os.path.join(g.QUERIES, d))]\n"
+            "import json, os, split as g\nlangs = set(g.languages().values()) - g.NO_GRAMMAR\n"
+            "dirs = [d for d in os.listdir(g.QUERIES) if os.path.isfile(os.path.join(g.QUERIES, d, 'tags.scm'))]\n"
             "print(json.dumps({'langs': sorted(langs), 'parsers': [l for l in langs if g._parser(l) is None],"
             " 'dirs': dirs, 'queries': [d for d in dirs if g._query(d) is None],"
-            " 'licences': [d for d in dirs if not os.path.exists(os.path.join(g.QUERIES, d, 'LICENSE'))]}))"))
-        self.assertTrue({"gdscript", "rust", "java", "csharp", "cpp", "lua", "ruby", "php", "swift", "kotlin"}
-                        <= set(got["langs"]))
-        self.assertEqual((got["parsers"], got["queries"], got["licences"]), ([], [], ["gdscript"]))
+            " 'licences': [d for d in dirs if not os.path.exists(os.path.join(g.QUERIES, d, 'LICENSE'))],"
+            " 'ours': [d for d in dirs if 'written for aic' in open(os.path.join(g.QUERIES, d, 'tags.scm')).readline()]"
+            "}))"))
+        self.assertTrue({"gdscript", "rust", "java", "csharp", "cpp", "lua", "ruby", "php", "swift", "kotlin", "zig",
+                         "erlang", "commonlisp", "haskell"} <= set(got["langs"]))
+        # (a vendored tags query comes with its licence; one written for aic says so on its first line)
+        self.assertEqual((got["parsers"], got["queries"], sorted(got["licences"])), ([], [], sorted(got["ours"])))
+        self.assertIn("gdscript", got["ours"])
         self.assertTrue(set(got["dirs"]) <= set(got["langs"]))
 
     def test_the_split_is_cached_as_json_in_the_users_cache(self):
@@ -315,6 +319,74 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(why["calls a.rs:Point.new"], ("base rust", "queries/rust/extra.scm:3"))
         self.assertEqual(why["calls a.rs:Point.area"][1], "queries/rust/tags.scm:46")
         self.assertEqual(why["entry [main]"], ("base rust", "engine rule: main"))
+
+    def test_every_language_is_cut_and_its_level_is_what_its_sample_shows(self):
+        """Each language of languages.json with no vendored tags query and no reader of its own has a small
+        real-looking sample (fixtures/readers/languages.json): it is cut into units (better than one per file), and
+        it finds calls exactly when `aic readers` says it does (readers.level, NO_CALLS: measured, not hoped)."""
+        with open(os.path.join(FIXTURES, "languages.json")) as f:
+            samples = json.load(f)
+        got = json.loads(venv_py(
+            "import json, split as g\nsamples = %r\nout = {}\n"
+            "for lang, text in samples.items():\n"
+            "    g.OVERRIDE['x.sample'] = lang\n    r = g.split('x.sample', text)\n"
+            "    out[lang] = [sorted(s for s in r[1] if s), sum(1 for c in r[2] if c[2] == 'call')] if r else None\n"
+            "print(json.dumps(out))" % samples))
+        langs = paths.read_json(os.path.join(readers.TOP, "queries", "languages.json"))
+        vendored = {d for d in langs if os.path.exists(os.path.join(readers.TOP, "queries", d, "LICENSE"))}
+        own = readers.ANALYZED | readers.LINES | {"python", "godot_scene", "gdscript"}
+        self.assertEqual(sorted(set(langs) - vendored - own), sorted(samples))  # (a sample for each)
+        for lang, (units, calls) in ((k, v or [[], 0]) for k, v in got.items()):
+            self.assertGreaterEqual(len(units), 2, "%s: %s" % (lang, units))  # (more than the file's own)
+            self.assertEqual(calls > 0, readers.level(lang) != "units only: calls aren't read", "%s: %d calls, %s" % (
+                lang, calls, readers.level(lang)))
+        self.assertEqual(readers.NO_CALLS - {"godot_scene"}, {k for k, v in got.items() if not v[1] and not
+                                                              os.path.exists(os.path.join(readers.TOP, "queries", k,
+                                                                                          "tags.scm"))})
+        self.assertEqual(got["zig"][0], ["Point", "Point.norm", "add", "main"])
+        self.assertEqual(got["commonlisp"][0], ["main", "neighbours", "step-grid", "with-grid"])  # (names with -)
+        self.assertEqual(got["vim"][0], ["s.double", "shop.total"])  # (`s:double`, `shop#total`)
+        self.assertEqual(got["hare"][0], ["double", "main", "total"])  # (its root, a `module`, is no container)
+
+    def test_renpy_and_assembly_are_cut_line_by_line(self):
+        rpy = paths.read_text(os.path.join(readers.TOP, "queries", "renpy", "samples", "game", "script.rpy"))
+        got = recs({"game/script.rpy": "\ufeff" + rpy, "boot.asm": paths.read_text(os.path.join(
+            readers.TOP, "queries", "asm", "samples", "boot", "boot.asm"))})
+        self.assertEqual({i: r["pieces"] for i, r in got.items() if i.startswith("game/")}, {
+            "game/script.rpy": [[1, 2]], "game/script.rpy:init python": [[4, 4]],
+            "game/script.rpy:award": [[5, 6]], "game/script.rpy:Bag": [[8, 10]],
+            "game/script.rpy:transform slide_in": [[12, 14]], "game/script.rpy:screen hud": [[16, 19]],
+            "game/script.rpy:screen clock": [[21, 22]], "game/script.rpy:label start": [[24, 30]],
+            "game/script.rpy:label middle": [[32, 34]], "game/script.rpy:label ending": [[36, 38]]})
+        self.assertEqual(got["game/script.rpy:label start"]["calls"], [
+            "game/script.rpy:award", "game/script.rpy:label ending", "game/script.rpy:label middle",
+            "game/script.rpy:screen hud"])  # (not `jump right in`: that is dialogue)
+        self.assertEqual(got["game/script.rpy:label start"]["refs"], ["game/script.rpy:transform slide_in"])
+        self.assertEqual({i: r["pieces"] for i, r in got.items() if i.startswith("boot.asm")}, {
+            "boot.asm": [[1, 5], [39, 39]], "boot.asm:_start": [[7, 11]], "boot.asm:print": [[13, 24]],
+            "boot.asm:print_nl": [[26, 31]], "boot.asm:exit": [[33, 37]], "boot.asm:HELLO": [[40, 40]]})
+        self.assertEqual(got["boot.asm:_start"]["calls"], ["boot.asm:print", "boot.asm:print_nl"])
+
+    def test_components_and_bats_are_read_by_the_analyzer(self):
+        top = os.path.join(readers.TOP, "builtin")
+        texts = {rel: paths.read_text(os.path.join(top, d, "samples", sub, rel)) for d, sub, rel in (
+            ("javascript", "components", "src/Counter.vue"), ("javascript", "components", "src/Toggle.svelte"),
+            ("javascript", "components", "src/index.astro"), ("javascript", "components", "src/util.ts"),
+            ("shell", ".bats", "test/math.bats"), ("shell", ".bats", "test/helper.bash"))}
+        self.assertEqual({r: readers.language(r, t) for r, t in texts.items()}, {
+            "src/Counter.vue": "typescript", "src/Toggle.svelte": "javascript", "src/index.astro": "typescript",
+            "src/util.ts": "typescript", "test/math.bats": "bash", "test/helper.bash": "bash"})
+        found = readers.discover()[0]
+        req = readers._request(found, readers.activate(HERE, texts, found), sorted(texts), texts, texts)
+        self.assertEqual(req["langs"], {"src/Counter.vue": "typescript", "src/Toggle.svelte": "javascript"})
+        got = {r["id"]: r for r in readers.run(req)["functions"]}
+        self.assertEqual(got["src/Counter.vue:increment"]["pieces"], [[15, 17]])
+        self.assertEqual(got["src/Counter.vue:<module>"]["pieces"], [[1, 9], [18, 22]])  # (the template, the style)
+        self.assertEqual(got["src/Counter.vue:increment"]["calls"], ["src/util.ts:clamp"])
+        self.assertEqual(got["src/index.astro:title"]["calls"], ["src/util.ts:clamp"])  # (Astro's frontmatter)
+        t = got["test/math.bats:<test adds two numbers>"]
+        self.assertEqual((t["pieces"], t["calls"], t["entry"]["kind"]), ([[9, 12]], ["test/helper.bash:add"], "test"))
+        self.assertNotIn("entry", got["test/math.bats:setup"])
 
 
 class EngineCacheTest(unittest.TestCase):
@@ -950,6 +1022,34 @@ class HintsTest(XdgCase):
             readers.manifest_deps(rel, "{[<\x00 broken")  # (no exception: whatever can be read, or nothing)
         self.assertEqual(readers.manifest_deps("package.json", "[1, 2]"), set())
 
+    def test_code_nothing_reads_is_listed_and_never_data_or_assets(self):
+        for rel, text in (("legacy/pay.cob", "IDENTIFICATION DIVISION.\n"), ("build.groovy", "def x = 1\n"),
+                          ("rules.pl", "parent(tom, bob).\nok(X) :- parent(X, _).\n"), ("b.groovy", "x\n"),
+                          ("notes.txt", "notes\n"), ("data.json", "{}\n"), ("README.md", "# x\n"), ("a.csv", "a,b\n"),
+                          ("style.css", "a{}\n"), ("Cargo.lock", "x\n"), ("img/logo.svg", "<svg/>\n"),
+                          ("conf.yaml", "a: 1\n"), ("page.html", "<p>x</p>\n"), ("game.zig", "fn a() void {}\n")):
+            self.put(rel, text)
+        with open(os.path.join(self.root, "logo.png"), "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n\x00\x00")
+        r = readers.listing(self.root)
+        self.assertEqual(r["unread"], [{"extension": "cob", "files": 1}, {"extension": "groovy", "files": 2},
+                                       {"extension": "pl", "files": 1}])  # (Prolog: not Perl, so not read)
+        self.assertIn({"language": "zig", "files": 1, "level": "units + calls"}, r["generic"])
+        text = readers.listing_text(r)
+        self.assertIn("\nnot read: (code no reader of aic reads)\n", text)
+        self.assertRegex(text, r"\n  \.groovy +2 files +one unit per file")
+        for ext in ("txt", "json", "md", "csv", "css", "lock", "svg", "yaml", "html", "png", "zig"):
+            self.assertNotRegex(text, r"\n  \.%s " % ext)
+        self.assertEqual(json.loads(self.cli("readers", "--json")[1])["unread"][0], {"extension": "cob", "files": 1})
+        note = self.notes(self.cli("graph")[2])
+        self.assertEqual(len(note), 1)
+        self.assertIn("; .cob, .groovy, .pl not read (one unit per file) — see `aic readers`", note[0])
+        self.assertEqual(self.notes(self.cli("graph")[2]), [])  # (said)
+        self.put("x.cr", "puts 1\n")
+        self.assertEqual(self.notes(self.cli("graph")[2]), [
+            "note: .cr not read (one unit per file) — see `aic readers`"])
+        self.assertNotIn("not read", self.cli("graph", "--json")[1] + self.cli("graph", "--json")[2])
+
     def test_the_note_is_said_once_then_only_for_a_new_name(self):
         code, out, err = self.cli("graph")
         self.assertEqual(code, 0)
@@ -1007,6 +1107,48 @@ class HintsTest(XdgCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(self.notes(err)), 1)
         self.assertNotIn("read generically", sent[0])
+
+
+class ClashTest(unittest.TestCase):
+    """An extension two languages share (or a language and something else) is decided by the file's text; when
+    nothing says which, the file is not read (a wrong grammar would make garbage units)."""
+
+    def test_extension_clashes(self):
+        cases = {
+            "a.m": ("#import <Foundation/Foundation.h>\n@interface A : NSObject\n@end\n", "objc"),
+            "b.m": ("function y = f(x)\n  y = x * 2;\nend\n", "matlab"),
+            "c.m": ("% a MATLAB script\nx = 1;\n", "matlab"),
+            "d.m": (":- module foo.\n:- interface.\n", None),  # (Mercury)
+            "e.m": ("(* Mathematica *)\nf[x_] := x^2\n", None),
+            "a.v": ("module adder(input a, output b);\n  assign b = a;\nendmodule\n", "verilog"),
+            "b.v": ("module main\n\nfn main() {\n\tprintln(1)\n}\n", "v"),
+            "c.v": ("Require Import Arith.\nTheorem t : 1 = 1.\nProof. reflexivity. Qed.\n", None),  # (Coq)
+            "a.fs": ("#version 330\nout vec4 c;\nvoid main() { c = vec4(1.0); }\n", "glsl"),
+            "b.fs": ("module Shop\nlet double x = x * 2\n", "fsharp"),
+            "c.fs": (": square dup * ;\n", None),  # (Forth)
+            "a.cl": ("; life\n(defun step (g) g)\n", "commonlisp"),
+            "b.cl": ("__kernel void add(__global float *a) { a[0] = 1; }\n", None),  # (OpenCL)
+            "a.pl": ("use strict;\nsub f { my $x = shift; return $x }\n", "perl"),
+            "b.pl": ("parent(tom, bob).\nancestor(X, Y) :- parent(X, Y).\n", None),  # (Prolog)
+            "a.pp": ("class nginx {\n  package { 'nginx': ensure => present }\n}\n", "puppet"),
+            "b.pp": ("unit Shop;\ninterface\nimplementation\nbegin\nend.\n", "pascal"),
+            "a.d": ("import std.stdio;\nvoid main() { writeln(1); }\n", "d"),
+            "b.d": ("main.o: main.c util.h\n", None),  # (a make dependency file)
+            "a.scm": ("(define (double x) (* 2 x))\n", "scheme"),
+            "b.scm": ("(function_definition name: (identifier) @name) @definition.function\n", None),  # (a query)
+            "a.cls": ("public class Cart {\n  public Integer n;\n}\n", "apex"),
+            "b.cls": ("\\NeedsTeXFormat{LaTeX2e}\n\\ProvidesClass{x}\n", None),  # (LaTeX)
+            "a.vue": ('<script setup lang="ts">\nconst a = 1\n</script>\n', "typescript"),
+            "b.vue": ("<script>\nexport default {}\n</script>\n", "javascript"),
+            "a.svelte": ("<script>\n  let x = 1;\n</script>\n", "javascript"),
+        }
+        for rel, (text, want) in cases.items():
+            self.assertEqual(readers.grammar(rel, text), want, rel)
+            self.assertEqual(readers.engine_reads(rel, text), want is not None, rel)
+            self.assertTrue(readers.source_looking(rel), rel)  # (read by nothing: `aic readers` says so)
+        self.assertIsNone(readers.grammar("a.m"))  # (no text: no guess)
+        self.assertEqual((readers.grammar("x.zig"), readers.grammar("x.rpy"), readers.grammar("x.S")),
+                         ("zig", "renpy", "asm"))
 
 
 class SignatureTest(unittest.TestCase):

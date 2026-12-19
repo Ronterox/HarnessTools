@@ -3,6 +3,8 @@
 JSLang(Func) implements the hooks PyLang has (see analyze.py). Module names come from paths like
 Python's: `routes/users.js` -> `routes.users`, `lib/index.js` -> `lib`, dots in a file name become `_`.
 Relative imports resolve to those names (`./x` is x.js or x/index.js alike); packages are `npm:<name>`.
+Vue, Svelte and Astro components (`App.vue` -> `App_vue`) are read by their <script> blocks (and Astro's
+frontmatter), everything else blanked: sfc_code. Their template is the file's `<module>`, with the script's top level.
 
 Synthetic functions (Func.route set), carved out of the code that holds them:
   app.get('/p', (req, res) => …)        -> `<GET /p>` route (named handlers become routes through registers)
@@ -18,6 +20,10 @@ _JS = Parser(get_language('javascript'))
 _TS = Parser(get_language('typescript'))
 _TSX = Parser(get_language('tsx'))
 EXTS = ('.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx')
+SFC_EXTS = ('.vue', '.svelte', '.astro')  # components: their <script> blocks (Astro's frontmatter too) are JS/TS
+SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script\s*>', re.S | re.I)
+FRONTMATTER = re.compile(r'\A\s*---[ \t]*\n(.*?\n)---', re.S)
+TS_LANG = re.compile(r'''\blang\s*=\s*["']?ts\b''')
 
 HTTP_METHODS = {'get', 'post', 'put', 'delete', 'patch', 'all', 'options', 'head'}
 TEST_CALLS = {'test', 'it', 'specify'}
@@ -126,6 +132,20 @@ def _is_next_err(n, src, f):
     return fn.type == 'identifier' and _text(fn, src) == 'next' and 'next' in f.locals and len(a) >= 1 \
         and _strval(a[0], src) not in ('route', 'router')
 
+def sfc_code(rel, text):
+    """A component's code as the parser reads it: the text of its <script> blocks (and of an Astro file's
+    frontmatter), everything else blanked to spaces (lines kept: a unit's lines are the file's), and whether it is
+    TypeScript (`lang="ts"`; Astro always)."""
+    keep = [(m.start(2), m.end(2)) for m in SCRIPT.finditer(text)]
+    ts = rel.endswith('.astro') or any(TS_LANG.search(m.group(1)) for m in SCRIPT.finditer(text))
+    m = FRONTMATTER.match(text) if rel.endswith('.astro') else None
+    if m:
+        keep.append((m.start(1), m.end(1)))
+    out = re.sub(r'[^\n]', ' ', text)
+    for a, b in sorted(keep):
+        out = out[:a] + text[a:b] + out[b:]
+    return out, ts
+
 def modname(rel):
     stem = posixpath.splitext(rel)[0] if rel.endswith(EXTS) else rel
     parts = stem.split('/')
@@ -141,7 +161,7 @@ def resolve_spec(rel, spec):
     if p.startswith('..') or p == '.':
         return None
     ext = posixpath.splitext(p)[1]
-    if ext and ext not in EXTS:
+    if ext and ext not in EXTS + SFC_EXTS:
         return None                       # ./data.json, ./style.css: a file, not a module
     return modname(p if ext else p + '.js')
 
@@ -153,7 +173,7 @@ class JSLang:
         self.Func, self.sql_tables = Func, sql_tables     # analyze.sql_tables: one SQL rule for every language
 
     def handles(self, rel):
-        return rel.endswith(EXTS)
+        return rel.endswith(EXTS + SFC_EXTS)
 
     def modname(self, rel):
         return modname(rel)
@@ -291,8 +311,11 @@ class _Module:
 
     def __init__(self, lang, rel, text):
         self.lang, self.Func, self.rel = lang, lang.Func, rel
+        ts = rel.endswith(('.ts', '.mts', '.cts'))
+        if rel.endswith(SFC_EXTS):
+            text, ts = sfc_code(rel, text)
         self.src = src = text.encode('utf-8')
-        parser = _TSX if rel.endswith('.tsx') else _TS if rel.endswith(('.ts', '.mts', '.cts')) else _JS
+        parser = _TSX if rel.endswith('.tsx') else _TS if ts else _JS
         root = parser.parse(src).root_node
         self.mod = mod = modname(rel)
         self.test = lang.is_test(mod, rel)

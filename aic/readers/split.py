@@ -26,7 +26,9 @@ container, `Point::new()`; class / type references the same way, as `refs`), tes
 attribute is a test one, `@Test`, `#[test]`, `[Fact]`; in a test file by its path, one named `test…`; a test file
 with none: its own unit) and mains (a top-level `main`; a file starting with `#!`: its own unit runs). No
 framework semantics. Godot scenes (grammar `godot_scene`) are cut line by line into their `[node]` sections,
-named by node path (`Main`, `HUD/ScoreLabel`).
+named by node path (`Main`, `HUD/ScoreLabel`); Ren'Py scripts (`renpy`, no grammar) into their top-level blocks
+(`label start`, `screen say`, `init python` and its functions: _renpy); assembly (`asm`) at its labels, macros and
+procedures (_asm), with the calls they name. The root node is the file, never a container (a root `module`).
 
 A language is added by its extensions in queries/languages.json and, for better units and facts than the
 node-type rule gives, a queries/<grammar>/tags.scm (see queries/README.md).
@@ -72,8 +74,9 @@ ONE_LINE_SKIP = {"namespace", "module", "mod"}  # `namespace App;`, `module Main
 CALL = re.compile(r"(?:\w+_)?(?:call|invocation)(?:_expression)?\Z")
 IDENT = re.compile(r"(?:\w+_)?(?:identifier|name|constant|word)\Z")
 LEADING = re.compile(r"attribute|annotation|decorator")
-NAME = re.compile(r"~?[A-Za-z_$][\w$]*(?:\.~?[A-Za-z_$][\w$]*)*[!?]?\Z")
-LAST = re.compile(r"([A-Za-z_][\w]*)[!?]?\W*\Z")
+WORD = r"-?[A-Za-z_$][\w$]*(?:-+[\w$]+)*"  # (Lisp's names hold hyphens: `step-grid`, `-main`)
+NAME = re.compile(r"~?%s(?:\.~?%s)*[!?]?\Z" % (WORD, WORD))
+LAST = re.compile(r"(-?[A-Za-z_]\w*(?:-+\w+)*)[!?]?\W*\Z")
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|specs?|__tests__)/|(?:^|/)test_[^/]*\Z|_(?:test|spec)\.[^/.]+\Z|"
                        r"[^/]Tests?\.[^/.]+\Z|\.(?:test|spec)\.[^/]+\Z")
 TEST_NAME = re.compile(r"(?:test|Test)(?:[A-Z_0-9]|\Z)")
@@ -84,6 +87,29 @@ RECEIVER = re.compile(r"(?:([$@]?[A-Za-z_][\w]*)|[\)\]\}\"'>])\s*(?:\.|::|->|\?\
 SELF = {"self", "this", "super", "Self", "base", ""}
 SECTION = re.compile(r"\[(\w+)(?:\s.*)?\]\s*\Z")  # (values may hold `]`: `groups=["mobs"]`)
 ATTR = re.compile(r'(\w+)="([^"]*)"')
+RENPY = "renpy"  # Ren'Py scripts: no grammar of their own, cut line by line (_renpy); `init python:` by Python's
+ASM = "asm"  # assembly of any dialect (NASM, GAS, MASM): cut line by line at its labels (_asm), not by the grammar
+NO_GRAMMAR = {SCENE, RENPY}  # cut without a grammar of the pack
+RULE_LINES = "engine rule: %s lines"
+# Ren'Py: a top-level block header (`label start:`, `screen say(who, what):`, `init -1 python:`) -> its unit
+RPY_HEAD = re.compile(r"(label|screen|transform|image|layeredimage|style|init|python)\b\s*([^:]*?)\s*:\s*(?:#.*)?\Z")
+RPY_JUMP = re.compile(r"(?:^|:)\s*(?:jump|call)\s+(?!screen\b|expression\b|in\b)([A-Za-z_]\w*(?:\.\w+)?)")
+RPY_SHOW = re.compile(r"(?:^|:)\s*(?:call|show|hide)\s+screen\s+([A-Za-z_]\w*)|^\s*use\s+([A-Za-z_]\w*)")
+RPY_LABEL = re.compile(r"\b(?:renpy\.(?:jump|call|call_in_new_context)|Jump|Call)\(\s*[\"']([A-Za-z_][\w.]*)[\"']")
+RPY_SCREEN = re.compile(r"\b(?:renpy\.(?:call_screen|show_screen)|Show|ShowMenu|ToggleScreen)\(\s*"
+                        r"[\"']([A-Za-z_]\w*)[\"']")
+RPY_AT = re.compile(r"\bat\s+([A-Za-z_]\w*)\s*(?:#.*)?\Z")
+PY_CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(")
+STRINGS = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
+# assembly: a label (`print_char:`; not a local `.loop:` or `1:`), a macro (`%macro m 1`, `.macro m`, `m MACRO`), a
+# MASM procedure (`draw PROC` ... `draw ENDP`); a section directive ends a unit; `call` / `bl` / `jal` ... name calls
+ASM_LABEL = re.compile(r"([A-Za-z_$?@][\w$?@.]*)[ \t]*:(?!:)")
+ASM_MACRO = re.compile(r"\s*(?:%(?:i?macro)|\.macro)\s+([A-Za-z_$?@][\w$?@.]*)|"
+                       r"([A-Za-z_$?@][\w$?@]*)\s+(?i:macro|proc)\b")
+ASM_END = re.compile(r"\s*(?:%endmacro|\.endm(?:acro)?)\b|\s*[A-Za-z_$?@][\w$?@]*\s+(?i:endp)\b|\s*(?i:endm)\s*\Z")
+ASM_SECTION = re.compile(r"\s*(?:(?i:section|segment)\b|\.(?:section|text|data|bss|rodata)\b)")
+ASM_CALL = re.compile(r"(?i:call[lqw]?|bl|blx|jal|jsr|bsr)\s+([A-Za-z_$?@][\w$?@.]*)\s*(?:\Z|[;#,])")
+ASM_COMMENT = re.compile(r"\s*(?:;|#|//).*\Z")
 _parsers, _queries, _langs, _sources = {}, {}, [], {}
 OVERRIDE = {}  # {rel: grammar} of files whose extension does not say (a script with a python shebang)
 TREES = {}  # {rel: root node} of the Python files split parsed in this run (the python extension reads them too)
@@ -158,7 +184,7 @@ def _text(n):
 def _clean(s):
     for _ in range(3):
         s = re.sub(r"<[^<>]*>", "", s)  # generics: `Foo<T>` is Foo
-    s = re.sub(r"\s+", "", s).replace("::", ".").replace("->", ".").replace(":", ".")
+    s = re.sub(r"\s+", "", s).replace("::", ".").replace("->", ".").replace(":", ".").replace("#", ".")  # (Vim's `a#b`)
     return s if len(s) <= 64 and NAME.match(s) else None
 
 
@@ -212,8 +238,9 @@ def _from_tags(q, root):
                 # the definition node: the one around its name (Swift tags a class for its methods), or around
                 # the tagged one on its line (C++ tags a function's declarator), else the tagged one
                 if c is not None and (d.start_byte <= c.start_byte and c.end_byte <= d.end_byte
-                                      or c.start_point[0] == d.start_point[0]):
-                    d = c
+                                      or c.start_point[0] == d.start_point[0]) and not (
+                        c.start_point[0] == d.start_point[0] and c.end_byte < d.end_byte and FUNC.match(d.type)):
+                    d = c  # (but not a function's own header: Vim's function_declaration in its function_definition)
                 func = bool(FUNC.match(d.type)) if DEF.match(d.type) else kind in FUNC_KINDS
                 name = _clean(_text(nm))
                 full = _clean(_name(d) or "") if DEF.match(d.type) else None
@@ -240,7 +267,7 @@ def _from_types(root):
                 f = f.named_children[-1]
             if f is not None and IDENT.match(f.type):
                 refs.append((f, "call", None))
-        m = DEF.match(n.type) if n.is_named else None
+        m = DEF.match(n.type) if n.is_named and n.parent is not None else None  # (a root `module` is the file)
         if m:
             raw = _name(n)
             name = _clean(raw) if raw else None
@@ -256,7 +283,7 @@ def _definitions(found):
     out = []
     for key, (n, name, func, _) in found.items():
         prefix, keep, a = [], True, n.parent
-        while a is not None:
+        while a is not None and a.parent is not None:  # (the root is the file, never a container: `module`)
             hit = found.get(_key(a))
             if hit is not None and (hit[2] or a.start_point[0] == n.start_point[0]):
                 keep = False
@@ -348,6 +375,97 @@ def _scene(lines):
         if name and re.fullmatch(r"[\w./@ -]{1,96}", sym) and sum(1 for l in lines[i:end] if l.strip()) > 1:
             out.append((i + 1, end, sym, False, None))
     return out
+
+
+def _renpy(lines):
+    """A Ren'Py script's top-level blocks -> ([(start, end, symbol, is_func, None)], [(line, name, how)]):
+    `label start`, `screen say`, `transform left`, `image eileen happy`, `style button`, `init` and `init python`
+    (`init -1 python:`, `python early:`), each to the line before the next top-level statement; the top-level
+    functions and classes of an `init python:` block (parsed by Python's grammar) are their own units. Calls:
+    `jump` / `call` and Jump() / Call() to a label, `call screen` / `show screen` / `use` / Show() to a screen, `at t`
+    to a transform, and `f(...)` on a line that is not dialogue to a function of the scripts' Python."""
+    heads, defs, calls = [], [], []
+    lines = [lines[0].lstrip("\ufeff")] + lines[1:] if lines else lines
+    for i, l in enumerate(lines):
+        if l[:1].strip() and not l.startswith("#"):
+            heads.append(i)
+    for k, i in enumerate(heads):
+        m = RPY_HEAD.match(lines[i])
+        if not m:
+            continue
+        end = heads[k + 1] if k + 1 < len(heads) else len(lines)
+        while end - 1 > i and not lines[end - 1].strip():
+            end -= 1
+        word, rest = m.group(1), m.group(2)
+        if word in ("init", "python"):
+            sym = "init python" if word == "python" or re.search(r"\bpython\b", rest) else "init"
+        else:
+            name = re.match(r"[\w. ]*\w", rest)
+            sym = "%s %s" % (word, " ".join(name.group(0).split())) if name else None
+        if not sym or not re.fullmatch(r"[\w. ]{1,96}", sym):
+            continue
+        defs.append((i + 1, end, sym, word != "init", None))
+        if sym == "init python" and get_language is not None and end > i + 1:
+            body = lines[i + 1:end]
+            pad = min((len(x) - len(x.lstrip()) for x in body if x.strip()), default=0)
+            root = _parser(PYTHON).parse("\n".join(x[pad:] for x in body).encode("utf-8")).root_node
+            for n in root.named_children:
+                d = n.child_by_field_name("definition") if n.type == "decorated_definition" else n
+                nm = d.child_by_field_name("name") if d is not None and d.type in (
+                    "function_definition", "class_definition") else None
+                if nm is not None and not n.has_error and NAME.match(_text(nm)):
+                    defs.append((i + 2 + n.start_point[0], i + 2 + py_end(n), _text(nm),
+                                 d.type == "function_definition", None))
+    for i, l in enumerate(lines):
+        code = STRINGS.sub('""', l)
+        for rx, what in ((RPY_JUMP, "label "), (RPY_SHOW, "screen ")):
+            for m in rx.finditer(code):
+                calls.append((i + 1, what + (m.group(1) or m.group(2)), "call"))
+        for rx, what in ((RPY_LABEL, "label "), (RPY_SCREEN, "screen ")):
+            for m in rx.finditer(l):
+                calls.append((i + 1, what + m.group(1), "call"))
+        m = RPY_AT.search(code)
+        if m:
+            calls.append((i + 1, "transform " + m.group(1), "ref"))
+        if not code.lstrip().startswith('"') and not re.match(r"\s*(?:[A-Za-z_]\w*\s+\"|(?:def|class|label|screen|"
+                                                             r"transform)\s)", code):  # (not dialogue, no header)
+            for m in PY_CALL.finditer(code):
+                calls.append((i + 1, m.group(1), "call"))
+    return defs, calls
+
+
+def _asm(lines):
+    """An assembly file's labels, macros and procedures -> ([(start, end, symbol, True, None)], [(line, name,
+    'call')]): a label's unit runs to the next one, a section directive, or the end; a local label (`.loop:`, `1:`)
+    stays in it."""
+    defs, calls, cur = [], [], None
+
+    def close(end):
+        if cur is not None and NAME.match(cur[1]):
+            defs.append((cur[0], max(cur[0], end), cur[1], True, None))
+    for i, l in enumerate(lines):
+        code = ASM_COMMENT.sub("", STRINGS.sub('""', l))
+        if cur is not None and cur[2] and ASM_END.match(code):
+            close(i + 1)
+            cur = None
+            continue
+        m = ASM_MACRO.match(code)
+        lab = ASM_LABEL.match(code) if not l[:1].isspace() else None
+        if m or lab:
+            close(i)
+            cur = (i + 1, (m.group(1) or m.group(2)) if m else lab.group(1), bool(m))
+            code = code[lab.end():] if lab and not m else code
+        elif cur is not None and not cur[2] and ASM_SECTION.match(code):
+            close(i)
+            cur = None
+        m = ASM_CALL.search(code)
+        if m and re.match(r"\s*(?:[A-Za-z_$?@][\w$?@.]*:\s*)?\Z", code[:m.start()]):
+            calls.append((i + 1, m.group(1).split("@")[0], "call"))
+    n = len(lines)
+    while n > 0 and not lines[n - 1].strip():
+        n -= 1
+    close(n)
+    return defs, calls
 
 
 def _units(defs, lines):
@@ -535,8 +653,13 @@ def split(rel, text):
                 for i in range(a, b + 1):
                     owner.setdefault(str(i), sym)
         return lang, units, [], {}, {}, owner, kinds
+    lined = None  # (the calls of a language cut line by line: [(line, name, how)])
     if lang == SCENE:
         defs = _scene(lines)
+    elif lang == RENPY:
+        defs, lined = _renpy(lines)
+    elif lang == ASM:
+        defs, lined = _asm(lines)
     else:
         p = _parser(lang)
         if p is None:
@@ -570,7 +693,7 @@ def split(rel, text):
         if got is not None:
             arity.setdefault(sym, []).append(got)
     src = text.encode("utf-8")
-    calls = []
+    calls = [(owner.get(i, ""), name, how, None, None, RULE_LINES % lang) for i, name, how in lined or ()]
     for nm, how, pi in refs:
         m = LAST.search(_text(nm)[-200:])
         if m:
@@ -599,7 +722,7 @@ def missing():
 def wanted(rel):
     """Will the grammar files' split need the pack (and it is absent)?"""
     g = grammar(rel)
-    return g is not None and g != SCENE and get_language is None
+    return g is not None and g not in NO_GRAMMAR and get_language is None
 
 
 def cut(files, cache=None):
@@ -630,7 +753,7 @@ def records(files, cache=None, got=None):
         lang, units = g[0], g[1]
         for sym in units:
             if sym:
-                names.setdefault((lang, re.split(r"[./]", sym)[-1]), set()).add((rel, sym))
+                names.setdefault((lang, re.split(r"[./]", sym)[-1].lstrip("$")), set()).add((rel, sym))
     out = []
     for rel, g in got.items():
         lang, units, calls, entries = g[:4]
