@@ -129,6 +129,25 @@ indentation (four spaces a level), a child refining its parent.
   `{ a, b }`            on its own line: the shape of the data its parent
                       owns
   ` >` at the end       there is more here, not written yet
+  `@NAME`               after a name: a setting its code uses
+                      (`limit_failures @MAX_FAILED_LOGINS`)
+  `$NAME`               in `settings`: an environment variable
+
+                                                              *aic-settings*
+A last section, `settings`, holds the app's settings by area, each with
+its real values; a bare NAME is a config key, a constant or a field of a
+settings class:
+>
+    settings
+        auth
+            { MAX_FAILED_LOGINS: 3, LOGIN_WINDOW_SECONDS: 600 }
+        session
+            { $SECRET_KEY: random if unset, SESSION_COOKIE_SAMESITE: Lax }
+<
+The app's own constants and environment variables are there, a framework's
+settings only where the app changes their default. The compiler checks the
+values against the code, and that the code of each `@NAME` line reads that
+setting. `*` on a NAME finds the lines that use it.
 
 Neovim colours names by depth and folds the doc by indentation. On a
 concept line `gd` jumps to its code and `K` shows it at a glance

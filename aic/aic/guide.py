@@ -50,6 +50,10 @@ the code against it, and a Claude Code worker builds what the code does not do y
   `scenes` (one concept per kind: web, desktop/mobile, game) in its first doc; a build that changes
   what a user sees asks the worker for screenshots
 
+## Settings
+  a last section `settings` holds the real values by area (`{ MAX_FAILED_LOGINS: 3, $SECRET_KEY: ... }`,
+  `$` an env var); `@NAME` after a concept's name says its code uses that setting; compile checks both
+
 ## Run
   `aic run`                   what the project's `start` file can run; `aic run NAME` runs one
   builds keep `start` current; `aic submit --prompt start` asks the worker to write it

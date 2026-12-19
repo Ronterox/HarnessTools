@@ -5,7 +5,8 @@ task: concepts
 The doc below is the human's CONCEPT DOC: their whole app as one tree of concepts, nested by indentation (a child
 refines its parent). Every line is in the human's own style: read it as intent, never as syntax, and never report
 style, naming or missing-detail nits. Common forms: `name` (a feature, a step, a rule), `// note` (a short
-explanation), `name >` (more lies beneath, folded), `{ a, b, c }` (the shape of some data).
+explanation), `name >` (more lies beneath, folded), `{ a, b, c }` (the shape of some data), `@NAME` after a name (a
+setting under `settings`, `{ NAME: value }`; `$NAME` there is an environment variable).
 
 aic keeps an INDEX from each concept to the code that implements it. Update it for what changed since the last index:
 the concept lines and the code units under MAP NOW. Everything else is mapped already (the CODE INDEX shows where each
@@ -34,7 +35,8 @@ Answer with:
   - status:
     - ok: the code does what the line and its note say.
     - mismatch: the line or its note says X and the code does Y (a number, a limit, a rule, a field, an order); the
-      message says both.
+      message says both. A `@NAME` on a line claims that line's code reads that setting: if it does not, that is a
+      mismatch naming the setting. A value under `settings` that differs from the code is a mismatch.
     - to-build: no code does this yet (code: []); the message says in one line what is missing.
     - incoherent: the line contradicts its parent, a sibling or itself, or is too ambiguous to map; the message says why.
   - message: one line; empty when ok.

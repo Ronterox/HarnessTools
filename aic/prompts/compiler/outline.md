@@ -19,7 +19,7 @@ Form (the human's style, follow it exactly):
   log in, notes, share, API, start up). Level three: the steps and rules of each feature. Level four: data shapes.
 - Fold deeper detail: a step whose code holds several rules or branches of its own ends with ` >`, and those are left
   out (they can be expanded from the code later). Never deeper than four levels. About forty to sixty lines in all,
-  up to eighty with the UI sections below.
+  up to eighty with the sections below.
 - Only when the app has something a user SEES (web pages: templates, CSS, front-end JS; desktop or mobile
   screens: Qt .ui, XAML, Android layouts, SwiftUI views; game scenes and HUD: Godot .tscn scenes, .tres themes),
   two more level-two sections, last:
@@ -32,6 +32,12 @@ Form (the human's style, follow it exactly):
   `{ fields }`, ` >` on parts not detailed. Name what a person sees, so each maps to a piece of the code (a
   form, the nav, a block, a scene's node).
   Nothing a user sees (a library, a CLI, an API): neither section.
+- Only when the app has settings, a level-two section `settings`, after all others: one concept per area (`auth`,
+  `session`, `dev`), each with a `{ }` line of its settings and real values (`{ MAX_FAILED_LOGINS: 3, $SECRET_KEY:
+  random if unset }`). `$NAME` is an environment variable; a bare NAME a config key, a constant or a settings-class
+  field (`Settings.timeout`). Always the app's own constants and env vars; a framework's settings only where the app
+  changes their default; nothing only tests set. A concept whose code uses a setting has `@NAME` after its name:
+  `limit_failures @MAX_FAILED_LOGINS @LOGIN_WINDOW_SECONDS // per username, then 429`.
 - No markdown: no bullets, headings, code fences, or blank lines inside the tree.
 - Every feature, rule and piece of data someone could want to change has a place. Leave out tests.
 Answer with tree = the doc text only.

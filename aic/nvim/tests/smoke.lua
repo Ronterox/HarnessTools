@@ -1105,6 +1105,16 @@ ok(syn(2, 3) == 'aicName1' and syn(2, 6) == 'aicName1' and syn(2, 9) == 'aicExpa
     syn(3, 5), syn(3, 11), syn(3, 14) }, ' '))
 vim.cmd('bwipeout!')
 os.remove(two)
+-- `@NAME` (a setting a concept uses) and `$NAME` (an environment variable), on names and { } lines
+local refs = root .. '/.aic/docs/refs.aic'
+write(refs, 'app\n    limit @MAX $KEY // per @user\n    { MAX: 3, $KEY: 1 }\n')
+vim.cmd.edit(vim.fn.fnameescape(refs))
+ok(syn(2, 5) == 'aicName1' and syn(2, 11) == 'aicRef' and syn(2, 16) == 'aicEnv' and syn(2, 28) == 'aicNote'
+  and syn(3, 7) == 'aicField' and syn(3, 15) == 'aicEnv',
+  'syntax: @NAME and $NAME: ' .. table.concat({ syn(2, 5), syn(2, 11), syn(2, 16), syn(2, 28), syn(3, 7),
+    syn(3, 15) }, ' '))
+vim.cmd('bwipeout!')
+os.remove(refs)
 vim.cmd('Aic doc demo')
 ok(vim.filetype.match({ filename = root .. '/notes.aic' }) == nil, 'a .aic file outside .aic/docs is not claimed')
 vim.api.nvim_win_set_cursor(0, { 2, 6 })

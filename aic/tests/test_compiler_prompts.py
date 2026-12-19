@@ -184,6 +184,16 @@ class CompilerTemplatesTest(unittest.TestCase):
                      "Nothing a user sees (a library, a CLI, an API): neither section."):
             self.assertIn(word, body)
 
+    def test_settings_in_outline_and_concepts(self):
+        # `settings` and `@NAME` are prompts only: the outline writes them, the concepts compile checks them
+        outline = compiler_prompts.find(self.root, "outline")["body"]
+        for word in ("`settings`", "`$NAME` is an environment variable", "only where the app", "nothing only tests set",
+                     "@MAX_FAILED_LOGINS"):
+            self.assertIn(word, outline)
+        body = compiler_prompts.find(self.root, "concepts")["body"]
+        self.assertIn("claims that line's code reads that setting", body)
+        self.assertIn("A value under `settings` that differs from the code is a mismatch.", body)
+
     def test_cli_print_asks_nothing(self):
         out = io.StringIO()
         with self.fake(), mock.patch.object(paths, "find_root", lambda *a: self.root), \
