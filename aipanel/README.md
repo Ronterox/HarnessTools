@@ -14,8 +14,11 @@ subagent, all visible at once, redrawn every second.
   (see *Activity* below).
 - Tiles form an even grid: all the same size, each as close as possible to a landscape
   box (`TILE_ASPECT` = width/height 2.5 in cells). The last row may have empty cells.
+- Live **Codex** and **agy** (Antigravity CLI) sessions get tiles too, tagged `codex` / `agy`
+  in their header (see *Codex and agy*).
 
-Single file, Python 3.10+, stdlib only. It only reads `~/.claude`; it never writes there.
+Single file, Python 3.10+, stdlib only. It only reads `~/.claude`, `~/.codex` and
+`~/.gemini/antigravity-cli`; it never writes there.
 
 ## Usage
 
@@ -30,6 +33,9 @@ Flags:
 | flag | meaning |
 | --- | --- |
 | `--claude-dir DIR` | Claude config dir (default `~/.claude`) |
+| `--codex-dir DIR` | Codex home (default `~/.codex`) |
+| `--agy-dir DIR` | agy dir (default `~/.gemini/antigravity-cli`) |
+| `--no-codex` / `--no-agy` | don't look for Codex / agy sessions |
 | `--tmux-socket PATH` | pass `-S PATH` to every tmux call (default: plain `tmux`) |
 | `--once` | print a single frame to stdout and exit |
 | `--size COLSxROWS` | frame size for `--once` (default: terminal size, else 200x50) |
@@ -381,6 +387,7 @@ strings compare case-insensitively; a `!` prefix negates (`"!busy"` = not busy);
 | `project` | basename of the session's cwd (a subagent uses its parent's) |
 | `activity` | `editing`, `researching`, `testing`, `running`, `talking` |
 | `text` | substring of the session name, or of the subagent's description and type |
+| `cli` | `claude`, `codex` or `agy` |
 
 A new field is one entry in `MATCH_FIELDS` in `aipanel.py`.
 
@@ -407,6 +414,43 @@ Comments (assistant text) are `✉` light gray 252 (*talking*). The colors live 
 Bash rules are tried in the order testing, editing, researching, running, on the command
 with leading `cd … &&` steps, quoted strings and heredoc bodies removed. Other tools
 (TodoWrite, Skill, MCP tools, non-research Agent calls) are ignored.
+
+## Codex and agy
+
+Neither CLI keeps a session registry like `~/.claude/sessions/`, so aipanel scans `/proc`
+each refresh for processes whose `comm` is `codex` or `agy` (a helper child with the same
+name as its live parent is skipped). For each one:
+
+- **pane**: `TMUX_PANE` from `/proc/<pid>/environ`, used only if the socket in its `TMUX`
+  is the tmux server aipanel talks to (`--tmux-socket`, else `$TMUX`, else the default
+  socket). A session on another server, or outside tmux, shows `(no tmux pane on this tmux server)`.
+- **project**: basename of `/proc/<pid>/cwd`. CPU and GPU come from its process tree, as
+  for Claude.
+- **Codex**: the thread is the `~/.codex/thread-writer-locks/<thread-id>.lock` the process
+  holds open (re-read every refresh, so `/new` and `/resume` are followed). Its rollout jsonl
+  comes from `state_<N>.sqlite` (`threads.rollout_path`, opened read-only), else a glob under
+  `sessions/`. The rollout tail feeds the same events as a Claude transcript (activity tag,
+  trail, tree view): shell commands count as Bash, patches as Edit, image views as Read,
+  web searches as WebSearch. Busy = a `task_started` after the last `task_complete` /
+  `turn_aborted` (when the tail shows neither, busy if the file changed in the last 30 s).
+  The ctx gauge is the last request's `total_tokens` over `model_context_window`. The
+  first prompt is `threads.first_user_message` (else the rollout's first user message). Spawned threads (`thread_spawn_edges`, a
+  few levels deep) whose rollout changed in the last 10 min are subagent tiles.
+- **agy**: the conversation is the `presence/<id>.lock` it holds open. Only screen and
+  busy/idle: busy if one of the last two rows of `conversations/<id>.db` `steps` has a
+  status other than 3/6/7 (8 = the step being generated), if `conversation_summaries.db`
+  says `RUNNING` or `not_fully_idle`, or if the db changed in the last 10 s. The step
+  payloads (protobuf) are not decoded. The title is the summary's title; the tree view's
+  prompt is the first typed prompt for that conversation in `history.jsonl`.
+- The input box cut: Codex's `›` composer (only near the bottom of the screen; `› 1.` menu
+  choices stay), agy's `>` box (it needs the box's bottom rule too, since agy draws past
+  prompts under a rule as well).
+
+Claude-only, refused on a Codex or agy tile (and its subagents) with a status-bar message:
+`p` prompts and stash sends (they rely on Claude's input box), `a` asks (`claude -p
+--fork-session`), `m` files view (reads Claude's Edit/Write calls). The weekly usage bar and
+the HUD context window are Claude's own data and are not shown per Codex/agy tile.
+Enter, Tab zoom, filters and the tree view work for every tile.
 
 ## Tests
 

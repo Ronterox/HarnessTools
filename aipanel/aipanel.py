@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""aipanel: live grid of every running Claude Code session and its running subagents.
+"""aipanel: live grid of every running Claude Code session and its running subagents
+(plus live Codex and agy (Antigravity CLI) sessions).
 
 Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, collections, datetime, difflib, fcntl, functools, shlex, tempfile, uuid, glob, json, math, os, re, select, signal, subprocess, sys, termios, threading, time, tty, unicodedata
+import argparse, collections, datetime, difflib, fcntl, functools, shlex, tempfile, uuid, glob, json, math, os, re, select, signal, sqlite3, subprocess, sys, termios, threading, time, tty, unicodedata, urllib.parse
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -59,6 +60,17 @@ USAGE_STALE = 1800         # older than this (s): shown dim with its age
 RULE_C, LABEL_C, SECOND_C, MODE_C = "\x1b[38;5;244m", "\x1b[38;5;250m", "\x1b[38;5;245m", "\x1b[1;38;5;255m"
 FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                             "aipanel", "filters.json")
+# Other CLIs. Neither keeps a session registry like ~/.claude/sessions: their live processes are
+# found in /proc by comm, their session by the lock file the process holds open, their pane by
+# TMUX / TMUX_PANE in its environment.
+CODEX_DIR = os.path.expanduser("~/.codex")
+AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
+CLI_STYLE = {"codex": ("codex", 180), "agy": ("agy", 109)}   # cli -> (title tag, 256-color: tan, sage)
+CODEX_SHELL_TOOLS = {"shell", "exec_command", "local_shell", "container.exec"}   # -> Bash
+AGY_STEP_DONE = {3, 6, 7}  # agy steps.status of finished steps: 3 = done (seen on almost all), 6/7
+                           # rare (guessed error / cancelled); 8 seen on the step being generated. Any
+                           # status not listed here on one of the last 2 steps counts as busy.
+AGY_BUSY_AGE = 10          # agy also counts as busy if its conversation db changed this recently (s)
 
 # ---------------------------------------------------------------- activity rules (one table)
 # Each tool call maps to an activity (or None = ignored). An agent's activity is the most common
@@ -249,20 +261,41 @@ def is_rule(plain):
     return len(s) >= 10 and s.count("─") >= 0.8 * len(s)
 
 
-def prompt_cut(plain_lines):
+def prompt_cut(plain_lines, mark="❯", closed=False):
     """Index where Claude's input box starts (a ──── line followed by a ❯ line), searching
-    from the bottom; len(lines) if there is none."""
+    from the bottom; len(lines) if there is none. agy draws the same box with a > mark, but also
+    draws past prompts under a rule: closed=True wants the box's bottom rule a few lines below."""
     for i in range(len(plain_lines) - 1, 0, -1):
-        if plain_lines[i].lstrip().startswith("❯") and is_rule(plain_lines[i - 1]):
+        if plain_lines[i].lstrip().startswith(mark) and is_rule(plain_lines[i - 1]) and (
+                not closed or any(is_rule(l) for l in plain_lines[i + 1:i + 12])):
             return i - 1
     return len(plain_lines)
 
 
-def screen_lines(captured):
+def codex_cut(plain_lines, near=12):
+    """Index where Codex's composer starts: the bottom-most › line among the last `near` non-blank
+    lines (past prompts further up also start with ›; a '› 1.' line is a menu choice, kept)."""
+    seen = 0
+    for i in range(len(plain_lines) - 1, -1, -1):
+        s = plain_lines[i].lstrip()
+        if not s:
+            continue
+        if s.startswith("›") and not re.match(r"›\s*\d+\.", s):
+            return i
+        seen += 1
+        if seen >= near:
+            break
+    return len(plain_lines)
+
+
+SCREEN_CUTS = {"claude": prompt_cut, "agy": functools.partial(prompt_cut, mark=">", closed=True), "codex": codex_cut}
+
+
+def screen_lines(captured, cli="claude"):
     """Colored pane capture -> lines above the input box, trailing blanks dropped."""
     lines = carry_sgr(captured.rstrip("\n").split("\n"))
     plain = [strip_ansi(l) for l in lines]
-    cut = prompt_cut(plain)
+    cut = SCREEN_CUTS.get(cli, prompt_cut)(plain)
     lines, plain = lines[:cut], plain[:cut]
     while plain and not plain[-1].strip():
         plain.pop(); lines.pop()
@@ -482,9 +515,10 @@ def first_prompt_in(raw_lines):
 _head_cache = {}
 
 
-def first_prompt(path):
+def first_prompt(path, find=first_prompt_in):
     """The first real user prompt of a transcript, read from its head (cached). The window grows
-    from HEAD_BYTES up to HEAD_MAX; a file that has none yet is re-read when it grows."""
+    from HEAD_BYTES up to HEAD_MAX; a file that has none yet is re-read when it grows.
+    find(raw lines) -> prompt or None reads the transcript format (Claude's by default)."""
     size = os.path.getsize(path)
     hit = _head_cache.get(path)
     if hit and (hit[0] is not None or hit[1] >= min(size, HEAD_MAX)):
@@ -497,7 +531,7 @@ def first_prompt(path):
             lines = data.split(b"\n")
             if len(data) == n:
                 lines = lines[:-1]                # cut record at the end of the window
-            p = first_prompt_in(lines)
+            p = find(lines)
             if p is not None or len(data) < n or n >= HEAD_MAX:
                 break
             n = min(n * 4, HEAD_MAX)
@@ -583,15 +617,17 @@ def read_tail(path, size, start=TAIL_BYTES, cap=TAIL_MAX):
 _tx_cache = {}
 
 
-def transcript_events(path):
-    """Parse the transcript tail; cached by (size, mtime)."""
+def transcript_events(path, parse=None):
+    """Parse the transcript tail with parse (Claude's parse_events by default); cached by
+    (size, mtime)."""
+    parse = parse or parse_events
     st = os.stat(path)
-    key = (st.st_size, st.st_mtime_ns)
+    key = (st.st_size, st.st_mtime_ns, parse)
     hit = _tx_cache.get(path)
     if hit and hit[0] == key:
         return hit[1]
     info = {}
-    ev = parse_events(read_tail(path, st.st_size), info)
+    ev = parse(read_tail(path, st.st_size), info)
     _tx_cache[path] = (key, ev, info)
     return ev
 
@@ -689,8 +725,9 @@ class Tile:
     def __init__(self, tid, kind, title, status, pane, parent=None, lines=None, events=None,
                  project="", activity=None, text="", prompt=None, tx=None, parent_label="",
                  label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None,
-                 path=None, cwd=None, sid=None):
+                 path=None, cwd=None, sid=None, cli="claude"):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
+        self.cli = cli                        # claude | codex | agy (p / a / m / asks are Claude-only)
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
         self.prompt = prompt                  # first real user prompt (tree view)
@@ -743,6 +780,14 @@ def box(title, body, w, h, status, selected, gauges=None):
 def ago(sec):
     s = int(max(0, sec))
     return f"{s}s" if s < 60 else f"{s // 60}m" if s < 3600 else f"{s // 3600}h"
+
+
+def cli_tag(cli):
+    """'codex ' / 'agy ' in the CLI's color for title / row names; '' for Claude."""
+    if cli not in CLI_STYLE:
+        return ""
+    word, col = CLI_STYLE[cli]
+    return f"\x1b[38;5;{col}m{word}{RESET} "
 
 
 def tag(activity):
@@ -848,7 +893,7 @@ def row_parts(tiles, idx):
     for k, i in enumerate(idx):
         t = tiles[i]
         if t.kind != "sub":
-            out[i] = ("", t.label or t.project or "?")
+            out[i] = ("", cli_tag(t.cli) + (t.label or t.project or "?"))
             continue
         model = f"  {DIM}{t.model}{RESET}" if t.model else ""
         if t.parent in shown:
@@ -1008,6 +1053,7 @@ MATCH_FIELDS = {
     "project": _eq("project"),         # cwd basename (subagents: their parent's)
     "activity": _eq("activity"),       # editing | researching | testing | running | talking
     "text": lambda t, v: str(v).lower() in (t.text or "").lower(),   # name / description substring
+    "cli": _eq("cli"),                 # claude | codex | agy
 }
 
 
@@ -1164,12 +1210,364 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
 
 
+# ---------------------------------------------------------------- other CLIs: codex, agy
+# Discovery (both): /proc comm -> pid; the lock file it holds open -> session; TMUX / TMUX_PANE in
+# its environment -> pane (only on the tmux server aipanel talks to); /proc/<pid>/cwd -> project.
+# Codex: thread id -> rollout jsonl (state db, else a sessions/ glob), parsed into the same events
+# as Claude transcripts. agy: screen + busy/idle from the integer columns of its conversation db.
+
+
+def find_procs(names, root="/proc"):
+    """{pid: comm} of the processes whose comm is one of names."""
+    out = {}
+    try:
+        entries = os.listdir(root)
+    except OSError:
+        return out
+    for e in entries:
+        if not e.isdigit():
+            continue
+        try:
+            with open(os.path.join(root, e, "comm")) as f:
+                comm = f.read().strip()
+        except OSError:
+            continue
+        if comm in names:
+            out[int(e)] = comm
+    return out
+
+
+def proc_environ(pid, root="/proc"):
+    """TMUX / TMUX_PANE of a process's environment ({} if unreadable)."""
+    try:
+        with open(os.path.join(root, str(pid), "environ"), "rb") as f:
+            data = f.read()
+    except OSError:
+        return {}
+    out = {}
+    for item in data.split(b"\0"):
+        k, sep, v = item.partition(b"=")
+        if sep and k in (b"TMUX", b"TMUX_PANE"):
+            out[k.decode()] = v.decode("utf-8", "replace")
+    return out
+
+
+def proc_cwd(pid, root="/proc"):
+    try:
+        return os.readlink(os.path.join(root, str(pid), "cwd"))
+    except OSError:
+        return None
+
+
+def held_files(pid, d, root="/proc"):
+    """Paths directly inside directory d that the process has open."""
+    fd_dir = os.path.join(root, str(pid), "fd")
+    d = os.path.realpath(d)
+    out = set()
+    try:
+        fds = os.listdir(fd_dir)
+    except OSError:
+        return []
+    for fd in fds:
+        try:
+            p = os.readlink(os.path.join(fd_dir, fd))
+        except OSError:
+            continue
+        if os.path.dirname(p) == d:
+            out.add(p)
+    return sorted(out)
+
+
+def tmux_socket(tmux_cmd, env=None):
+    """Socket path of the tmux server that tmux_cmd talks to (-S / -L, else $TMUX, else default)."""
+    env = os.environ if env is None else env
+    args = list(tmux_cmd[1:])
+    base = os.path.join(env.get("TMUX_TMPDIR") or "/tmp", f"tmux-{os.getuid()}")
+    for k, a in enumerate(args[:-1]):
+        if a == "-S":
+            return args[k + 1]
+        if a == "-L":
+            return os.path.join(base, args[k + 1])
+    if env.get("TMUX"):
+        return env["TMUX"].split(",")[0]
+    return os.path.join(base, "default")
+
+
+def ro_query(path, sql, args=()):
+    """Rows as dicts from an SQLite file opened read-only; [] when missing, locked or the schema
+    differs (another process owns the file: never write, never wait long)."""
+    try:
+        con = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, timeout=0.2)
+    except Exception:
+        return []
+    try:
+        cur = con.execute(sql, tuple(args))
+        cols = [c[0] for c in cur.description or []]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+    except Exception:
+        return []
+    finally:
+        con.close()
+
+
+def codex_state_db(codex_dir):
+    """The newest state_<N>.sqlite in the codex dir, or None."""
+    dbs = glob.glob(os.path.join(glob.escape(codex_dir), "state_*.sqlite"))
+    num = lambda p: int(re.sub(r"\D", "", os.path.basename(p)) or 0)
+    return max(dbs, key=num) if dbs else None
+
+
+def codex_is_sub(row):
+    return isinstance(row, dict) and (_str(row.get("thread_source")) == "subagent"
+                                      or _str(row.get("source")).startswith('{"subagent"'))
+
+
+def codex_status(info, mtime, now):
+    """busy while a turn is open (task_started after the last task_complete / turn_aborted); when the
+    transcript tail shows neither, busy if it was written in the last SUB_BUSY_AGE."""
+    busy = info.get("busy")
+    if busy is None:
+        busy = now - mtime < SUB_BUSY_AGE
+    return "busy" if busy else "idle"
+
+
+def _codex_text(content):
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(_str(c.get("text")) for c in content
+                     if isinstance(c, dict) and c.get("type") in ("output_text", "input_text", "text", "Text"))
+
+
+def _codex_cmd(v):
+    """A command as codex records it (a string, or argv like [bash, -lc, cmd]) -> one string."""
+    if isinstance(v, list):
+        v = [x for x in v if isinstance(x, str)]
+        if len(v) >= 3 and v[-2] in ("-lc", "-c"):
+            return v[-1]
+        return " ".join(v)
+    return _str(v)
+
+
+def _codex_output(out):
+    """(text, is_error) of a function_call_output / custom_tool_call_output."""
+    if isinstance(out, dict):
+        txt = _codex_text(out.get("content"))
+        return txt, out.get("success") is False
+    txt = _codex_text(out)
+    m = re.search(r"exited with code (-?\d+)", txt[:400])
+    return txt, bool(m and m.group(1) != "0")
+
+
+def _patch_files(patch):
+    return ", ".join(re.findall(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", _str(patch), re.M))
+
+
+def parse_codex(raw_lines, info=None):
+    """Codex rollout jsonl lines -> the same events as parse_events. Shell commands become Bash,
+    patches Edit, image views Read, web searches WebSearch, so the activity rules apply unchanged.
+    Both record styles are read: tool calls as response_item function_call / custom_tool_call
+    (older CLIs) and as event_msg item_completed items (code mode: its `exec` call is only a script
+    around them, so it is skipped). Assistant text comes from response_item messages only (their
+    agent_message / AgentMessage copies are skipped), user prompts from user_message / UserMessage.
+    info gets "ctx" (tokens of the last request), "ctx_max", "model" and "busy" (True / False / None)."""
+    info = info if info is not None else {}
+    ev, calls = [], set()
+
+    def tool(name, arg, cid, act):
+        cid = _key(cid)
+        ev.append(("tool", name, " ".join(_str(arg).split()), cid, act))
+        if cid is not None:
+            calls.add(cid)
+
+    def result(cid, text, err):
+        ev.append(("result", _key(cid), _str(text), bool(err)))
+
+    for r in raw_lines:
+        try:
+            e = json.loads(r)
+        except Exception:
+            continue
+        p = e.get("payload") if isinstance(e, dict) else None
+        if not isinstance(p, dict):
+            continue
+        typ, pt = e.get("type"), p.get("type")
+        if typ == "turn_context":
+            if _str(p.get("model")):
+                info["model"] = p["model"]
+        elif typ == "response_item":
+            if pt == "message" and p.get("role") == "assistant":
+                txt = _codex_text(p.get("content")).strip()
+                if txt:
+                    ev.append(("text", txt))
+            elif pt in ("function_call", "custom_tool_call", "local_shell_call"):
+                name, cid = _str(p.get("name"), "?"), p.get("call_id")
+                if pt == "custom_tool_call" and name == "exec":
+                    continue
+                if pt == "local_shell_call":
+                    act_ = p.get("action")
+                    cmd = _codex_cmd(act_.get("command") if isinstance(act_, dict) else None)
+                    tool("Bash", cmd, cid, bash_activity(cmd))
+                    continue
+                args = p.get("arguments") if pt == "function_call" else p.get("input")
+                if pt == "function_call" and isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except Exception:
+                        pass
+                inp = args if isinstance(args, dict) else {}
+                if name in CODEX_SHELL_TOOLS:
+                    cmd = _codex_cmd(inp.get("cmd", inp.get("command")))
+                    tool("Bash", cmd, cid, bash_activity(cmd))
+                elif name == "apply_patch":
+                    tool("Edit", _patch_files(args if isinstance(args, str) else inp.get("input")), cid, "editing")
+                elif name == "view_image":
+                    tool("Read", _str(inp.get("path")), cid, "researching")
+                else:
+                    tool(name, tool_arg(inp) if inp else _str(args)[:200], cid, tool_activity(name, inp))
+            elif pt in ("function_call_output", "custom_tool_call_output"):
+                if _key(p.get("call_id")) in calls:
+                    result(p.get("call_id"), *_codex_output(p.get("output")))
+        elif typ == "event_msg":
+            if pt == "task_started":
+                info["busy"] = True
+                if isinstance(p.get("model_context_window"), int):
+                    info["ctx_max"] = p["model_context_window"]
+            elif pt in ("task_complete", "turn_aborted"):
+                info["busy"] = False
+            elif pt == "token_count" and isinstance(p.get("info"), dict):
+                i = p["info"]
+                last = i.get("last_token_usage") if isinstance(i.get("last_token_usage"), dict) else {}
+                n = last.get("total_tokens", last.get("input_tokens"))
+                if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+                    info["ctx"] = n
+                if isinstance(i.get("model_context_window"), int) and i["model_context_window"] > 0:
+                    info["ctx_max"] = i["model_context_window"]
+            elif pt == "user_message":
+                txt = _str(p.get("message")).strip()
+                if txt:
+                    ev.append(("user", txt))
+            elif pt == "web_search_end":
+                tool("WebSearch", _str(p.get("query")), p.get("call_id"), "researching")
+            elif pt == "item_completed" and isinstance(p.get("item"), dict):
+                it = p["item"]
+                kind, iid = it.get("type"), it.get("id")
+                if kind == "UserMessage":
+                    txt = _codex_text(it.get("content")).strip()
+                    if txt:
+                        ev.append(("user", txt))
+                elif kind == "CommandExecution":
+                    cmd = _codex_cmd(it.get("command"))
+                    tool("Bash", cmd, iid, bash_activity(cmd))
+                    code = it.get("exit_code")
+                    result(iid, it.get("aggregated_output"),
+                           (isinstance(code, int) and code != 0) or it.get("status") == "failed")
+                elif kind == "FileChange":
+                    ch = it.get("changes")
+                    tool("Edit", ", ".join(ch) if isinstance(ch, dict) else "", iid, "editing")
+                    result(iid, _str(it.get("stdout")) or _str(it.get("stderr")),
+                           it.get("status") not in (None, "completed"))
+                elif kind == "McpToolCall":
+                    name = f"{_str(it.get('server'), '?')}.{_str(it.get('tool'), '?')}"
+                    args = it.get("arguments") if isinstance(it.get("arguments"), dict) else {}
+                    tool(name, tool_arg(args), iid, None)
+                    res = it.get("result")
+                    result(iid, _codex_text(res.get("content")) if isinstance(res, dict) else "",
+                           it.get("status") == "failed")
+                elif kind == "ImageView":
+                    tool("Read", re.sub(r"^file://", "", _str(it.get("path"))), iid, "researching")
+                elif kind == "Extension" and it.get("kind") == "web.search":
+                    tool("WebSearch", _str(it.get("query")), iid, "researching")
+                elif kind == "Plan" and _str(it.get("text")).strip():
+                    ev.append(("text", it["text"].strip()))
+    return ev
+
+
+def codex_prompt_in(raw_lines):
+    """First user prompt in codex rollout lines (event_msg user_message / item_completed UserMessage)."""
+    for r in raw_lines:
+        try:
+            e = json.loads(r)
+        except Exception:
+            continue
+        p = e.get("payload") if isinstance(e, dict) else None
+        if not isinstance(p, dict) or e.get("type") != "event_msg":
+            continue
+        if p.get("type") == "user_message":
+            txt = _str(p.get("message")).strip()
+        elif p.get("type") == "item_completed" and isinstance(p.get("item"), dict) \
+                and p["item"].get("type") == "UserMessage":
+            txt = _codex_text(p["item"].get("content")).strip()
+        else:
+            continue
+        if txt:
+            return txt
+    return None
+
+
+def agy_mtime(db):
+    """Last write to an agy conversation db: the db file, or its WAL while that holds data (readers
+    touch only -shm)."""
+    ts = []
+    for p in (db, db + "-wal"):
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        if p == db or st.st_size > 0:
+            ts.append(st.st_mtime)
+    return max(ts or [0])
+
+
+def agy_busy(steps, summ, mtime, now):
+    """agy is busy if a recent step is unfinished, its summary says running / not fully idle, or its
+    conversation db was written in the last AGY_BUSY_AGE."""
+    if any(isinstance(s.get("status"), int) and s["status"] not in AGY_STEP_DONE for s in steps[:2]):
+        return True
+    if "RUNNING" in _str(summ.get("status")).upper() or summ.get("not_fully_idle") in (1, True):
+        return True
+    return now - mtime < AGY_BUSY_AGE
+
+
+_agy_hist = {}
+
+
+def agy_prompt(agy_dir, conv):
+    """First typed prompt of an agy conversation (history.jsonl, slash commands skipped; cached by
+    the file's size and mtime)."""
+    if not conv:
+        return None
+    path = os.path.join(agy_dir, "history.jsonl")
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (st.st_size, st.st_mtime_ns)
+    hit = _agy_hist.get(path)
+    if not hit or hit[0] != key:
+        first = {}
+        with open(path, "rb") as f:
+            for line in f:
+                try:
+                    h = json.loads(line)
+                except Exception:
+                    continue
+                if isinstance(h, dict) and not h.get("type") and _str(h.get("display")).strip():
+                    first.setdefault(_str(h.get("conversationId")), h["display"].strip())
+        hit = _agy_hist[path] = (key, first)
+    return hit[1].get(conv)
+
+
 class Source:
-    def __init__(self, claude_dir, tmux_cmd):
+    def __init__(self, claude_dir, tmux_cmd, codex_dir=None, agy_dir=None, proc_root="/proc"):
+        """codex_dir / agy_dir None: that CLI is not looked for (main passes the real dirs)."""
         self.dir, self.tmux = claude_dir, tmux_cmd
+        self.codex_dir, self.agy_dir, self.proc_root = codex_dir, agy_dir, proc_root
+        self.socket = tmux_socket(tmux_cmd)
         self.tx_path = {}
 
-    def capture(self, pane):
+    def capture(self, pane, cli="claude"):
         try:
             p = subprocess.run(self.tmux + ["capture-pane", "-p", "-e", "-t", pane],
                                capture_output=True, text=True, timeout=2, errors="replace")
@@ -1177,7 +1575,7 @@ class Source:
             return [f"(tmux capture failed: {e})"]
         if p.returncode:
             return [f"(tmux capture failed: {p.stderr.strip()})"]
-        return screen_lines(p.stdout)
+        return screen_lines(p.stdout, cli)
 
     def transcript(self, sid):
         if not sid:
@@ -1332,7 +1730,188 @@ class Source:
                 tiles += self.session_tiles(s, pid, now, capture)
             except Exception as e:            # one odd session file must not kill the dashboard
                 tiles.append(error_tile("err:" + sf, os.path.basename(sf), e))
+        try:
+            procs = self.cli_procs()
+        except Exception as e:
+            return tiles + [error_tile("err:procs", "codex/agy scan", e)]
+        for pid, cli in procs:
+            try:
+                tiles += (self.codex_tiles if cli == "codex" else self.agy_tiles)(pid, now, capture)
+            except Exception as e:            # same for one odd codex / agy process
+                tiles.append(error_tile(f"err:{cli}{pid}", f"{cli} {pid}", e))
         return tiles
+
+    # ---- codex / agy (see "other CLIs" above Source)
+
+    def cli_procs(self):
+        """[(pid, cli)] of live codex / agy processes; a helper child of a live one is skipped."""
+        want = {c for c, d in (("codex", self.codex_dir), ("agy", self.agy_dir)) if d}
+        if not want:
+            return []
+        procs = find_procs(want, self.proc_root)
+        out = []
+        for pid, cli in sorted(procs.items()):
+            f = proc_fields(pid, self.proc_root)
+            if f and f[1].isdigit() and procs.get(int(f[1])) == cli:
+                continue
+            out.append((pid, cli))
+        return out
+
+    def proc_pane(self, pid):
+        """The process's tmux pane (TMUX_PANE) if it runs on the tmux server aipanel talks to."""
+        env = proc_environ(pid, self.proc_root)
+        pane, sock = env.get("TMUX_PANE"), env.get("TMUX", "").split(",")[0]
+        if not pane or not sock:
+            return None
+        return pane if os.path.realpath(sock) == os.path.realpath(self.socket) else None
+
+    def cli_main(self, cli, pid, sid, capture):
+        """Shared parts of a codex / agy main tile: tile id, cwd, project, pane, screen lines."""
+        cwd = proc_cwd(pid, self.proc_root)
+        proj = os.path.basename((cwd or "").rstrip("/")) or "?"
+        pane = self.proc_pane(pid)
+        if not capture:
+            lines = ["(screen not captured in tree view)"]
+        else:
+            lines = self.capture(pane, cli) if pane else ["(no tmux pane on this tmux server)"]
+        tid = ("x:" if cli == "codex" else "g:") + (sid or f"pid{pid}")
+        if tid in self.seen_ids:
+            tid += f"@{pid}"
+        self.seen_ids.add(tid)
+        return tid, cwd, proj, pane, lines
+
+    def codex_rows(self, sql, args=()):
+        db = codex_state_db(self.codex_dir)
+        return ro_query(db, sql, args) if db else []
+
+    def codex_rollout(self, thread, row=None):
+        """Rollout jsonl of a codex thread: the state db's rollout_path, else a sessions/ glob."""
+        p = _str((row or {}).get("rollout_path"))
+        if p and os.path.exists(p):
+            return p
+        p = self.tx_path.get(("codex", thread))
+        if p and os.path.exists(p):
+            return p
+        hits = sorted(glob.glob(os.path.join(self.codex_dir, "sessions", "*", "*", "*",
+                                             "rollout-*" + glob.escape(thread) + "*.jsonl")))
+        if hits:
+            self.tx_path[("codex", thread)] = hits[-1]
+            return hits[-1]
+        return None
+
+    def codex_tiles(self, pid, now, capture=True):
+        locks = held_files(pid, os.path.join(self.codex_dir, "thread-writer-locks"), self.proc_root)
+        ids = sorted(os.path.basename(p)[:-len(".lock")] for p in locks if p.endswith(".lock"))
+        rows = {}
+        if ids:
+            q = ",".join("?" * len(ids))
+            rows = {r.get("id"): r for r in self.codex_rows(f"select * from threads where id in ({q})", ids)}
+        mains = [i for i in ids if not codex_is_sub(rows.get(i))] or ids
+        thread = max(mains, key=lambda i: (_num(rows.get(i, {}).get("updated_at")), i)) if mains else None
+        row = rows.get(thread) or {}
+        tid, cwd, proj, pane, lines = self.cli_main("codex", pid, thread, capture)
+        tr = self.codex_rollout(thread, row) if thread else None
+        tx, info = self.codex_events(tr)
+        try:
+            mtime = os.path.getmtime(tr) if tr else 0
+        except OSError:
+            mtime = 0
+        st = codex_status(info, mtime, now)
+        act = classify(tx)
+        name = _str(row.get("name"))
+        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
+        names = " · ".join(([name] if name else []) + [st] + ([] if thread else ["no thread yet"]))
+        title = f"{dot} {cli_tag('codex')}{tag(act)}{BOLD}{proj}{RESET} · {names}"
+        model = info.get("model") or _str(row.get("model"))
+        out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
+                    prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
+                    tx=tx, label=name or proj, mtime=mtime, pid=pid,
+                    ctx=info.get("ctx"), ctx_max=info.get("ctx_max"), path=tr, cwd=cwd or None,
+                    model=model, cli="codex")]
+        if thread:
+            out += self.codex_subs(thread, tid, name or proj, proj, cwd, pane, now)
+        return out
+
+    def codex_events(self, path):
+        try:
+            if path:
+                ev = transcript_events(path, parse_codex)
+                return ev, _tx_cache[path][2]
+        except Exception:
+            pass
+        return [], {}
+
+    def codex_prompt(self, path):
+        try:
+            return first_prompt(path, codex_prompt_in) if path else None
+        except Exception:
+            return None
+
+    def codex_subs(self, thread, parent_tid, parent_label, proj, cwd, pane, now):
+        """Subagent tiles: spawned threads (and theirs, a few levels) written in the last SUB_MAX_AGE."""
+        out, todo, seen = [], [thread], {thread}
+        for _ in range(3):
+            if not todo:
+                break
+            q = ",".join("?" * len(todo))
+            kids = [r.get("child_thread_id") for r in self.codex_rows(
+                f"select child_thread_id from thread_spawn_edges where parent_thread_id in ({q})", todo)]
+            kids = [k for k in kids if isinstance(k, str) and k not in seen]
+            seen.update(kids)
+            todo = kids
+            if not kids:
+                break
+            q = ",".join("?" * len(kids))
+            rows = {r.get("id"): r for r in self.codex_rows(f"select * from threads where id in ({q})", kids)}
+            for k in kids:
+                try:
+                    row = rows.get(k) or {}
+                    tr = self.codex_rollout(k, row)
+                    mt = os.path.getmtime(tr) if tr else 0
+                    if now - mt > SUB_MAX_AGE:
+                        continue
+                    ev, info = self.codex_events(tr)
+                    sact = classify(ev)
+                    nick = _str(row.get("agent_nickname")) or _str(row.get("agent_role")) or k[:8]
+                    what = _str(row.get("agent_path")) or _str(row.get("title"))
+                    model = info.get("model") or _str(row.get("model"), "?")
+                    sst = codex_status(info, mt, now)
+                    title = f"↳ {tag(sact)}{BOLD}{nick}{RESET} ({model}) · {what} · {ago(now - mt)} ago"
+                    sid = "xa:" + k + (f"@{parent_tid}" if "xa:" + k in self.seen_ids else "")
+                    self.seen_ids.add(sid)
+                    out.append(Tile(sid, "sub", title, sst, pane, parent=parent_tid, events=ev, project=proj,
+                                    activity=sact, text=f"{nick} {what}",
+                                    prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
+                                    parent_label=parent_label, label=nick, model=model, mtime=mt,
+                                    ctx=info.get("ctx"), ctx_max=info.get("ctx_max"), path=tr,
+                                    cwd=_str(row.get("cwd")) or cwd, cli="codex"))
+                except Exception as e:
+                    out.append(error_tile("xa:" + k, k, e))
+        return out
+
+    def agy_tiles(self, pid, now, capture=True):
+        locks = held_files(pid, os.path.join(self.agy_dir, "presence"), self.proc_root)
+        convs = sorted(os.path.basename(p)[:-len(".lock")] for p in locks if p.endswith(".lock"))
+        conv = convs[-1] if convs else None
+        tid, cwd, proj, pane, lines = self.cli_main("agy", pid, conv, capture)
+        db = os.path.join(self.agy_dir, "conversations", f"{conv}.db") if conv else None
+        steps, summ, mtime = [], {}, 0
+        if db and os.path.exists(db):
+            steps = ro_query(db, "select idx, status from steps order by idx desc limit 4")
+            mtime = agy_mtime(db)
+            summ = next(iter(ro_query(os.path.join(self.agy_dir, "conversation_summaries.db"),
+                                      "select * from conversation_summaries where conversation_id = ?",
+                                      (conv,))), {})
+        n = (_num(steps[0].get("idx")) + 1) if steps else 0
+        st = "busy" if agy_busy(steps, summ, mtime, now) else "idle"
+        name = _str(summ.get("title"))
+        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
+        names = " · ".join(([name] if name else []) + ([f"{n} steps"] if n else []) + [st]
+                           + ([] if conv else ["no conversation yet"]))
+        title = f"{dot} {cli_tag('agy')}{BOLD}{proj}{RESET} · {names}"
+        return [Tile(tid, "main", title, st, pane, lines=lines, project=proj, text=name, tx=[],
+                     prompt=agy_prompt(self.agy_dir, conv) or name or None, label=name or proj,
+                     mtime=mtime, pid=pid, path=db, cwd=cwd or None, cli="agy")]
 
 # ---------------------------------------------------------------- load: CPU, GPU, context
 
@@ -3298,7 +3877,7 @@ class App:
         if self.files is not None:
             return self.files_frame(W, H, strip)
         self.size = (W, th)
-        empty = "no live Claude Code sessions" if not self.all else f"no agents match {self.filter['name']}"
+        empty = "no live Claude Code / Codex / agy sessions" if not self.all else f"no agents match {self.filter['name']}"
         if self.view == "tree":
             self.rects = []
             shown = {t.id for t in self.tiles}
@@ -3328,7 +3907,17 @@ class App:
         rows.append(fit(self.status_bar(W), W))
         return rows
 
+    def claude_only(self, t, what):
+        """True (with a status message) if t is a codex / agy agent, for which `what` doesn't work."""
+        cli = getattr(t, "cli", "claude") if t is not None else "claude"
+        if cli == "claude":
+            return False
+        self.say(f"{what} works on Claude Code sessions only, not on this {cli} session", True)
+        return True
+
     def open_files(self, t):
+        if self.claude_only(t, "the files view (m)"):
+            return
         if self.findex is None:
             self.findex = FileIndex(self.src.dir if hasattr(self.src, "dir") else os.path.expanduser("~/.claude"))
         self.files = {"tile": t, "mode": "tree", "reads": False, "sel": None, "pos": [], "model": None}
@@ -3400,6 +3989,8 @@ class App:
     def start_prompt(self, t, text=None, stash_id=None):
         """Write the template for t's session and ask run_tty to open the editor."""
         target = self.main_of(t)
+        if self.claude_only(target or t, "sending a prompt (p)"):
+            return None
         if target is None or not target.pane:
             return self.say("no tmux pane for this session", True)
         problem = self.io.problem(target.pane, target.pid, strict=False)
@@ -3434,6 +4025,8 @@ class App:
     def start_ask(self, t):
         """`a`: write the question template for t and ask run_tty to open the editor."""
         target = self.main_of(t)
+        if self.claude_only(target or t, "asking (a)"):
+            return None
         if target is None or not target.sid:
             return self.say("can't ask: no resumable session for this agent", True)
         model = model_family(t.model if t.kind == "sub" else target.model)
@@ -4034,6 +4627,10 @@ def parse_size(s):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--claude-dir", default=os.path.expanduser("~/.claude"))
+    ap.add_argument("--codex-dir", default=CODEX_DIR, help=f"Codex home (default {CODEX_DIR})")
+    ap.add_argument("--agy-dir", default=AGY_DIR, help=f"agy (Antigravity CLI) dir (default {AGY_DIR})")
+    ap.add_argument("--no-codex", action="store_true", help="don't show Codex sessions")
+    ap.add_argument("--no-agy", action="store_true", help="don't show agy sessions")
     ap.add_argument("--tmux-socket", help="tmux server socket path (tmux -S); default: plain tmux")
     ap.add_argument("--once", action="store_true", help="print one frame to stdout and exit")
     ap.add_argument("--size", type=parse_size, help="COLSxROWS for --once (default: terminal size)")
@@ -4055,7 +4652,9 @@ def main(argv=None):
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
     gpu = GpuSampler()
     metrics = Metrics(ProcSampler(), gpu)
-    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics,
+    src = Source(a.claude_dir, tmux_cmd, codex_dir=None if a.no_codex else a.codex_dir,
+                 agy_dir=None if a.no_agy else a.agy_dir)
+    app = App(src, tmux_cmd, a.filters_file, a.view, metrics,
               quit_on_jump=a.quit_on_jump, tmux_client=a.client)
     app.stash = Stash(a.stash_file)
     app.ask_store, app.claude_bin = AskStore(a.asks_dir), a.claude_bin

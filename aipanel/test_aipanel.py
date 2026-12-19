@@ -2669,5 +2669,291 @@ class ZoomTab(unittest.TestCase):
         self.assertEqual(app.view, "tree")
 
 
+# ---------------------------------------------------------------- codex / agy
+
+FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+TID, KID = "01aa0000-0000-7000-8000-000000000001", "01aa0000-0000-7000-8000-000000000002"
+
+
+class OtherCliCuts(unittest.TestCase):
+    def test_codex_composer_cut(self):
+        screen = ["› old prompt", "  answer", "", "  Worked for 2s", "", "› Ask Codex to do anything", "",
+                  "  model · proj", "  ? for shortcuts"]
+        self.assertEqual(g.codex_cut(screen), 5)
+
+    def test_codex_menu_choice_and_far_prompt_kept(self):
+        self.assertEqual(g.codex_cut(["Allow?", "› 1. Yes", "  2. No"]), 3)
+        far = ["› old prompt"] + [f"line {i}" for i in range(20)]
+        self.assertEqual(g.codex_cut(far), len(far))
+
+    def test_agy_box_needs_its_bottom_rule(self):
+        rule = "─" * 40
+        screen = ["answer", rule, "> past prompt", "  more", "", "● Ran", rule, "> ", rule, "? for shortcuts"]
+        self.assertEqual(g.SCREEN_CUTS["agy"](screen), 6)
+        self.assertEqual(g.SCREEN_CUTS["agy"](screen[:6]), 6)     # past prompt only: nothing cut
+
+    def test_screen_lines_per_cli(self):
+        cap = "out\n\n› typing\n  footer\n"
+        self.assertEqual(g.screen_lines(cap, "codex"), ["out"])
+        self.assertEqual(g.screen_lines(cap), ["out", "", "› typing", "  footer"])
+
+
+class CodexParse(unittest.TestCase):
+    def lines(self):
+        with open(os.path.join(FIX, "codex_rollout.jsonl")) as f:
+            return f.read().split("\n")
+
+    def test_events(self):
+        info = {}
+        ev = g.parse_codex(self.lines(), info)
+        self.assertEqual([e[:2] for e in ev if e[0] in ("user", "text")],
+                         [("user", "Fix the parser"), ("text", "Found it."), ("user", "and the docs"),
+                          ("text", "Docs updated.")])        # no developer / env / duplicate messages
+        tools = [(e[1], e[2], e[4]) for e in ev if e[0] == "tool"]
+        self.assertEqual(tools, [("Bash", "rg -n parse src", "researching"),
+                                 ("Edit", "/work/demo/src/a.py", "editing"),
+                                 ("Bash", "python3 -m pytest -q", "testing"),
+                                 ("WebSearch", "python json speed", "researching"),
+                                 ("Bash", "cat README.md", "researching"),
+                                 ("Edit", "README.md", "editing"),
+                                 ("Bash", "make check", "testing")])   # code-mode exec + sleep skipped
+        errs = {e[1]: e[3] for e in ev if e[0] == "result"}
+        self.assertEqual(errs, {"e1": False, "e2": False, "e3": True, "f1": False, "f2": False, "f3": True})
+        self.assertEqual(info, {"model": "gpt-test", "busy": True, "ctx": 41500, "ctx_max": 258400})
+        self.assertEqual(g.classify(ev), "talking")
+
+    def test_busy_follows_task_events(self):
+        cut = [l for l in self.lines() if '"task_started"' not in l or '"u1"' in l]
+        info = {}
+        g.parse_codex(cut, info)
+        self.assertFalse(info["busy"])                    # u1 completed, u2 never started
+        info = {}
+        g.parse_codex([], info)
+        self.assertNotIn("busy", info)
+        self.assertEqual(g.codex_status({}, time.time() - 5, time.time()), "busy")    # mtime fallback
+        self.assertEqual(g.codex_status({}, time.time() - 500, time.time()), "idle")
+
+    def test_first_prompt(self):
+        self.assertEqual(g.codex_prompt_in(self.lines()), "Fix the parser")
+        self.assertEqual(g.first_prompt(os.path.join(FIX, "codex_rollout.jsonl"), g.codex_prompt_in),
+                         "Fix the parser")
+
+    def test_odd_records_are_skipped(self):
+        junk = ["{", "[]", '{"type":"response_item","payload":5}', '{"type":"event_msg","payload":{"type":"item_completed","item":5}}',
+                '{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","command":5}}}',
+                '{"type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{bad"}}',
+                '{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":5}}}',
+                '{"type":"response_item","payload":{"type":"message","role":"assistant","content":7}}']
+        ev = g.parse_codex(junk, {})
+        self.assertEqual([e[0] for e in ev], ["tool", "result", "tool"])
+
+
+class TmuxSocket(unittest.TestCase):
+    def test_socket_paths(self):
+        uid = os.getuid()
+        self.assertEqual(g.tmux_socket(["tmux", "-S", "/s/x"], {}), "/s/x")
+        self.assertEqual(g.tmux_socket(["tmux", "-L", "t"], {"TMUX_TMPDIR": "/r"}), f"/r/tmux-{uid}/t")
+        self.assertEqual(g.tmux_socket(["tmux"], {"TMUX": "/tmp/tmux-1/default,99,0"}), "/tmp/tmux-1/default")
+        self.assertEqual(g.tmux_socket(["tmux"], {}), f"/tmp/tmux-{uid}/default")
+
+
+def fake_proc(root, pid, comm, cwd, held=(), env=None, ppid=1):
+    d = os.path.join(root, str(pid))
+    os.makedirs(os.path.join(d, "fd"))
+    write(os.path.join(d, "comm"), comm + "\n")
+    write(os.path.join(d, "stat"), f"{pid} ({comm}) S {ppid} {pid} {pid} 0 {pid} 0")
+    with open(os.path.join(d, "environ"), "wb") as f:
+        f.write(b"\0".join(f"{k}={v}".encode() for k, v in (env or {}).items()) + b"\0")
+    os.symlink(cwd, os.path.join(d, "cwd"))
+    for k, p in enumerate(held):
+        os.symlink(p, os.path.join(d, "fd", str(3 + k)))
+
+
+def codex_home(d, rollouts, rows=(), edges=()):
+    """A codex dir: thread lock files, rollouts (thread id -> lines) and a state db."""
+    import sqlite3
+    home = os.path.join(d, "codex")
+    os.makedirs(os.path.join(home, "thread-writer-locks"))
+    paths = {}
+    for tid, lines in rollouts.items():
+        p = os.path.join(home, "sessions", "2026", "12", "19", f"rollout-2026-12-19T01-00-00-{tid}.jsonl")
+        write(p, "".join(l + "\n" for l in lines))
+        paths[tid] = p
+        open(os.path.join(home, "thread-writer-locks", tid + ".lock"), "w").close()
+    if rows:
+        con = sqlite3.connect(os.path.join(home, "state_5.sqlite"))
+        con.execute("create table threads (id text, rollout_path text, cwd text, title text, name text, model text,"
+                    " first_user_message text, source text, thread_source text, agent_nickname text,"
+                    " agent_role text, agent_path text, updated_at integer)")
+        con.execute("create table thread_spawn_edges (parent_thread_id text, child_thread_id text, status text)")
+        for r in rows:
+            r = dict({"rollout_path": paths.get(r["id"]), "updated_at": 1}, **r)
+            con.execute(f"insert into threads ({','.join(r)}) values ({','.join('?' * len(r))})", list(r.values()))
+        con.executemany("insert into thread_spawn_edges values (?, ?, 'open')", edges)
+        con.commit(); con.close()
+    return home
+
+
+class CodexDiscovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+        with open(os.path.join(FIX, "codex_rollout.jsonl")) as f:
+            self.lines = f.read().split("\n")[:-1]
+        self.sock = os.path.join(self.d, "tmux-sock")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def source(self, home, proc):
+        return g.Source(os.path.join(self.d, "claude"), ["tmux", "-S", self.sock], codex_dir=home, proc_root=proc)
+
+    def test_pid_to_thread_rollout_and_subagent(self):
+        home = codex_home(self.d, {TID: self.lines, KID: self.lines[:12]},
+                          rows=[{"id": TID, "name": "parser fix", "first_user_message": "Fix the parser",
+                                 "model": "gpt-db", "thread_source": "user"},
+                                {"id": KID, "agent_nickname": "Kant", "agent_path": "/root/fixtures",
+                                 "thread_source": "subagent", "source": '{"subagent":{}}'}],
+                          edges=[(TID, KID)])
+        proc = os.path.join(self.d, "proc")
+        lock = lambda t: os.path.join(home, "thread-writer-locks", t + ".lock")
+        fake_proc(proc, 500, "codex", "/work/demo", held=[lock(TID)],
+                  env={"TMUX": self.sock + ",1,0", "TMUX_PANE": "%7", "HOME": "/x"})
+        fake_proc(proc, 501, "codex", "/work/demo", ppid=500)            # helper child: skipped
+        fake_proc(proc, 502, "codex-code-mode", "/work/demo")            # other comm: ignored
+        fake_proc(proc, 503, "codex", "/work/other", env={"TMUX": "/elsewhere,1,0", "TMUX_PANE": "%7"})
+        tiles = self.source(home, proc).tiles(capture=False)
+        self.assertEqual([t.id for t in tiles], ["x:" + TID, "xa:" + KID, "x:pid503"])
+        main, sub, other = tiles
+        self.assertEqual((main.cli, main.pane, main.pid, main.project, main.status), ("codex", "%7", 500, "demo", "busy"))
+        self.assertEqual((main.label, main.prompt, main.model, main.ctx, main.ctx_max),
+                         ("parser fix", "Fix the parser", "gpt-test", 41500, 258400))
+        self.assertEqual(main.activity, "talking")
+        self.assertIn("codex", g.strip_ansi(main.title))
+        self.assertEqual((sub.kind, sub.parent, sub.label, sub.cli), ("sub", main.id, "Kant", "codex"))
+        self.assertIsNone(other.pane)                     # its tmux server isn't ours
+        self.assertIn("no thread yet", g.strip_ansi(other.title))
+
+    def test_without_state_db_rollout_is_globbed(self):
+        home = codex_home(self.d, {TID: self.lines})
+        proc = os.path.join(self.d, "proc")
+        fake_proc(proc, 500, "codex", "/work/demo", held=[os.path.join(home, "thread-writer-locks", TID + ".lock")])
+        (t,) = self.source(home, proc).tiles(capture=False)
+        self.assertEqual((t.id, t.prompt, t.label), ("x:" + TID, "Fix the parser", "demo"))
+        self.assertTrue(t.path.endswith(TID + ".jsonl"))
+
+    def test_disabled_and_broken(self):
+        proc = os.path.join(self.d, "proc")
+        fake_proc(proc, 500, "codex", "/work/demo")
+        self.assertEqual(g.Source(os.path.join(self.d, "claude"), NO_TMUX, proc_root=proc).tiles(), [])
+        src = self.source(os.path.join(self.d, "nocodex"), proc)
+        with patch.object(src, "codex_tiles", side_effect=ValueError("odd")):
+            (t,) = src.tiles(capture=False)
+        self.assertEqual((t.id, t.status), ("err:codex500", "error"))
+
+
+def agy_home(d, conv, statuses, summary=None):
+    import sqlite3
+    home = os.path.join(d, "agy")
+    os.makedirs(os.path.join(home, "presence"))
+    os.makedirs(os.path.join(home, "conversations"))
+    open(os.path.join(home, "presence", conv + ".lock"), "w").close()
+    db = os.path.join(home, "conversations", conv + ".db")
+    con = sqlite3.connect(db)
+    con.execute("create table steps (idx integer primary key, step_type integer, status integer, step_payload blob)")
+    con.executemany("insert into steps values (?, 15, ?, x'0a00')", list(enumerate(statuses)))
+    con.commit(); con.close()
+    if summary is not None:
+        con = sqlite3.connect(os.path.join(home, "conversation_summaries.db"))
+        con.execute("create table conversation_summaries (conversation_id text, title text, status text,"
+                    " not_fully_idle numeric)")
+        con.execute("insert into conversation_summaries values (?, ?, ?, ?)", (conv,) + summary)
+        con.commit(); con.close()
+    write(os.path.join(home, "history.jsonl"), "\n".join(json.dumps(h) for h in [
+        {"display": "/model", "conversationId": conv, "type": "slash_command"},
+        {"display": "Check the exits", "conversationId": conv}]) + "\n")
+    old = time.time() - 600
+    os.utime(db, (old, old))
+    return home, db
+
+
+class AgyDiscovery(unittest.TestCase):
+    CONV = "b7000000-0000-4000-8000-000000000001"
+
+    def tiles(self, statuses, summary=None):
+        with tempfile.TemporaryDirectory() as d:
+            home, db = agy_home(d, self.CONV, statuses, summary)
+            proc = os.path.join(d, "proc")
+            fake_proc(proc, 700, "agy", "/work/Pine", held=[os.path.join(home, "presence", self.CONV + ".lock")])
+            return g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home, proc_root=proc).tiles(capture=False)
+
+    def test_idle_tile(self):
+        (t,) = self.tiles([3, 3, 3], ("Exit study", "CASCADE_RUN_STATUS_IDLE", 0))
+        self.assertEqual((t.id, t.cli, t.kind, t.status, t.project, t.label, t.prompt),
+                         ("g:" + self.CONV, "agy", "main", "idle", "Pine", "Exit study", "Check the exits"))
+        self.assertIn("3 steps", g.strip_ansi(t.title))
+        self.assertEqual(t.tx, [])
+
+    def test_busy_signals(self):
+        self.assertEqual(self.tiles([3, 3, 8])[0].status, "busy")                           # step in progress
+        self.assertEqual(self.tiles([3], ("t", "CASCADE_RUN_STATUS_RUNNING", 0))[0].status, "busy")
+        self.assertEqual(self.tiles([3], ("t", "CASCADE_RUN_STATUS_IDLE", 1))[0].status, "busy")
+        self.assertTrue(g.agy_busy([], {}, time.time() - 2, time.time()))                   # db just written
+
+    def test_unreadable_db_is_idle_not_fatal(self):
+        with tempfile.TemporaryDirectory() as d:
+            home, db = agy_home(d, self.CONV, [3])
+            write(db, "not a database")
+            os.utime(db, (1, 1))
+            proc = os.path.join(d, "proc")
+            fake_proc(proc, 700, "agy", "/work/Pine", held=[os.path.join(home, "presence", self.CONV + ".lock")])
+            (t,) = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home, proc_root=proc).tiles(capture=False)
+        self.assertEqual((t.status, t.label), ("idle", "Pine"))
+
+
+class ClaudeOnlyActions(unittest.TestCase):
+    def app(self, cli="codex"):
+        main = PT("x:1", sid=None, pane="%5")
+        main.cli = cli
+        sub = PT("xa:2", kind="sub", parent="x:1", pane="%5")
+        sub.cli = cli
+        app = g.App(FakeSource([main, sub]), NO_TMUX, None)
+        app.io = FakeIO("")
+        app.refresh()
+        return app
+
+    def test_prompt_ask_files_refuse(self):
+        for cli in ("codex", "agy"):
+            for sel in (0, 1):                        # the main tile and its subagent
+                app = self.app(cli)
+                app.sel = sel
+                for k in ("prompt", "a", "files"):
+                    self.assertIsNone(app.key(k), (cli, k))
+                    self.assertTrue(app.msg_err)
+                    self.assertIn("Claude Code sessions only", app.msg)
+                    self.assertIn(cli, app.msg)
+                    self.assertIsNone(app.job)
+                    self.assertIsNone(app.files)
+
+    def test_stash_to_codex_agent_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = self.app()
+            app.stash = g.Stash(os.path.join(d, "stash.jsonl"))
+            app.stash.add("hello", PT())
+            app.key("stash")
+            app.stash_open["sel"] = app.stash.load()[0]["id"]
+            self.assertIsNone(app.key("a"))
+            self.assertIn("Claude Code sessions only", app.msg)
+            self.assertIsNone(app.job)
+
+    def test_cli_filter_field_and_tree_tag(self):
+        app = self.app()
+        self.assertTrue(g.matches({"cli": "codex"}, app.all[0]))
+        self.assertFalse(g.matches({"cli": "claude"}, app.all[0]))
+        self.assertTrue(g.matches({"cli": "claude"}, PT()))
+        app.key("tree")
+        self.assertIn("codex good job", g.strip_ansi("\n".join(app.frame(160, 30))))
+
+
 if __name__ == "__main__":
     unittest.main()
