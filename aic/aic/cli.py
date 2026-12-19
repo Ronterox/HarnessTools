@@ -5,7 +5,7 @@ import signal
 import sys
 
 from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, guide, history, hook, live, paths,
-               prompts, run, sources, style, usage, watch, worker)
+               prompts, readers, run, sources, style, usage, watch, worker)
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -101,7 +101,7 @@ def main(argv=None):
                       epilog="New here? `aic help` shows how to work with aic (in Neovim: :help aic).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("help", help="how to work with aic: setup, the two ways in, the daily loop")
-    sub.add_parser("init", help="create .aic/ and install worker hooks")
+    sub.add_parser("init", help="create .aic/, install worker hooks and set up the readers engine (downloads it once)")
     p = sub.add_parser("sessions", help="list worker sessions")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("attach", help="pin a worker session (or --auto)")
@@ -169,8 +169,23 @@ def main(argv=None):
                                   "a file, or a symbol naming one unit")
     p.add_argument("--concept", help="the facts of a concept's code (a doc line, a name or a path)")
     p.add_argument("--doc", help="the concept doc, for a concept (default: the only one)")
+    p.add_argument("--why", action="store_true",
+                   help="for each fact, the reader that made it: extension and query file:line (a file: all its units)")
     p.add_argument("--json", action="store_true")
     _color(p)
+    p = sub.add_parser("readers", help="the reader extensions active here and why, the engine; new NAME, test [NAME]")
+    p.add_argument("--json", action="store_true")
+    _color(p)
+    rsub = p.add_subparsers(dest="readers_cmd")
+    q = rsub.add_parser("new", help="a new extension in your readers directory, to fill in")
+    q.add_argument("name")
+    q.add_argument("--language", required=True, help="an engine language (a grammar of queries/languages.json)")
+    q.add_argument("--extends", help="the extension (or language base layer) it runs on top of")
+    _color(q)
+    q = rsub.add_parser("test", help="run every sample of an extension (default: all) and compare its facts")
+    q.add_argument("name", nargs="?")
+    q.add_argument("--update", action="store_true", help="write the facts found as the samples' expected.json")
+    _color(q)
     p = sub.add_parser("tests", help="the tests that reach a concept's code or a unit, no model (a test: what it reaches)")
     p.add_argument("target", help="a concept, or code: auth.py:142, auth.py:login, a file")
     p.add_argument("--doc", help="the concept doc (default: the only one)")
@@ -264,8 +279,11 @@ def main(argv=None):
             root = paths.init_root()
             sp = worker.init(root, BIN)
             print(so.say("initialized aic in %s/.aic (hooks: %s)" % (root, os.path.relpath(sp, root))))
+            readers.ensure_venv(lambda m: print("%s: %s" % (so("note", "note"), so.auto(m))) or sys.stdout.flush())
             print("%s: restart running claude sessions there so they load the hooks" % so("note", "note"))
             return 0
+        if a.cmd == "readers":  # (needs no .aic/: which extensions are active is per project, when in one)
+            return _readers(a, so)
         root = _root()
         if a.cmd == "sessions":
             ss = worker.sessions(root)
@@ -319,7 +337,7 @@ def main(argv=None):
             if a.doc:
                 docs.resolve(root, a.doc)
             if a.cmd == "graph":
-                r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc, what=a.what)
+                r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc, what=a.what, why=a.why)
                 _note(r, a, se)
                 v = _shown(r)
                 _show(a, {k: x for k, x in r.items() if k != "graph"}, lambda st: graph.view_text(v, st), so)
@@ -468,6 +486,26 @@ def main(argv=None):
     except (worker.WorkerError, compiler.CompilerError, docs.DocError, prompts.PromptError) as e:
         sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1
+    return 0
+
+
+def _readers(a, so):
+    """aic readers [new NAME --language L [--extends X] | test [NAME] [--update]]."""
+    try:
+        if a.readers_cmd == "new":
+            d = readers.scaffold(a.name, a.language, a.extends)
+            print(so.say("created %s: its query %s.scm lists the captures; put a sample in samples/, then "
+                         "`aic readers test %s --update` writes what it finds as expected" % (
+                             readers._short(d), a.language, a.name)))
+            return 0
+        if a.readers_cmd == "test":
+            res = readers.test(a.name, a.update)
+            _show(a, {"results": res}, lambda st: readers.test_text(res, st), so)
+            return 0 if all(x["ok"] for x in res) else 1
+    except ValueError as e:
+        raise worker.WorkerError(str(e))
+    r = readers.listing(paths.find_root())
+    _show(a, r, lambda st: readers.listing_text(r, st), so)
     return 0
 
 

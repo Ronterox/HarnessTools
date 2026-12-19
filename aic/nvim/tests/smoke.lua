@@ -2585,10 +2585,11 @@ do
   ok(#vim.tbl_filter(function(n)
     return vim.fn.exists(':' .. n) == 2
   end, old) == 0, 'the old one-per-action commands are gone')
-  local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'chat', 'compact', 'compile',
-    'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'find', 'fix', 'graph', 'history', 'hold', 'hover',
-    'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'refresh',
-    'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'usage', 'what-if' }
+  local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'build', 'chat', 'compact', 'compile',
+    'concepts', 'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'expand', 'find', 'fix', 'grant-end', 'graph', 'help',
+    'history', 'hold', 'hover',
+    'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'readers',
+    'refresh', 'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'usage', 'what-if' }
   ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
     .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
   ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
@@ -2601,10 +2602,10 @@ do
     and vim.deep_equal(vim.fn.getcompletion('Aic doc sp', 'cmdline'), { 'spec' })
     and #vim.fn.getcompletion('Aic hold ', 'cmdline') == 0, 'then what the old command completed')
   -- every subcommand reaches its function (stubbed here), with what the old command passed
-  local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'hold', 'continue', 'skill', 'compile',
+  local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'build', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
     'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'graph', 'tests', 'find',
-    'hover' }
+    'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
     saved[f] = aic[f]
@@ -2618,14 +2619,16 @@ do
     table.insert(calls, { 'reopen' })
   end
   local want = { toggle = 'toggle', history = 'show', questions = 'show', docs = 'docs', doc = 'doc',
-    ['doc-new'] = 'doc_new', prompts = 'prompts', submit = 'submit', ['submit-now'] = 'submit', hold = 'hold',
+    ['doc-new'] = 'doc_new', prompts = 'prompts', submit = 'submit', ['submit-now'] = 'submit', build = 'build',
+    hold = 'hold',
     continue = 'continue', skill = 'skill', compile = 'compile', fix = 'fix', ask = 'ask',
     ['ask-template'] = 'ask_template', ['last-answer'] = 'reopen', ['what-if'] = 'whatif', chat = 'chat',
     blame = 'blame', ['blame-show'] = 'blame_show', ['blame-lines'] = 'blame_lines', attach = 'attach',
     diagnostics = 'diagnostics', ['next-unseen'] = 'next_unseen', ['prev-unseen'] = 'next_unseen',
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
     compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', graph = 'graph', tests = 'tests',
-    find = 'find', hover = 'hover' }
+    find = 'find', hover = 'hover', expand = 'expand', ['grant-end'] = 'grant_end', concepts = 'concepts', help = 'help',
+    readers = 'readers' }
   local bad = {}
   for _, s in ipairs(subs) do
     calls = {}

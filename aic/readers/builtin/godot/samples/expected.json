@@ -1,0 +1,17 @@
+[
+ "hud.gd: signal: start_game",
+ "hud.gd:_on_start_button_pressed: calls main.gd:new_game",
+ "hud.gd:_on_start_button_pressed: emits: start_game",
+ "hud.gd:_on_start_button_pressed: signal: pressed ← hud.tscn:StartButton",
+ "hud.tscn:StartButton: calls hud.gd:_on_start_button_pressed",
+ "hud.tscn:StartButton: signal: pressed → hud.gd:_on_start_button_pressed",
+ "main.gd: signal: hit",
+ "main.gd:_on_timer_timeout: emits: hit",
+ "main.gd:_ready: refs main.gd:_on_timer_timeout",
+ "main.gd:_ready: refs main.gd:game_over",
+ "main.gd:_ready: signal: hit → game_over",
+ "main.gd:_ready: signal: timeout → _on_timer_timeout",
+ "main.gd:new_game: signal: start_game ← main.tscn:HUD",
+ "main.tscn: calls main.gd:new_game",
+ "main.tscn: signal: start_game → main.gd:new_game"
+]

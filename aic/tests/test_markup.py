@@ -449,7 +449,7 @@ class UpgradeTest(Project):
         idx = concepts.load_index(self.root, "app")
         self.assertEqual(next(c for c in idx["concepts"] if c["key"] == "app/layout/nav")["code"],
                          ["templates/base.html"])
-        self.assertEqual(idx["graph_version"], graph.signature())
+        self.assertEqual(idx["graph_version"], graph.signature(self.root))
 
     def test_a_new_reader_alone_asks_nothing(self):
         for rel in ("templates/base.html", "templates/login.html", "templates/macros.html"):

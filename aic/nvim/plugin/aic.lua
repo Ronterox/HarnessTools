@@ -109,6 +109,7 @@ local subs = {
   ['prev-touched'] = { fn = function() aic().next_touched(-1) end, desc = 'previous AI run in this file' },
   refresh = { fn = function() aic().refresh() end, desc = 're-resolve the session and reload files' },
   usage = { fn = function() aic().usage() end, desc = 'context/cost usage, quota, compact' },
+  readers = { fn = function() aic().readers() end, desc = 'the reader extensions active here and why (aic readers)' },
   compact = {
     fn = function(o) aic().compact(o.args, false) end,
     nargs = '1',

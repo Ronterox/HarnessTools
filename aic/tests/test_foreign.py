@@ -339,6 +339,17 @@ class LocateTest(unittest.TestCase):
         self.assertTrue(graph.python_script("bin/aic", "#!/usr/bin/env python3.11\n"))
         self.assertFalse(graph.python_script("bin/x", "#!/bin/sh\n# python later\n"))
         self.assertFalse(foreign.wanted("README.md", ""))
+        self.assertFalse(foreign.wanted("game/player.gd", ""))  # (the readers engine's: readers.py)
+
+    @unittest.skipUnless(os.path.isfile(os.path.join(AIBLOB, "export_graph.py")), "needs aiblob beside aic")
+    def test_the_version_is_computed_as_aiblob_does(self):
+        import subprocess
+        py = os.path.join(AIBLOB, ".venv", "bin", "python")
+        if not os.access(py, os.X_OK):
+            self.skipTest("needs aiblob's .venv")
+        got = subprocess.run([py, "-c", "import export_graph; print(export_graph.version())"], cwd=AIBLOB,
+                             capture_output=True, text=True, timeout=60).stdout.strip()
+        self.assertEqual(foreign.expected_version(AIBLOB), got)
 
 
 if __name__ == "__main__":

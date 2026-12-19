@@ -15,7 +15,7 @@ sides keep working.
 
 ```sh
 cd your-project
-/path/to/aic/bin/aic init        # .aic/ + hooks in .claude/settings.local.json
+/path/to/aic/bin/aic init        # .aic/ + hooks in .claude/settings.local.json (+ the readers engine, once)
 ```
 
 1. **Worker**: in a tmux pane, start `claude` in the project as usual. (Already
@@ -203,7 +203,8 @@ aic concepts [--doc D]       # write the app's first concept doc from the code (
 aic find [--doc D] QUESTION  # concepts that answer a plain-language question, with their code
 aic touch [--doc D] CONCEPT  # what changing a concept touches: code, concepts sharing it, tests, callers, routes
                              # (or code: auth.py:142, auth.py:login, a file: the concept covering it)
-aic graph [WHAT | --unit U | --concept C]  # the code graph, no model: entry points, calls, error paths, data
+aic graph [WHAT | --unit U | --concept C] [--why]  # the code graph, no model: entry points, calls, data (--why: which reader made each fact)
+aic readers [new NAME --language L [--extends X] | test [NAME] [--update]]  # reader extensions active here and why
 aic tests TARGET             # the tests reaching a concept or code, nearest first (a test: what it reaches)
 aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
 aic expand [--doc D] [--fresh] CONCEPT # propose a concept's children from its code (you apply them; cached)

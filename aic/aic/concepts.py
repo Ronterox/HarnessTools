@@ -19,8 +19,8 @@ import sys
 import tempfile
 import time
 
-from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, markup, paths, prompts, style, \
-    userstate
+from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, markup, paths, prompts, readers, \
+    style, userstate
 
 DEFAULT_DOC = "app"
 SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "instance", "build", "dist"}
@@ -394,13 +394,14 @@ def scan(root):
     aiblob is there (foreign.export, _foreign_units); every other text file as
     one unit. Binaries, credential-like files and the root `start` file
     (run_file) are skipped (see _files for which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
-    (a unit from aiblob also has `foreign`: its facts, for graph.link)"""
-    texts = {}
-    for rel in _files(root):
+    (a unit from aiblob or the engine also has `foreign`: its facts, for graph.link)"""
+    texts, rels = {}, _files(root)
+    for rel in rels:
         text = _text(os.path.join(root, rel))
         if text is not None and not run_file(rel, text):
             texts[rel] = text
     other = foreign.export(root, texts)
+    other.update(readers.export(root, texts, rels))
     units = {}
     for rel, text in texts.items():
         py = rel.endswith(".py") or graph.python_script(rel, text)
@@ -410,6 +411,9 @@ def scan(root):
         for u in got:
             u["test"] = test
             units[u["id"]] = u
+        whole = [r for r in other.get(rel) or () if r.get("whole") and r.get("id") == rel]
+        if whole and units.get(rel, {}).get("kind") == "file" and "foreign" not in units[rel]:
+            units[rel]["foreign"] = whole[0]  # (a file the engine leaves whole, with an extension's facts)
     return units
 
 
@@ -432,19 +436,24 @@ def _markup_units(rel, text):
 
 
 def _foreign_units(rel, text, recs):
-    """A file's units from aiblob's function records: one per symbol, its
-    pieces with their real lines (file-level code: `<module>`). None: no records."""
+    """A file's units from aiblob's or the readers engine's function records:
+    one per symbol, its pieces with their real lines (file-level code:
+    `<module>`; in a language of the readers engine, symbol "": the file's own
+    unit, id `file`, as a template's rest; a `whole` record has no pieces: the
+    file stays one unit). None: no records."""
     if not recs:
         return None
     lines = text.split("\n")
     out = {}
     for r in sorted(recs, key=lambda r: (r["pieces"] or [[0]])[0]):
         ps = [p for p in r["pieces"] if isinstance(p, list) and len(p) == 2 and 1 <= p[0] <= p[1] <= len(lines)]
-        if not ps or not r.get("symbol"):
+        sym = r.get("symbol")
+        own = sym == "" and r.get("id") == rel
+        if not ps or not (sym or own):
             continue
-        sym = r["symbol"]
         pieces = [(a, b, "\n".join(lines[a - 1:b])) for a, b in ps]
-        u = _unit(rel, sym, "module" if sym == "<module>" else "def", pieces[0][0], pieces[0][1], pieces[0][2])
+        u = _unit(rel, sym or None, "file" if own else r.get("kind") or ("module" if sym == "<module>" else "def"),
+                  pieces[0][0], pieces[0][1], pieces[0][2])  # (kind: Python's def, class, name, main, module)
         if len(pieces) > 1:
             u["pieces"] = []
             _join(u, pieces)
@@ -548,7 +557,7 @@ def _plan(root, doc):
     # same code, other graph facts (a call now resolves elsewhere, a blueprint's url prefix moved): its
     # concepts are asked again, the unit's own summary is not. Graph hashes made by another version of the
     # graph reader (or none yet: an index from before the graph) are not compared: they become the baseline
-    same_reader = prev.get("graph_version") == graph.signature()
+    same_reader = prev.get("graph_version") == graph.signature(root)
     regraphed = {i for i in units if same_reader and i not in changed
                  and (ps.get(i) or {}).get("graph") not in (None, gh[i])}
     stale = changed | regraphed | (set(ps) - set(units))
@@ -563,7 +572,7 @@ def _plan(root, doc):
     ask_units = [units[i] for i in sorted(app)]
     plan = {"text": text, "nodes": nodes, "units": units, "old": old, "ps": ps, "ask_nodes": ask_nodes,
             "ask_units": ask_units, "gone": set(ps) - set(units), "prompt": None, "prev": prev,
-            "t": _template(root, "concepts"), "graph": g, "ghash": gh, "graph_version": graph.signature()}
+            "t": _template(root, "concepts"), "graph": g, "ghash": gh, "graph_version": graph.signature(root)}
     if not ask_nodes and not ask_units:
         return plan
     assigned = {}
@@ -699,8 +708,10 @@ def compiling(root):
 
 
 def _say_foreign():
-    """One line on stderr, once per command, when files in other languages stayed one unit each."""
+    """One line on stderr, once per command, when files in other languages stayed one unit each (or a
+    reader extension failed)."""
     foreign.say()
+    readers.say()
 
 
 def _compile_once(root, doc):
@@ -967,7 +978,9 @@ def _reach(g, units, nodes, by_key, code, skip):
                    "handled_by": U[i].get("handled_by", []) if c in U[i].get("aborts", []) else []}
                   for i in mine for c in U[i].get("codes", [])],
         "error_calls": [{"from": i, "to": t} for i in mine for t in U[i].get("error_calls", [])],
-        "data": data, "templates": templates}
+        "data": data, "templates": templates,
+        # (a reader extension's own kinds, `@fact.<name>`: shown as they are)
+        "facts": [{"unit": i, "kind": k, "values": vs} for i in mine for k, vs in sorted(U[i].get("facts", {}).items())]}
 
 
 def touch(root, doc, query, units=None, g=None, current=None):
@@ -1182,19 +1195,28 @@ def touch_any(root, doc, query):
         "  %sL%d %s" % ("" if len(names) == 1 else c["doc"] + " ", c["line"], c["key"]) for c in cs)), cs)
 
 
-def graph_view(root, unit=None, concept=None, doc=None, what=None):
+def graph_view(root, unit=None, concept=None, doc=None, what=None, why=False):
     """`aic graph`: the project's code graph (no model), or one unit's facts (`unit`: a code target,
     code_target), or the facts of a concept's code (its own and its children's), or `what`: either,
     the concept first (target). -> {entries, units: {id: facts}} [+ concept: {line, key, text}, doc]
-    [+ note]"""
+    [+ note] [+ why: {id: [{fact, by, at}]}, with `why`: which reader made each fact (readers.why); a file
+    named whole is all its units]"""
     units = scan(root)
     g = graph.build(root, units)
     _say_foreign()
     q = what or unit or concept
     if not q:
-        return dict(g, graph=g)
+        r = dict(g, graph=g)
+        if why:
+            r["why"] = {i: readers.why(units, i) for i in g["units"]}
+        return r
     t = target(root, doc, q, units, concept=not unit, code=not concept)
+    rel = project_file(root, q) if why and t["kind"] == "code" and t["ids"] == [q] else None
+    if rel:  # (a split file's own unit has the file's name: --why is about the file)
+        t["ids"] = [u["id"] for u in sorted((u for u in units.values() if u["file"] == rel), key=lambda u: u["start"])]
     r = {"entries": g["entries"], "units": {i: g["units"][i] for i in t["ids"] if i in g["units"]}, "graph": g}
+    if why:
+        r["why"] = {i: readers.why(units, i) for i in r["units"]}
     if t["kind"] == "concept":
         r.update(concept=t["concept"], doc=t["doc"])
     if t.get("note"):
@@ -1378,6 +1400,10 @@ def _reach_lines(r, st=style.PLAIN):
     if r.get("templates"):
         out.append(st("head", "templates:"))
         out += ["  %s  %s" % (st.auto(t["id"]), st.aside("(%s)" % t["by"])) for t in r["templates"]]
+    if r.get("facts"):
+        out.append(st("head", "facts:"))
+        out += ["  %s %s  %s" % (st("cyan", f["kind"] + ":"), st.unit(f["unit"]), ", ".join(st.auto(v) for v in f["values"]))
+                for f in r["facts"]]
     return out
 
 

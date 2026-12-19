@@ -805,6 +805,18 @@ function M.find(question, bang)
   end)
 end
 
+-- :Aic readers: `aic readers` (the reader extensions active here and why, the engine) in the float.
+function M.readers()
+  local c = here()
+  local root = c.root or vim.fn.getcwd()
+  call(root, { 'readers' }, function(r, _, msg)
+    if not r then
+      return fail(msg)
+    end
+    open_view({ title = ' aic readers ', text = r.text or '', root = root })
+  end)
+end
+
 ---------------------------------------------------------------------------
 -- hover (K in a concept doc): the concept, its touch and its graph, beside the cursor
 

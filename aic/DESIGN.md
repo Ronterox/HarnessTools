@@ -340,6 +340,79 @@ and have the AI build what you add. The code stays the truth.
     entry point, prototypes linked to their definitions, calls through macros
     or function-pointer fields, and tests run by a Makefile or another
     language's driver.
+  - **Any other language, generically.** A language aiblob has no analyzer
+    for is no longer one unit per file: a generic splitter (first aiblob's
+    `generic_split.py`, now aic's own engine, `aic/readers/`: next entry) reads the
+    extensions in its `queries/languages.json` with grammars from
+    tree-sitter-language-pack 0.13.0 (the last release with its ~170
+    grammars in the wheel; later ones download them at run time, which a
+    compile must never do). Units come from each language's standard tags
+    query (the `@definition.*` / `@reference.*` files GitHub's code
+    navigation runs, vendored per grammar in `queries/<grammar>/` with their
+    licences, plus aiblob's own `extra.scm` where one lacks calls or
+    constructors; GDScript's is aiblob's own), else from one rule on node
+    types. Names are dotted by their containers (`Point.area` from `impl
+    Point`), Godot scenes split by node path. The stability rules are the
+    templates' (above): the rest keeps the file's id, a file with nothing
+    to cut is byte for byte as before, and the reader (foreign.py and
+    aiblob's export version) is in the graph signature, so the upgrade asks
+    only the split files' units and the concepts on them. Facts stay
+    generic: calls by a name one unit of the language has, dropped when the
+    argument count cannot fit the definition (`$Timer.start()` is not
+    `func start(pos)`), and `guessed` unless the call is bare in the same
+    file or its receiver is the target's container; tests by annotation or
+    by `test…` in a test path; a `main`. Framework meaning (Godot signals
+    wired in a scene, routes) is left to per-language extensions; a new
+    language is a line in `languages.json` and, for better facts, a
+    `tags.scm` (aiblob's `queries/README.md`). On dodge_the_creeps (4
+    scripts, 4 scenes) the doc got `look` and `scenes`, and the compile
+    mapped `scenes/hud/score_label` to `hud.tscn:ScoreLabel` and
+    `game_over/show_game_over` to `hud.gd:show_game_over`. On all of
+    godot-demo-projects (4,100 files: 460 GDScript, 400 scenes, 33 C#,
+    53 shaders) units went from 2,883 to 12,594 (7,300 of them scene nodes)
+    with 671 call edges; a cold scan took 5.2 s, a cached one 1.7 s, one
+    edited script 2.9 s (aiblob absent: 1.3 s); the generic split alone,
+    945 files, 2.1 s cold.
+  - **Reader extensions (the engine moves into aic).** What a framework
+    means (Godot's signals, a web framework's routes) is a reader extension,
+    and the engine that runs them is aic's (`aic/readers/`, author guide in
+    its README.md). Decisions: (1) an extension is tree-sitter query files
+    whose capture names are the facts (`@route.path`, `@entry`, `@test`,
+    `@data.table`, `@link.template`, …), plus an optional small Python half
+    (`reader.py`, `facts(files, found, ctx)`) for what queries can't express
+    across files; it gets the facts found so far and adds or edits them.
+    (2) Extensions are built-in or the user's
+    (`${XDG_CONFIG_HOME:-~/.config}/aic/readers/<name>/`, overriding a built-in
+    of that name), never a project's: they are code. (3) A manifest,
+    `reader.json`, activates one: `imports` per file (a monorepo with Flask
+    and FastAPI stays right), `files` (marker files) and `package`
+    (package.json) per project; `.aic/settings.json` can only switch one on
+    or off; a language base layer is active on every file of its language.
+    (4) One tree-sitter engine for every language, Python included (below);
+    JS/TS/C/Go/shell stay on aiblob's analyzer (foreign.py, temporary) until
+    the engine reads them. (5) A fixed vocabulary keeps
+    its special handling (routes, entries, calls, data, codes, links, assets,
+    tests: the graph's existing fields), and any `@fact.<name>` is an open
+    kind shown as it is by touch, hover, the graph and the prompt, with no
+    aic change; extensions stack with `extends`. (6) The engine runs as a
+    subprocess in its own venv (`aic init` makes it: tree-sitter 0.26.0 and
+    tree-sitter-language-pack 0.13.0, pinned in `aic/readers/requirements.txt`,
+    grammars in the wheel so it works offline); aic stays stdlib-only, and
+    without the venv those files are one unit each with a one-line notice.
+    The splitter moved out of aiblob unchanged: every unit id and hash is
+    what aiblob gave (tests/test_readers.py `StabilityTest`). (7) Four tools:
+    `aic readers` (active here and why), `aic readers new`, `aic readers test`
+    (samples against their expected facts) and `aic graph --why` (each fact's
+    extension and query file:line; facts carry their provenance through the
+    engine). Extensions change facts, never units, and the active ones' file
+    hashes are in the graph signature, so an edited extension re-baselines
+    and asks nothing. The safety rules are foreign.py's: no API keys in the
+    subprocess, caches only in the user's cache and JSON (never a pickle),
+    failures remembered, and user directories owned by someone else or
+    world-writable refused. Built-in: `godot` (`@fact.signal`, `connect()`,
+    and a Python half that turns a scene's `[connection]` lines into calls
+    from the emitting node, and from the functions that emit the signal, to
+    the handler).
   - **Limits.** Dynamic calls (a function looked up by name, a callback kept
     in a dict) are not seen, so the prompt calls the graph strong evidence,
     not the truth. `obj.m()` on an object of unknown class is guessed only

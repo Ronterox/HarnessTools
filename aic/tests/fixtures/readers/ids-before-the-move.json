@@ -1,0 +1,1030 @@
+{
+"Main.java": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "1a074b365b9aaac3132a8fef410a493529fee55a",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"Main.java:Main": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "fd389de1cfdac29bd9821fca9c84a2f9f1895a60",
+"pieces": [
+[
+2,
+3
+],
+[
+9,
+9
+]
+],
+"refs": []
+},
+"Main.java:Main.Main": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "c8cce6bc54cbef2b1a76291cb6f49331c09ff236",
+"pieces": [
+[
+4,
+4
+]
+],
+"refs": []
+},
+"Main.java:Main.helper": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "fdfc70857c0d6065f6f0bc7c6c65947d14a00b51",
+"pieces": [
+[
+7,
+7
+]
+],
+"refs": []
+},
+"Main.java:Main.main": {
+"calls": [
+"Main.java:Main.run"
+],
+"entry": {
+"kind": "main",
+"label": "run Main.java"
+},
+"guessed": [],
+"hash": "275361c51c0cee914d9693e7d36e3b52ab3f2d51",
+"pieces": [
+[
+8,
+8
+]
+],
+"refs": []
+},
+"Main.java:Main.run": {
+"calls": [
+"Main.java:Main.helper"
+],
+"entry": null,
+"guessed": [],
+"hash": "5dd45cece104815af74e50d9bb1b711c7a9d995e",
+"pieces": [
+[
+5,
+6
+]
+],
+"refs": []
+},
+"a.rs": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "2d58da676b183d855b3b58c38a709ce57e496743",
+"pieces": [
+[
+1,
+1
+],
+[
+6,
+6
+],
+[
+11,
+11
+]
+],
+"refs": [
+"a.rs:Point"
+]
+},
+"a.rs:Point": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "8c38435eaedd33a9e3cfe07e5d16a4bd534e1634",
+"pieces": [
+[
+3,
+4
+]
+],
+"refs": []
+},
+"a.rs:Point.area": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "9bb4abe16c1b98d233606d10b01f4e1228b65114",
+"pieces": [
+[
+8,
+10
+]
+],
+"refs": []
+},
+"a.rs:Point.new": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "45d902b0f33c9759a3b44aab30face0467882a92",
+"pieces": [
+[
+7,
+7
+]
+],
+"refs": []
+},
+"a.rs:it_works": {
+"calls": [
+"a.rs:main"
+],
+"entry": {
+"kind": "test",
+"label": "test it_works"
+},
+"guessed": [],
+"hash": "7b0b4b4f88f03496cf369e21debaa9854e856fc3",
+"pieces": [
+[
+18,
+21
+]
+],
+"refs": []
+},
+"a.rs:main": {
+"calls": [
+"a.rs:Point.area",
+"a.rs:Point.new"
+],
+"entry": {
+"kind": "main",
+"label": "main a.rs"
+},
+"guessed": [
+"a.rs:Point.area"
+],
+"hash": "faa351d86b15e05ff4ad2ad9f0546534fad63274",
+"pieces": [
+[
+13,
+16
+]
+],
+"refs": []
+},
+"data.lua": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "f318379ca91f203e1941c80d6a38e4c44cc60433",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"f.cpp": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "3eac6016cb93739ac494015d17aaf16e781c51ce",
+"pieces": [
+[
+1,
+2
+],
+[
+9,
+9
+]
+],
+"refs": []
+},
+"f.cpp:main": {
+"calls": [
+"f.cpp:ns.Foo.bar"
+],
+"entry": {
+"kind": "main",
+"label": "main f.cpp"
+},
+"guessed": [
+"f.cpp:ns.Foo.bar"
+],
+"hash": "818546c1d4646b42d2fb0b1f09422852832e9cf9",
+"pieces": [
+[
+10,
+10
+]
+],
+"refs": []
+},
+"f.cpp:ns.Foo": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "bdc7030c17af2b740f20ea5ff726783914239e68",
+"pieces": [
+[
+3,
+4
+],
+[
+7,
+7
+]
+],
+"refs": []
+},
+"f.cpp:ns.Foo.bar": {
+"calls": [
+"f.cpp:ns.Foo.baz"
+],
+"entry": null,
+"guessed": [],
+"hash": "1502c77f5ed3421dda57b7c083917067d2521a59",
+"pieces": [
+[
+5,
+5
+],
+[
+8,
+8
+]
+],
+"refs": []
+},
+"f.cpp:ns.Foo.baz": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "5565bab6fed33f7f8699f0a8d81af076e4399124",
+"pieces": [
+[
+6,
+6
+]
+],
+"refs": []
+},
+"hud.gd": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "56519b47bf3b278ca6042d444b8feb2055a9bf0b",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"hud.gd:show_it": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "b30ac0cfb75a1b2c8b1a7938c6cca70eab9c51bd",
+"pieces": [
+[
+1,
+2
+]
+],
+"refs": []
+},
+"k.kt": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "0c7950bf22fc4b1b1e0cc78af37fa554094e9608",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"k.kt:Foo": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "e4d2c911b7354dad191b0a60aafb55da8db4ac2a",
+"pieces": [
+[
+2,
+2
+],
+[
+4,
+4
+]
+],
+"refs": []
+},
+"k.kt:Foo.bar": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "f8d009617c997f5073f78f4544fb1d9c80cd37b9",
+"pieces": [
+[
+3,
+3
+]
+],
+"refs": []
+},
+"k.kt:top": {
+"calls": [
+"k.kt:Foo",
+"k.kt:Foo.bar"
+],
+"entry": null,
+"guessed": [
+"k.kt:Foo.bar"
+],
+"hash": "7adeca0c8150ee7427b2b1456648450923f537ac",
+"pieces": [
+[
+5,
+5
+]
+],
+"refs": []
+},
+"m.ex": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "a62964f7a0f1939f6c96ebb63a2d3419cf0b434a",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"m.ex:M": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "1b5831ac66066bf32c2532cea0ac47a0d930d0e7",
+"pieces": [
+[
+1,
+1
+],
+[
+4,
+4
+]
+],
+"refs": []
+},
+"m.ex:M.f": {
+"calls": [
+"m.ex:M.g"
+],
+"entry": null,
+"guessed": [],
+"hash": "35426bf78a050498467148d9bbeb6bbd68f84443",
+"pieces": [
+[
+2,
+2
+]
+],
+"refs": []
+},
+"m.ex:M.g": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "385913a9fd64ba3efae4203950b486eb1952145d",
+"pieces": [
+[
+3,
+3
+]
+],
+"refs": []
+},
+"m.lua": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "b80cb8baab3662b8b3f5f126d3828b7d41c53026",
+"pieces": [
+[
+1,
+1
+],
+[
+8,
+8
+]
+],
+"refs": []
+},
+"m.lua:M.start": {
+"calls": [
+"m.lua:helper"
+],
+"entry": null,
+"guessed": [],
+"hash": "f10afed3d63851dd6cd15748e7ea061e6917f879",
+"pieces": [
+[
+5,
+7
+]
+],
+"refs": []
+},
+"m.lua:helper": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "d746c7e008c3977c69891bfbc036d061d8b4c233",
+"pieces": [
+[
+2,
+4
+]
+],
+"refs": []
+},
+"main.gd": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "bafa8fa7b9af6d7bbca5b11c7b7a06455862fdbb",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"main.gd:go": {
+"calls": [
+"hud.gd:show_it",
+"main.gd:local"
+],
+"entry": null,
+"guessed": [
+"hud.gd:show_it"
+],
+"hash": "e48f8d247de159b4afba5bbda877f07b24e3267b",
+"pieces": [
+[
+1,
+4
+]
+],
+"refs": []
+},
+"main.gd:local": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "e118b1cd349be9c5acf14330adfbcae517c412a0",
+"pieces": [
+[
+6,
+7
+]
+],
+"refs": []
+},
+"main.tscn": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "184def09c8cd241a3d9de634a6bb3c880213257b",
+"pieces": [
+[
+1,
+6
+],
+[
+11,
+11
+],
+[
+20,
+20
+]
+],
+"refs": []
+},
+"main.tscn:HUD/ScoreLabel": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "9e07b8af84e15e91de4e86dc5ed763a02f73017e",
+"pieces": [
+[
+13,
+15
+]
+],
+"refs": []
+},
+"main.tscn:Main": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "d551b07069b4081898dbf39b4cab95b123c68cf8",
+"pieces": [
+[
+8,
+9
+]
+],
+"refs": []
+},
+"main.tscn:Mob": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "38a46d925526c7c96b90c314d04bf86c735eb60d",
+"pieces": [
+[
+17,
+18
+]
+],
+"refs": []
+},
+"p.cs": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "d65558921330e2a23486961ecc346288546b8bd6",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"p.cs:App": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "809b6db9653e5131710118d31a743dd44f4e8f08",
+"pieces": [
+[
+1,
+1
+],
+[
+8,
+8
+]
+],
+"refs": []
+},
+"p.cs:App.Player": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "4321199523799a27b62fc834a9d21d3f8af074c1",
+"pieces": [
+[
+2,
+3
+],
+[
+7,
+7
+]
+],
+"refs": []
+},
+"p.cs:App.Player.Hit": {
+"calls": [
+"p.cs:App.Player.Log"
+],
+"entry": null,
+"guessed": [],
+"hash": "e0af84856f1394c47081949493c407625762c70c",
+"pieces": [
+[
+5,
+5
+]
+],
+"refs": []
+},
+"p.cs:App.Player.Log": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "ac06c7c9b94b55697c32af030595971746dc96c0",
+"pieces": [
+[
+6,
+6
+]
+],
+"refs": []
+},
+"p.cs:App.Player.Player": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "d1e48786e21b127125aabbba0b4cc1c9ebebe90f",
+"pieces": [
+[
+4,
+4
+]
+],
+"refs": []
+},
+"player.gd": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "b041bf268eec9f05a813e7f00591e4c487e5941a",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"player.gd:start": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "c65453da93c5d3f9f885032a112c55b0c1ea3584",
+"pieces": [
+[
+1,
+2
+]
+],
+"refs": []
+},
+"run.lua": {
+"calls": [
+"run.lua:f"
+],
+"entry": {
+"kind": "main",
+"label": "run run.lua"
+},
+"guessed": [],
+"hash": "d1b6ee85197c23e78d41d761ccbbc4bd0b88de0a",
+"pieces": [
+[
+1,
+1
+],
+[
+4,
+4
+]
+],
+"refs": []
+},
+"run.lua:f": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "4ec713f42ae11d8838283799308c6bb460e3c90c",
+"pieces": [
+[
+2,
+3
+]
+],
+"refs": []
+},
+"tests/player_test.gd": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "8e34d059653a56d6e5b2170f39a5ffd822ace664",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"tests/player_test.gd:helper": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "dcf920b5e91c9730a2b3373770337338565ac759",
+"pieces": [
+[
+4,
+5
+]
+],
+"refs": []
+},
+"tests/player_test.gd:test_hit": {
+"calls": [],
+"entry": {
+"kind": "test",
+"label": "test test_hit"
+},
+"guessed": [],
+"hash": "1a047275a999668b8134f3770b40390d463c0fbe",
+"pieces": [
+[
+1,
+2
+]
+],
+"refs": []
+},
+"u.php": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "3bc460a92af5792da44fcff1b83cc6a2a152e519",
+"pieces": [
+[
+1,
+2
+]
+],
+"refs": []
+},
+"u.php:User": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "c327f611d14cd6c83f01e031c17a07f8ab19f764",
+"pieces": [
+[
+4,
+4
+],
+[
+6,
+6
+]
+],
+"refs": []
+},
+"u.php:User.name": {
+"calls": [
+"u.php:helper"
+],
+"entry": null,
+"guessed": [],
+"hash": "3e4ee01c83688d1114d20e2ee83ec854de09c7b0",
+"pieces": [
+[
+5,
+5
+]
+],
+"refs": []
+},
+"u.php:helper": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "11b4cf2a8b7687c11ab30c1c977e8717a515f753",
+"pieces": [
+[
+3,
+3
+]
+],
+"refs": []
+},
+"u.rb": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "0fe05466e4c5710d31fc671b3a64deeea3d8ad7b",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"u.rb:Util": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "0f6b1a2f82d697ce1150adb3c448d057c241be37",
+"pieces": [
+[
+1,
+1
+],
+[
+10,
+10
+]
+],
+"refs": []
+},
+"u.rb:Util.Foo": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "e9451b7239a9fbd7716d8099e1f25bb8aacf7d2c",
+"pieces": [
+[
+2,
+2
+],
+[
+9,
+9
+]
+],
+"refs": []
+},
+"u.rb:Util.Foo.initialize": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "adf36c37f697780b134fdad88fb65e4439d19874",
+"pieces": [
+[
+3,
+5
+]
+],
+"refs": []
+},
+"u.rb:Util.Foo.make": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "05378392bcf431e636fa718f61526138ec1009ed",
+"pieces": [
+[
+6,
+8
+]
+],
+"refs": []
+},
+"v.swift": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "cb96ac68629f74d16723c586b314ee70d1c869db",
+"pieces": [
+[
+1,
+1
+]
+],
+"refs": []
+},
+"v.swift:View": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "36edaef16fb70a7dca9b03dbe7565e475de38e72",
+"pieces": [
+[
+2,
+2
+],
+[
+4,
+4
+]
+],
+"refs": []
+},
+"v.swift:View.draw": {
+"calls": [
+"v.swift:helper"
+],
+"entry": null,
+"guessed": [],
+"hash": "a9c2abb24db5bd54515287fa29a1eefa764d220f",
+"pieces": [
+[
+3,
+3
+]
+],
+"refs": []
+},
+"v.swift:helper": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "b21e89b3ad4054b04632ca88dbeb4958928dd5f6",
+"pieces": [
+[
+5,
+5
+]
+],
+"refs": []
+},
+"x.gd": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "a301f55d6c404cd30be147b0a39ba9e2a68c168a",
+"pieces": [
+[
+1,
+3
+]
+],
+"refs": []
+},
+"x.gd:Inner": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "6fdcd01830f760d5c3d84c0a5ee4ca4ee3b52af7",
+"pieces": [
+[
+12,
+13
+]
+],
+"refs": []
+},
+"x.gd:Inner.bar": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "062977e43b2abe9ee4371efba6a1b3be3f530e6d",
+"pieces": [
+[
+14,
+15
+]
+],
+"refs": []
+},
+"x.gd:_ready": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "0921a24939627efb4704416c58d139beab420af8",
+"pieces": [
+[
+5,
+6
+]
+],
+"refs": []
+},
+"x.gd:start": {
+"calls": [],
+"entry": null,
+"guessed": [],
+"hash": "d9d0db507423e3b710da0eb27b3fbf8e5a5e3d95",
+"pieces": [
+[
+8,
+10
+]
+],
+"refs": []
+}
+}

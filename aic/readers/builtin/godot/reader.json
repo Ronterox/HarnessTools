@@ -1,0 +1,5 @@
+{
+  "description": "Godot: signals (declared, connected in code and in scenes) and the scene nodes that call their handlers",
+  "language": ["gdscript", "godot_scene"],
+  "detect": {"files": ["project.godot"]}
+}

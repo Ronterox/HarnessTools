@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from aic import cli, compiler, history, paths, style, worker  # noqa: E402
+from aic import cli, compiler, history, paths, readers, style, worker  # noqa: E402
 
 NO_ENV = {"NO_COLOR": "", "FORCE_COLOR": "", "CLICOLOR_FORCE": "", "AIC_PROGRESS": "", "CLAUDECODE": "",
           "AIC_ROLE": ""}  # (these tests may run inside Claude Code)
@@ -143,7 +143,8 @@ class EveryCommandTest(unittest.TestCase):
 
     def test_init_in_a_fresh_project(self):
         self.root = tempfile.mkdtemp()
-        _, o, e = self.run_cli("init", env={"FORCE_COLOR": "1"})
+        _, o, e = self.run_cli("init", env={"FORCE_COLOR": "1"}, patches=(  # (never a real venv: it downloads)
+            mock.patch.object(readers, "ensure_venv", lambda out: True),))
         self.assertIn("\x1b[1;32m Initialized\x1b[0m aic in " + PATH + self.root, o)
         self.assertIn("\x1b[1;38;5;10mnote\x1b[0m: restart", o)
         self.assertIn(PATH + ".claude/settings.local.json", o)

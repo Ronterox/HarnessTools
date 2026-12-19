@@ -8,7 +8,9 @@ You write what the app is as one tree of concepts, the concept doc (`.aic/docs/a
 the code against it, and a Claude Code worker builds what the code does not do yet.
 
 ## Set up, once per project
-  `aic init`                  in the project root: `.aic/` and the worker's hooks
+  `aic init`                  in the project root: `.aic/` and the worker's hooks (and, once, the
+                              readers engine that reads the code, Python too: it downloads tree-sitter;
+                              without it a doc with Python code will not compile)
   `claude`                    the worker: in the project, inside tmux (restart one already running)
   Neovim                      the plugin in aic/nvim; its manual: `:help aic`
 
@@ -38,6 +40,7 @@ the code against it, and a Claude Code worker builds what the code does not do y
   `aic find QUESTION`         the concepts that answer a question, with their code
   `aic touch CONCEPT`         what changing it touches: code, shared concepts, callers, routes, tests
   `aic graph` · `aic tests TARGET` · `aic hover CONCEPT`
+  `aic readers`               which reader extensions read the code here, and why (`aic/readers/README.md`)
   `aic expand CONCEPT`        proposes a concept's children from its code (you add them)
 
 ## Pages and looks

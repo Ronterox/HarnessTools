@@ -523,6 +523,12 @@ function M.find(question, bang)
   mod('explore').find(question, bang)
 end
 
+-- :Aic readers: the reader extensions active here and why (explore.lua's float).
+function M.readers()
+  ensure_setup()
+  mod('explore').readers()
+end
+
 -- :Aic grant-end: end the worker's write grants now (`aic grant --end`).
 function M.grant_end()
   run({ 'grant', '--end' }, 'grant')

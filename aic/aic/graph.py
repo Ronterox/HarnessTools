@@ -749,17 +749,28 @@ def facts(rel, text, test=False):
 _SIGNATURE = []
 
 
-def signature():
-    """VERSION and a hash of this file's source: what makes cached facts and the
-    index's graph hashes comparable (any change to the reader changes it)."""
+def signature(root=None):
+    """VERSION and a hash of this file's source, markup.py's (which reads
+    templates), foreign.py's and readers.py's, the version of aiblob's export
+    and of the readers engine with its packages, and the reader extensions
+    active in project `root` (their files' hashes: readers.fingerprint; which
+    read other languages): what makes cached facts and the index's graph hashes
+    comparable (any change to a reader, an extension included, changes it)."""
+    from . import foreign, readers  # (they import this module)
     if not _SIGNATURE:
-        try:
-            with open(__file__, "rb") as f:
-                h = hashlib.sha1(f.read()).hexdigest()[:12]
-        except OSError:
-            h = "?"
-        _SIGNATURE.append("%d-%s" % (VERSION, h))
-    return _SIGNATURE[0]
+        h = hashlib.sha1()
+        for src in (__file__, markup.__file__, foreign.__file__, readers.__file__):
+            try:
+                with open(src, "rb") as f:
+                    h.update(f.read())
+            except OSError:
+                h.update(b"?")
+        d, _ = foreign.locate()
+        h.update(str(d and foreign.expected_version(d)).encode())
+        _SIGNATURE.append(h)
+    h = _SIGNATURE[0].copy()
+    h.update(readers.fingerprint(root).encode())
+    return "%d-%s" % (VERSION, h.hexdigest()[:12])
 
 
 def cache_path(root):
@@ -781,7 +792,7 @@ def build(root, units, cache=True):
     reached_from: {entry id: hops}}}} (empty fields left out). Each file's
     facts are reused from the cache while its content hash is the same."""
     old = paths.read_json(cache_path(root), {}) if cache else {}
-    old = old.get("files") if isinstance(old, dict) and old.get("version") == signature() else {}
+    old = old.get("files") if isinstance(old, dict) and old.get("version") == signature(root) else {}
     old = old if isinstance(old, dict) else {}
     tests = {}
     for u in units.values():
@@ -797,7 +808,7 @@ def build(root, units, cache=True):
             hit, changed = {"hash": h, "facts": facts(rel, text, tests[rel])}, True
         new[rel] = hit
     if cache and (changed or set(new) != set(old)):
-        paths.write_json(cache_path(root), {"version": signature(), "files": new})
+        paths.write_json(cache_path(root), {"version": signature(root), "files": new})
     return link({rel: x["facts"] for rel, x in new.items()}, units)
 
 
@@ -1162,13 +1173,14 @@ def link(files, units):
         r = u.get("foreign")
         if not isinstance(r, dict):
             continue
-        for k, field in (("calls", "calls"), ("error_calls", "error_calls"), ("deferred", "refs")):
+        for k, field in (("calls", "calls"), ("error_calls", "error_calls"), ("deferred", "refs"), ("guessed", "guessed")):
             for t in r.get(k) or []:
                 add(uid, field, _foreign_id(t, units, known))
         for d in r.get("data") or []:
             add(uid, "data", d)
         for p in r.get("refs") or []:
             add(uid, "refs", p if p in units else None)
+        _engine_facts(uid, r, out, add, index, routes, endpoints, handlers)
     _template_edges(files, out, add, index, routes, endpoints)
     for x in out.values():
         for k in ("calls", "error_calls", "refs", "uses", "data", "codes", "aborts", "handled_by", "guessed"):
@@ -1271,7 +1283,8 @@ def is_template(uid):
 
 
 def _foreign_entry(u, e):
-    """aiblob's entry kinds as aic's: its `entry` (a program's main or file-level code) is a main."""
+    """aiblob's and the readers engine's entry kinds as aic's: its `entry` (a program's main or file-level
+    code) is a main; a route keeps its routes (a reader extension's @route.path)."""
     kind, lab = e["kind"], str(e.get("label") or "")
     if kind == "entry":
         return {"kind": "main", "label": ("main " + u["file"]) if u["symbol"] == "main" else "run " + u["file"]}
@@ -1279,7 +1292,47 @@ def _foreign_entry(u, e):
         return {"kind": kind, "label": "%s %s" % (kind, lab)}
     if kind == "error-handler":
         return _handler([])
-    return {"kind": kind if kind in ("route", "test") else "main", "label": lab}
+    out = {"kind": kind if kind in ("route", "test") else "main", "label": lab}
+    if kind == "route" and isinstance(e.get("routes"), list):
+        out.update(routes=e["routes"], endpoint=lab, endpoints=[lab])
+    return out
+
+
+def _engine_facts(uid, r, out, add, index, routes, endpoints, handlers):
+    """What reader extensions add to a unit of the readers engine (readers.py): status codes, links to
+    templates, files, endpoints, form actions and assets (resolved here, as Python's and templates' are),
+    and the open kinds (`@fact.<name>`: `facts`, {name: [values]})."""
+    for c in r.get("codes") or []:
+        add(uid, "codes", c)
+    for c in r.get("aborts") or []:
+        add(uid, "aborts", c)
+        for h, hc in handlers:
+            if not hc or c in hc:
+                add(uid, "handled_by", h)
+    rel = uid.split(":", 1)[0]
+    for x in r.get("links") or []:
+        k, v = x.get("kind"), str(x.get("value") or "")
+        if k == "template":
+            add(uid, "refs", _template(rel, v, index))
+        elif k == "file":
+            add(uid, "refs", _match_path(v, index))
+        elif k == "url_for":
+            add(uid, "refs", endpoints.get(v))
+        elif k == "form":
+            for t in _routes_for(routes, x.get("method") or "POST", v):
+                add(uid, "refs", t)
+        elif k == "request":  # (a test's request to a url: it calls the routes it reaches)
+            for t in _routes_for(routes, x.get("method") or "GET", v):
+                add(uid, "calls", t)
+        elif k == "asset":
+            p = _match_path(v, index)
+            add(uid, "refs", p)
+            add(uid, "data", None if p else "asset:" + (markup.asset_name(v) or v))
+    for x in r.get("facts") or []:
+        k, v = str(x.get("kind") or "fact"), str(x.get("value") or "")
+        vs = out[uid].setdefault("facts", {}).setdefault(k, [])
+        if v not in vs:
+            vs.append(v)
 
 
 def split_id(uid, files):
@@ -1467,7 +1520,7 @@ def own_hash(g, uid):
     """A hash of what a unit's own code does in the graph (its entry and its
     outgoing edges and facts), not who calls it: what a compile re-asks on."""
     x = g["units"].get(uid) or {}
-    keep = {k: x[k] for k in ("calls", "error_calls", "refs", "uses", "data", "codes", "aborts") if k in x}
+    keep = {k: x[k] for k in ("calls", "error_calls", "refs", "uses", "data", "codes", "aborts", "facts") if k in x}
     if x.get("entry"):
         keep["entry"] = x["entry"]["label"]
     return hashlib.sha1(json.dumps(keep, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -1543,6 +1596,8 @@ def facts_line(g, uid, limit=6, hide=(), shown=()):
         out.append("uses " + _short(tpl, uid, limit))
     if x.get("refs"):
         out.append("refs " + _short(x["refs"], uid, limit))
+    for k, vs in sorted((x.get("facts") or {}).items()):  # (a reader extension's own kinds: @fact.<name>)
+        out.append("%s %s" % (k, ", ".join(vs[:limit]) + (" +%d more" % (len(vs) - limit) if len(vs) > limit else "")))
     other = [(e, d) for e, d in reached(g, uid) if e != uid]
     if other:
         out.append("reached from " + ", ".join(label(g, e) for e, _ in other[:3]) +
@@ -1575,6 +1630,8 @@ def unit_text(g, uid, st=style.PLAIN):
     if x.get("codes"):
         lines.append("  %s %s" % (st.pad("head", "codes:", 14), ", ".join(
             st.code(c) + (st.aside(" (abort)") if c in x.get("aborts", []) else "") for c in x["codes"])))
+    for k, vs in sorted((x.get("facts") or {}).items()):  # (a reader extension's own kinds: @fact.<name>)
+        lines.append("  %s %s" % (st.pad("head", k + ":", 14), ", ".join(st.auto(v) for v in vs)))
     other, tests = reached(g, uid), 0 if x.get("test") else len(tests_reaching(g, [uid]))
     if other or tests:
         lines.append("  %s %s" % (st.pad("head", "reached from:", 14), "; ".join(
@@ -1601,10 +1658,21 @@ def summary_text(g, st=style.PLAIN):
 
 
 def view_text(r, st=style.PLAIN):
-    """concepts.graph_view as text: the summary, or each asked unit's facts."""
+    """concepts.graph_view as text: the summary, or each asked unit's facts (with `why`, --why: after each
+    unit, which reader and which query file:line made each of its facts)."""
     g = r["graph"]
-    if "concept" not in r and len(r["units"]) == len(g["units"]):
+    why = r.get("why")
+    if "concept" not in r and len(r["units"]) == len(g["units"]) and why is None:
         return summary_text(g, st)
     head = ["%s %s%s" % (st.key(r["concept"]["key"]), st("cyan", "(line %d)" % r["concept"]["line"]),
                          st.figures(": %d units" % len(r["units"])))] if "concept" in r else []
-    return "\n".join(head + [unit_text(g, i, st) for i in r["units"]]) or st.aside("(no code)")
+    out = []
+    for i in r["units"]:
+        out.append(unit_text(g, i, st))
+        if why is not None:
+            ws = why.get(i) or []
+            out.append("  %s %s" % (st.pad("head", "why:", 14), "" if ws else st.aside("(no reader facts)")))
+            w = max([len(x["fact"]) for x in ws] + [0])
+            out += ["    %s  %s %s" % (st.auto(x["fact"]) + " " * (w - len(x["fact"])), st("bold", str(x["by"])),
+                                       st.path(str(x["at"])) if x.get("at") else "") for x in ws]
+    return "\n".join(head + out) or st.aside("(no code)")

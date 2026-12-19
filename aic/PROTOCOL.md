@@ -14,6 +14,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   current                 pinned worker session id (absent = auto: most recent worker)
   workers/<sid>.json      written by the hook on every worker event
   compilers.json          ["<sid>", ...]  claude sessions owned by aic (excluded from pickers)
+  settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine
   watch.pid               pid of the running `aic watch`
   docs/<name>.md          the human's docs, shared by all worker sessions (editor writes; see Docs)
   docs/<name>.aic         a concept doc (see Concepts)
@@ -602,8 +603,8 @@ model call; the file is created `O_EXCL`).
   real line numbers and `…` between them. Its `start`/`end` are the first
   piece's; only such a unit has `pieces: [[start, end], …]` in the index (`symbols`, `spans`). Every other text
   file is one unit, except an extensionless script whose first line is a
-  python shebang (`bin/aic`), split like a `.py` file, and files in aiblob's
-  languages (below).
+  python shebang (`bin/aic`), split like a `.py` file, files in the readers
+  engine's or aiblob's languages (below), and templates.
 - **Templates** (`.html .htm .jinja .jinja2 .j2`: HTML with Jinja2/Django
   syntax; `aic/markup.py`, no model, nothing run): pieces are the `<head>`,
   each `<style>` and inline `<script>`, `{% block X %}`, `{% macro X %}`,
@@ -630,8 +631,58 @@ model call; the file is created `O_EXCL`).
   `{% comment %}` and every `{{ }}`/`{% %}` are blanked before the HTML is
   read; `{% raw %}`/`{% verbatim %}` content is HTML, never Jinja; an
   element or block never closed, or crossing another, is no piece.
-- **Other languages** (C, JS/TS, Go, shell: by extension, or a shebang
-  naming sh, bash, dash, zsh or ksh; `aic/foreign.py`): aiblob's analyzer runs
+- **Other languages, the readers engine** (`aic/readers.py`, `aic/readers/`;
+  how to write a reader extension: `aic/readers/README.md`). Files whose
+  extension is in `aic/readers/queries/languages.json` (Rust, C++, Java, C#,
+  Kotlin, Swift, Ruby, PHP, Lua, GDScript, Godot `.tscn` scenes, …; never
+  pages or aiblob's below; Python too, next bullet) go to aic's engine, run as a subprocess
+  with the python of its own venv: `${XDG_DATA_HOME:-~/.local/share}/aic/
+  readers-venv/bin/python -I aic/readers/engine.py`, cwd `aic/readers/`, the
+  same environment rules and 120 s limit as aiblob's, the request (files'
+  texts, every project path, the active extensions' query files and Python
+  halves) as JSON on stdin (format: engine.py's docstring). `aic init` creates
+  the venv (`python3 -m venv`, then pip installs `aic/readers/requirements.txt`:
+  tree-sitter 0.26.0 and tree-sitter-language-pack 0.13.0, whose grammars are
+  in the wheel, so nothing is downloaded after; it says so as it downloads;
+  run again it only checks). Its base layer (`split.py`) cuts them by each
+  language's tags query (`queries/<grammar>/tags.scm`), else a rule on node
+  types, into functions and containers (`Player.start`, `Point.area`; a
+  scene's nodes by path, `HUD/ScoreLabel`); what no definition holds is the
+  file's own unit, id `file`, kind `file` (a record with symbol `""`), so
+  mappings made when the file was one unit stay valid; when nothing is left,
+  its first non-blank line. A file with no definition, over 1 MB or with more
+  than 500 stays one unit, byte for byte as before. Base facts: calls and refs
+  by name when one unit of the language has it, tests (a test annotation, or
+  `test…` in a test file by path), a `main`. (These are exactly the units aiblob's
+  generic splitter gave before the engine moved into aic.)
+  Reader extensions then add facts, never units: built-in ones in
+  `aic/readers/builtin/<name>/`, the user's in `${XDG_CONFIG_HOME:-~/.config}/
+  aic/readers/<name>/` (same name: the user's wins; never a project's; a user
+  directory or file owned by someone else or world-writable is refused and
+  said). Each has `reader.json` (`language`: a grammar or a list; `extends`:
+  another extension, run first and on whose files it runs; `detect`:
+  `imports` per file, `files` (marker files) or `package` (package.json
+  dependencies) per project; none: every file of its language), query files
+  whose capture names are the facts (fixed kinds `@route.path`, `@entry`,
+  `@test`, `@call`, `@ref`, `@data.<kind>`, `@error.code|abort`,
+  `@link.template|file|url_for|form`, `@asset`, mapped onto the graph's
+  fields below; open kinds `@fact.<name>`, kept as `facts: {name: [values]}`
+  and shown as they are by touch, hover, `aic graph` and the prompt's
+  `graph:` line) and an optional `reader.py` (`facts(files, found, ctx)`).
+  `.aic/settings.json` `{"readers": {"NAME": false|true}}` switches one off or
+  on. Every fact carries where it came from (`aic graph --why`). The engine's
+  answer is cached in `${XDG_CACHE_HOME:-~/.cache}/aic/readers/<sha256 of the
+  project's real path>.json`, keyed by the engine's version (its sources,
+  requirements and queries), the venv's tree-sitter packages, the active
+  extensions (name, file hashes, files) and the files sent; its per-file split
+  cache (`.split`, JSON, never a pickle) beside it, refused inside the project
+  or when not the user's own; failures are kept 10 minutes, as aiblob's.
+  Without the venv, or when the engine fails, those files stay one unit each
+  and the one-line notice says why (`aic init` sets it up); an extension's
+  error is said the same way and drops only its facts.
+- **Other languages, aiblob** (C, JS/TS, Go, shell: by extension, or a shebang
+  naming sh, bash, dash, zsh or ksh; `aic/foreign.py`; temporary, until the
+  readers engine reads them too): aiblob's analyzer runs
   as a subprocess, `<aiblob>/.venv/bin/python <aiblob>/export_graph.py ROOT
   --files-json - --cache <parse cache>`, with those files' texts as JSON on
   stdin (what aic hashed is what is analyzed), plus the Python files, pages,
@@ -665,7 +716,8 @@ model call; the file is created `O_EXCL`).
   `aic graph`, touch, find, expand, `aic concepts`) prints one line on stderr,
   once, `aic: N files in other languages stay one unit each: <why>`. Two
   functions on one line are one unit (aiblob's `also`); files sharing a
-  module name get no facts (aiblob's `ambiguous`). Id: `file:symbol` (`auth.py:login`,
+  module name get no facts (aiblob's `ambiguous`).
+  Id: `file:symbol` (`auth.py:login`,
   `models.py:Note.to_dict`) or `file`. A unit under a `tests`/`test` dir, or
   in `test_*.py`, `*_test.py`, `conftest.py`, is a test.
 - **Code graph** (`aic/graph.py`, built with the units, no model; Python by
@@ -673,16 +725,21 @@ model call; the file is created `O_EXCL`).
   keyed by the same unit ids. Each file's facts (what its code does, names
   unresolved) are cached by content hash in `concepts/graph.json`
   (`{"version": "<graph signature>", "files": {path: {"hash", "facts"}}}`;
-  the signature is graph.VERSION plus a hash of graph.py's source, so a new
-  reader never uses old facts; a cache that is not that shape is ignored);
+  the signature is graph.VERSION plus a hash of graph.py's, markup.py's, foreign.py's and readers.py's
+  source, of aiblob's export version, of the readers engine's version and venv packages and of the reader
+  extensions active in the project (their files' hashes), so a new
+  reader, or an edited extension, never uses old facts; a cache that is not that shape is ignored);
   resolving names across files and the derived fields are redone every time.
-  A unit from aiblob takes its facts from the export: its entry (aiblob's
+  A unit from aiblob or the readers engine takes its facts from its record: its entry (aiblob's
   `entry` → `main`: `main <file>` for a C main, `run <file>` for file-level
   code; `route`, `hook`, `command`, `test` as they are), `calls` /
   `error_calls`, callbacks as `refs`, `data` (aiblob's symbols:
   `global:<file>:NAME`, `env:`, `file:`, `table:`) and file `refs`; a call
   into a Python file's file-level code is its `__main__` unit. No status codes:
-  aiblob has none. Per unit (empty fields left out):
+  aiblob has none; the engine's extensions add `codes`/`aborts`, `links`
+  (templates, files, `url_for` endpoints, form actions, assets: resolved as a
+  Python file's or a template's are), a route entry with its `routes`, and
+  `facts` (the open kinds). Per unit (empty fields left out):
   - `entry`: `{kind, label}`, kind `route` (`label` `GET,POST /auth/login`:
     methods, and the URL with the blueprint's `url_prefix`; also `routes:
     [[methods, url]]`, `endpoint`), `error-handler` (`codes`; from
@@ -769,7 +826,8 @@ model call; the file is created `O_EXCL`).
     with that code's source; the unit itself is not asked again. These
     hashes are compared only when the index's `graph_version` is the graph's
     signature: an index from before the graph, or from another version of
-    graph.py, takes the new hashes as its baseline and asks nothing for them.
+    a reader (graph.py, the engine, an extension), takes the new hashes as
+    its baseline and asks nothing for them.
 
   The prompt gives each unit's source with a `graph:` line of its facts, and
   each CODE INDEX line an entry's `[label]`. Tests are neither sent nor
@@ -881,11 +939,28 @@ doc as it is now (identity above); an editor matches a concept by its `text`
   it, in `--doc` or in every concept doc with an index. Several: exit 1, the
   list on stderr, and with `--json` `{error, choices: [{doc, line, key,
   text}]}` on stdout; none: an error naming the unit.
-- `aic graph [WHAT | --unit U | --concept C] [--doc D] [--json]` (no model):
+- `aic graph [WHAT | --unit U | --concept C] [--doc D] [--why] [--json]` (no model):
   the entry points and edge counts; one unit's facts (`U`: code, see TARGET);
   or the facts of a concept's code; WHAT: either, the concept first.
   `--json`: `{version, entries, units}` (one unit's / the concept's units
-  only, plus `concept` and `doc`, and `note`).
+  only, plus `concept` and `doc`, and `note`). `--why`: after each unit, which
+  reader made each of its facts (`why: {id: [{fact, by, at}]}`): an
+  extension and its query file:line or reader.py line, the engine's base layer
+  (`base gdscript`, `queries/gdscript/tags.scm:8`, or an engine rule), or the
+  reader of the whole unit (`python`, `templates`, `aiblob`); a file named
+  whose own unit has its name (a split file) is all its units.
+- `aic readers [--json]`: the readers engine (venv, packages, version), each
+  reader extension with its state here (`active`, `waiting`: its language is
+  not read by the engine yet, `inactive`, `off`, `error`) and why (the files
+  importing what it detects, the marker file, the package.json dependency,
+  the setting), overrides, refused user directories. Works outside a project
+  (no states then). `aic readers new NAME --language L [--extends X]`: an
+  extension in the user's directory to fill in (reader.json, `L.scm` listing
+  the captures, `samples/` with a sample and `expected.json`).
+  `aic readers test [NAME] [--update] [--json]`: each sample through the
+  engine, its facts (`unit: fact` lines) compared with `expected.json` (a
+  diff when they differ, exit 1; `--update` writes them); no NAME: every
+  extension, built-ins too.
 - `aic tests TARGET [--doc D] [--json]` (no model): the tests that reach it
   (`graph.tests_reaching`), nearest first, each `file:start-end  name  (N
   hops)`; none: `no test reaches X`. When TARGET is tests, the app code they
@@ -1267,7 +1342,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 
 | command | effect | stdout |
 |---|---|---|
-| `aic init` | create `.aic/`, install hooks into `.claude/settings.local.json` | message |
+| `aic init` | create `.aic/`, install hooks into `.claude/settings.local.json`, set up the readers engine's venv when it is missing (downloads its pinned packages once) | message |
 | `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, attached}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
@@ -1285,7 +1360,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic tests [--doc D] [--json] TARGET` | the tests that reach a concept or code, nearest first (a test: the app code it reaches) (no model) | text / JSON |
 | `aic hover [--doc D] [--json] CONCEPT` | a concept's status, comment, diagnostics, touch and graph in one call (no model) | text / JSON |
 | `aic touch [--doc D] [--json] CONCEPT` | what changing a concept touches: code, concepts sharing it, tests; from the code graph: entry points, callers, status codes, error paths, shared data, templates, tests reaching it (no model) | text / JSON |
-| `aic graph [WHAT \| --unit U \| --concept C] [--doc D] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
+| `aic graph [WHAT \| --unit U \| --concept C] [--doc D] [--why] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts; `--why`: which reader made each | text / JSON |
+| `aic readers [--json]` · `aic readers new NAME --language L [--extends X]` · `aic readers test [NAME] [--update]` | the reader extensions active here and why, the engine; scaffold one; run their samples | text / JSON |
 | `aic expand [--doc D] [--json] [--print] [--fresh] CONCEPT` | propose the concept's children from its code, as data; never edits the doc; the last proposal is reused while it holds, `--fresh` asks again | readable proposal / fixes JSON |
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, uses_concept, marks_sent, writes_doc}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |

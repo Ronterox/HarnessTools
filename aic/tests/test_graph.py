@@ -435,14 +435,14 @@ class GraphVersionTest(Base):
         self.compile(FIRST)
         p = concepts.index_path(self.root, "app")
         idx = paths.read_json(p)
-        self.assertEqual(idx["graph_version"], graph.signature())
+        self.assertEqual(idx["graph_version"], graph.signature(self.root))
         idx["graph_version"] = "1-old"
         for x in idx["symbols"]:
             x["graph"] = "stale"  # what an older reader hashed
         paths.write_json(p, idx)
         self.assertEqual(self.compile()["index"]["calls"], 0)  # a new baseline, nothing asked
         idx = paths.read_json(p)
-        self.assertEqual(idx["graph_version"], graph.signature())
+        self.assertEqual(idx["graph_version"], graph.signature(self.root))
         self.assertNotIn("stale", [x["graph"] for x in idx["symbols"]])
 
     def test_usage_gets_what_the_call_covers(self):

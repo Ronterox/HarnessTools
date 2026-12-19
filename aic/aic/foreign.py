@@ -4,6 +4,8 @@ aic stays stdlib-only: aiblob (tree-sitter, its own .venv) runs as a subprocess,
 `aiblob/export_graph.py`, and prints each function's spans and facts as JSON.
 concepts.scan splits those files into units by the spans; graph.link turns the
 facts into the graph's per-unit fields. Python never goes through here (ast).
+This is temporary: aic's own readers engine (readers.py, aic/readers/) reads the other
+languages (Rust, GDScript, Godot scenes, ...) and will read these too.
 
 Where aiblob is: env AIC_AIBLOB (its directory; its python: AIC_AIBLOB_PYTHON,
 else <dir>/.venv/bin/python), else HarnessTools/aiblob beside aic. Absent or
@@ -100,7 +102,8 @@ def expected_version(d):
 
 def _grammars(py):
     """The tree-sitter packages beside aiblob's python (their dist-info names carry their versions)."""
-    venv = os.path.dirname(os.path.dirname(os.path.realpath(py)))
+    # (the venv's bin/python is a symlink to the base interpreter: the venv is where it is, not where it points)
+    venv = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(py))))
     return sorted(os.path.basename(p) for p in glob.glob(os.path.join(venv, "lib", "python*", "site-packages",
                                                                       "tree_sitter*.dist-info")))
 

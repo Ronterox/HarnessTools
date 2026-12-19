@@ -1,0 +1,2 @@
+func start(pos):
+	pass

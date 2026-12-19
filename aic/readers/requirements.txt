@@ -1,0 +1,9 @@
+# aic's readers engine (engine.py), installed by `aic init` into ${XDG_DATA_HOME:-~/.local/share}/aic/readers-venv.
+# tree-sitter-language-pack 0.13.0 is the last release that bundles its grammars in the wheel (1.x and later
+# download them at run time): with these pins everything works offline once installed. The last three are what
+# the pack pulls in, pinned so every install is the same.
+tree-sitter==0.26.0
+tree-sitter-language-pack==0.13.0
+tree-sitter-c-sharp==0.25.0
+tree-sitter-embedded-template==0.25.0
+tree-sitter-yaml==0.7.2
