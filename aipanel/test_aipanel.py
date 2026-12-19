@@ -2911,6 +2911,170 @@ class AgyDiscovery(unittest.TestCase):
         self.assertEqual((t.status, t.label), ("idle", "Pine"))
 
 
+def _vi(n):
+    out = b""
+    while True:
+        b, n = n & 0x7f, n >> 7
+        out += bytes([b | (0x80 if n else 0)])
+        if not n:
+            return out
+
+
+def pb(*fields):
+    """Tiny protobuf writer: (field number, value) pairs; int -> varint, str / bytes -> length-delimited."""
+    out = b""
+    for f, v in fields:
+        if isinstance(v, int):
+            out += _vi(f << 3) + _vi(v & ((1 << 64) - 1))
+        else:
+            v = v.encode() if isinstance(v, str) else v
+            out += _vi(f << 3 | 2) + _vi(len(v)) + v
+    return out
+
+
+def agy_tool(cid, name, args, result=None, exit_code=None, error=None):
+    """A GENERIC step body: metadata.tool_call (5.4) + generic (140) with result / terminal exit code."""
+    res = []
+    if result is not None:
+        res.append((1, result))
+    if exit_code is not None:
+        res.append((3, pb((10, pb((3, pb((3, exit_code))))))))   # step_render_info.content_blocks.terminal
+    body = [(5, pb((4, pb((1, cid), (2, name), (3, json.dumps(args)))))),
+            (140, pb(*[(1, pb((1, k), (2, str(v)))) for k, v in args.items()], (2, pb(*res))))]
+    if error:
+        body.append((31, pb((2, error))))
+    return body
+
+
+def agy_rows():
+    """Synthetic agy steps (idx, step_type, status, step_payload) covering every decoded kind."""
+    S = lambda typ, status, *body: pb((1, typ), (4, status), *body)
+    usage = (5, pb((9, pb((2, 1200), (5, 30000)))))          # metadata.model_usage
+    return [
+        (0, 14, 3, S(14, 3, (19, pb((2, "Check the exits"))))),
+        (1, 15, 3, S(15, 3, usage, (20, pb((3, "thinking..."), (1, "Looking.\n"))))),
+        (2, 132, 3, S(132, 3, *agy_tool("c1", "run_command", {"CommandLine": "rg -n exit src", "toolSummary": "x"},
+                                         "Command exited with code 0.\n\nCommand output:\nsrc/a.py:1", 0))),
+        (3, 132, 3, S(132, 3, *agy_tool("c2", "view_file", {"AbsolutePath": "file:///w/a.py"}, "Showing lines 1-3"))),
+        (4, 132, 7, S(132, 7, *agy_tool("c3", "edit_file", {"Path": "/w/a.py"}, error="target not found"))),
+        (5, 132, 3, S(132, 3, *agy_tool("c4", "run_command", {"CommandLine": "make check"},
+                                         "Command exited with code 2.\n\nCommand output:\nFAIL", 2))),
+        (6, 101, 3, S(101, 3, (114, pb((1, "[Message] task done"))))),          # task notification: skipped
+        (7, 17, 3, S(17, 3, (24, pb((3, pb((2, "The stream was interrupted."))))))),
+        (8, 132, 3, S(132, 3, *agy_tool("c5", "invoke_subagent", {"Subagents": [{"TypeName": "research"}],
+                                                                  "toolSummary": "Launch 2 helpers"}, "ok"))),
+        (9, 132, 3, S(132, 3, *agy_tool("c6", "manage_task", {"Action": "status"}, "Created At: t\nrunning"))),
+        (10, 999, 3, b"\xff\xff\xff"),                                          # unknown type, junk blob
+        (11, 132, 3, b"\x0a\x05ab"),                                            # truncated blob
+        (12, 14, 3, S(14, 3, (19, pb((2, "and the docs"))))),
+        (13, 15, 3, S(15, 3, (5, pb((9, pb((2, 900), (5, 40000))))), (20, pb((1, "Docs updated."))))),
+        (14, 132, 2, S(132, 2, *agy_tool("c7", "search_web", {"query": "pine exits"}))),    # still running
+    ]
+
+
+class AgyParse(unittest.TestCase):
+    def test_wire_reader(self):
+        msg = pb((1, 150), (2, "hi"), (3, pb((4, -3))))
+        self.assertEqual(g.pb_fields(msg), [(1, 150), (2, b"hi"), (3, pb((4, -3)))])
+        self.assertEqual((g.pb_str(msg, 2), g.pb_int(msg, 3, 4), g.pb_int(msg, 9), g.pb_str(msg, 1)), ("hi", -3, None, ""))
+        self.assertEqual(g.pb_fields(b"\x08\x96\x01\x12\x05ab"), [(1, 150)])     # truncated: stops, no raise
+        self.assertEqual(g.pb_fields(b"\x0b\x08\x01"), [])                         # group wire type: stops
+        self.assertEqual(g.pb_fields(b"\xff" * 12), [])                            # endless varint
+        self.assertEqual(g.pb_fields(None), [])
+        self.assertEqual(g.pb_fields(b"\x09" + b"\x01" * 8 + b"\x15\x02\x00\x00\x00"),
+                         [(1, int.from_bytes(b"\x01" * 8, "little")), (2, 2)])      # fixed64, fixed32
+
+    def test_events(self):
+        info = {}
+        ev = g.parse_agy(agy_rows(), info)
+        self.assertEqual([e[:2] for e in ev if e[0] in ("user", "text")],
+                         [("user", "Check the exits"), ("text", "Looking."), ("user", "and the docs"),
+                          ("text", "Docs updated.")])                        # no thinking, no task notification
+        self.assertEqual([(e[1], e[2], e[3], e[4]) for e in ev if e[0] == "tool"],
+                         [("Bash", "rg -n exit src", "c1", "researching"), ("Read", "/w/a.py", "c2", "researching"),
+                          ("Edit", "/w/a.py", "c3", "editing"), ("Bash", "make check", "c4", "testing"),
+                          ("Agent", "Launch 2 helpers", "c5", "researching"), ("manage_task", "status", "c6", None),
+                          ("WebSearch", "pine exits", "c7", "researching")])
+        res = [(e[1], e[2], e[3]) for e in ev if e[0] == "result"]
+        self.assertEqual(res, [("c1", "src/a.py:1", False), ("c2", "Showing lines 1-3", False),
+                               ("c3", "target not found", True), ("c4", "FAIL", True),
+                               (None, "The stream was interrupted.", True), ("c5", "ok", False), ("c6", "running", False)])
+        self.assertEqual(info, {"ctx": 40900})                               # last model call: input + cache read
+        self.assertEqual(g.classify(ev), "researching")                     # last event: the running web search
+        self.assertEqual(g.parse_agy([(0, 132, 3, None), (1, 15, 3, "str")]), [])
+
+    def test_db_cache_gen_metadata_and_first_prompt(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "c.db")
+            con = sqlite3.connect(db)
+            con.execute("create table steps (idx integer primary key, step_type integer, status integer, step_payload blob)")
+            con.execute("create table gen_metadata (idx integer primary key, data blob)")
+            con.executemany("insert into steps values (?, ?, ?, ?)", agy_rows()[:3])
+            gen = pb((2, pb((1, 1))), (3, pb((1, 532), (28, "gem-test-high"))),
+                     (1, pb((1, "system"), (19, "gem-test"), (9, pb((10, pb((1, 50000), (4, 400000))))))))
+            con.execute("insert into gen_metadata values (0, ?)", (gen,))
+            con.commit()
+            ev, info = g.agy_transcript(db)
+            self.assertEqual([e[0] for e in ev], ["user", "text", "tool", "result"])
+            self.assertEqual((info["model"], info["ctx"], info["ctx_max"]), ("gem-test-high", 50000, 400000))
+            self.assertEqual(info["steps"], [{"idx": 2, "status": 3}, {"idx": 1, "status": 3}, {"idx": 0, "status": 3}])
+            self.assertIs(g.agy_transcript(db)[0], ev)                     # unchanged db: cached
+            con.executemany("insert into steps values (?, ?, ?, ?)", agy_rows()[12:15])
+            con.commit()
+            os.utime(db, (time.time() + 5, time.time() + 5))
+            with patch.object(g, "parse_agy", wraps=g.parse_agy) as p:
+                ev2, info2 = g.agy_transcript(db)
+            self.assertEqual(p.call_count, 3)                                # only the new steps decoded
+            self.assertEqual(ev2[:4], ev)
+            self.assertEqual(info2["steps"][0], {"idx": 14, "status": 2})
+            self.assertEqual(g.agy_first_prompt(db), "Check the exits")
+            con.close()
+
+
+def agy_tree(d, conv, kid):
+    """agy dir with a decoded main conversation and one subagent conversation (child summary row)."""
+    import sqlite3
+    home = os.path.join(d, "agy")
+    os.makedirs(os.path.join(home, "presence"))
+    os.makedirs(os.path.join(home, "conversations"))
+    for c, rows in ((conv, agy_rows()), (kid, agy_rows()[:3])):
+        open(os.path.join(home, "presence", c + ".lock"), "w").close()
+        con = sqlite3.connect(os.path.join(home, "conversations", c + ".db"))
+        con.execute("create table steps (idx integer primary key, step_type integer, status integer, step_payload blob)")
+        con.executemany("insert into steps values (?, ?, ?, ?)", rows)
+        con.commit(); con.close()
+    con = sqlite3.connect(os.path.join(home, "conversation_summaries.db"))
+    con.execute("create table conversation_summaries (conversation_id text, title text, status text, not_fully_idle numeric,"
+                " agent_name text, parent_conversation_id text, last_modified_time datetime)")
+    con.executemany("insert into conversation_summaries values (?, ?, ?, 0, ?, ?, 1)",
+                    [(conv, "Exit study", "CASCADE_RUN_STATUS_IDLE", "", ""),
+                     (kid, "", "CASCADE_RUN_STATUS_IDLE", "pine_helper", conv)])
+    con.commit(); con.close()
+    return home
+
+
+class AgyTiles(unittest.TestCase):
+    CONV, KID = "b7000000-0000-4000-8000-000000000001", "b7000000-0000-4000-8000-000000000002"
+
+    def test_main_and_subagent_tiles(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = agy_tree(d, self.CONV, self.KID)
+            proc = os.path.join(d, "proc")
+            locks = [os.path.join(home, "presence", c + ".lock") for c in (self.KID, self.CONV)]
+            fake_proc(proc, 700, "agy", "/work/Pine", held=locks)   # also holds its subagent's lock
+            tiles = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home, proc_root=proc).tiles(capture=False)
+        self.assertEqual([t.id for t in tiles], ["g:" + self.CONV, "ga:" + self.KID])
+        main, sub = tiles
+        self.assertEqual((main.status, main.activity, main.prompt, main.ctx, main.ctx_max, main.label),
+                         ("busy", "researching", "Check the exits", 40900, g.CONTEXT_DEFAULT, "Exit study"))
+        self.assertEqual(g.trail(main.tx)[-3:], ["researching", "talking", "researching"])
+        self.assertIn("[read]", g.strip_ansi(main.title))
+        self.assertEqual((sub.kind, sub.parent, sub.label, sub.cli, sub.prompt, sub.activity),
+                         ("sub", main.id, "pine_helper", "agy", "Check the exits", "researching"))
+        self.assertIn("pine_helper", g.strip_ansi(sub.title))
+
+
 class ClaudeOnlyActions(unittest.TestCase):
     def app(self, cli="codex"):
         main = PT("x:1", sid=None, pane="%5")

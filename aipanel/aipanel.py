@@ -67,10 +67,52 @@ CODEX_DIR = os.path.expanduser("~/.codex")
 AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
 CLI_STYLE = {"codex": ("codex", 180), "agy": ("agy", 109)}   # cli -> (title tag, 256-color: tan, sage)
 CODEX_SHELL_TOOLS = {"shell", "exec_command", "local_shell", "container.exec"}   # -> Bash
-AGY_STEP_DONE = {3, 6, 7}  # agy steps.status of finished steps: 3 = done (seen on almost all), 6/7
-                           # rare (guessed error / cancelled); 8 seen on the step being generated. Any
-                           # status not listed here on one of the last 2 steps counts as busy.
+AGY_STEP_DONE = {3, 4, 5, 6, 7, 12}   # agy steps.status (CortexStepStatus) of finished steps: DONE,
+                           # INVALID, CLEARED, CANCELED, ERROR, INTERRUPTED. Unfinished: GENERATING 8,
+                           # QUEUED 11, PENDING 1, RUNNING 2, WAITING 9 (any status not listed here on
+                           # one of the last 2 steps counts as busy).
+AGY_STEP_FAILED = {6, 7, 12}   # a tool step ending CANCELED / ERROR / INTERRUPTED: red result
 AGY_BUSY_AGE = 10          # agy also counts as busy if its conversation db changed this recently (s)
+AGY_TAIL_STEPS = 200       # how many of the last steps of an agy conversation are decoded
+# agy conversation dbs keep each step as a protobuf blob. The field numbers below come from the
+# schema agy itself embeds (serialized FileDescriptorProtos in the binary: gemini_coder.Step,
+# exa.cortex_pb.*, exa.codeium_common_pb.*), not from guessing. A path is the field numbers from
+# the blob's top message down; the names are the proto field names.
+AGY_STEP_TYPES = {14: "user", 15: "planner", 17: "error", 132: "generic"}   # steps.step_type
+# (CortexStepType USER_INPUT, PLANNER_RESPONSE, ERROR_MESSAGE, GENERIC = every agy tool call).
+# Others are skipped: CHECKPOINT 23, SYSTEM_MESSAGE 101 (background task notifications), ...
+AGY_FIELDS = {
+    # steps.step_payload: gemini_coder.Step
+    "user": (19, 2),               # user_input.user_response
+    "query": (19, 1),              # user_input.query (older)
+    "items": (19, 3, 1),           # user_input.items[].text
+    "response": (20, 1),           # planner_response.response (assistant text; thinking is 3)
+    "modified": (20, 8),           # planner_response.modified_response (wins when set)
+    "call": (5, 4),                # metadata.tool_call: ChatToolCall {1 id, 2 name, 3 arguments_json}
+    "usage": (5, 9),               # metadata.model_usage: ModelUsageStats {2 input, 4 cache write,
+                                   # 5 cache read tokens}
+    "args": (140, 1),              # generic.args: map<string, string> entries {1 key, 2 value}
+    "result": (140, 2, 1),         # generic.result.result
+    "exit": (140, 2, 3, 10, 3, 3), # generic.result.step_render_info.content_blocks.terminal.exit_code
+    "error": (31,),                # error: CortexErrorDetails {1 user_error_message, 2 short_error}
+    "error_msg": (24, 3),          # error_message.error: CortexErrorDetails
+    # gen_metadata.data (one row per model call): CortexStepGeneratorMetadata
+    "model": (3, 28),              # planner_config.model_name
+    "response_model": (1, 19),     # chat_model.response_model
+    "ctx": (1, 9, 10, 1),          # chat_model.chat_start_metadata.context_window_metadata
+    "ctx_max": (1, 9, 10, 4),      #   .estimated_tokens_used / .max_context_tokens (agy's own Ctx %)
+}
+AGY_TOOLS = {   # agy tool -> (Claude tool it counts as, argument keys shown: first non-empty wins)
+    "run_command": ("Bash", ("CommandLine",)),
+    "read_file": ("Read", ("Path",)), "view_file": ("Read", ("AbsolutePath",)),
+    "list_dir": ("LS", ("DirectoryPath",)), "find_by_name": ("Glob", ("Pattern",)),
+    "grep_search": ("Grep", ("Query",)), "search_web": ("WebSearch", ("query",)),
+    "read_url_content": ("WebFetch", ("Url",)),                  # guessed (not seen in a db yet)
+    "edit_file": ("Edit", ("Path",)), "replace_file_content": ("Edit", ("TargetFile",)),
+    "multi_replace_file_content": ("Edit", ("TargetFile",)),     # guessed (not seen in a db yet)
+    "write_file": ("Write", ("Path",)), "write_to_file": ("Write", ("TargetFile",)),
+    "invoke_subagent": ("Agent", ("toolSummary",)),   # activity from its Subagents[].TypeName
+}
 
 # ---------------------------------------------------------------- activity rules (one table)
 # Each tool call maps to an activity (or None = ignored). An agent's activity is the most common
@@ -1214,7 +1256,8 @@ def _num(v):
 # Discovery (both): /proc comm -> pid; the lock file it holds open -> session; TMUX / TMUX_PANE in
 # its environment -> pane (only on the tmux server aipanel talks to); /proc/<pid>/cwd -> project.
 # Codex: thread id -> rollout jsonl (state db, else a sessions/ glob), parsed into the same events
-# as Claude transcripts. agy: screen + busy/idle from the integer columns of its conversation db.
+# as Claude transcripts. agy: conversation id -> conversations/<id>.db, whose protobuf step blobs
+# are decoded (see AGY_FIELDS) into the same events.
 
 
 def find_procs(names, root="/proc"):
@@ -1503,6 +1546,233 @@ def codex_prompt_in(raw_lines):
             continue
         if txt:
             return txt
+    return None
+
+
+def _pb_varint(b, i):
+    r = s = 0
+    while True:
+        c = b[i]                              # IndexError past the end: truncated
+        i += 1
+        r |= (c & 0x7f) << s
+        if c < 0x80:
+            return r, i
+        s += 7
+        if s > 63:
+            raise IndexError("varint too long")
+
+
+def pb_fields(b):
+    """[(field number, value)] of one protobuf message (wire format, no schema): varints and
+    fixed64 / fixed32 as unsigned ints, length-delimited fields as bytes. Stops quietly at the
+    first malformed or truncated field; anything but bytes gives []."""
+    out = []
+    if not isinstance(b, (bytes, bytearray)):
+        return out
+    i, n = 0, len(b)
+    try:
+        while i < n:
+            tag, i = _pb_varint(b, i)
+            f, wt = tag >> 3, tag & 7
+            if f == 0:
+                break
+            if wt == 0:
+                v, i = _pb_varint(b, i)
+            elif wt in (1, 5):
+                k = 8 if wt == 1 else 4
+                v, i = int.from_bytes(b[i:i + k], "little"), i + k
+            elif wt == 2:
+                ln, i = _pb_varint(b, i)
+                v, i = bytes(b[i:i + ln]), i + ln
+            else:
+                break                         # groups: not used by agy
+            if i > n:
+                break
+            out.append((f, v))
+    except IndexError:
+        pass
+    return out
+
+
+def pb_get(b, *path):
+    """All values at a field-number path (repeated fields at any level are all followed)."""
+    vals = [b]
+    for f in path:
+        vals = [v for x in vals if isinstance(x, bytes) for k, v in pb_fields(x) if k == f]
+    return vals
+
+
+def pb_str(b, *path):
+    """The string at path ('' if none; a repeated / doubled singular field: the last one wins)."""
+    v = [x for x in pb_get(b, *path) if isinstance(x, bytes)]
+    return v[-1].decode("utf-8", "replace") if v else ""
+
+
+def pb_int(b, *path):
+    """The (signed 64-bit) int at path, or None."""
+    v = [x for x in pb_get(b, *path) if isinstance(x, int)]
+    if not v:
+        return None
+    return v[-1] - (1 << 64) if v[-1] >= 1 << 63 else v[-1]
+
+
+# Lines agy puts before a tool's output: timestamps (older CLIs), a command's exit code.
+_AGY_RESULT_HEAD = re.compile(r"(?:(?:Created|Completed) At: [^\n]*\n)*"
+                              r"(?:Command exited with code (-?\d+)\.\s*(?:Command output:\n)?)?")
+
+
+def _agy_inp(call, payload):
+    """Tool input dict: the call's arguments_json, else the generic step's string args."""
+    try:
+        inp = json.loads(pb_str(call, 3))
+    except Exception:
+        inp = None
+    if isinstance(inp, dict):
+        return inp
+    return {pb_str(e, 1): pb_str(e, 2) for e in pb_get(payload, *AGY_FIELDS["args"])}
+
+
+def agy_step(idx, step_type, status, payload):
+    """One agy step (steps row) -> (events like parse_events', context tokens of its model call or
+    None). Unknown step types and undecodable payloads give ([], None)."""
+    kind, F = AGY_STEP_TYPES.get(step_type), AGY_FIELDS
+    p = payload if isinstance(payload, bytes) else b""
+    if kind == "user":
+        txt = (pb_str(p, *F["user"]) or pb_str(p, *F["query"])
+               or "\n".join(x.decode("utf-8", "replace") for x in pb_get(p, *F["items"]) if isinstance(x, bytes)))
+        return ([("user", txt.strip())] if txt.strip() else []), None
+    if kind == "planner":
+        txt = (pb_str(p, *F["modified"]) or pb_str(p, *F["response"])).strip()
+        u = (pb_get(p, *F["usage"]) or [b""])[-1]
+        n = sum(pb_int(u, k) or 0 for k in (2, 4, 5))
+        return ([("text", txt)] if txt else []), (n or None)
+    if kind == "error":
+        d = (pb_get(p, *F["error_msg"]) or [b""])[-1]
+        txt = (pb_str(d, 1) or pb_str(d, 2)).strip()
+        return ([("result", None, txt, True)] if txt else []), None
+    if kind != "generic" or not (pb_get(p, *F["call"]) or pb_get(p, F["args"][0])):
+        return [], None
+    call = (pb_get(p, *F["call"]) or [b""])[-1]
+    name, cid = pb_str(call, 2) or "?", pb_str(call, 1) or f"agy-step-{idx}"
+    inp = _agy_inp(call, p)
+    claude, keys = AGY_TOOLS.get(name, (name, ()))
+    arg = next((_str(inp.get(k)) for k in keys if _str(inp.get(k)).strip()), "")
+    arg = re.sub(r"^file://", "", arg) or _str(inp.get("toolSummary")) or tool_arg(
+        {k: v for k, v in inp.items() if k not in ("toolAction", "toolSummary")})
+    if claude == "Bash":
+        act = bash_activity(arg)
+    elif claude == "Agent":
+        subs = inp.get("Subagents") if isinstance(inp.get("Subagents"), list) else []
+        act = tool_activity("Agent", {"subagent_type": " ".join(
+            _str(s.get("TypeName")) for s in subs if isinstance(s, dict))})
+    else:
+        act = tool_activity(claude, inp)
+    ev = [("tool", claude, " ".join(arg.split()), cid, act)]
+    if status in AGY_STEP_DONE:
+        err = (pb_get(p, *F["error"]) or [None])[-1]
+        txt = pb_str(p, *F["result"]) or (pb_str(err, 2) or pb_str(err, 1) if err is not None else "")
+        code = pb_int(p, *F["exit"])
+        m = _AGY_RESULT_HEAD.match(txt)
+        if m and code is None and m.group(1):
+            code = int(m.group(1))
+        ev.append(("result", cid, txt[m.end():] if m else txt,
+                   status in AGY_STEP_FAILED or err is not None or code not in (None, 0)))
+    return ev, None
+
+
+def parse_agy(rows, info=None):
+    """agy steps rows (idx, step_type, status, step_payload), oldest first -> the same events as
+    parse_events. info gets "ctx" (tokens of the last model call's request) when one has usage."""
+    info = info if info is not None else {}
+    ev = []
+    for idx, typ, status, payload in rows:
+        try:
+            e, n = agy_step(idx, typ, status, payload)
+        except Exception:                     # an odd blob: skip the step, keep the rest
+            continue
+        ev += e
+        if n:
+            info["ctx"] = n
+    return ev
+
+
+_agy_tx = {}                                  # db -> (write time, {idx: (row sig, events, ctx)}, events, info)
+_agy_gen = {}                                 # db -> ((idx, size) of the last gen_metadata row, info)
+_agy_first = {}                               # db -> first prompt
+
+
+def agy_gen(db):
+    """{"model", "ctx", "ctx_max"} of the last model call of a conversation (gen_metadata), cached
+    by that row's idx and size: the blob is large (the whole prompt), so it is read only when new."""
+    last = ro_query(db, "select idx, length(data) as n from gen_metadata order by idx desc limit 1")
+    key = (last[0].get("idx"), last[0].get("n")) if last else None
+    hit = _agy_gen.get(db)
+    if hit and hit[0] == key:
+        return hit[1]
+    info = {}
+    if key:
+        rows = ro_query(db, "select data from gen_metadata where idx = ?", (key[0],))
+        d = rows[0].get("data") if rows else None
+        F = AGY_FIELDS
+        model = pb_str(d, *F["model"]) or pb_str(d, *F["response_model"])
+        if model:
+            info["model"] = model
+        for k in ("ctx", "ctx_max"):
+            n = pb_int(d, *F[k])
+            if n and n > 0:
+                info[k] = n
+    _agy_gen[db] = (key, info)
+    return info
+
+
+def agy_transcript(db):
+    """(events, info) of an agy conversation db: its last AGY_TAIL_STEPS steps decoded, oldest first.
+    Cached by the db's write time; on a change only the steps whose type / status / payload size
+    changed are read again. info: "steps" ([{idx, status}] newest first, for agy_busy), "ctx",
+    "ctx_max", "model" (the last model call's, else ctx from the last step usage)."""
+    mt = agy_mtime(db)
+    hit = _agy_tx.get(db)
+    if hit and hit[0] == mt:
+        return hit[2], hit[3]
+    old = hit[1] if hit else {}
+    rows = ro_query(db, "select idx, step_type, status, length(step_payload) as n from steps"
+                        " order by idx desc limit ?", (AGY_TAIL_STEPS,))
+    sig = {r.get("idx"): (r.get("step_type"), r.get("status"), r.get("n")) for r in rows}
+    need = [i for i, s in sig.items() if i not in old or old[i][0] != s]
+    blobs = {}
+    for k in range(0, len(need), 500):        # stay under SQLite's bound-variable limit
+        part = need[k:k + 500]
+        blobs.update((r.get("idx"), r.get("step_payload")) for r in ro_query(
+            db, f"select idx, step_payload from steps where idx in ({','.join('?' * len(part))})", part))
+    steps, complete = {}, True
+    for i in sorted(k for k in sig if isinstance(k, int)):
+        s = sig[i]
+        if i in old and old[i][0] == s:
+            steps[i] = old[i]
+        elif i in blobs:
+            si = {}
+            steps[i] = (s, parse_agy([(i, s[0], s[1], blobs[i])], si), si.get("ctx"))
+        else:
+            complete = False                  # vanished or unreadable meanwhile: retried next time
+    ev = [e for i in steps for e in steps[i][1]]
+    info = {"steps": [{"idx": i, "status": sig[i][1]} for i in sorted(steps, reverse=True)]}
+    ctx = next((steps[i][2] for i in sorted(steps, reverse=True) if steps[i][2]), None)
+    if ctx:
+        info["ctx"] = ctx
+    info.update(agy_gen(db))
+    _agy_tx[db] = (mt if complete else None, steps, ev, info)
+    return ev, info
+
+
+def agy_first_prompt(db):
+    """The first user step's text in an agy conversation db (cached once found), or None."""
+    if db in _agy_first:
+        return _agy_first[db]
+    rows = ro_query(db, "select step_payload from steps where step_type = 14 order by idx limit 1")
+    ev = parse_agy([(0, 14, 3, rows[0].get("step_payload"))]) if rows else []
+    if ev:
+        _agy_first[db] = ev[0][1]
+        return ev[0][1]
     return None
 
 
@@ -1889,29 +2159,102 @@ class Source:
                     out.append(error_tile("xa:" + k, k, e))
         return out
 
+    def agy_summaries(self, sql, args=()):
+        return ro_query(os.path.join(self.agy_dir, "conversation_summaries.db"), sql, args)
+
+    def agy_db(self, conv):
+        return os.path.join(self.agy_dir, "conversations", f"{conv}.db")
+
+    def agy_events(self, db):
+        try:
+            if db and os.path.exists(db):
+                return agy_transcript(db)
+        except Exception:
+            pass
+        return [], {}
+
+    def agy_prompt_of(self, db):
+        try:
+            return agy_first_prompt(db) if db and os.path.exists(db) else None
+        except Exception:
+            return None
+
     def agy_tiles(self, pid, now, capture=True):
         locks = held_files(pid, os.path.join(self.agy_dir, "presence"), self.proc_root)
         convs = sorted(os.path.basename(p)[:-len(".lock")] for p in locks if p.endswith(".lock"))
-        conv = convs[-1] if convs else None
+        if len(convs) > 1:                    # prefer a top-level conversation over a subagent's
+            q = ",".join("?" * len(convs))
+            subs = {r.get("conversation_id") for r in self.agy_summaries(
+                f"select conversation_id from conversation_summaries where conversation_id in ({q})"
+                " and parent_conversation_id != ''", convs)}
+            convs = [c for c in convs if c not in subs] or convs
+        conv = max(convs, key=lambda c: (agy_mtime(self.agy_db(c)), c)) if convs else None
         tid, cwd, proj, pane, lines = self.cli_main("agy", pid, conv, capture)
-        db = os.path.join(self.agy_dir, "conversations", f"{conv}.db") if conv else None
-        steps, summ, mtime = [], {}, 0
+        db = self.agy_db(conv) if conv else None
+        summ, mtime = {}, 0
+        tx, info = self.agy_events(db)
         if db and os.path.exists(db):
-            steps = ro_query(db, "select idx, status from steps order by idx desc limit 4")
             mtime = agy_mtime(db)
-            summ = next(iter(ro_query(os.path.join(self.agy_dir, "conversation_summaries.db"),
-                                      "select * from conversation_summaries where conversation_id = ?",
-                                      (conv,))), {})
+            summ = next(iter(self.agy_summaries("select * from conversation_summaries where conversation_id = ?",
+                                                (conv,))), {})
+        steps = info.get("steps", [])
         n = (_num(steps[0].get("idx")) + 1) if steps else 0
         st = "busy" if agy_busy(steps, summ, mtime, now) else "idle"
+        act = classify(tx)
         name = _str(summ.get("title"))
         dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
         names = " · ".join(([name] if name else []) + ([f"{n} steps"] if n else []) + [st]
                            + ([] if conv else ["no conversation yet"]))
-        title = f"{dot} {cli_tag('agy')}{BOLD}{proj}{RESET} · {names}"
-        return [Tile(tid, "main", title, st, pane, lines=lines, project=proj, text=name, tx=[],
-                     prompt=agy_prompt(self.agy_dir, conv) or name or None, label=name or proj,
-                     mtime=mtime, pid=pid, path=db, cwd=cwd or None, cli="agy")]
+        title = f"{dot} {cli_tag('agy')}{tag(act)}{BOLD}{proj}{RESET} · {names}"
+        model = info.get("model", "")
+        out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name, tx=tx,
+                    prompt=self.agy_prompt_of(db) or agy_prompt(self.agy_dir, conv) or name or None,
+                    label=name or proj, mtime=mtime, pid=pid, ctx=info.get("ctx"),
+                    ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None),
+                    path=db, cwd=cwd or None, model=model, cli="agy")]
+        if conv:
+            out += self.agy_subs(conv, tid, name or proj, proj, cwd, pane, now)
+        return out
+
+    def agy_subs(self, conv, parent_tid, parent_label, proj, cwd, pane, now):
+        """Subagent tiles: conversations whose summary names this one as parent (and theirs, a few
+        levels), written in the last SUB_MAX_AGE."""
+        out, todo, seen = [], [conv], {conv}
+        for _ in range(3):
+            if not todo:
+                break
+            q = ",".join("?" * len(todo))
+            rows = [r for r in self.agy_summaries(
+                f"select * from conversation_summaries where parent_conversation_id in ({q})"
+                " order by last_modified_time", todo)
+                if isinstance(r.get("conversation_id"), str) and r["conversation_id"] not in seen]
+            todo = [r["conversation_id"] for r in rows]
+            seen.update(todo)
+            for r in rows:
+                k = r["conversation_id"]
+                try:
+                    db = self.agy_db(k)
+                    mt = agy_mtime(db) if os.path.exists(db) else 0
+                    if now - mt > SUB_MAX_AGE:
+                        continue
+                    ev, info = self.agy_events(db)
+                    sact = classify(ev)
+                    nick = _str(r.get("agent_name")) or k[:8]
+                    prompt = self.agy_prompt_of(db)
+                    what = _str(r.get("title")) or first_line(prompt or "")
+                    model = info.get("model") or "?"
+                    sst = "busy" if agy_busy(info.get("steps", []), r, mt, now) else "idle"
+                    title = f"↳ {tag(sact)}{BOLD}{nick}{RESET} ({model}) · {what} · {ago(now - mt)} ago"
+                    sid = "ga:" + k + (f"@{parent_tid}" if "ga:" + k in self.seen_ids else "")
+                    self.seen_ids.add(sid)
+                    out.append(Tile(sid, "sub", title, sst, pane, parent=parent_tid, events=ev, project=proj,
+                                    activity=sact, text=f"{nick} {what}", prompt=prompt,
+                                    parent_label=parent_label, label=nick, model=model, mtime=mt,
+                                    ctx=info.get("ctx"), path=db, cwd=cwd, cli="agy",
+                                    ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None)))
+                except Exception as e:
+                    out.append(error_tile("ga:" + k, k, e))
+        return out
 
 # ---------------------------------------------------------------- load: CPU, GPU, context
 

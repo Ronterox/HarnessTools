@@ -436,12 +436,41 @@ name as its live parent is skipped). For each one:
   The ctx gauge is the last request's `total_tokens` over `model_context_window`. The
   first prompt is `threads.first_user_message` (else the rollout's first user message). Spawned threads (`thread_spawn_edges`, a
   few levels deep) whose rollout changed in the last 10 min are subagent tiles.
-- **agy**: the conversation is the `presence/<id>.lock` it holds open. Only screen and
-  busy/idle: busy if one of the last two rows of `conversations/<id>.db` `steps` has a
-  status other than 3/6/7 (8 = the step being generated), if `conversation_summaries.db`
-  says `RUNNING` or `not_fully_idle`, or if the db changed in the last 10 s. The step
-  payloads (protobuf) are not decoded. The title is the summary's title; the tree view's
-  prompt is the first typed prompt for that conversation in `history.jsonl`.
+- **agy**: the conversation is the `presence/<id>.lock` it holds open (if it holds several,
+  one whose summary has no parent, the most recently written). Its `conversations/<id>.db`
+  (opened read-only) keeps each step as a protobuf blob (`steps.step_payload` =
+  `gemini_coder.Step`). The field numbers aipanel reads (`AGY_FIELDS`, one table) come from
+  the schema agy embeds in its own binary (serialized `FileDescriptorProto`s), not from
+  guessing; a small stdlib wire-format reader pulls them out. The last 200 steps become the
+  same events as a Claude transcript (activity tag, trail, tree view); a step is re-read only
+  when its type, status or payload size changes. Decoded per `step_type`:
+  - 14 user input: `user_response` -> a user prompt; the first one is the tree view's prompt
+    (else the first typed prompt in `history.jsonl`).
+  - 15 planner response: `modified_response`, else `response` -> assistant text (thinking
+    skipped); its `model_usage` (input + cache read + cache write tokens) is the ctx fallback.
+  - 132 generic = every agy tool call: name + `arguments_json` from `metadata.tool_call`,
+    result text from `generic.result` (agy's `Created At` / `Command exited with code N`
+    header lines cut). Tools count as Claude's: `run_command` Bash, `read_file` /
+    `view_file` Read, `list_dir` LS, `find_by_name` Glob, `grep_search` Grep, `search_web`
+    WebSearch, `edit_file` / `replace_file_content` Edit, `write_file` / `write_to_file`
+    Write, `invoke_subagent` Agent (activity from its `TypeName`s); others keep their name
+    and no activity (`manage_task`, `update_steps`, ...). Red result: step status
+    CANCELED / ERROR / INTERRUPTED, an `error` on the step, or a non-zero terminal exit code.
+    No result while the step is unfinished.
+  - 17 error message: a red result line (e.g. "The stream was interrupted").
+  - Anything else (101 system message = background task notifications, 23 checkpoint, an
+    unknown type, an undecodable blob) is skipped; with nothing decodable the tile is
+    screen + busy/idle as before.
+
+  Busy if one of the last two steps is unfinished (any status but DONE 3, INVALID 4,
+  CLEARED 5, CANCELED 6, ERROR 7, INTERRUPTED 12), if `conversation_summaries.db` says
+  `RUNNING` or `not_fully_idle`, or if the db changed in the last 10 s. Model and ctx gauge
+  come from the last `gen_metadata` row (read only when a new one appears: it holds the whole
+  prompt): `planner_config.model_name`, and `context_window_metadata`'s
+  `estimated_tokens_used` over `max_context_tokens` (the numbers behind agy's own `Ctx %`).
+  The title is the summary's title. Subagents are the conversations whose summary row has
+  this one as `parent_conversation_id` (a few levels), written in the last 10 min; their
+  name is the summary's `agent_name`.
 - The input box cut: Codex's `›` composer (only near the bottom of the screen; `› 1.` menu
   choices stay), agy's `>` box (it needs the box's bottom rule too, since agy draws past
   prompts under a rule as well).
