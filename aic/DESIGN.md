@@ -446,6 +446,33 @@ and have the AI build what you add. The code stays the truth.
     the report and the ast reader (and its `python_reader` switch, and the
     harness) was deleted; its output is frozen as golden facts that the
     engine must reproduce ([tests/test_golden.py](tests/test_golden.py)).
+  - **JS/TS, C, Go and shell on the engine (parity phase).** aiblob's
+    analyzer moves into the engine as it is (`aic/readers/analyzer/`:
+    analyze.py and lang_*.py, grammars from the pinned language pack, which
+    parses JS/TS/C/Go exactly as aiblob's packages do; Python and bash differ
+    a little and are bridged), with aiblob's export (`export.py`), behind a
+    switch while the user compares: `"foreign_reader": "aiblob" | "engine"`
+    in `.aic/settings.json` or `AIC_FOREIGN_READER`, default aiblob.
+    Decisions: (1) units are the base layer's (split.py `_analyzer`, aiblob's
+    cut: carved `<GET /p>` / `<test x>` handlers included, whatever extension
+    is on). (2) Facts come from one analysis of the whole project per engine
+    run (cross-file and cross-language: a script running `node x.js`), with
+    the pages, package.json and go.mod files sent along (`ctx.context`),
+    shared by the built-in extensions `javascript`, `c`, `go`, `shell`; the
+    frameworks' entries are separate extensions with manifest detection:
+    `express` (Express-style routers, node:http branches), `go-http`
+    (net/http, chi, gorilla, gin, echo, fiber, httprouter), `go-cli` (cobra,
+    urfave/cli), on the functions their files define or register. (3) Each
+    file's parse is kept in `ctx.memo` as JSON (no pickle; shared parts kept
+    once). (4) Parity (scan + graph, aiblob vs engine) on aic's foreign
+    fixture, aiblob's own fixtures, aigource, aiblob's web front end,
+    HarnessTools (12,085 units), shell scripts, express, ky, chi, vite's
+    create-vite and playground: zero differences in units and facts; by
+    design, a framework's routes need it detected (`{"readers": {"express":
+    true}}` forces it). aiblob's output is frozen as golden facts
+    ([tests/test_golden_foreign.py](tests/test_golden_foreign.py)); the
+    report is the parity phase's, the aiblob path stays until the user
+    accepts.
   - **Limits.** Dynamic calls (a function looked up by name, a callback kept
     in a dict) are not seen, so the prompt calls the graph strong evidence,
     not the truth. `obj.m()` on an object of unknown class is guessed only

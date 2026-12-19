@@ -353,6 +353,7 @@ def scan(root):
         text = _text(os.path.join(root, rel))
         if text is not None and not run_file(rel, text):
             texts[rel] = text
+    foreign.choose(root)  # (aiblob or the readers engine reads JS/TS/C/Go/shell: the parity switch)
     other = foreign.export(root, texts)
     other.update(readers.export(root, texts, rels))
     units = {}

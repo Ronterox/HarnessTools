@@ -1,0 +1,4 @@
+[
+ "js/app.js:<module>: calls js/app.js:greet",
+ "js/app.js:<module>: entry [js.app]"
+]

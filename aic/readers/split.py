@@ -50,6 +50,7 @@ QUERIES = os.path.join(HERE, "queries")
 PACK = "tree-sitter-language-pack"
 SCENE = "godot_scene"
 PYTHON = "python"
+ANALYZER = ("javascript", "typescript", "tsx", "c", "go", "bash")  # cut by aiblob's rules: analyzer/export.py
 PY2 = {"print_statement", "exec_statement"}  # (Python 2: Python's parser refuses them)
 PY_IMPORTS = {"import_statement", "import_from_statement", "future_import_statement"}
 MAX_CHARS = 1_000_000
@@ -512,6 +513,8 @@ def split(rel, text):
     it). Python is cut by its own rule (_python: aic's units of Python, no file's own unit, kinds), its facts
     left to the python reader extension."""
     lang = grammar(rel)
+    if lang in ANALYZER:
+        return _analyzer(rel, text, lang)
     if lang is None or len(text) > MAX_CHARS:
         return None
     lines = text.split("\n")
@@ -575,6 +578,17 @@ def split(rel, text):
             at = where(_sources[lang], _queries[lang], pi) if pi is not None else RULE_CALL
             calls.append((owner.get(nm.start_point[0] + 1, ""), m.group(1), how, recv, nargs, at))
     return lang, units, calls, entries, arity, {str(k): v for k, v in owner.items()}, {}
+
+
+def _analyzer(rel, text, lang):
+    """JS/TS, C, Go and shell, cut as aiblob's analyzer cut them for aic (analyzer/export.py units: functions,
+    methods, carved handlers `<GET /p>` / `<test name>`, the rest `<module>`; no size limit), their facts left to
+    the javascript, c, go and shell reader extensions."""
+    if get_language is None:
+        return None
+    from analyzer import export
+    got = export.units(rel, text)
+    return (lang, got[0], [], {}, {}, got[1], {}) if got else None
 
 
 def missing():

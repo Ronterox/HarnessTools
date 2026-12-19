@@ -14,7 +14,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   current                 pinned worker session id (absent = auto: most recent worker)
   workers/<sid>.json      written by the hook on every worker event
   compilers.json          ["<sid>", ...]  claude sessions owned by aic (excluded from pickers)
-  settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine
+  settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}, "foreign_reader": "aiblob"|"engine"}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine; foreign_reader: see Concepts, Other languages
   watch.pid               pid of the running `aic watch`
   docs/<name>.md          the human's docs, shared by all worker sessions (editor writes; see Docs)
   docs/<name>.aic         a concept doc (see Concepts)
@@ -708,7 +708,18 @@ model call; the file is created `O_EXCL`).
   one unit per Python file.
 - **Other languages, aiblob** (C, JS/TS, Go, shell: by extension, or a shebang
   naming sh, bash, dash, zsh or ksh; `aic/foreign.py`; temporary, until the
-  readers engine reads them too): aiblob's analyzer runs
+  readers engine reads them alone). Who reads them is a switch while the
+  engine's parity is checked: `$AIC_FOREIGN_READER`, else `.aic/settings.json`
+  `"foreign_reader"`, `aiblob` (the default) or `engine`. With `engine`, aiblob
+  never runs: the readers engine reads them (aiblob's analyzer moved into it,
+  `aic/readers/analyzer/`, grammars from its pinned language pack) with the
+  same units, ids, pieces and facts, as the built-in extensions `javascript`,
+  `c`, `go`, `shell` (every file of their languages) and the frameworks'
+  `express`, `go-http`, `go-cli` (their routes, middleware, error handlers and
+  commands, on the files that import or depend on them; see
+  `aic/readers/README.md`); the pages, `package.json` and `go.mod` files go
+  along in the request (`context`), and each file's parse is kept in the
+  engine's memo (JSON). With `aiblob`: aiblob's analyzer runs
   as a subprocess, `<aiblob>/.venv/bin/python <aiblob>/export_graph.py ROOT
   --files-json - --cache <parse cache>`, with those files' texts as JSON on
   stdin (what aic hashed is what is analyzed), plus the Python files, pages,

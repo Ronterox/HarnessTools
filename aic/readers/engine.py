@@ -6,6 +6,7 @@ subprocess with the python of its own venv (tree-sitter, tree-sitter-language-pa
 
 request: {"files": {rel: text}         the files in the engine's languages (the only ones read here)
           "paths": [rel]               every file of the project (a Python half may look for project.godot)
+          "context": {rel: text}       (optional) pages, package.json, go.mod: how the code runs (ctx.context)
           "readers": [{"name", "source": "built-in"|"user", "languages": [grammar],
                        "files": [rel]  the files it is active on (aic decided: reader.json's detect)
                        "queries": [[file name, text]]   its *.scm files (`<language>.scm`, `<language>.*.scm`)
@@ -76,6 +77,11 @@ class Ctx:
         self._e, self._reader = engine, reader
         self.texts = engine.files  # {rel: text}: every file the engine reads
         self.paths = engine.paths  # [rel]: every file of the project
+        self.context = engine.context  # {rel: text}: the pages, package.json and go.mod files sent along
+
+    def lang(self, rel):
+        """The grammar of a file the engine reads (None: not one)."""
+        return self._e.langs.get(rel)
 
     def units(self, rel):
         """{symbol: pieces} of a file ("" the file's own); a file left whole: {"": None}."""
@@ -131,6 +137,8 @@ class Engine:
     def __init__(self, req):
         self.files = {str(k): v for k, v in (req.get("files") or {}).items() if isinstance(v, str)}
         self.paths = [str(p) for p in req.get("paths") or []]
+        self.context = {str(k): v for k, v in (req.get("context") or {}).items() if isinstance(v, str)}
+        self.pathset = set(self.paths)
         self.readers = req.get("readers") or []
         self.errors = []
         self.shared, self._trees = {}, {}
@@ -305,12 +313,14 @@ class Engine:
 
     # -- facts -> records -----------------------------------------------------
     def target(self, f, sym):
-        """The unit id a call / ref fact names (`to`, else its value by name: a unit of that name in its
-        file, else the one unit of the language with it) and whether it was found by name only."""
+        """The unit id a call / ref fact names (`to`: a unit, or a ref's project file; else its value by name: a
+        unit of that name in its file, else the one unit of the language with it) and whether it was found by name
+        only."""
         rel = f["file"]
         if f.get("to"):
             t = f["to"]
-            return (t, f.get("guessed", False)) if t in self.recs or t in self.files else (None, False)
+            ok = t in self.recs or t in self.files or f["kind"] == "ref" and t in self.pathset
+            return (t, f.get("guessed", False)) if ok else (None, False)
         m = split.LAST.search(f["value"][-200:])
         if not m:
             return None, False
@@ -462,7 +472,8 @@ def save_cache(path, version, cache, files):
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-readers-")  # (0600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"version": version, "files": {k: v for k, v in cache.items() if k in keep}}, f)
+            f.write(json.dumps({"version": version, "files": {k: v for k, v in cache.items() if k in keep}}))
+            # (dumps, not dump: json.dump encodes in Python, dumps in C; seconds on a big project's memo)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -486,7 +497,7 @@ def main():
         except OSError:
             pass
     doc["seconds"] = round(time.time() - t0, 2)
-    json.dump(doc, sys.stdout, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    sys.stdout.write(json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False))  # (C, as above)
     sys.stdout.write("\n")
     return 0
 

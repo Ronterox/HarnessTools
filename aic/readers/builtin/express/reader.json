@@ -1,0 +1,3 @@
+{"description": "Express-style routing (express, koa-router, fastify, hono, ...; plain node:http request branches): app.get('/p', h), router.use, app.route('/p').get(), mounted prefixes -> routes, middleware hooks, error handlers",
+ "extends": "javascript",
+ "detect": {"package": ["express", "router", "koa", "koa-router", "@koa/router", "fastify", "restify", "polka", "hono", "connect"], "imports": ["express", "router", "koa-router", "@koa/router", "fastify", "restify", "polka", "hono", "connect", "http", "node:http", "https", "node:https"]}}

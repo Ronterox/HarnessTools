@@ -1,0 +1,3 @@
+{"description": "Go HTTP routing (net/http, chi, gorilla/mux, gin, echo, fiber, httprouter): handlers, inline handlers <GET /p>, middleware hooks, not-found handlers",
+ "extends": "go",
+ "detect": {"imports": ["net/http", "github.com/go-chi/chi", "github.com/gorilla/mux", "github.com/gin-gonic/gin", "github.com/labstack/echo", "github.com/gofiber/fiber", "github.com/julienschmidt/httprouter"]}}

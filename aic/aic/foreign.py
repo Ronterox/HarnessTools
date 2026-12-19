@@ -5,7 +5,10 @@ aic stays stdlib-only: aiblob (tree-sitter, its own .venv) runs as a subprocess,
 concepts.scan splits those files into units by the spans; graph.link turns the
 facts into the graph's per-unit fields. Python never goes through here (ast).
 This is temporary: aic's own readers engine (readers.py, aic/readers/) reads the other
-languages (Rust, GDScript, Godot scenes, ...) and will read these too.
+languages (Rust, GDScript, Godot scenes, ...) and reads these too when the switch says
+so (choose: env AIC_FOREIGN_READER, else .aic/settings.json "foreign_reader": "aiblob"
+| "engine"; default aiblob until the engine's parity is accepted): aiblob's analyzer
+moved into it (aic/readers/analyzer/), with the same units and facts.
 
 Where aiblob is: env AIC_AIBLOB (its directory; its python: AIC_AIBLOB_PYTHON,
 else <dir>/.venv/bin/python), else HarnessTools/aiblob beside aic. Absent or
@@ -30,7 +33,7 @@ import sys
 import tempfile
 import time
 
-from . import graph, style
+from . import graph, paths, style
 
 EXTS = {"js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx", "c", "h", "go", "sh", "bash"}
 SHELLS = {"sh", "bash", "dash", "zsh", "ksh"}
@@ -44,6 +47,8 @@ FAILURE_TTL = 600  # s: a failed export is not retried before this, unless the f
 KEEP_DAYS = 30  # cache files not used for this long are removed when one is saved
 # what the exporter runs with: never the caller's API keys or tokens
 ENV_KEEP = {"PATH", "HOME", "LANG", "TMPDIR", "TZ", "USER", "LOGNAME"}
+READERS = ("aiblob", "engine")
+READER = "aiblob"  # what reads these languages in the project of the last choose(): aiblob or the readers engine
 notice = None  # why the last export() left files as one unit each (None: nothing to say)
 _said = set()
 
@@ -55,6 +60,18 @@ def say():
         st = style.Style(sys.stderr)
         head, sep, rest = notice.partition(": ")
         sys.stderr.write(st("warning", head) + sep + st.auto(style.printable(rest)) + "\n")
+
+
+def choose(root):
+    """Who reads these languages in project `root`: env AIC_FOREIGN_READER, else .aic/settings.json's
+    "foreign_reader", else aiblob. -> "aiblob" | "engine" (also READER, which readers.py reads)."""
+    global READER
+    v = os.environ.get("AIC_FOREIGN_READER")
+    if v not in READERS:
+        s = paths.read_json(os.path.join(paths.aic_dir(root), "settings.json"), {}) if root else {}
+        v = s.get("foreign_reader") if isinstance(s, dict) else None
+    READER = v if v in READERS else "aiblob"
+    return READER
 
 
 def wanted(rel, text):
@@ -166,7 +183,7 @@ def write_private(path, data):
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+            f.write(json.dumps(data))  # (dumps: C; json.dump encodes in Python, seconds on a big project)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -233,6 +250,8 @@ def export(root, texts):
     same files and aiblob, so a hanging export does not hold every command)."""
     global notice
     notice = None
+    if READER == "engine":  # (readers.export reads them)
+        return {}
     code = sorted(r for r, t in texts.items() if not r.endswith(".py") and not graph.python_script(r, t)
                   and wanted(r, t))
     if not code:

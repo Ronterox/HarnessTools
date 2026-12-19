@@ -1,0 +1,14 @@
+[
+ "calc/calc.go:Sum: calls calc/calc.go:parse",
+ "calc/calc.go:Sum: data global:calc.ErrEmpty",
+ "calc/calc_test.go:TestSum: calls calc/calc.go:Sum",
+ "calc/calc_test.go:TestSum: entry [test TestSum]",
+ "main.go:<module>: calls main.go:main",
+ "main.go:<module>: entry [main]",
+ "main.go:init: data env:CALC_VERBOSE",
+ "main.go:init: data global:main.go:verbose",
+ "main.go:main: calls calc/calc.go:Sum",
+ "main.go:main: calls main.go:init",
+ "main.go:main: calls main.go:report",
+ "main.go:report: data global:main.go:verbose"
+]

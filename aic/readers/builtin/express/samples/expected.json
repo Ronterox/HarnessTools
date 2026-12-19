@@ -1,0 +1,10 @@
+[
+ "notes.js:<DELETE /:id>: entry [DELETE /notes/:id]",
+ "notes.js:audit: entry [middleware /notes/:id]",
+ "notes.js:create: entry [POST /notes]",
+ "notes.js:list: entry [/notes]",
+ "notes.js:show: entry [/notes/:id]",
+ "server.js:<GET /files/:name>: entry [/files/:name]",
+ "server.js:<GET /users/(\\d+)>: entry [/users/(\\d+)]",
+ "server.js:<POST /users>: entry [POST /users]"
+]

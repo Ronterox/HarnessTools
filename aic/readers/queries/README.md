@@ -6,7 +6,8 @@ the same rules for every language; reader extensions add facts on top (`../READM
 downloaded at run time). Moved here from aiblob, unchanged.
 
 - `languages.json`: grammar name (as the pack names it) -> file extensions. A file is read here only when its
-  extension is listed and neither aic's Python reader nor aiblob (JS/TS/C/Go/shell, for now) reads it.
+  extension is listed and aiblob does not read it (JS/TS/C/Go/shell: javascript, typescript, tsx, c, go, bash, while
+  foreign.READER is aiblob; those have no tags query here: `../analyzer/` cuts them, see `../README.md`).
   `godot_scene` is no grammar: Godot `.tscn` scenes are cut line by line into their `[node]` sections.
 - `<grammar>/tags.scm`: the language's tags query, the standard one of its grammar's repository (GitHub's code
   navigation uses them): `@definition.function|method|constructor|macro` become units that keep what is

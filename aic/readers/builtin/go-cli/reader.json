@@ -1,0 +1,3 @@
+{"description": "Go command-line frameworks (cobra, urfave/cli): each command's Run / Action is a command entry",
+ "extends": "go",
+ "detect": {"imports": ["github.com/spf13/cobra", "github.com/urfave/cli"]}}

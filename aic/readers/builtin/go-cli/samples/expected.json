@@ -1,0 +1,4 @@
+[
+ "cmd/root.go:<cmd add>: entry [add]",
+ "cmd/root.go:listItems: entry [list]"
+]

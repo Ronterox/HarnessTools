@@ -1,0 +1,2 @@
+{"description": "Shell scripts, as aiblob's analyzer read them (analyzer/lang_sh.py): functions, sourced files, scripts and programs run (python x.py, node x.js), env:/file: data, error paths; every script's own code runs",
+ "language": "bash"}

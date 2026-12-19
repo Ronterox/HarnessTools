@@ -1,0 +1,5 @@
+[
+ "handlers/notes.go:Handler.CreateNote: entry [POST /notes]",
+ "handlers/notes.go:Handler.ListNotes: entry [/notes]",
+ "main.go:<ANY /health>: entry [/health]"
+]

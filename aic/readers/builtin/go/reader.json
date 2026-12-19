@@ -1,0 +1,2 @@
+{"description": "Go, as aiblob's analyzer read it (analyzer/lang_go.py): packages by directory and go.mod, calls by Go's scoping and types, data, error paths, func main, init, tests",
+ "language": "go"}

@@ -10,16 +10,20 @@ framework's routes. Extensions change **facts, never units**: unit ids stay the 
 Python is read by the engine too: built-in extensions `python` and `flask` (below). (aic's own ast reader was
 deleted once they matched it; `aic/tests/test_golden.py` checks them against what it produced.) Without the
 venv each Python file is one unit, and a compile refuses to touch an index until `aic init` has set it up.
-JS/TS/C/Go/shell are read by aiblob's analyzer (temporary: the engine takes them over later). An extension for a
-language the engine does not read here is detected but not applied (`aic readers` says so).
+JS/TS/C/Go/shell are read by aiblob's analyzer (foreign.py, temporary) unless `.aic/settings.json` says
+`"foreign_reader": "engine"` (or `AIC_FOREIGN_READER=engine`): then the engine reads them, with aiblob's analyzer
+moved into it (`analyzer/`, below). An extension for a language the engine does not read here is detected but not
+applied (`aic readers` says so).
 
 ## Layout
 
     aic/readers/
       engine.py          the engine (a subprocess, in its own venv: requirements.txt)
       split.py           the base layer: units and generic facts of every language (tags queries)
+      analyzer/          aiblob's analyzer, moved: the units and facts of JS/TS, C, Go and shell (export.py)
       queries/           languages.json + the vendored tags queries per grammar, with their licences
-      builtin/<name>/    built-in extensions (python, flask, godot)
+      builtin/<name>/    built-in extensions (python, flask, godot; javascript, c, go, shell, express, go-http,
+                         go-cli)
       requirements.txt   tree-sitter==0.26.0, tree-sitter-language-pack==0.13.0 (grammars bundled: offline)
 
 `aic init` creates the venv at `${XDG_DATA_HOME:-~/.local/share}/aic/readers-venv` (it downloads the pinned
@@ -95,7 +99,8 @@ has:
 
 - `ctx.add(file, kind, value, line=None, unit=None, to=None, **extra)`: a fact, its provenance this line of
   reader.py (`aic graph --why`)
-- `ctx.texts` (every file the engine reads), `ctx.paths` (every file of the project)
+- `ctx.texts` (every file the engine reads), `ctx.paths` (every file of the project), `ctx.lang(file)` (its
+  grammar), `ctx.context` (the pages, package.json and go.mod files sent along when JS/TS/C/Go/shell are read)
 - `ctx.units(file)` -> `{symbol: pieces}`, `ctx.unit_at(file, line)` -> symbol, `ctx.unit_id(file, symbol)`,
   `ctx.find(name, lang=None)` -> unit ids with that last name
 - `ctx.tree(file)` -> the root node of its tree-sitter tree (parsed once per run)
@@ -160,6 +165,33 @@ routes with blueprint prefixes (also those `register_blueprint` gives in another
 handlers, hooks, CLI commands, factories, codes, session / g / config data; `python.scm` holds what a query says
 alone (`abort(404)`: `@error.abort`; `render_template("x.html")`: `@link.template`). It drops the facts python
 read inside the decorators it owns (a route's arguments are not code).
+
+## JS/TS, C, Go, shell: javascript, c, go, shell and express, go-http, go-cli (builtin/, analyzer/)
+
+These languages are what aiblob's analyzer read for aic (`aiblob/export_graph.py`). It moved into the engine as
+it was (`analyzer/analyze.py`, `lang_js.py`, `lang_c.py`, `lang_go.py`, `lang_sh.py`; grammars from the pinned
+language pack, which parses JS/TS/C/Go as aiblob's packages did; Python's and bash's grammars differ a little, see
+`analyze.py`'s `_stmt_expr`), so units, ids, pieces and facts are aiblob's (`aic/tests/test_golden_foreign.py`
+checks them against aiblob's frozen output). The base layer cuts them by aiblob's rule (split.py `_analyzer`:
+functions, methods, carved handlers `<GET /p>`, `<test name>`, the rest `<module>`; two functions on one line are
+one unit). Their facts need the whole project at once (calls through require/import/exports, C's one namespace,
+Go packages via go.mod, a script running `python x.py` or `node x.js`, a page's `<script src>`, package.json's
+main / start): the first of these extensions to run analyses every file of these languages and Python, with
+`ctx.context`, once per run (`ctx.shared["analyzer"]`; each file's parse kept in `ctx.memo`), and each takes its
+part:
+
+- `javascript` (javascript, typescript, tsx), `c`, `go`, `shell` (bash): every file of their languages; calls,
+  error calls, callbacks (`ref`), files named (`ref` to the path), data, mains, scripts, tests, C table callbacks
+  (hooks) and Go's `init`.
+- `express` (extends javascript; `detect`: package or imports of express, router, koa(-router), fastify, restify,
+  polka, hono, connect, node's http/https): routes (`app.get('/p', h)`, route chains, mounted prefixes, node:http
+  `req.method === 'GET'` branches), middleware hooks, error handlers.
+- `go-http` (extends go; imports net/http, chi, gorilla/mux, gin, echo, fiber, httprouter): routes, middleware
+  hooks, not-found handlers. `go-cli` (extends go; imports cobra, urfave/cli): commands.
+
+A framework's entry goes to the function that handles it, when the file that defines or registers it is one the
+framework is active on. The carved units (`<GET /p>`) are the base layer's either way: units never depend on
+which extensions are on.
 
 ## Adding a language
 

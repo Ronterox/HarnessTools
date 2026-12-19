@@ -7,7 +7,8 @@ Godot scenes, Java, C#, ...): their units (a base layer, the same rules for ever
 reader extensions active on them. Python too, by the built-in extensions python and flask (aic's own ast
 reader was deleted after their parity: tests/test_golden.py). Without the venv those files stay one unit each
 and `notice` says why; compiling an index that has Python then refuses (python_missing). JS/TS/C/Go/shell are
-read by aiblob's analyzer (foreign.py), for now.
+read by aiblob's analyzer (foreign.py), for now, or by the engine (aiblob's analyzer moved into it: built-in
+extensions javascript, c, go, shell, express, go-http, go-cli) when foreign.choose says so (the parity switch).
 
 An extension is a directory: reader.json (its language, what it extends, when it is active), query files whose
 capture names are the facts, an optional reader.py (facts(files, found, ctx)) and samples/. Built-in ones are in
@@ -46,7 +47,8 @@ EXPECTED = "expected.json"
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,39}\Z")
 NOT_ENGINE = {"py", "pyi", "html", "htm"}
 NOT_SET_UP = "Python is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)"
-# what reads the languages the engine does not read yet (`aic readers`, `aic graph --why`)
+# what reads these languages while foreign.READER is aiblob (`aic readers`, `aic graph --why`); with "engine": the
+# engine (aic/readers/analyzer/)
 ELSEWHERE = {"javascript": "aiblob (temporary)", "typescript": "aiblob (temporary)", "tsx": "aiblob (temporary)",
              "c": "aiblob (temporary)", "go": "aiblob (temporary)", "bash": "aiblob (temporary)"}
 OTHER_LANGS = {"py": "python", "js": "javascript", "mjs": "javascript", "cjs": "javascript", "jsx": "javascript",
@@ -62,6 +64,7 @@ IMPORTS = [re.compile(p, re.M) for p in (
     r"""^\s*#\s*include\s*[<"]([^>"]+)[>"]""",  # C, C++
     r"^\s*(?:alias|import|use|require)\s+([A-Z][\w.]*)",  # Elixir
     r"""\b(?:pre)?load\(\s*["']([^"']+)["']""", r"""^\s*extends\s+["']([^"']+)["']""")]  # GDScript
+GO_IMPORTS = re.compile(r"^\s*import\s*\(([^)]*)\)", re.M)  # Go's `import ( "net/http" \n chi "github.com/..." )`
 notice = None  # why the last export() left files as one unit each, or what failed (None: nothing to say)
 errors = []  # [{reader, error}] of the last export
 # why the last export() could not read the project's Python (no engine, or it failed), or None: then a compile
@@ -140,8 +143,10 @@ def _ext(rel):
 
 
 def grammar(rel):
-    """The engine grammar of a file, by its extension (None: the engine does not read it)."""
-    return languages().get(_ext(rel))
+    """The engine grammar of a file, by its extension (None: the engine does not read it; JS/TS/C/Go/shell only
+    when foreign.READER is "engine")."""
+    g = languages().get(_ext(rel))
+    return None if g in ELSEWHERE and foreign.READER != "engine" else g
 
 
 def is_python(rel, text):
@@ -152,6 +157,8 @@ def engine_reads(rel, text):
     """Is this a file for the engine? (Python, or a language of its that aiblob does not read)"""
     if is_python(rel, text):
         return True
+    if foreign.READER == "engine":  # (an extensionless shell script too)
+        return grammar(rel) is not None or foreign.wanted(rel, text)
     return grammar(rel) is not None and not foreign.wanted(rel, text)
 
 
@@ -160,7 +167,7 @@ def language(rel, text):
     if rel.endswith(".py") or graph.python_script(rel, text):
         return "python"
     if engine_reads(rel, text):
-        return grammar(rel)
+        return grammar(rel) or "bash"  # (no extension: a shell script, foreign.wanted)
     if foreign.wanted(rel, text):
         return OTHER_LANGS.get(_ext(rel), "bash")
     return None
@@ -170,7 +177,8 @@ def engine_version():
     """FORMAT and a hash of the engine's sources, its requirements and every file under queries/ (its path,
     NUL, its bytes): any change to the base layer changes it."""
     h = hashlib.sha1()
-    for name in ("engine.py", "split.py", "requirements.txt"):
+    for name in ("engine.py", "split.py", "requirements.txt") + tuple(
+            "analyzer/" + n for n in sorted(os.listdir(os.path.join(TOP, "analyzer"))) if n.endswith(".py")):
         try:
             with open(os.path.join(TOP, name), "rb") as f:
                 h.update(f.read())
@@ -343,6 +351,8 @@ def imports(text):
     out = set()
     for rx in IMPORTS:
         out.update(m.group(1) for m in rx.finditer(text))
+    for m in GO_IMPORTS.finditer(text):
+        out.update(re.findall(r'"([^"\n]+)"', m.group(1)))
     return out
 
 
@@ -496,8 +506,10 @@ def _detect_text(det):
 
 def fingerprint(root=None):
     """What graph.signature adds for the readers: the engine's version, its packages and the active extensions'
-    file hashes in this project (from its last export in this process; none yet: none)."""
-    return "%s %s %s" % (engine_version(), ",".join(packages()), _last.get(os.path.realpath(root), "") if root else "")
+    file hashes in this project (from its last export in this process; none yet: none), and what reads
+    JS/TS/C/Go/shell (foreign.READER)."""
+    last = _last.get(os.path.realpath(root), "") if root else ""
+    return "%s %s %s %s" % (engine_version(), ",".join(packages()), last, foreign.READER)
 
 
 # -- running the engine -------------------------------------------------------
@@ -538,7 +550,14 @@ def _request(found, act, code, texts, rels):
                    "files": [x for x in a["files"] if x in code],
                    "queries": [[f, t] for f, t in sorted(r["files"].items()) if f.endswith(".scm")],
                    "python": [PYTHON_HALF, r["files"][PYTHON_HALF]] if PYTHON_HALF in r["files"] else None})
-    return {"files": {r: texts[r] for r in code}, "paths": sorted(rels), "readers": rs, "version": engine_version()}
+    req = {"files": {r: texts[r] for r in code}, "paths": sorted(rels), "readers": rs, "version": engine_version(),
+           "langs": {r: "python" if is_python(r, texts[r]) else "bash" for r in code if not r.endswith(".py") and (
+                     is_python(r, texts[r]) or not grammar(r))}}
+    if any(grammar(r) in ELSEWHERE or not grammar(r) and not is_python(r, texts[r]) for r in code):
+        # what tells aiblob's analyzer how JS/TS/C/Go/shell runs (foreign.py sent aiblob the same)
+        req["context"] = {r: t for r, t in texts.items() if r.rsplit("/", 1)[-1] in foreign.CONTEXT_NAMES
+                          or _ext(r) in ("html", "htm")}
+    return req
 
 
 def export(root, texts, rels=None):
@@ -559,7 +578,6 @@ def export(root, texts, rels=None):
     found, refused, _ = discover()
     act = activate(root, texts, found, rels)
     req = _request(found, act, code, texts, rels or texts)
-    req["langs"] = {r: "python" for r in pys if not r.endswith(".py")}
     _last[real] = " ".join("%s=%s" % (x["name"], x["hash"]) for x in req["readers"])
     lines = ["aic: reader extension %s refused: %s" % (p, why) for p, why in refused]
     if not os.access(venv_python(), os.X_OK):
@@ -570,7 +588,7 @@ def export(root, texts, rels=None):
     h = hashlib.sha1(("%s %s\n" % (req["version"], ",".join(packages()))).encode())
     h.update(json.dumps([[x["name"], x["hash"], x["files"]] for x in req["readers"]]).encode())
     h.update(json.dumps(req["langs"], sort_keys=True).encode())
-    for r in code:
+    for r in code + sorted(req.get("context") or ()):
         h.update(("%s\0%s\n" % (r, hashlib.sha1(texts[r].encode("utf-8")).hexdigest())).encode())
     key = h.hexdigest()
     path = _stem(root) + ".json"
@@ -654,6 +672,7 @@ def listing(root):
     found, refused, overridden = discover()
     act = {}
     if root:
+        foreign.choose(root)
         texts, rels = _project_texts(root)
         act = activate(root, texts, found, rels)
     rs = []
@@ -791,6 +810,14 @@ def test(name=None, update=False):
     its expected.json (update: write them instead). -> [{name, sample, ok, facts, diff, errors}]."""
     if not os.access(venv_python(), os.X_OK):
         raise ValueError("the readers engine is not set up: `aic init` sets it up (it downloads tree-sitter)")
+    was, foreign.READER = foreign.READER, "engine"  # (samples are read by the engine, JS/TS/C/Go/shell too)
+    try:
+        return _test(name, update)
+    finally:
+        foreign.READER = was
+
+
+def _test(name, update):
     found, refused, _ = discover()
     if name and name not in found:
         why = [w for p, w in refused if p.rstrip("/").endswith("/" + name)]
@@ -817,7 +844,6 @@ def test(name=None, update=False):
             act = {x["name"]: {"state": "active", "files": [f for f in code if language(f, texts[f]) in x["languages"]]}
                    for x in chain}
             req = _request({x["name"]: x for x in chain}, act, code, texts, texts)
-            req["langs"] = {x: "python" for x in code if is_python(x, texts[x]) and not x.endswith(".py")}
             rel = os.path.relpath(s, r["dir"])
             try:
                 doc = run(req)
@@ -864,7 +890,7 @@ def why(units, uid):
     name their reader."""
     u = units.get(uid) or {}
     rec = u.get("foreign")
-    if rec and (grammar(u["file"]) or rec.get("lang") == "python"):
+    if rec and (grammar(u["file"]) or rec.get("lang") in ("python", "bash")):  # (the engine's; aiblob's are js, sh)
         return rec.get("why") or []
     if rec:
         return [{"fact": "*", "by": "aiblob", "at": "aiblob/export_graph.py (until the engine reads %s)"

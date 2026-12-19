@@ -1,0 +1,17 @@
+[
+ "server.js:<GET /items>: calls store.js:Store.list",
+ "server.js:<GET /items>: data global:server.js:store",
+ "server.js:<POST /items>: calls store.js:Store.add",
+ "server.js:<POST /items>: data ctx:req.body",
+ "server.js:<POST /items>: data global:server.js:store",
+ "server.js:<POST /items>: on error calls util.js:logError",
+ "server.js:<POST /items>: refs util.js:isValidName",
+ "server.js:<module>: data ctx:env.PORT",
+ "server.js:<module>: entry [server]",
+ "server.js:<module>: refs public/index.html",
+ "server.js:<use>: calls util.js:logError",
+ "store.js:Store.add: calls store.js:Store.list",
+ "store.js:Store.add: data global:store.js:items",
+ "store.js:Store.add: data global:store.js:nextId",
+ "store.js:Store.list: data global:store.js:items"
+]

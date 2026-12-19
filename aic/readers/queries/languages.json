@@ -22,5 +22,11 @@
   "tcl": ["tcl"],
   "glsl": ["glsl", "vert", "frag", "gdshader", "gdshaderinc"],
   "hlsl": ["hlsl"],
-  "godot_scene": ["tscn", "escn"]
+  "godot_scene": ["tscn", "escn"],
+  "javascript": ["js", "mjs", "cjs", "jsx"],
+  "typescript": ["ts", "mts", "cts"],
+  "tsx": ["tsx"],
+  "c": ["c", "h"],
+  "go": ["go"],
+  "bash": ["sh", "bash"]
 }
