@@ -3056,9 +3056,11 @@ ALL = {"name": "All", "match": {}, "names": []}
 
 
 class App:
-    def __init__(self, src, tmux_cmd, filters_path=None, view="grid", metrics=None):
+    def __init__(self, src, tmux_cmd, filters_path=None, view="grid", metrics=None,
+                 quit_on_jump=False, tmux_client=None):
         self.src, self.tmux, self.filters_path, self.view = src, tmux_cmd, filters_path, view
         self.metrics = metrics
+        self.quit_on_jump, self.tmux_client = quit_on_jump, tmux_client
         self.usage = Usage(src.dir) if isinstance(getattr(src, "dir", None), str) else None
         self.all, self.tiles, self.rects, self.sel_id, self.sel = [], [], [], None, 0
         self.zoom = None                      # id of the tile shown full-size (Tab), grid view only
@@ -3820,7 +3822,7 @@ class App:
                 self.sel = min(self.sel, len(self.tiles) - 1)
                 self.sel_id = self.tiles[self.sel].id
         elif k == "enter" and self.tiles:
-            self.jump(self.tiles[min(self.sel, len(self.tiles) - 1)])
+            return self.jump(self.tiles[min(self.sel, len(self.tiles) - 1)])
         return None
 
     def picker_key(self, k):
@@ -3859,8 +3861,9 @@ class App:
             "its session is gone"
         if problem:
             return self.say(f"not jumping: {problem}", True)
+        cmd = self.tmux + ["switch-client"] + (["-c", self.tmux_client] if self.tmux_client else []) + ["-t", t.pane]
         try:
-            p = subprocess.run(self.tmux + ["switch-client", "-t", t.pane], capture_output=True, text=True, timeout=3)
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
         except Exception as e:
             return self.say(f"tmux failed: {e}", True)
         if p.returncode:
@@ -3869,6 +3872,7 @@ class App:
                 err += " (not inside tmux?)"
             return self.say(f"jump to {t.pane} failed: {err}", True)
         self.say(f"jumped to {t.pane}")
+        return "quit" if self.quit_on_jump else None
 
 
 def run_tty(app, interval):
@@ -4044,11 +4048,15 @@ def main(argv=None):
     ap.add_argument("--claude-bin", default="claude", help="claude executable used for asks")
     ap.add_argument("--asks", action="store_true", help="open the asks view (A)")
     ap.add_argument("--stash", action="store_true", help="open the stash view (S)")
+    ap.add_argument("--quit-on-jump", action="store_true",
+                    help="exit after jumping to a pane (for tmux display-popup -E)")
+    ap.add_argument("--client", help="tmux client for switch-client -c")
     a = ap.parse_args(argv)
     tmux_cmd = ["tmux"] + (["-S", a.tmux_socket] if a.tmux_socket else [])
     gpu = GpuSampler()
     metrics = Metrics(ProcSampler(), gpu)
-    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics)
+    app = App(Source(a.claude_dir, tmux_cmd), tmux_cmd, a.filters_file, a.view, metrics,
+              quit_on_jump=a.quit_on_jump, tmux_client=a.client)
     app.stash = Stash(a.stash_file)
     app.ask_store, app.claude_bin = AskStore(a.asks_dir), a.claude_bin
     app.asks = {x.id: x for x in app.ask_store.load()}

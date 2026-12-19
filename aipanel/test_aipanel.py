@@ -2134,6 +2134,35 @@ class PaneOwnership(unittest.TestCase):
         self.assertIn("not jumping", app.msg)
         self.assertEqual(io.log, [("check", False)])
 
+    def test_jump_quit_on_jump_and_client(self):
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        fail = subprocess.CompletedProcess([], 1, "", "can't find pane")
+        io = FakeIO("")
+        app = g.App(FakeSource([PT(pane="%9")]), ["tmux"], None,
+                    quit_on_jump=True, tmux_client="/dev/pts/4")
+        app.io = io
+        app.refresh()
+        with patch.object(g.subprocess, "run", return_value=ok) as run:
+            self.assertEqual(app.key("enter"), "quit")
+        run.assert_called_once_with(
+            ["tmux", "switch-client", "-c", "/dev/pts/4", "-t", "%9"],
+            capture_output=True, text=True, timeout=3,
+        )
+        with patch.object(g.subprocess, "run", return_value=fail):
+            self.assertIsNone(app.key("enter"))
+            self.assertTrue(app.msg_err)
+
+        # Default (quit_on_jump=False): stays open after jumping.
+        app2 = g.App(FakeSource([PT(pane="%9")]), ["tmux"], None)
+        app2.io = io
+        app2.refresh()
+        with patch.object(g.subprocess, "run", return_value=ok) as run:
+            self.assertIsNone(app2.key("enter"))
+        run.assert_called_once_with(
+            ["tmux", "switch-client", "-t", "%9"],
+            capture_output=True, text=True, timeout=3,
+        )
+
     def test_duplicate_session_tiles_get_unique_ids(self):
         with tempfile.TemporaryDirectory() as d:
             for pid in (os.getpid(), os.getppid()):
