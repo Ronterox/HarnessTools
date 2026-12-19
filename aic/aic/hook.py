@@ -1248,6 +1248,17 @@ def _grant_events(roots, sid, event, data, granted_root):
             userstate.write_json(p, dict(g, written=True))
 
 
+def _turns(root, sid, event):
+    """When this session's turns begin and end, as the hook saw them (out of the tree: aic watch reads it)."""
+    p = userstate.path(root, "turns", sid + ".json")
+    if event == "UserPromptSubmit":
+        userstate.write_json(p, {"from": paths.now()})
+    elif event == "Stop":
+        t = userstate.read_json(p)
+        start = t.get("from") if isinstance(t, dict) and isinstance(t.get("from"), (int, float)) else None
+        userstate.write_json(p, {"from": start, "at": paths.now()})
+
+
 def _control(root, sid, kind, **extra):
     """paths.control, never blocking: control.jsonl is in the tree (a FIFO there must not hang the hook)."""
     p = os.path.join(paths.session_dir(root, sid), "control.jsonl")
@@ -1327,6 +1338,11 @@ def handle(data):
             _warn("grant", e)
     if not root:
         return out
+    if safe and event in ("UserPromptSubmit", "Stop"):
+        try:
+            _turns(root, sid, event)
+        except Exception as e:
+            _warn("turns", e)
     w = wpath = None
     try:
         wpath, w = _record(root, sid, event, data)

@@ -108,7 +108,9 @@ def main(argv=None):
     p.add_argument("--auto", action="store_true")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
-    sub.add_parser("watch", help="tail worker transcript into the trace")
+    p = sub.add_parser("watch", help="tail worker transcript into the trace")
+    p.add_argument("--no-auto-compile", dest="auto_compile", action="store_false",
+                   help="do not recompile the concept docs when a worker's turn ends")
     p = sub.add_parser("docs", help="list docs")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("compile", help="compile FILE, answered like rustc (or --doc: a doc against worker activity)")
@@ -120,6 +122,8 @@ def main(argv=None):
     p.add_argument("--focus", help="FILE: what this compile should focus on, e.g. \"only my git diff\"")
     p.add_argument("--color", choices=["auto", "always", "never"], default="auto")
     p.add_argument("-v", "--verbose", action="store_true", help="FILE: show what the compiler reads and says as it works")
+    p.add_argument("--after-turn", dest="after_turn", metavar="SID",
+                   help="(aic watch) a worker's turn ended with files changed: every concept doc with an index")
     p = sub.add_parser("ask", help="ask the compiler")
     _quiet(p)
     p.add_argument("--doc", default=docs.DEFAULT)
@@ -243,7 +247,9 @@ def main(argv=None):
         if wrong:
             flag = {"line_from": "from", "line_to": "to", "apply_all": "all"}.get(wrong[0], wrong[0].replace("_", "-"))
             ap.error("%s: --%s %s" % (a.cmd, flag, "is for --doc" if a.file else "needs FILE"))
-        if not a.file:
+        if a.cmd == "compile" and a.after_turn is not None and (a.file or a.doc or a.dry):
+            ap.error("compile: --after-turn takes no FILE, --doc or --print")
+        if not a.file and not getattr(a, "after_turn", None):
             a.doc = a.doc or docs.DEFAULT
     try:
         if a.cmd in ("compile", "fix") and a.file:
@@ -293,7 +299,7 @@ def main(argv=None):
                     if d["old_concepts"]:
                         print("  " + so("warning", docs.OLD_CONCEPTS % (d["name"], d["name"])))
         elif a.cmd == "watch":
-            return watch.main(root)
+            return watch.main(root, a.auto_compile)
         elif a.cmd == "concepts":
             if a.dry:
                 print(_dry(concepts.new_doc(root, a.doc, dry=True), so))
@@ -347,6 +353,8 @@ def main(argv=None):
                 if a.cmd == "expand" and r.get("cached_at"):
                     print(so("dim", "(the proposal from %s: no model call; --fresh asks again)"
                                     % concepts._clock(r["cached_at"])))
+        elif a.cmd == "compile" and a.after_turn is not None:
+            return _after_turn(root, a.after_turn, so)
         elif a.cmd == "compile":
             docs.resolve(root, a.doc)
             if docs.is_concept(root, a.doc):
@@ -472,6 +480,21 @@ def _concepts_compile(root, a, so):
     print("%s: %s — %s — %s" % (head, so.auto("asked about %d concepts and %d code units in %d model call(s), %.1fs" % (
         len(ix["asked"]["concepts"]), len(ix["asked"]["code"]), ix["calls"], ix["seconds"])), counts, d["summary"]))
     return 0
+
+
+def _after_turn(root, sid, so):
+    """aic compile --after-turn SID (run by aic watch): compile each concept doc with an index once, its
+    errors recorded in its diagnostics (no one reads this output)."""
+    failed = 0
+    for doc in concepts.indexed_docs(root):
+        try:
+            d = concepts.after_turn(root, doc, sid or None)
+            print("%s: %s" % (so("bold", doc), so("dim", "queued") if d is None else so("good", "compiled")))
+        except Exception as e:  # one doc's failure never costs the others their run
+            compiler._record_error(concepts.cdir(root), doc, e)
+            print("%s: %s" % (so("bold", doc), so("error", style.printable(str(e)))))
+            failed += 1
+    return 1 if failed else 0
 
 
 def _file_cmd(a):

@@ -20,7 +20,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   prompts/<name>.md       project prompt templates (see Prompt templates)
   prompts/compiler/<name>.md  project compiler templates (see Compiler templates)
   files/<path>/           one file's context for `aic compile FILE` (see Files)
-  concepts/               concept docs (see Concepts): <doc>.index.json, diagnostics.<doc>.json, graph.json, usage.json, locks
+  concepts/               concept docs (see Concepts): <doc>.index.json, diagnostics.<doc>.json, <doc>.sent.json, turn.<doc>.json, graph.json, usage.json, locks
   progress/<pid>-<n>.json a model call running now, or just finished (see Progress)
   sessions/<sid>/
     sent.<doc>.md         what this worker last received of doc <doc> (either kind: the name is the key) as work (marker stripped): set by a `marks_sent` send
@@ -945,6 +945,32 @@ doc as it is now (identity above); an editor matches a concept by its `text`
   Receipt). A project or user template of
   the same name overrides one as usual and gets the same variables; any
   template that places `{{concept}}` is offered by `:Aic build`.
+- **After a turn:** when a worker's turn ends (the hook's Stop writes
+  `turns/<sid>.json` in the user's state dir, outside the project) and a
+  project file (the scan's files) or a concept doc changed, was added,
+  deleted or renamed since the last turn end the watcher saw (the first
+  time: since that turn began), `aic watch` runs `aic compile --after-turn
+  SID` in the background: every concept doc that has an index compiles once
+  (concept docs never compiled are left alone). At most one such compile
+  runs at a time; turn ends meanwhile become one more, never less than 5 s
+  after the last (`TurnEnds.MIN_GAP`). Records in the project (`workers/`)
+  count for nothing.
+  Only while `aic watch` runs, which is while an editor watches the project
+  (Neovim starts it, and a send from Neovim starts it too), so no tokens are
+  spent for nobody; the watcher stops these compiles when it exits. Each turn
+  end is handled once, turn ends from before the watcher started are not
+  its, compiler sessions are skipped (they never reach the hook anyway), and
+  a compile writes no project file, so it cannot trigger itself. Off:
+  `aic watch --no-auto-compile` (Neovim `auto_compile = false`) or
+  `.aic/settings.json` `{"auto_compile": false}`. It goes through the usual
+  compile: queued (`again.D`) while D compiles, no model call when nothing
+  that matters changed. Before compiling it writes `concepts/turn.D.json`
+  (`{session_id, at, pending: [keys]}`: what was pending, new lines
+  included); the next pass of D takes it and writes `turn: {session_id, at,
+  built, pending}` into the diagnostics, counted from the index (no second
+  call). A doc the worker rewrote under a grant compiles the same way. Errors
+  go into D's diagnostics (`error`). The doc compiles as saved; Neovim's
+  notice says so when its buffer has unsaved changes.
 - `render` works for any doc with no worker attached. Nothing was sent yet,
   so `previous`, `diff` and `hand_edits` are empty and the receipt's `seq` is
   0; sending it then needs a worker (`submit` fails without one).
@@ -1194,7 +1220,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, attached}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
-| `aic watch` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Exits when stdin closes or on SIGTERM. Writes watch.pid. | log lines |
+| `aic watch [--no-auto-compile]` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Recompiles the concept docs after a worker's turn (Concepts, After a turn; not with `--no-auto-compile`). Exits when stdin closes or on SIGTERM (stopping those compiles). Writes watch.pid. | log lines |
+| `aic compile --after-turn SID` | (run by `aic watch`) every concept doc with an index, once, recording what the turn built (Concepts, After a turn) | one line per doc |
 | `aic docs [--json]` | list docs | JSON `[{name, path, mtime, compile, compile_template, prompt, concepts}]`, newest first |
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |
 | `aic compile FILE [-v] [--reset] [--color auto\|always\|never] [--print]` | FILE (any file, see Files) → its own compiler session → files/<path>/diagnostics.json. `-v`: the compiler runs with `--output-format stream-json` and each step is printed as it happens (`Reading`/`Searching`/`Listing` what, its in-between text, `Failed` tool calls, `Finished` with time and cost). `--print`: the prompt only. Exit 1 when there are errors | nothing; rustc-style diagnostics on stderr |
@@ -1222,7 +1249,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic anchor [--json] TEXT` | resolve every anchor in TEXT (see Anchors) | blocks / JSON |
 | `aic skill` | install the `aic-prompts` skill into `.claude/skills/aic-prompts/SKILL.md` (`{AIC}` = this aic); the worker runs it as `/aic-prompts`: it reads `aic history`, proposes templates for repeated requests and writes the approved ones to `.aic/prompts/` | one line |
 | `aic history [--json]` | what the human asked in this project: prompts typed to every worker session on disk (compiler sessions, harness messages and slash commands and re-sent prompts left out; newest session first), then questions to the compiler (`chat.md`; what-if ones as kind `whatif`) | text, one per line; JSON `[{kind: "prompt", session, ts, text} \| {kind: "question" \| "whatif", session, how, text}]`; texts are cut at 2000 characters |
-| `aic hook` / `aic-hook` | hook entry point (stdin = hook JSON); `init` installs the lighter `bin/aic-hook`. Records the worker (pane, tmux socket, pid, state), enforces holds, and denies the worker's Write/Edit/MultiEdit/NotebookEdit into `.aic/docs/` (symlinks resolved), plus Bash commands that write there (see Compiler templates, Trust rule, "The docs guard"); the turn goes on. Never runs for the compiler (`AIC_ROLE=compiler`, project hooks off) | hook JSON |
+| `aic hook` / `aic-hook` | hook entry point (stdin = hook JSON); `init` installs the lighter `bin/aic-hook`. Records the worker (pane, tmux socket, pid, state; turn ends in the user's state dir), enforces holds, activates and ends write grants, and denies the worker's Write/Edit/MultiEdit/NotebookEdit under the guarded parts of `.aic/` (symlinks resolved), plus Bash commands that write there, except what a write grant allows (see Write grants) (see Compiler templates, Trust rule, "The docs guard"); the turn goes on. Never runs for the compiler (`AIC_ROLE=compiler`, project hooks off) | hook JSON |
 
 Exit code non-zero ⇒ stderr holds a one-line human-readable error.
 

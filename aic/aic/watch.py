@@ -28,9 +28,9 @@ AGENT_QUIET = 120  # s without a transcript write after which an unfinished suba
 AGENT_STUCK = 1800  # ...even with a call in flight (its process was killed mid-call)
 
 
-def log(msg):
+def log(msg, warn=False):
     st = style.Style(sys.stdout)
-    sys.stdout.write("%s %s\n" % (st("head", "aic watch:"), st.auto(msg)))
+    sys.stdout.write("%s %s\n" % (st("warning" if warn else "head", "aic watch:"), st.auto(msg)))
     sys.stdout.flush()
 
 
@@ -510,7 +510,101 @@ class Watcher:
                 log("usage: %r" % e)
 
 
-def main(root):
+AIC_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
+
+
+def auto_compile(root):
+    """The project's switch (.aic/settings.json `auto_compile`, default on) for recompiling after a turn."""
+    s = paths.read_json(os.path.join(paths.aic_dir(root), "settings.json"), {})
+    return not (isinstance(s, dict) and s.get("auto_compile") is False)
+
+
+def project_files(root):
+    """{rel path: mtime} of what a turn's changes are looked for in: concepts.scan's files and the concept docs."""
+    from . import concepts
+    rels = concepts._files(root) + [os.path.relpath(p, root) for p in
+                                    glob.glob(os.path.join(paths.aic_dir(root), "docs", "*.aic"))]
+    out = {}
+    for rel in rels:
+        try:
+            out[rel] = os.stat(os.path.join(root, rel)).st_mtime
+        except OSError:
+            continue
+    return out
+
+
+class TurnEnds:
+    """A worker's turn ended (the hook writes turns/<sid>.json in the user's state dir, outside the project, at
+    Stop) with files in the project changed, added, deleted or renamed since the last turn end seen (or since
+    that turn began): recompile the concept docs that have an index, in the background (`aic compile
+    --after-turn`). Only while this watcher runs, which is while someone watches (the editor starts it): tokens
+    are never spent for nobody, and the compile stops with it. At most one such compile at a time; turn ends
+    meanwhile are coalesced into one more, and two never start less than MIN_GAP apart. Turn ends from before
+    it started are not its. Compiler sessions never reach the hook, and are skipped if they ever do."""
+
+    MIN_GAP = 5.0
+
+    def __init__(self, root, auto=True):
+        self.root, self.auto = root, auto
+        self.proc, self.pending, self.last_spawn = None, None, 0.0
+        self.seen = self.ends()
+        self.last_end = max((t["at"] for t in self.seen.values()), default=None)
+        self.files = project_files(root)
+
+    def ends(self):
+        from . import hook, userstate
+        d = os.path.dirname(userstate.path(self.root, "turns", "x"))
+        skip = set(paths.compiler_ids(self.root))
+        out = {}
+        for n in os.listdir(d) if os.path.isdir(d) else []:
+            sid = n[:-5]
+            t = userstate.read_json(os.path.join(d, n)) if n.endswith(".json") and hook.SID.match(sid) else None
+            if sid not in skip and isinstance(t, dict) and isinstance(t.get("at"), (int, float)) \
+                    and not isinstance(t.get("at"), bool) and abs(t["at"]) < 1e11:
+                out[sid] = t
+        return out
+
+    def check(self):
+        """-> the sessions whose turn end started a compile now."""
+        if self.proc is not None and self.proc.poll() is not None:
+            self.proc = None
+        new = [(sid, t) for sid, t in sorted(self.ends().items()) if (self.seen.get(sid) or {}).get("at") != t["at"]]
+        if new:
+            for sid, t in new:
+                self.seen[sid] = t
+            froms = [t["from"] if isinstance(t.get("from"), (int, float)) else t["at"] for _, t in new]
+            since = self.last_end if self.last_end is not None else min(froms)
+            self.last_end = max(t["at"] for _, t in new)
+            files = project_files(self.root)
+            changed = set(files) != set(self.files) or any(m >= since for m in files.values())
+            self.files = files
+            if changed and self.auto and auto_compile(self.root):
+                from . import concepts
+                if concepts.indexed_docs(self.root):
+                    self.pending = new[-1][0]
+        if self.pending and self.proc is None and time.time() - self.last_spawn >= self.MIN_GAP:
+            sid, self.pending, self.last_spawn = self.pending, None, time.time()
+            self.spawn(sid)
+            return [sid]
+        return []
+
+    def spawn(self, sid):
+        log("turn of %s ended with changes: recompiling the concept docs" % sid)
+        self.proc = subprocess.Popen(
+            [sys.executable, AIC_BIN, "compile", "--after-turn", sid], cwd=self.root,
+            env=dict(os.environ, AIC_PROGRESS="1", NO_COLOR="1"), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def stop(self):
+        """The editor stops watching: so do the compiles it would not see."""
+        if self.proc is not None and self.proc.poll() is None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+
+def main(root, auto=True):
     pidfile = os.path.join(paths.aic_dir(root), "watch.pid")
     old = paths.read_text(pidfile).strip()
     if old and old != str(os.getpid()) and paths.pid_alive(old):
@@ -521,6 +615,7 @@ def main(root):
     stop = []
     signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
     w = Watcher(root)
+    turns = None
     try:
         while not stop:
             try:
@@ -528,12 +623,19 @@ def main(root):
             except Exception as e:  # keep watching; the next tick may succeed
                 log("tick failed: %r" % e)
                 w.sid = None  # resume cleanly from persisted state next time
+            try:
+                turns = turns or TurnEnds(root, auto)
+                turns.check()
+            except Exception as e:
+                log("turn end: %r" % e, warn=True)
             if os.getppid() != parent:  # editor died without telling us
                 break
             time.sleep(POLL)
     except KeyboardInterrupt:
         pass
     finally:
+        if turns:
+            turns.stop()
         if paths.read_text(pidfile).strip() == str(os.getpid()):
             os.unlink(pidfile)
     return 0

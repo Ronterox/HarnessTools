@@ -166,6 +166,7 @@ local function send(buf, ctx)
     end
     state.refresh()
     state.resolve() -- (a write grant shows in the statusline)
+    backend.ensure_watch(state.root) -- (it recompiles the concept docs when the worker's turn ends)
   end, nil, rendered)
 end
 

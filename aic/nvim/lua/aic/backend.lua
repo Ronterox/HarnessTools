@@ -92,7 +92,8 @@ function M.ensure_watch(root)
   end
   local log
   local ok, obj
-  ok, obj = pcall(vim.system, cmd({ 'watch' }), {
+  ok, obj = pcall(vim.system, cmd(config.options.auto_compile == false and { 'watch', '--no-auto-compile' }
+    or { 'watch' }), {
     cwd = root,
     env = { NO_COLOR = '1' },
     stdin = true, -- `aic watch` exits when stdin closes

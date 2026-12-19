@@ -615,6 +615,43 @@ def compile(root, doc):
             return last
 
 
+def turn_path(root, doc):
+    """`.aic/concepts/turn.<doc>.json`: a worker's turn ended and `doc` is to compile for it (after_turn); the
+    compile pass that runs next takes it."""
+    return os.path.join(cdir(root), "turn.%s.json" % docs.check_name(doc))
+
+
+def indexed_docs(root):
+    """The concept docs that have an index (compiled at least once): the ones a turn end recompiles."""
+    return [d["name"] for d in docs.listing(root) if d.get("concepts") and os.path.isfile(index_path(root, d["name"]))]
+
+
+def _pending_keys(text, nodes, idx):
+    """The concepts of `text` still to build against index `idx`: pending ones (_pending) and new ones."""
+    by_key = match(nodes, (idx or {}).get("concepts") or [])
+    return [n["key"] for n in nodes if _shape(nodes, n) is n
+            and (n["key"] not in by_key or _pending(text, nodes, by_key, n))]
+
+
+def after_turn(root, doc, sid=None):
+    """Compile `doc` because a worker's turn ended with files changed (watch.py). What was pending before goes
+    along (turn_path), so the pass that runs next can say in its diagnostics' `turn` what the turn built, from
+    the index, with no second call. Queued like any compile while one runs. -> compile()'s result."""
+    text = docs.read(root, doc)
+    nodes = tree(text)
+    paths.write_json(turn_path(root, doc), {"session_id": sid, "at": paths.now(),
+                                            "pending": _pending_keys(text, nodes, paths.read_json(index_path(root, doc)))})
+    return compile(root, doc)
+
+
+def _take_turn(root, doc):
+    p = turn_path(root, doc)
+    t = paths.read_json(p)
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(p)
+    return t if isinstance(t, dict) and isinstance(t.get("pending"), list) else None
+
+
 def _started(pid):
     """A process's start time (/proc stat field 22), so a pid reused by another process is not taken for it."""
     st = paths.proc_stat(pid)
@@ -649,6 +686,7 @@ def _say_foreign():
 
 def _compile_once(root, doc):
     t0 = time.time()
+    turn = _take_turn(root, doc)
     p = _plan(root, doc)
     _say_foreign()
     files = {}
@@ -669,6 +707,11 @@ def _compile_once(root, doc):
             "upto_seq": paths.last_seq(paths.session_dir(root, sid)) if sid else 0, "summary": idx["summary"],
             "items": items(idx), "template": {"name": "concepts", "source": p["t"]["source"]},
             "cost_usd": idx["cost_usd"], "index": {k: idx[k] for k in ("calls", "seconds", "asked")}}
+    if turn:  # (after a worker's turn: what it built, pending before vs now)
+        now = set(_pending_keys(p["text"], p["nodes"], idx))
+        keys = {n["key"] for n in p["nodes"]}
+        diag["turn"] = {"session_id": turn.get("session_id"), "at": turn.get("at"), "pending": len(now),
+                        "built": len([k for k in turn["pending"] if k in keys and k not in now])}
     paths.write_json(docs.diag_path(cdir(root), doc), diag)
     return diag
 

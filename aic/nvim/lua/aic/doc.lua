@@ -454,6 +454,15 @@ function M.on_diagnostics(name, d, initial)
   local c = M.counts(d)
   local summary = util.first_line(d.summary)
   local tag = M.template_tag(d) -- (not the built-in: always say so)
+  if type(d.turn) == 'table' then -- (compiled after a worker's turn: what it built, from the index)
+    local b = M.bufnr(name)
+    local differs = b and vim.bo[b].modified
+    return util.notify(('aic: after the worker\'s turn, %s: %d built, %d still to build%s%s'):format(name,
+      tonumber(d.turn.built) or 0, tonumber(d.turn.pending) or 0,
+      type(d.index) == 'table' and d.index.calls == 0 and ' (no model call)' or '',
+      differs and ' · compiled from the saved file: your unsaved changes in the buffer are not in it' or ''),
+      c.error > 0 and vim.log.levels.WARN or vim.log.levels.INFO)
+  end
   util.notify(
     util.oneline(('aic compile %s%s: %dE %dW %dI%s'):format(name, tag, c.error, c.warning, c.info,
       summary ~= '' and (' — ' .. summary) or '')),

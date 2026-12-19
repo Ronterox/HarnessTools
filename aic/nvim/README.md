@@ -18,6 +18,7 @@ lazy.nvim (local dir):
       -- keymaps = true,               -- install the default keys below
       -- winbar = true,               -- usage winbar on the aic views
       -- live = true,                 -- model-call progress in the echo area, then its summary
+      -- auto_compile = true,         -- recompile the concept docs when a worker's turn ends (see Explore)
       -- history_turns = 'closed',    -- history: turns start collapsed ('open': expanded)
       -- aigource = 'aigource',       -- AI blame's engine (see AI blame)
       -- blame_max_lines = 50000,     -- AI blame skips longer buffers
@@ -575,6 +576,15 @@ with no concept; a line the index doesn't know yet (`:w` first); a concept
 line changed since it was saved, or since its last compile; a concept with no
 code yet (`nothing to expand: … has no code; build it first`); an expand of
 the same concept already running.
+
+**After a worker's turn**, the concept docs recompile by themselves when the
+turn changed files (with `aic watch` running, which `:Aic` and every send
+start; `auto_compile = false` or `.aic/settings.json` `{"auto_compile":
+false}` turns it off). The statusline shows it compiling, the diagnostics and
+quickfix list update as after `:w`, and one notice says what the turn built,
+from the index: `aic: after the worker's turn, flask: 2 built, 1 still to
+build`. It compiles the saved file: with unsaved changes in the buffer the
+notice says they are not in it.
 
 ## Highlight groups
 

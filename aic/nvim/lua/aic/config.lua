@@ -25,6 +25,9 @@ M.defaults = {
   live = true,
   -- new docs compile when saved: 'ask' (asked on :Aic doc-new), true or false
   new_doc_compile = 'ask',
+  -- when a worker's turn ends with files changed, `aic watch` recompiles the concept docs (false: never;
+  -- the project can also turn it off: .aic/settings.json {"auto_compile": false})
+  auto_compile = true,
   -- debounce for file-watch refreshes (ms)
   debounce = 150,
   -- fallback polling interval when fs_event is unavailable (ms)

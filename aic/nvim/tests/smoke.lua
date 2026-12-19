@@ -3478,6 +3478,251 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   vim.ui.select, vim.ui.input = select0, input0
 end
 
+-- :Aic expand (the real aic, a fake `claude`): the proposal in the fix float, accept/reject, quick,
+-- the cache, a conflict, refusals; a doc rewritten on disk reloads (or warns); the turn-end notice
+do
+  local cfg = require('aic.config').options
+  local bin0, path0 = cfg.bin, vim.env.PATH
+  local root0 = require('aic.state').root
+  cfg.bin = vim.fn.fnamemodify(plugin_dir, ':h') .. '/bin/aic'
+  local proj = vim.fn.resolve(vim.fn.tempname())
+  local fakebin = proj .. '-bin'
+  local result = '{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0,'
+    .. '"session_id":"f","usage":{"input_tokens":1,"output_tokens":1},"structured_output":%s}'
+  local children = '{"why":"its code","children":[{"text":"read_attempts // last 10 min","more":false},'
+    .. '{"text":"reset_on_success","more":true}]}'
+  local index = '{"summary":"s","concepts":[{"line":1,"code":[],"status":"ok"},'
+    .. '{"line":2,"code":["server.py:login","server.py:LIMIT"],"status":"ok"},'
+    .. '{"line":3,"code":["server.py:failures"],"status":"ok"},{"line":5,"code":["server.py:login"],"status":"ok"},'
+    .. '{"line":6,"code":[],"status":"to-build","message":"nothing exports notes"},'
+    .. '{"line":7,"code":[],"status":"to-build","message":"no shape"}],"symbols":['
+    .. '{"id":"server.py:LIMIT","what":"limit","concepts":[2]},{"id":"server.py:login","what":"logs in","concepts":[2,5]},'
+    .. '{"id":"server.py:failures","what":"counts","concepts":[3]},{"id":"server.py:health","what":"ok","concepts":[]}]}'
+  write(fakebin .. '/claude', ([[#!/bin/sh
+p=$(cat)
+echo called >> '%s/claude.log'
+echo '{"type":"system","subtype":"init","model":"claude-sonnet-5-5","session_id":"f"}'
+case "$p" in
+*"EXPAND THIS CONCEPT"*) sleep 1; echo '%s' ;;
+*) echo '%s' ;;
+esac
+]]):format(fakebin, result:format(children), result:format(index)))
+  vim.fn.setfperm(fakebin .. '/claude', 'rwxr-xr-x')
+  vim.env.PATH = fakebin .. ':' .. path0
+  local DOC = 'server_app\n    log_in // lock after 5 failures\n        count_failures\n            // per user\n'
+    .. '    lock_screen\n    export_notes // to come\n        { title, body }\n'
+  local docfile = proj .. '/.aic/docs/app.aic'
+  write(docfile, DOC)
+  write(proj .. '/server.py', 'LIMIT = 5\n\n\n@route("/login")\ndef login(user, pw):\n    if failures(user) >= LIMIT:\n'
+    .. '        return 429\n    return 200\n\n\ndef failures(user):\n    return 0\n\n\ndef health():\n    return "ok"\n')
+  local r0 = vim.system({ cfg.bin, 'compile', '-q', '--doc', 'app' }, { cwd = proj, text = true, env = { AIC_PROGRESS = '1' } }):wait()
+  ok(r0.code == 0, 'the copy compiles with the fake model: ' .. (r0.stderr or ''))
+  local function calls()
+    return #vim.split(read(fakebin .. '/claude.log') or '', '\n', { trimempty = true })
+  end
+  local function is_float(w)
+    return vim.api.nvim_win_get_config(w or 0).relative ~= ''
+  end
+  local function last_note()
+    return notes[#notes] or ''
+  end
+  local function feed(keys)
+    vim.api.nvim_feedkeys(vim.keycode(keys), 'x', false)
+  end
+  local function screen(title)
+    io.stdout:write('---- screen: ' .. title .. '\n')
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local b = vim.api.nvim_win_get_buf(w)
+      local c = vim.api.nvim_win_get_config(w)
+      io.stdout:write(('  [%s%s]\n'):format(is_float(w) and 'float ' or 'window ',
+        c.title and c.title[1] and c.title[1][1] or vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ':t')))
+      for i, l in ipairs(vim.api.nvim_buf_get_lines(b, 0, -1, false)) do
+        io.stdout:write(('  %3d| %s\n'):format(i, l))
+      end
+    end
+  end
+
+  ok(vim.fn.maparg('<leader>zx', 'n') ~= '' and vim.fn.maparg('<leader>zX', 'n') ~= '',
+    '<prefix>x and <prefix>X are mapped')
+  ok(vim.fn.maparg('<Plug>(aic-expand)', 'n') ~= '' and vim.fn.maparg('<Plug>(aic-expand-quick)', 'n') ~= '',
+    '<Plug>(aic-expand) and <Plug>(aic-expand-quick)')
+  require('aic.state').activate(proj)
+  wait(5000, function() return require('aic.state').root == proj end)
+  vim.cmd.edit(vim.fn.fnameescape(docfile))
+  local docbuf = vim.api.nvim_get_current_buf()
+  local function on_concept()
+    vim.api.nvim_set_current_buf(docbuf)
+    vim.api.nvim_win_set_cursor(0, { 3, 8 })
+  end
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic expand count', 'cmdline'), { 'count_failures' })
+    and vim.tbl_contains(vim.fn.getcompletion('Aic expand --', 'cmdline'), '--fresh'), ':Aic expand <Tab>: concepts, --fresh')
+
+  -- the float: async, live progress, then the proposal; q changes nothing
+  vim.api.nvim_win_set_cursor(0, { 3, 8 })
+  local t0 = vim.uv.hrtime()
+  vim.cmd('Aic expand')
+  ok((vim.uv.hrtime() - t0) / 1e6 < 800 and not is_float(), 'expand returns at once (async)')
+  ok(wait(5000, function() return require('aic').status():find('expanding app', 1, true) ~= nil end),
+    'the statusline shows it running: ' .. require('aic').status())
+  vim.cmd('Aic expand')
+  wait(3000, function() return last_note():find('already running', 1, true) ~= nil end)
+  ok(last_note():find('an expand of server_app/log_in/count_failures is already running', 1, true),
+    'a second expand of the same concept: refused: ' .. last_note())
+  ok(wait(8000, function() return is_float() end), 'the proposal opens in a float')
+  local fl = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  ok(vim.api.nvim_win_get_config(0).title[1][1] == ' aic expand: server_app/log_in/count_failures '
+    and fl[1]:find('(•) 1. Expand count_failures', 1, true) and fl[#fl]:find('<CR> insert them', 1, true),
+    'the fix float, the proposal picked: ' .. vim.inspect(fl))
+  feed('<Tab>')
+  screen(':Aic expand on count_failures (float, <Tab> shows the lines)')
+  ok(table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n'):find('+             read_attempts // last 10 min', 1, true),
+    '<Tab>: the lines it inserts, at the doc\'s indent unit')
+  feed('q')
+  ok(not is_float() and not vim.bo[docbuf].modified and calls() == 2, 'q: closed, the doc unchanged (one model call)')
+
+  -- again: from the cache, no call; <CR> inserts, one undo step
+  on_concept()
+  vim.cmd('Aic expand')
+  ok(wait(5000, function() return is_float() end), 'again: the float')
+  fl = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  ok(calls() == 2 and table.concat(fl, '\n'):find('The proposal from %d%d:%d%d, no model call'), 'from the cache: no call, and it says so')
+  feed('<CR>')
+  local want = { '            // per user', '            read_attempts // last 10 min', '            reset_on_success >' }
+  ok(not is_float() and vim.deep_equal(vim.api.nvim_buf_get_lines(docbuf, 3, 6, false), want) and vim.bo[docbuf].modified,
+    '<CR>: inserted under the concept, after its note line, buffer modified: ' .. vim.inspect(vim.api.nvim_buf_get_lines(docbuf, 3, 6, false)))
+  ok(last_note():find('2 lines inserted in app, from the last proposal (unsaved: :w compiles; u undoes them)', 1, true), last_note())
+  ok(vim.api.nvim_buf_get_lines(docbuf, 2, 3, false)[1] == '        count_failures', "the parent's line unchanged (a `>` stays: the human's)")
+  screen('after <CR>')
+  vim.cmd('silent undo')
+  ok(vim.api.nvim_buf_get_lines(docbuf, 0, -1, false)[5] == '    lock_screen' and not vim.bo[docbuf].modified, 'u: one undo step')
+
+  -- quick: no float, inserted at once
+  on_concept()
+  vim.cmd('Aic expand!')
+  ok(wait(5000, function() return vim.bo[docbuf].modified end) and not is_float(), ':Aic expand!: inserted, no float')
+  ok(last_note():find('2 lines inserted', 1, true) and calls() == 2, 'its notice; from the cache: ' .. last_note())
+  screen(':Aic expand! (quick)')
+  vim.cmd('silent undo')
+
+  -- quick with a conflict: the lines it goes under changed meanwhile -> the float, nothing inserted
+  on_concept()
+  vim.cmd('Aic expand! --fresh')
+  vim.api.nvim_buf_set_lines(docbuf, 3, 4, false, { '            // per user, per ip' })
+  ok(wait(8000, function() return is_float() end), 'conflict: the float opens instead')
+  fl = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  ok(calls() == 3 and fl[1]:find('stale: its text is no longer in the doc', 1, true)
+    and vim.api.nvim_buf_line_count(docbuf) == 7, '--fresh asks again; stale, nothing inserted: ' .. fl[1])
+  screen(':Aic expand! --fresh, line changed meanwhile')
+  feed('q')
+  vim.cmd('silent undo')
+
+  -- typing when it arrives: a notice, nothing inserted
+  local mode0 = vim.api.nvim_get_mode
+  vim.api.nvim_get_mode = function() return { mode = 'i', blocking = false } end
+  local n0 = #notes
+  on_concept()
+  vim.cmd('Aic expand!')
+  wait(5000, function() return #notes > n0 and last_note():find('you are typing', 1, true) ~= nil end)
+  vim.api.nvim_get_mode = mode0
+  ok(last_note():find('ready, but you are typing: :Aic expand! server_app/log_in/count_failures inserts them', 1, true)
+    and not vim.bo[docbuf].modified, 'typing: announced, not inserted: ' .. last_note())
+
+  -- refusals, one line each, no float
+  local function refused(line, col, pat, what)
+    vim.api.nvim_win_set_cursor(0, { line, col })
+    n0 = #notes
+    vim.cmd('Aic expand')
+    wait(3000, function() return #notes > n0 end)
+    ok(#notes == n0 + 1 and last_note():find(pat, 1, true) and not is_float(), what .. ': ' .. last_note())
+  end
+  vim.cmd('Aic expand export_notes')
+  ok(wait(5000, function() return last_note():find('nothing to expand', 1, true) ~= nil end)
+    and last_note():find('server_app/export_notes has no code; build it first', 1, true) and not is_float(),
+    'no code: one line: ' .. last_note())
+  vim.api.nvim_buf_set_lines(docbuf, 4, 4, false, { '    log_out' })
+  refused(5, 4, 'server_app/log_out is not in the index yet: :w first', 'a new line')
+  vim.api.nvim_buf_set_lines(docbuf, 4, 5, false, {})
+  vim.api.nvim_buf_set_lines(docbuf, 2, 3, false, { '        count_failures // all of them' })
+  refused(3, 8, 'count_failures changed since it was saved: :w first', 'an unsaved edit of its line')
+  vim.api.nvim_buf_set_lines(docbuf, 2, 3, false, { '        count_failures' })
+  vim.api.nvim_buf_set_lines(docbuf, 4, 4, false, { '' })
+  refused(5, 0, 'no concept on this line', 'a blank line')
+  vim.api.nvim_buf_call(docbuf, function() vim.cmd('silent edit!') end)
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  refused(1, 0, 'not in a concept doc: put the cursor on a concept there, or name one', 'not in a concept doc')
+  vim.cmd.edit(vim.fn.fnameescape(docfile))
+
+  -- the worker rewrites the doc on disk: an unmodified buffer reloads; a modified one is warned about once
+  local doc = require('aic.doc')
+  -- the same text written again (or a hook that already put it in the buffer): no reload, no undo step
+  local seq0 = vim.api.nvim_buf_call(docbuf, function() return vim.fn.undotree().seq_last end)
+  vim.uv.sleep(20)
+  write(docfile, DOC)
+  doc.check_disk(docbuf)
+  ok(vim.api.nvim_buf_call(docbuf, function() return vim.fn.undotree().seq_last end) == seq0 and not vim.bo[docbuf].modified,
+    'the same text on disk: no reload, no undo step')
+  local ur0 = vim.o.undoreload
+  vim.o.undoreload = 0 -- (a setting that would make a reload wipe the undo history)
+  write(docfile, DOC .. '    log_out // by the worker\n')
+  ok(wait(3000, function() return vim.api.nvim_buf_line_count(docbuf) == 8 end) and not vim.bo[docbuf].modified,
+    'rewritten on disk, buffer unmodified: reloaded')
+  ok(table.concat(notes, '\n'):find('app.aic changed on disk (the worker?): reloaded', 1, true), 'and it says so')
+  vim.cmd('silent undo')
+  ok(vim.api.nvim_buf_line_count(docbuf) == 7, 'the reload is an undo step, even with undoreload=0')
+  ok(vim.o.undoreload == 0, 'undoreload is restored after the reload')
+  vim.o.undoreload = ur0
+  vim.cmd('silent redo')
+  vim.api.nvim_buf_set_lines(docbuf, 0, 0, false, { '// mine, unsaved' })
+  write(docfile, DOC .. '    log_out // again\n')
+  wait(3000, function() return last_note():find('not reloaded', 1, true) ~= nil end)
+  local warned = #vim.tbl_filter(function(m) return m:find('not reloaded', 1, true) ~= nil end, notes)
+  doc.check_disk(docbuf)
+  ok(warned == 1 and #vim.tbl_filter(function(m) return m:find('not reloaded', 1, true) ~= nil end, notes) == 1
+    and vim.api.nvim_buf_get_lines(docbuf, 0, 1, false)[1] == '// mine, unsaved',
+    'modified buffer: never overwritten, warned once: ' .. last_note())
+
+  -- after a worker's turn: one notice from the diagnostics' `turn`, saying the buffer differs
+  local d = vim.json.decode(read(proj .. '/.aic/concepts/diagnostics.app.json'))
+  d.compiled_at, d.turn = d.compiled_at + 1, { built = 2, pending = 1, at = os.time() }
+  d.index.calls = 1
+  write(proj .. '/.aic/concepts/diagnostics.app.json', vim.json.encode(d))
+  ok(wait(3000, function() return last_note():find("after the worker's turn", 1, true) ~= nil end)
+    and last_note():find("after the worker's turn, app: 2 built, 1 still to build · compiled from the saved file", 1, true),
+    'the turn notice: ' .. last_note())
+  vim.cmd('silent edit!')
+
+  -- a writes_doc send: the preview says so; an unsaved doc refuses it
+  local sub = require('aic.submit')
+  local pb = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app', prompt = 'plan' } }, {})
+  local vl = ''
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(pb, -1, 0, -1, { details = true })) do
+    for _, ch in ipairs(m[4].virt_lines and m[4].virt_lines[1] or {}) do vl = vl .. ch[1] end
+  end
+  ok(vl:find('the worker may rewrite app.aic for this request', 1, true) and not vl:find('template `', 1, true),
+    'the preview says the worker may rewrite the doc: ' .. vl)
+  local pb2 = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app',
+    prompt = 'review', source = 'project', shadows = { 'built-in' } } }, {})
+  vl = ''
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(pb2, -1, 0, -1, { details = true })) do
+    for _, ch in ipairs(m[4].virt_lines and m[4].virt_lines[1] or {}) do vl = vl .. ch[1] end
+  end
+  ok(vl:find('(project template `review`, shadows the built-in)', 1, true), 'a template not built-in is named: ' .. vl)
+  pb = pb2
+  vim.api.nvim_buf_set_lines(docbuf, 0, 0, false, { '// unsaved' })
+  vim.api.nvim_set_current_buf(pb)
+  vim.cmd('silent write')
+  ok(last_note():find('not sent: app has unsaved changes, and this lets the worker rewrite it', 1, true), last_note())
+  vim.cmd('silent! bwipeout!')
+  vim.api.nvim_buf_call(docbuf, function() vim.cmd('silent edit!') end)
+
+  vim.cmd('silent! %bwipeout!')
+  cfg.bin, vim.env.PATH = bin0, path0
+  if root0 then
+    require('aic.state').activate(root0)
+    wait(3000, function() return require('aic.state').root == root0 end)
+  end
+end
+
 -- `aic watch` per project root; all stopped on exit
 do
   local backend = require('aic.backend')

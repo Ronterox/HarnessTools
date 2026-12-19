@@ -375,6 +375,16 @@ and have the AI build what you add. The code stays the truth.
   --hard` with `.aic` ignored, or with the docs committed, goes through, and
   a nested, unrelated repository is not the project's. Not handled: on a
   case-insensitive file system the path check can be sidestepped by case.
+- **Recompile after a turn.** When a worker's turn ends having changed
+  files, the concept docs recompile by themselves, so the index, the
+  diagnostics and `pending build` follow the worker without a `:w`. It runs
+  in `aic watch`, not in the hook: the watcher runs only while an editor
+  watches the project, so a compile is never paid for while nobody looks,
+  and it stops with the editor. A turn that changed nothing compiles
+  nothing; one that changed only what doesn't matter to the index makes no
+  model call (the compile's own rule). The compile's diagnostics carry what
+  the turn built (pending before vs after, from the index), so the editor's
+  one notice ("flask: 2 built, 1 still to build") costs no second call.
 - **Neovim, what falls out:** `gd` on a concept line jumps to its first code
   span, from the index. It matches by the line's text, so it still works while
   lines move between compiles. The quickfix and signs come from the existing

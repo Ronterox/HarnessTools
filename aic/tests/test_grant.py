@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from aic import cli, hook, paths, prompts, userstate, worker  # noqa: E402
+from aic import cli, hook, paths, prompts, userstate, watch, worker  # noqa: E402
 
 DOC = "app\n    log_in\n"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -686,6 +686,46 @@ class FinalRoundTest(Base):
         for cmd in ("find . -empty -type d -delete", "find . -name '*.md' -newer README -delete",
                     "find . -mtime +30 -o -name x -delete"):
             self.assertIn("Refused by aic", self.pre("Bash", command=cmd) or "", cmd)
+
+
+class TurnLimitTest(Base):
+    """L3: worker-made turn ends can't spawn compiles without limit."""
+
+    def test_one_at_a_time_coalesced_rate_limited_and_only_what_the_hook_saw(self):
+        paths.write_text(os.path.join(self.root, ".aic", "concepts", "app.index.json"), "{}")
+        spawned = []
+
+        class P:
+            def __init__(self):
+                self.done = False
+
+            def poll(self):
+                return 0 if self.done else None
+
+        def spawn(t, sid):
+            t.proc = P()
+            spawned.append(sid)
+        with mock.patch.object(watch.TurnEnds, "spawn", spawn):
+            t = watch.TurnEnds(self.root)
+            for i in range(200):  # worker-written records in the tree count for nothing
+                paths.write_json(os.path.join(self.root, ".aic", "workers", "F%d.json" % i),
+                                 {"session_id": "F%d" % i, "turn_ended": {"from": 0, "at": paths.now()}})
+            paths.write_text(os.path.join(self.root, "a.py"), "x = 1\n")
+            self.assertEqual(t.check(), [])
+            for sid in ("S1", "S2", "S3"):
+                self.hook("UserPromptSubmit", sid=sid, prompt="go")
+                paths.write_text(os.path.join(self.root, "%s.py" % sid), "x = 1\n")
+                self.hook("Stop", sid=sid)
+                t.check()
+            self.assertEqual(spawned, ["S1"])  # one running: the others wait, coalesced
+            t.proc.done = True
+            self.assertEqual(t.check(), [])  # (not within MIN_GAP of the last)
+            t.last_spawn -= watch.TurnEnds.MIN_GAP
+            self.assertEqual(t.check(), ["S3"])
+            t.proc.done = True
+            t.last_spawn -= watch.TurnEnds.MIN_GAP
+            self.assertEqual(t.check(), [])  # (nothing more pending)
+            self.assertEqual(spawned, ["S1", "S3"])
 
 
 if __name__ == "__main__":

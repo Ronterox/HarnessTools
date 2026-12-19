@@ -123,7 +123,9 @@ cd your-project
   or the selected concepts, with the `build`, `plan`, `grill` or `optimize`
   template; `<C-t>` in its preview switches tests on or off. `plan` and
   `grill` may rewrite the doc for that request (aic backs it up first, and the
-  docs guard lets that one file through, by Write/Edit, for that request).
+  docs guard lets that one file through, by Write/Edit, for that request); when a
+  worker's turn ends having changed files, the concept docs recompile by
+  themselves while Neovim watches, with one notice of what it built.
   `<leader>zx` (`:Aic expand`) unfolds the concept under the cursor: its
   children from its code, in a float you accept from; `<leader>zX` inserts
   them at once.
@@ -176,7 +178,7 @@ next compile, so it asks only once.
 
 ```
 aic init | sessions | attach [sid|--auto] | status
-aic watch                    # trace builder (the plugin starts it)
+aic watch [--no-auto-compile]  # trace builder; recompiles concept docs after a worker's turn (the plugin starts it)
 aic docs [--json]            # list docs
 aic compile FILE [-v] [--reset] [--color WHEN] [--print]   # any file, rustc-style; context per file
 aic fix FILE [--all] [--warnings [-v]]   # apply its suggestions hunk by hunk (git's picker)
