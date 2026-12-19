@@ -65,6 +65,7 @@ FILTERS_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expandu
 # TMUX / TMUX_PANE in its environment.
 CODEX_DIR = os.path.expanduser("~/.codex")
 AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
+CLI_NAME = {"claude": "Claude", "codex": "Codex", "agy": "agy"}
 CLI_STYLE = {"codex": ("codex", 180), "agy": ("agy", 109)}   # cli -> (title tag, 256-color: tan, sage)
 CODEX_SHELL_TOOLS = {"shell", "exec_command", "local_shell", "container.exec"}   # -> Bash
 AGY_STEP_DONE = {3, 4, 5, 6, 7, 12}   # agy steps.status (CortexStepStatus) of finished steps: DONE,
@@ -296,6 +297,21 @@ def carry_sgr(lines):
             if esc and SGR_RE.match(txt):
                 sgr_apply(state, txt[2:-1])
     return out
+
+
+def sgr_at(line, col):
+    """SGR state at plain-text index col of a coloured line (made self-contained by carry_sgr);
+    past the end of the text: the state after all of the line's escapes."""
+    state, n = {}, 0
+    for esc, txt in tokens(line):
+        if esc:
+            if SGR_RE.match(txt):
+                sgr_apply(state, txt[2:-1])
+        elif n + len(txt) > col:
+            break
+        else:
+            n += len(txt)
+    return state
 
 
 def is_rule(plain):
@@ -769,7 +785,7 @@ class Tile:
                  label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None,
                  path=None, cwd=None, sid=None, cli="claude"):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
-        self.cli = cli                        # claude | codex | agy (p / a / m / asks are Claude-only)
+        self.cli = cli                        # claude | codex | agy (a / m / asks are Claude-only)
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
         self.prompt = prompt                  # first real user prompt (tree view)
@@ -1300,6 +1316,41 @@ def proc_cwd(pid, root="/proc"):
         return os.readlink(os.path.join(root, str(pid), "cwd"))
     except OSError:
         return None
+
+
+def agy_queue_mode(pid, agy_dir, root="/proc"):
+    """agy's queuedMessages setting for this process: "queue" (its default: a message sent while
+    a turn runs waits for it) or "send-immediately" (it interrupts); None if it can't be told.
+    A --settings value (this session only: inline JSON or a file) wins over settings.json."""
+    try:
+        with open(os.path.join(root, str(pid), "cmdline"), "rb") as f:
+            argv = f.read().decode("utf-8", "replace").split("\0")
+    except OSError:
+        argv = []
+    given = None
+    for k, a in enumerate(argv):
+        name, eq, val = a.partition("=")
+        if name in ("-settings", "--settings"):
+            given = val if eq else (argv[k + 1] if k + 1 < len(argv) else "")
+    sources = ([given] if given is not None else []) + [os.path.join(agy_dir, "settings.json")]
+    for k, v in enumerate(sources):
+        try:
+            if v.lstrip().startswith("{"):
+                d = json.loads(v)
+            else:
+                path = os.path.join(proc_cwd(pid, root) or "/", os.path.expanduser(v))
+                if k == len(sources) - 1 and not os.path.exists(path):
+                    return "queue"            # no settings.json: agy's default
+                with open(path) as f:
+                    d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(d, dict):
+            return None
+        if "queuedMessages" in d:
+            m = d["queuedMessages"]
+            return m if m in ("queue", "send-immediately") else None
+    return "queue"
 
 
 def held_files(pid, d, root="/proc"):
@@ -2097,7 +2148,7 @@ class Source:
                     prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
                     tx=tx, label=name or proj, mtime=mtime, pid=pid,
                     ctx=info.get("ctx"), ctx_max=info.get("ctx_max"), path=tr, cwd=cwd or None,
-                    model=model, cli="codex")]
+                    model=model, cli="codex", sid=tid)]   # sid: pins p / stash sends to this tile
         if thread:
             out += self.codex_subs(thread, tid, name or proj, proj, cwd, pane, now)
         return out
@@ -2211,7 +2262,8 @@ class Source:
                     prompt=self.agy_prompt_of(db) or agy_prompt(self.agy_dir, conv) or name or None,
                     label=name or proj, mtime=mtime, pid=pid, ctx=info.get("ctx"),
                     ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None),
-                    path=db, cwd=cwd or None, model=model, cli="agy")]
+                    path=db, cwd=cwd or None, model=model, cli="agy", sid=tid)]
+        out[0].queue_mode = agy_queue_mode(pid, self.agy_dir, self.proc_root)
         if conv:
             out += self.agy_subs(conv, tid, name or proj, proj, cwd, pane, now)
         return out
@@ -3249,6 +3301,120 @@ def input_box(lines):
     return None
 
 
+_PLACEHOLDERS_ONLY = re.compile(r"^(\s*\[(Pasted text #\d+( \+\d+ lines)?|Image #\d+)\]\s*)+$")
+
+
+def cli_rejoin(body, hard, soft):
+    """Codex / agy box lines (mark / indent removed) -> text. Both wrap at spaces and break a
+    word only if it doesn't fit on a line of its own, so a mid-word break follows a full line
+    without spaces (hard = text width); a line was wrapped at a space if its first word wouldn't
+    have fitted after the previous one (soft = the width a word may end at: agy keeps one cell
+    free after it)."""
+    text, prev = "", None
+    for l in body:
+        if prev is None:
+            text = l
+        elif l and not l.startswith(" ") and " " not in prev and dwidth(prev) >= hard:
+            text += l                 # a long word wrapped mid-way
+        elif l and not l.startswith(" ") and dwidth(prev) + 1 + dwidth(l.split(" ")[0]) > soft:
+            text += " " + l           # wrapped at a space
+        else:
+            text += "\n" + l
+        prev = l
+    return text.rstrip()
+
+
+# How to find and work each CLI's input box (one place; verified live with Claude Code 2.1.353,
+# Codex 0.179.0, agy 1.6.1). Claude's box is read by input_box from a plain capture; Codex's and
+# agy's by cli_box from a coloured one:
+#   mark      first character of the box's first line
+#   hint(st)  SGR state of the first typed cell -> True if it is the CLI's grey "Ask Codex to do
+#             anything" style hint of an empty box, not typed text (Claude: plain text is enough)
+#   opaque    pasted text / images shown as a placeholder that can't be read back
+#   only      the box holds nothing but such placeholders (a paste that landed as one)
+#   clear     keys alternated to empty the box (repeated per line, re-checked each round)
+#   submit    key that sends the box; it must also *queue* while a turn runs — Enter on a busy
+#             Codex steers into the running turn, so Codex uses Tab (sends when idle, queues
+#             when busy). agy: per its queuedMessages setting, see agy_queue_mode.
+#   cw        (hard, soft): text width = pane width - hard; a word may end at pane width - soft
+BOX_PROFILES = {
+    "claude": {"mark": "❯", "only": _PLACEHOLDERS_ONLY, "clear": CLEAR_KEYS, "submit": "Enter"},
+    # Codex: no hint colour of its own, the hint is dim (it rotates the text). Two looks: a
+    # shaded block (background colour, blank padding lines) when Codex knows the terminal's
+    # background, else rules above and below. Large pastes show as [Pasted Content N chars].
+    "codex": {"mark": "›", "hint": lambda st: "dim" in st,
+              "opaque": re.compile(r"\[(Pasted Content \d+ chars|[Ii]mage\b[^\]]*)\]"),
+              "only": re.compile(r"^(\s*\[(Pasted Content \d+ chars|[Ii]mage\b[^\]]*)\]\s*)+$"),
+              "clear": CLEAR_KEYS, "submit": "Tab", "cw": (3, 3)},
+    # agy: the hint ("Auto mode: edits & safe commands auto-approved …") is coloured, typed
+    # text is not. Ctrl+K is "approve subagent fast" in agy, so it is cleared with Ctrl+U only
+    # (each press kills to the line start, then the line break before it). queue mode -> key:
+    # "Queue" (agy's default) holds Enter-sent messages until the turn ends; alt+m sends with
+    # the opposite setting.
+    # A long single-line paste shows as [Pasted text #n N chars].
+    "agy": {"mark": ">", "hint": lambda st: "fg" in st or "dim" in st, "opaque": _PLACEHOLDER,
+            "only": re.compile(r"^(\s*\[(Pasted text #\d+( \+\d+ lines| \d+ chars)?|Image #\d+)\]\s*)+$"),
+            "clear": ("C-u", "C-u"), "submit": {"queue": "Enter", "send-immediately": "M-m"}, "cw": (3, 4)},
+}
+
+
+def cli_box(lines, cli, width=None):
+    """input_box for Codex / agy, from a coloured (-e) capture: their empty box shows a grey hint
+    that only its colour tells apart from typed text. width: the pane's (None: the rule's)."""
+    prof = BOX_PROFILES[cli]
+    lines = carry_sgr([l.rstrip() for l in lines])
+    plain = [strip_ansi(l).rstrip() for l in lines]
+    if cli == "agy":                          # like Claude's: rule, > line, closing rule (an open
+        i = next((k for k in range(len(plain) - 1, 0, -1)   # slash-command menu has none: None)
+                  if plain[k].lstrip().startswith(prof["mark"]) and is_rule(plain[k - 1])), None)
+        j = i and next((k for k in range(i + 1, len(plain)) if is_rule(plain[k])), None)
+        if not j:
+            return None
+    else:
+        i = codex_cut(plain, near=len(plain))
+        if i >= len(plain):
+            return None
+        if i > 0 and is_rule(plain[i - 1]):
+            j = next((k for k in range(i + 1, len(plain)) if is_rule(plain[k])), None)
+        elif "bg" in sgr_at(lines[i], 0):     # shaded: the box is the run of lines with a background
+            j = next((k for k in range(i + 1, len(plain)) if "bg" not in sgr_at(lines[k], 0)), len(plain))
+        else:
+            j = None
+        # the composer is the last thing above the footer (else: a past prompt, the composer
+        # is hidden by a dialog or scrolled)
+        if j is None or sum(1 for l in plain[j:] if l.strip() and not is_rule(l)) > 3:
+            return None
+    width = width or (dwidth(plain[i - 1]) if i > 0 and is_rule(plain[i - 1]) else max(map(dwidth, plain)))
+    body = []
+    for k, l in enumerate(plain[i:j]):
+        if k == 0:
+            l = l.lstrip()[1:]
+            l = l[1:] if l[:1] in ("\xa0", " ") else l
+        else:
+            l = l[2:] if l.startswith("  ") else l.lstrip(" ")
+        body.append(l)
+    while len(body) > 1 and not body[-1]:      # Codex's bottom padding line
+        body.pop()
+    if len(body) == 1 and body[0].strip():
+        col = len(plain[i]) - len(body[0])     # the first typed cell
+        if prof["hint"](sgr_at(lines[i], col)):
+            body = [""]
+    text = cli_rejoin(body, max(1, width - prof["cw"][0]), max(1, width - prof["cw"][1]))
+    return {"text": text, "lines": tuple(body), "opaque": bool(prof["opaque"].search(text)), "width": width,
+            "cli": cli}
+
+
+AGY_NO_QUEUE = ("agy's queuedMessages setting can't be read, so aipanel doesn't know which key queues; "
+                "not sending while it is busy")
+
+
+def submit_key(t):
+    """The key that sends t's typed prompt — and queues it if a turn is running; None: unknown
+    (agy with an unreadable queuedMessages setting)."""
+    k = BOX_PROFILES[getattr(t, "cli", "claude")]["submit"]
+    return k.get(getattr(t, "queue_mode", None)) if isinstance(k, dict) else k
+
+
 def proc_fields(pid, root="/proc"):
     """Fields after the command name of /proc/<pid>/stat (index 0 = state, 1 = ppid, 2 = pgrp,
     5 = tpgid), or None."""
@@ -3304,6 +3470,7 @@ class PaneIO:
 
     def __init__(self, tmux, proc_root="/proc"):
         self.tmux, self.proc_root = tmux, proc_root
+        self.clis = {}                        # pane -> codex / agy (else Claude), set by App.refresh
 
     def run(self, args, input=None):
         return subprocess.run(self.tmux + args, input=input, capture_output=True, text=True, timeout=3)
@@ -3324,11 +3491,16 @@ class PaneIO:
         return pane_problem(self.info(pane), pid, strict, self.proc_root)
 
     def box(self, pane):
+        cli = self.clis.get(pane, "claude")
         try:
-            p = self.run(["capture-pane", "-p", "-t", pane])
+            if cli == "claude":
+                p = self.run(["capture-pane", "-p", "-t", pane])
+                return input_box(p.stdout.split("\n")) if p.returncode == 0 else None
+            p = self.run(["capture-pane", "-p", "-e", "-t", pane])
+            w = self.run(["display", "-p", "-t", pane, "#{pane_width}"]).stdout.strip()
         except Exception:
             return None
-        return input_box(p.stdout.split("\n")) if p.returncode == 0 else None
+        return cli_box(p.stdout.split("\n"), cli, int(w) if w.isdigit() else None) if p.returncode == 0 else None
 
     def keys(self, pane, *keys):
         try:
@@ -3351,15 +3523,15 @@ class PaneIO:
         return ok
 
 
-def clear_box(io, pane, sleep=time.sleep, rounds=6):
-    """Empty the input box with alternating C-u / C-k, checking after each round."""
+def clear_box(io, pane, sleep=time.sleep, rounds=6, keys=CLEAR_KEYS):
+    """Empty the input box with alternating C-u / C-k (keys), checking after each round."""
     for _ in range(rounds):
         b = io.box(pane)
         if b is None:
             return False
         if not b["text"]:
             return True
-        if not io.keys(pane, *(list(CLEAR_KEYS) * (len(b["lines"]) + 2))):
+        if not io.keys(pane, *(list(keys) * (len(b["lines"]) + 2))):
             return False
         sleep(0.15)
     b = io.box(pane)
@@ -3376,13 +3548,11 @@ def same_text(a, b):
     return " ".join((a or "").split()) == " ".join((b or "").split())
 
 
-_PLACEHOLDERS_ONLY = re.compile(r"^(\s*\[(Pasted text #\d+( \+\d+ lines)?|Image #\d+)\]\s*)+$")
-
-
 def paste_landed(box, prompt):
     """After the paste: the box shows exactly the prompt (whitespace-normalised, as the screen
-    re-wraps it) or only Claude's [Pasted text #n +k lines] placeholder."""
-    return bool(box) and (same_text(box["text"], prompt) or bool(_PLACEHOLDERS_ONLY.match(box["text"] or "")))
+    re-wraps it) or only a paste placeholder (Claude's [Pasted text #n +k lines], the box's CLI's own)."""
+    return bool(box) and (same_text(box["text"], prompt) or
+                          bool(BOX_PROFILES[box.get("cli", "claude")]["only"].match(box["text"] or "")))
 
 
 def build_template(pending, target, ctx_tile=None, note=""):
@@ -3405,7 +3575,7 @@ def build_template(pending, target, ctx_tile=None, note=""):
         out.append("# Note: " + note)
     out.append("")
     if last:
-        out.append("Last from Claude:")
+        out.append(f"Last from {CLI_NAME.get(getattr(target, 'cli', 'claude'), 'Claude')}:")
         out += ["  " + l for l in last.splitlines()[-12:]]
     if prev:
         out.append("Your previous prompt:")
@@ -4016,6 +4186,7 @@ class App:
             self.all = self.src.tiles(capture=False)
         else:
             self.all = self.src.tiles()
+        self.io.clis = {t.pane: t.cli for t in self.all if t.kind == "main" and t.pane and t.cli != "claude"}
         if self.metrics:
             try:
                 self.metrics.update(self.all)
@@ -4332,8 +4503,6 @@ class App:
     def start_prompt(self, t, text=None, stash_id=None):
         """Write the template for t's session and ask run_tty to open the editor."""
         target = self.main_of(t)
-        if self.claude_only(target or t, "sending a prompt (p)"):
-            return None
         if target is None or not target.pane:
             return self.say("no tmux pane for this session", True)
         problem = self.io.problem(target.pane, target.pid, strict=False)
@@ -4350,6 +4519,8 @@ class App:
                     "stash instead (send or clear it there first)")
         if self.twins(target):
             note = "two live sessions share this session id; sending will stash instead"
+        elif not note and target.status == "busy" and submit_key(target) is None:
+            note = AGY_NO_QUEUE + "; sending will stash instead"
         pending = text if text is not None else (box["text"] if box and not box["opaque"] else "")
         path = os.path.join(runtime_dir(), f"aipanel-prompt-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
         try:
@@ -4496,7 +4667,12 @@ class App:
             return self.stash_job("the session's input holds pasted text aipanel can't read")
         if box["text"] and not job["prefilled"]:   # the prompt doesn't include what's in the box
             return self.stash_job("the session's input isn't empty")
-        if not clear_box(io, pane, sleep):
+        key = submit_key(target)
+        if key is None:
+            if target.status == "busy":
+                return self.stash_job(AGY_NO_QUEUE)
+            key = "Enter"                     # idle: Enter sends in either agy mode
+        if not clear_box(io, pane, sleep, keys=BOX_PROFILES[target.cli]["clear"]):
             return self.stash_job("couldn't clear the session's input box")
         why = check()
         if why:
@@ -4515,16 +4691,16 @@ class App:
                                      "; the box may now hold part of it"))
         why = check()
         if why:
-            return self.stash_job(why + " (the prompt is typed in the box, Enter not pressed)")
-        if not io.keys(pane, "Enter"):
-            return self.stash_job("tmux send-keys Enter failed (the prompt is typed in the box)")
+            return self.stash_job(why + f" (the prompt is typed in the box, {key} not pressed)")
+        if not io.keys(pane, key):
+            return self.stash_job(f"tmux send-keys {key} failed (the prompt is typed in the box)")
         for _ in range(20):                   # submitted: the box no longer holds the prompt
             sleep(0.05)
             after = io.box(pane)
             if after is not None and not paste_landed(after, job["prompt"]):
                 break
         else:
-            return self.stash_job(msg="Enter pressed but couldn't confirm it was submitted — check the "
+            return self.stash_job(msg=f"{key} pressed but couldn't confirm it was submitted — check the "
                                       "session before resending (a copy is in the stash)")
         stash_id = job["stash_id"]
         # the job ends before the stash cleanup: a failing remove must not leave a job a second

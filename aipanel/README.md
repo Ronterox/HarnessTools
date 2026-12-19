@@ -184,7 +184,8 @@ row in the next column.
 
 `p` on the highlighted agent (grid, tree or files view) writes a prompt for its session,
 git-commit style. A subagent's prompt goes to its parent session (only main sessions have an
-input box); the template mentions the subagent.
+input box); the template mentions the subagent. It works on Claude Code, Codex and agy
+sessions (see *Prompting Codex and agy* below for what differs).
 
 1. aipanel reads what is already typed in the session's input box (from its tmux screen) and
    opens `$VISUAL` / `$EDITOR` (else `vi`) on a private temp file (`$XDG_RUNTIME_DIR`, mode 600):
@@ -232,6 +233,33 @@ Limits of reading the input box: the screen shows it wrapped, so wrapped lines a
 width (a real line break right after an almost full line is joined too). Pasted text Claude
 shows as `[Pasted text #n …]` and images can't be read back — then sending stashes instead of
 overwriting them, and so does sending a stashed prompt to a session whose box isn't empty.
+
+### Prompting Codex and agy
+
+Same flow and checks; what differs per CLI lives in one table, `BOX_PROFILES` (verified live
+with Codex 0.179.0 and agy 1.6.1):
+
+| | Claude Code | Codex | agy |
+|---|---|---|---|
+| box | rule / `❯ text` / rule | `› text`: a shaded block (rules above and below when Codex can't tell the terminal's background) | rule / `> text` / rule |
+| empty box | `❯` alone | a dim hint (`Ask Codex to do anything`, rotates) | `>` alone, or a coloured hint (`Auto mode: …`) |
+| read from | plain capture | coloured capture (`-e`): only the colour tells the hint from typed text | coloured capture |
+| big paste shows as | `[Pasted text #n +k lines]` | `[Pasted Content N chars]` | `[Pasted text #n +k lines]` / `[Pasted text #n N chars]` |
+| cleared with | `Ctrl+U` / `Ctrl+K` | `Ctrl+U` / `Ctrl+K` | `Ctrl+U` only (`Ctrl+K` approves a subagent in agy) |
+| sent with | Enter | **Tab** | Enter, or `Alt+M` (see below) |
+
+- A busy session **queues** the prompt in all three. Codex: Enter on a running turn steers
+  into it, Tab queues it ("Queued follow-up inputs") and sends right away when idle, so
+  aipanel always uses Tab. agy: its `queuedMessages` setting decides what Enter does on a
+  running turn: `queue` (the default) holds it until the turn ends, `send-immediately`
+  interrupts; `Alt+M` does the opposite. aipanel reads the setting (the session's own
+  `--settings` JSON or file, else `settings.json` in the agy dir) and presses Enter or
+  `Alt+M` so the prompt is queued either way. If it can't read it, a busy agy session is
+  refused (the prompt goes to the stash, the template says so); an idle one gets Enter.
+- Codex's composer must be the last thing above its footer: when a dialog (an approval, a
+  menu) hides it, or a long prompt scrolls inside it, the box counts as not visible → stash.
+- A prompt starting with `/`, `!` or `@` is typed as is, so the CLI may open its command /
+  shell / file menu on it, as in Claude.
 
 **Stash** (aipanel's own; Claude's Ctrl+S is untouched): `~/.local/state/aipanel/stash.jsonl`
 (`$XDG_STATE_HOME` aware, rewritten atomically under a lock, so several aipanels can share it). Prompts go there with `s` / Esc in the bar,
@@ -476,8 +504,9 @@ name as its live parent is skipped). For each one:
   prompts under a rule as well).
 
 Claude-only, refused on a Codex or agy tile (and its subagents) with a status-bar message:
-`p` prompts and stash sends (they rely on Claude's input box), `a` asks (`claude -p
---fork-session`), `m` files view (reads Claude's Edit/Write calls). The weekly usage bar and
+`a` asks (`claude -p --fork-session`), `m` files view (reads Claude's Edit/Write calls).
+`p` prompts and stash sends work (see *Prompting Codex and agy*); a Codex / agy session's
+stash entries are pinned to its tile id (`x:<thread>` / `g:<conversation>`). The weekly usage bar and
 the HUD context window are Claude's own data and are not shown per Codex/agy tile.
 Enter, Tab zoom, filters and the tree view work for every tile.
 

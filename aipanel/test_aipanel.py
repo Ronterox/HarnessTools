@@ -3086,12 +3086,12 @@ class ClaudeOnlyActions(unittest.TestCase):
         app.refresh()
         return app
 
-    def test_prompt_ask_files_refuse(self):
+    def test_ask_files_refuse(self):
         for cli in ("codex", "agy"):
             for sel in (0, 1):                        # the main tile and its subagent
                 app = self.app(cli)
                 app.sel = sel
-                for k in ("prompt", "a", "files"):
+                for k in ("a", "files"):
                     self.assertIsNone(app.key(k), (cli, k))
                     self.assertTrue(app.msg_err)
                     self.assertIn("Claude Code sessions only", app.msg)
@@ -3099,16 +3099,23 @@ class ClaudeOnlyActions(unittest.TestCase):
                     self.assertIsNone(app.job)
                     self.assertIsNone(app.files)
 
-    def test_stash_to_codex_agent_refused(self):
-        with tempfile.TemporaryDirectory() as d:
-            app = self.app()
-            app.stash = g.Stash(os.path.join(d, "stash.jsonl"))
-            app.stash.add("hello", PT())
-            app.key("stash")
-            app.stash_open["sel"] = app.stash.load()[0]["id"]
-            self.assertIsNone(app.key("a"))
-            self.assertIn("Claude Code sessions only", app.msg)
-            self.assertIsNone(app.job)
+    def test_prompt_and_stash_send_open_the_editor(self):
+        for cli in ("codex", "agy"):
+            with tempfile.TemporaryDirectory() as d:
+                app = self.app(cli)
+                app.sel = 1                           # a subagent: its parent gets the prompt
+                res = app.key("prompt")
+                self.assertEqual(res[0], "edit", cli)
+                self.assertEqual(app.job["target"].id, "x:1")
+                app.end_job("")
+                app.stash = g.Stash(os.path.join(d, "stash.jsonl"))
+                app.stash.add("hello", PT())
+                app.key("stash")
+                app.stash_open["sel"] = app.stash.load()[0]["id"]
+                res = app.key("a")
+                self.assertEqual(res[0], "edit", cli)
+                self.assertTrue(app.job["prefilled"] is False and app.job["stash_id"])
+                app.end_job("")
 
     def test_cli_filter_field_and_tree_tag(self):
         app = self.app()
@@ -3117,6 +3124,236 @@ class ClaudeOnlyActions(unittest.TestCase):
         self.assertTrue(g.matches({"cli": "claude"}, PT()))
         app.key("tree")
         self.assertIn("codex good job", g.strip_ansi("\n".join(app.frame(160, 30))))
+
+
+# Codex / agy input boxes: synthetic screens in the shapes captured live (Codex 0.179.0, agy 1.6.1,
+# 100 columns, coloured -e captures).
+CX_BG = "\x1b[38;2;221;221;221m\x1b[48;2;44;44;44m"
+CX_HINT = "\x1b[1m›\x1b[0m" + CX_BG + " \x1b[2mAsk Codex to do anything\x1b[0m" + CX_BG
+CX_ABOVE = ["  >_ OpenAI Codex (v0.179.0)", "", "\x1b[48;2;54;54;54m",
+            "\x1b[1;2m\x1b[38;2;221;221;221m› \x1b[0m\x1b[38;2;221;221;221m\x1b[48;2;54;54;54msay ok\x1b[39m",
+            "", "", "\x1b[2m\x1b[49m• \x1b[0mok", "", "\x1b[2m  Worked for 5s • 8:16 PM", "\x1b[0m"]
+CX_FOOTER = ["\x1b[39m\x1b[49m  GPT-6-Luna low · Read Only · 5h 96% left · Context 1% used · 14.1K in · 5 out",
+             "  ← for agents · ? for shortcuts", "", ""]
+RULE100 = "─" * 100
+AG_ABOVE = ["      ▄▀▀▄        Antigravity CLI 1.6.1", "", "─" * 60, "> say ok", "", "  ok", ""]
+AG_FOOTER = ["\x1b[38;5;109m? for shortcuts\x1b[39m" + " " * 57 + "auto · Gemini Hydrogen · low",
+             "\x1b[2m\x1b[39mCtx\x1b[0m ░░░░░░░░ 3.8%/1.0M (in:19.5k out:19)", ""]
+
+
+def cx_typed(text):
+    """Codex composer lines for typed text (first line after the bold ›, then 2-space indents)."""
+    lines = text.split("\n")
+    return ["\x1b[1m›\x1b[0m" + CX_BG + " " + lines[0]] + ["  " + l if l else "" for l in lines[1:]]
+
+
+def cx_screen(box, shaded=True, above=CX_ABOVE, footer=CX_FOOTER):
+    if shaded:
+        return list(above) + [CX_BG] + list(box) + [""] + list(footer)
+    rule = "\x1b[38;2;128;128;128m" + RULE100
+    return list(above) + [rule] + [l.replace(CX_BG, "\x1b[39m") for l in box] + [rule] + list(footer)
+
+
+def ag_typed(text):
+    lines = text.split("\n")
+    return ["\x1b[38;5;111m>\x1b[39m " + lines[0]] + ["  " + l if l else "" for l in lines[1:]]
+
+
+def ag_screen(box, above=AG_ABOVE, footer=AG_FOOTER):
+    rule = "\x1b[38;5;238m" + RULE100
+    return list(above) + [rule] + list(box) + [rule] + list(footer)
+
+
+class CliBox(unittest.TestCase):
+    def test_sgr_at(self):
+        line = "\x1b[1m›\x1b[0m\x1b[48;5;1m ab\x1b[2mcd"
+        self.assertEqual(g.sgr_at(line, 0), {"bold": "1"})
+        self.assertEqual(g.sgr_at(line, 2), {"bg": "48;5;1"})
+        self.assertEqual(g.sgr_at(line, 4), {"bg": "48;5;1", "dim": "2"})
+        self.assertEqual(g.sgr_at("\x1b[48;5;1m", 0), {"bg": "48;5;1"})    # blank line: its escapes
+
+    def test_codex_empty_typed_multiline(self):
+        for shaded in (True, False):
+            b = g.cli_box(cx_screen([CX_HINT], shaded), "codex", 100)       # the dim hint = empty
+            self.assertEqual((b["text"], b["lines"], b["opaque"], b["cli"]), ("", ("",), False, "codex"), shaded)
+            b = g.cli_box(cx_screen(cx_typed("Ask Codex to do anything"), shaded), "codex", 100)
+            self.assertEqual(b["text"], "Ask Codex to do anything")         # typed: not dim
+            b = g.cli_box(cx_screen(cx_typed("line one\nline two\n\nline four after blank"), shaded), "codex", 100)
+            self.assertEqual(b["text"], "line one\nline two\n\nline four after blank", shaded)
+            self.assertEqual(len(b["lines"]), 4)                             # padding line dropped
+
+    def test_codex_wrap(self):
+        cases = [("x" * 92 + " abcd\nefg", "x" * 92 + " abcd efg"),    # a word ends at the last column
+                 ("x" * 90 + "\nabcdefg hij", "x" * 90 + " abcdefg hij"),
+                 ("hello\n" + "a" * 97 + "\n" + "a" * 23 + " tail", "hello " + "a" * 120 + " tail"),
+                 ("# Heading\n\n  indented code", "# Heading\n\n  indented code")]
+        for screen_text, want in cases:
+            self.assertEqual(g.cli_box(cx_screen(cx_typed(screen_text)), "codex", 100)["text"], want)
+
+    def test_codex_placeholder_and_not_found(self):
+        b = g.cli_box(cx_screen(cx_typed("[Pasted Content 2550 chars]")), "codex", 100)
+        self.assertTrue(b["opaque"])
+        self.assertTrue(g.paste_landed(b, "anything long"))
+        self.assertFalse(g.paste_landed(g.cli_box(cx_screen(cx_typed("other")), "codex", 100), "mine"))
+        # a dialog hides the composer: the bottom-most › is a past prompt, far from the footer
+        dialog = CX_ABOVE + ["", "  Would you like to run the following command?", "", "  $ ls", "",
+                             "› 1. Yes, proceed (y)", "  2. No (esc)", "", "  Press enter to confirm"]
+        self.assertIsNone(g.cli_box(dialog, "codex", 100))
+        self.assertIsNone(g.cli_box(["just output", "no box"], "codex", 100))
+        # neither rules nor a background: not Codex's composer
+        self.assertIsNone(g.cli_box(["› plain", "  GPT-6 · x"], "codex", 100))
+
+    def test_agy(self):
+        b = g.cli_box(ag_screen(["\x1b[38;5;111m>\x1b[39m"]), "agy")
+        self.assertEqual((b["text"], b["width"], b["cli"]), ("", 100, "agy"))
+        hint = "\x1b[38;5;111m>\x1b[39m \x1b[38;5;109mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)\x1b[39m"
+        self.assertEqual(g.cli_box(ag_screen([hint]), "agy")["text"], "")   # coloured hint = empty
+        self.assertEqual(g.cli_box(ag_screen(ag_typed("say ok")), "agy")["text"], "say ok")
+        b = g.cli_box(ag_screen(ag_typed("line one\nline two\n\nline four after blank")), "agy")
+        self.assertEqual(b["text"], "line one\nline two\n\nline four after blank")
+        # agy keeps a cell free after a word: 92 + space + 4 doesn't fit in 97, so it wrapped
+        self.assertEqual(g.cli_box(ag_screen(ag_typed("x" * 92 + "\nabcd efg")), "agy")["text"], "x" * 92 + " abcd efg")
+        self.assertEqual(g.cli_box(ag_screen(ag_typed("x" * 80 + " abcd\nefg")), "agy")["text"], "x" * 80 + " abcd\nefg")
+        for ph in ("[Pasted text #1 +40 lines]", "[Pasted text #2 1500 chars]"):
+            b = g.cli_box(ag_screen(ag_typed(ph)), "agy")
+            self.assertTrue(b["opaque"] and g.paste_landed(b, "the long prompt"), ph)
+        # an open slash-command menu below the box: no closing rule under its > line
+        menu = AG_ABOVE + ["\x1b[38;5;238m" + RULE100, "> /model", "\x1b[38;5;238m" + RULE100,
+                           "> /model  Set a model, or run a single prompt on another model",
+                           "  ↑/↓ Navigate · enter Select · tab Complete"]
+        self.assertIsNone(g.cli_box(menu, "agy"))
+
+    def test_agy_queue_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            proc, agy = os.path.join(d, "proc"), os.path.join(d, "agy")
+            os.makedirs(os.path.join(proc, "7"))
+            os.makedirs(agy)
+            os.symlink(d, os.path.join(proc, "7", "cwd"))
+
+            def mode(argv, settings=None):
+                with open(os.path.join(proc, "7", "cmdline"), "wb") as f:
+                    f.write("\0".join(argv).encode() + b"\0")
+                sp = os.path.join(agy, "settings.json")
+                if settings is None:
+                    if os.path.exists(sp):
+                        os.unlink(sp)
+                else:
+                    with open(sp, "w") as f:
+                        f.write(settings)
+                return g.agy_queue_mode(7, agy, proc)
+            self.assertEqual(mode(["agy"]), "queue")                         # no settings.json
+            self.assertEqual(mode(["agy"], '{"model": "x"}'), "queue")
+            self.assertEqual(mode(["agy"], '{"queuedMessages": "send-immediately"}'), "send-immediately")
+            self.assertIsNone(mode(["agy"], '{"queuedMessages": "something-new"}'))
+            self.assertIsNone(mode(["agy"], "{broken"))
+            self.assertEqual(mode(["agy", "--settings", '{"queuedMessages":"queue"}'],
+                                  '{"queuedMessages": "send-immediately"}'), "queue")   # --settings wins
+            self.assertEqual(mode(["agy", "--settings", '{"queuedMessages":"send-immediately"}']), "send-immediately")
+            with open(os.path.join(d, "mine.json"), "w") as f:
+                f.write('{"queuedMessages": "send-immediately"}')
+            self.assertEqual(mode(["agy", "--settings=mine.json"]), "send-immediately")   # relative to its cwd
+            self.assertIsNone(mode(["agy", "--settings", "missing.json"]))
+
+    def test_submit_key(self):
+        t = PT()
+        self.assertEqual(g.submit_key(t), "Enter")
+        t.cli = "codex"
+        self.assertEqual(g.submit_key(t), "Tab")
+        t.cli = "agy"
+        self.assertIsNone(g.submit_key(t))
+        for m, k in (("queue", "Enter"), ("send-immediately", "M-m"), (None, None)):
+            t.queue_mode = m
+            self.assertEqual(g.submit_key(t), k)
+
+
+class FakeCliIO(FakeIO):
+    """FakeIO drawing a Codex / agy screen; submit keys record what was sent."""
+
+    def __init__(self, cli, text=""):
+        super().__init__(text, 100)
+        self.cli = cli
+
+    def box(self, pane):
+        if self.boxless:
+            return None
+        if self.cli == "codex":
+            return g.cli_box(cx_screen(cx_typed(self.text) if self.text else [CX_HINT]), "codex", 100)
+        return g.cli_box(ag_screen(ag_typed(self.text)), "agy")
+
+    def keys(self, pane, *keys):
+        if keys in (("Enter",), ("Tab",), ("M-m",)):
+            self.log.append(("keys", pane) + keys)
+            self.log.append(("sent", self.text))
+            self.text = ""
+            return True
+        self.log.append(("keys", pane) + keys)
+        for k in keys:
+            if k == "C-u":                    # agy: kills the last line (good enough here)
+                self.text = "\n".join(self.text.split("\n")[:-1])
+        return True
+
+
+class CliPromptFlow(PromptFlow):
+    def cli_app(self, io, cli, status, d, queue_mode="queue"):
+        main = PT("x:1", sid="x:1", pane="%5", status=status)
+        main.cli = cli
+        main.queue_mode = queue_mode
+        return self.app(io, tiles=[main], stash_dir=d)
+
+    def send(self, cli, status, queue_mode="queue", text=""):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeCliIO(cli, text)
+            app = self.cli_app(io, cli, status, d, queue_mode)
+            self.assertEqual(app.io.clis, {"%5": cli})
+            res = app.key("prompt")
+            with open(res[1]) as f:
+                body = f.read()
+            self.edit(app, res, lambda b: b.replace(text, "say ok", 1) if text else "say ok\n" + b)
+            app.send_job(sleep=lambda s: None)
+            return io, app, body, app.stash.load()
+
+    def test_codex_sends_with_tab_idle_and_busy(self):
+        for status in ("idle", "busy"):
+            io, app, body, stash = self.send("codex", status, text="half typed")
+            self.assertIn("Last from Codex:", body)
+            self.assertIn(("sent", "say ok"), io.log)
+            self.assertIn(("keys", "%5", "Tab"), io.log)
+            self.assertNotIn(("keys", "%5", "Enter"), io.log)               # Enter would steer a busy turn
+            cleared = {k for e in io.log if e[0] == "keys" and len(e) > 3 for k in e[2:]}
+            self.assertEqual(cleared, {"C-u", "C-k"})
+            self.assertEqual(stash, [])
+            self.assertEqual(app.msg, "sent to good job" + (" (queued)" if status == "busy" else ""))
+
+    def test_agy_keys_by_queue_mode(self):
+        for mode, key in (("queue", "Enter"), ("send-immediately", "M-m")):
+            io, app, body, stash = self.send("agy", "busy", mode, text="a\nb")
+            self.assertIn("Last from agy:", body)
+            self.assertIn(("keys", "%5", key), io.log)
+            self.assertIn(("sent", "say ok"), io.log)
+            cleared = {k for e in io.log if e[0] == "keys" and len(e) > 3 for k in e[2:]}
+            self.assertEqual(cleared, {"C-u"})                              # never C-k: approves a subagent
+            self.assertEqual(stash, [])
+
+    def test_agy_unknown_mode_refuses_while_busy(self):
+        io, app, body, stash = self.send("agy", "busy", None, text="mine")
+        self.assertIn("# Note: agy's queuedMessages setting can't be read", body)
+        self.assertEqual(io.keys_after(0), [])                              # nothing typed or cleared
+        self.assertEqual(io.text, "mine")
+        self.assertEqual([e["text"] for e in stash], ["say ok"])
+        self.assertTrue(app.msg_err and "not sending while it is busy" in app.msg)
+        io, app, body, stash = self.send("agy", "idle", None)                # idle: Enter sends either way
+        self.assertIn(("keys", "%5", "Enter"), io.log)
+        self.assertEqual(stash, [])
+
+    def test_codex_paste_placeholder_and_stuck(self):
+        with tempfile.TemporaryDirectory() as d:
+            io = FakeCliIO("codex")
+            app = self.cli_app(io, "codex", "idle", d)
+            io.paste = lambda pane, text: (setattr(io, "text", "[Pasted Content 2550 chars]"), True)[1]
+            self.edit(app, app.key("prompt"), lambda b: "x" * 2550 + "\n" + b)
+            app.send_job(sleep=lambda s: None)
+            self.assertIn(("sent", "[Pasted Content 2550 chars]"), io.log)
+            self.assertEqual(app.stash.load(), [])
 
 
 if __name__ == "__main__":
