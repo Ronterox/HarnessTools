@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# vidhook-brief: the brief of one Claude Code turn, for vidhook-worker.
+#
+#   vidhook-brief [--turn UUID] [--cwd DIR] [--message-file FILE] [--if-edits] TRANSCRIPT
+#     Writes ~/.cache/vidhook/briefs/<id>.md (and <id>.diff) and prints its path.
+#     --turn          the uuid of the turn's prompt (from --list); default: the latest turn
+#     --cwd           the project dir; default: the last cwd recorded in the turn
+#     --message-file  the final assistant message ("-" = stdin); default: the last
+#                     assistant text of the turn in the transcript
+#     --if-edits      write nothing and exit 1 when the turn edited no files
+#
+#   vidhook-brief --list [-n N] [--no-count] TRANSCRIPT
+#     The last N turns (default 30), newest first, one per line:
+#     prompt uuid <TAB> prompt timestamp <TAB> edits <TAB> prompt on one line.
+#     Slash-command turns (/model, /compact, ...) are left out; they still end
+#     the turn before them, as in a brief.
+#     --no-count leaves the edits column empty (and skips reading subagents).
+#
+# A turn runs from a real user prompt to the next one, or to the end of the
+# transcript for the latest turn. Exits 1 with nothing printed when the turn
+# isn't found, or has no edits under --if-edits.
+
+turn_id='' cwd='' msgfile='' if_edits='' list='' n=30 count=true transcript=''
+while (($#)); do
+  case $1 in
+    --turn) turn_id=$2; shift ;;
+    --cwd) cwd=$2; shift ;;
+    --message-file) msgfile=$2; shift ;;
+    --if-edits) if_edits=1 ;;
+    --list) list=1 ;;
+    -n) n=$2; shift ;;
+    --no-count) count=false ;;
+    -*) echo "vidhook-brief: unknown option $1" >&2; exit 2 ;;
+    *) transcript=$1 ;;
+  esac
+  shift
+done
+[[ -r $transcript ]] || { echo "vidhook-brief: no readable transcript: ${transcript:-(none)}" >&2; exit 2; }
+[[ $n =~ ^[0-9]+$ ]] || { echo "vidhook-brief: -n wants a number" >&2; exit 2; }
+
+# Shared jq: the successful Write/Edit/MultiEdit/NotebookEdit calls in an array
+# of transcript entries, each with a truncated snippet of what it wrote, and
+# the files changed by Bash calls. Claude Code records those on the tool-result
+# entry, in .toolUseResult.bashEditDiff: a diff per file, plus path lists of
+# changed, created and deleted files (which can name files that have no diff).
+# Items come in transcript order, one per file per Bash call. A file Bash
+# created and then deleted in the same transcript is scratch: it is dropped.
+# A record of an unknown shape is skipped, so it cannot hide the other edits.
+# shellcheck disable=SC2016 # jq's own $variables
+edits_jq='
+def cut($n): if type == "string" and length > $n then .[:$n] + "\n[... \(length - $n) more chars]" else (. // "") end;
+def fence: "````\n" + . + "\n````";
+def pair: "replace\(if .replace_all then " (all)" else "" end):\n\(.old_string | cut(600) | fence)\nwith:\n\(.new_string | cut(600) | fence)";
+def hunk: "@@ -\(.oldStart),\(.oldLines) +\(.newStart),\(.newLines) @@\n" + ((.lines // []) | join("\n"));
+def bashedits($who):
+  (.toolUseResult | objects | .bashEditDiff | objects) as $b
+  | ($b.files // []) as $fs | ($b.createdFiles // []) as $cr | ($b.deletedFiles // []) as $de
+  | ($fs + [(($b.changedFiles // []) + $cr + $de | unique)[] | select(. as $p | $fs | map(.filePath) | index($p) | not) | {filePath: .}])[]
+  | (.filePath // "?") as $f
+  | (.created == true or ($cr | index($f)) != null) as $c
+  | (.deleted == true or ($de | index($f)) != null) as $d
+  | {tool: "Bash", who: $who, file: $f, c: $c, d: $d,
+     snip: ("bash" + (if $c then " (created)" elif $d then " (deleted)" else "" end)
+            + (if ((.hunks // []) | length) > 0 then ":\n\([.hunks[] | hunk] | join("\n") | cut(1200) | fence)" else ": no diff recorded" end))};
+def edits($who):
+  [.[] | select(.type == "user") | .message.content | arrays | .[]
+   | select(.type? == "tool_result" and .is_error == true) | .tool_use_id] as $errs
+  | [.[] | if .type == "assistant" then
+      (.message.content[]?
+       | select(.type? == "tool_use" and (.name | IN("Write", "Edit", "MultiEdit", "NotebookEdit")))
+       | select(.id as $i | $errs | index($i) | not)
+       | {tool: .name, who: $who, file: (.input.file_path // .input.notebook_path // "?"),
+          snip: (.input as $in | if .name == "Write" then "write (\($in.content | length) chars):\n\($in.content | cut(1200) | fence)"
+                 elif .name == "Edit" then $in | pair
+                 elif .name == "MultiEdit" then [$in.edits[]? | pair] | join("\n")
+                 else "notebook cell \($in.cell_id // "new") (\($in.edit_mode // "replace")):\n\($in.new_source | cut(800) | fence)" end)})
+    elif .type == "user" then (try bashedits($who) catch empty)
+    else empty end] as $all
+  | [$all[] | select(.c or .d)] as $ev
+  | [$all[] | select(.tool != "Bash" or (.file as $f | [$ev[] | select(.file == $f)] | (.[0].c and .[-1].d) | not))
+     | del(.c, .d)];
+'
+
+# Shared jq: what starts a turn. Tool results, task notifications,
+# slash-command output and meta entries are not prompts; entries with an
+# origin say so directly ({"kind":"human"}).
+prompt_jq='
+def real_prompt:
+  .type == "user" and (.isMeta | not) and (.isSidechain | not) and
+  (if .origin then .origin.kind == "human"
+   else .message.content |
+     if type == "string" then test("^\\s*<(task-notification|local-command-|command-name>/clear)|^This session is being continued") | not
+     else any(.[]; .type == "text" or .type == "image") and all(.[]; .type != "tool_result") end
+   end);
+def prompt_text: .message.content | if type == "string" then . else [.[] | select(.type == "text") | .text] | join("\n") end;
+def command_prompt: prompt_text | test("^\\s*<(command-name|command-message|command-args|local-command-)");
+'
+
+# The transcript's entries newest first. Reading backwards and stopping at the
+# turn's prompt keeps a long session as cheap as its recent turns.
+entries_rev() { tac "$transcript" | rg -a -N --no-config '^\{"parentUuid"'; }
+subdir=${transcript%.jsonl}/subagents
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# Subagents write their own transcripts next to the session's:
+# <session-id>/subagents/agent-<id>.jsonl (+ .meta.json with description and the
+# parent's toolUseId), nested agents in the same folder, workflow agents under
+# subagents/workflows/wf_*/. Any of them written since a turn's prompt may have
+# taken part in it; only its entries between that prompt and the next count (a
+# resumed agent's older edits belong to earlier turns).
+subagent_files() { # since: prints those modified after $1
+  [[ -n $1 && -d $subdir ]] && touch -d "$1" "$tmp/since" || return 0
+  shopt -s globstar nullglob
+  local f
+  for f in "$subdir"/**/agent-*.jsonl; do
+    [[ $f -nt $tmp/since ]] && printf '%s\n' "$f"
+  done
+}
+
+# ---- --list ----------------------------------------------------------------
+if [[ -n $list ]]; then
+  ((n > 0)) || exit 0
+  entries_rev | jq -nc --argjson n "$n" --argjson count "$count" "$edits_jq$prompt_jq"'
+    [label $out | foreach inputs as $e (0; if ($e | real_prompt) and ($e | command_prompt | not) then . + 1 else . end;
+        if ($e | real_prompt) then {vh_prompt: $e}, (select(. >= $n and ($e | command_prompt | not)) | break $out) else $e end)] as $all
+    | [$all | map(has("vh_prompt")) | indices(true)[]] as $ps
+    | range($ps | length) as $j
+    | (if $j > 0 then $ps[$j - 1] else -1 end) as $k
+    | $all[$ps[$j]].vh_prompt as $p
+    | select($p | command_prompt | not)
+    | {uuid: ($p.uuid // ""), start: ($p.timestamp // ""), stop: (if $k >= 0 then $all[$k].vh_prompt.timestamp // "" else "" end),
+       prompt: ($p | prompt_text),
+       edits: (if $count then $all[$k + 1:$ps[$j] + 1] | map(.vh_prompt // .) | reverse | edits("main") | length else null end)}' >"$tmp/turns" || exit 1
+  [[ -s $tmp/turns ]] || exit 0
+  echo '[]' >"$tmp/sub.0"
+  if [[ $count == true ]]; then
+    bounds=$(jq -sc 'map([.start, .stop])' "$tmp/turns")
+    oldest=$(tail -1 "$tmp/turns" | jq -r '.start')
+    i=0
+    while IFS= read -r f; do
+      ((++i))
+      # Only the lines edits() looks at (an edit call, a Bash edit record, a
+      # failed call): a long subagent transcript is mostly tool output.
+      rg -a -N --no-config '^\{"parentUuid"' "$f" |
+        rg -a -N --no-config '"name":"(Write|Edit|MultiEdit|NotebookEdit)"|"bashEditDiff"|"is_error":true' |
+        jq -nc --argjson b "$bounds" "$edits_jq"'[inputs] as $all
+          | [$b[] | . as [$s, $u] | [$all[] | (.timestamp // "") as $t | select($t >= $s and ($u == "" or $t < $u))] | edits("") | length]' \
+          >"$tmp/sub.$i"
+    done < <(subagent_files "$oldest")
+  fi
+  jq -sr --slurpfile turns "$tmp/turns" '
+    (map(select(length > 0)) | if length > 0 then transpose | map(add) else [] end) as $sub
+    | $turns | to_entries[] | .key as $i | .value
+    | [.uuid, .start, (if .edits == null then "" else .edits + ($sub[$i] // 0) | tostring end),
+       (.prompt | gsub("\\s+"; " ") | ltrimstr(" ") | .[:300])] | @tsv' "$tmp"/sub.*
+  exit 0
+fi
+
+# ---- the turn ---------------------------------------------------------------
+# Newest first: collect entries back to the turn's prompt. The last real prompt
+# passed on the way (the next one in time) ends the turn; for the latest turn
+# there is none, and the first real prompt met is the turn's. Without any real
+# prompt the latest turn is the whole transcript.
+turn=$(entries_rev | jq -nc --arg id "$turn_id" "$edits_jq$prompt_jq"'
+  [label $out | inputs | if real_prompt then
+     if $id == "" or .uuid == $id then {vh_prompt: ., hit: true}, break $out else {vh_prompt: .} end
+   else . end] as $all
+  | select(($all | last | .hit?) == true or $id == "")
+  | [$all | map(has("vh_prompt")) | indices(true)[]] as $ps
+  | (if ($ps | length) > 1 then $all[$ps[-2]].vh_prompt else null end) as $next
+  | ($all[(if $next then $ps[-2] + 1 else 0 end):] | map(.vh_prompt // .)) as $rev
+  | ($rev | last) as $p
+  | {start: ($p.timestamp // ""), stop: ($next.timestamp // ""), latest: ($next == null), cwd: (first($rev[] | .cwd // empty | strings) // ""),
+     prompt: (if ($p | real_prompt) then $p | prompt_text else "" end),
+     final: (first($rev[] | select(.type == "assistant" and (.isSidechain | not)) | .message.content | arrays
+                   | map(select(.type? == "text") | .text) | select(length > 0) | last) // ""),
+     edits: ($rev | reverse | edits("main"))}')
+[[ -n $turn ]] || exit 1
+start=$(jq -r '.start' <<<"$turn")
+stop=$(jq -r '.stop' <<<"$turn")
+latest=$(jq -r '.latest' <<<"$turn")
+[[ -n $cwd ]] || cwd=$(jq -r '.cwd' <<<"$turn")
+[[ -n $cwd ]] || cwd=$PWD
+
+jq -c '.edits' <<<"$turn" >"$tmp/main.json"
+while IFS= read -r f; do
+  who=$(jq -r '"subagent: " + (.description // .agentType // "agent")' "${f%.jsonl}.meta.json" 2>/dev/null) || who="subagent"
+  [[ -n $who ]] || who="subagent"
+  rg -a -N --no-config '^\{"parentUuid"' "$f" |
+    jq -nc --arg start "$start" --arg stop "$stop" --arg who "$who" "$edits_jq"'
+      [inputs | (.timestamp // "") as $t | select($t >= $start and ($stop == "" or $t < $stop))] | edits($who)' \
+      >"$tmp/sub-$(basename "$f" .jsonl).json"
+done < <(subagent_files "$start")
+
+edits=$(jq -sc 'add // []' "$tmp"/*.json)
+nedits=$(jq 'length' <<<"$edits")
+[[ -z $if_edits ]] || ((nedits > 0)) || exit 1
+
+if [[ -n $msgfile ]]; then
+  message=$(jq -Rs . "$msgfile") || exit 1
+else
+  message=$(jq '.final' <<<"$turn")
+fi
+
+# ---- the brief -------------------------------------------------------------
+project=$(basename "$cwd")
+slug=$(tr '[:upper:]' '[:lower:]' <<<"$project" | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')
+cache=$HOME/.cache/vidhook
+mkdir -p "$cache/briefs" || exit 1
+# A random suffix, and the .md created only if new (noclobber), so a hook and
+# a `vidhook run` in the same second never share an id.
+for _ in {1..20}; do
+  id="auto-${slug:-project}-$(date +%Y%m%d-%H%M%S)-$(printf '%04x' $((SRANDOM % 65536)))"
+  brief=$cache/briefs/$id.md
+  (set -C; : >"$brief") 2>/dev/null && break
+  brief=''
+done
+[[ -n $brief ]] || exit 1
+diff=$cache/briefs/$id.diff
+
+mapfile -t files < <(jq -r '[.[].file] | unique[]' <<<"$edits")
+
+{
+  echo "# Turn brief: $project"
+  echo
+  echo "Project dir: $cwd"
+  echo "Turn started: $start"
+  [[ -n $stop ]] && echo "Turn ended: $stop (the next prompt)"
+  jq -r '"Edits: \(length) to \([.[].file] | unique | length) files (\([.[] | select(.who != "main")] | length) by subagents)"' <<<"$edits"
+  echo
+  echo "## User prompt"
+  echo
+  jq -r '.prompt | if length > 2000 then .[:2000] + "\n[... truncated]" else . end' <<<"$turn"
+  echo
+  echo "## Final assistant message"
+  echo
+  jq -r 'if length > 4000 then .[:4000] + "\n[... truncated]" else . end' <<<"$message"
+  echo
+  echo "## Files edited"
+  echo
+  if ((nedits == 0)); then
+    echo "No files were edited in this turn."
+  else
+    jq -r 'group_by(.file)[] | "- \(.[0].file): \(length) edit(s) (\([.[].tool] | unique | join(", "))) by \([.[].who] | unique | join("; "))"' <<<"$edits"
+  fi
+
+  if top=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
+    inrepo=()
+    for f in "${files[@]}"; do [[ $f == "$top"/* ]] && inrepo+=("$f"); done
+    if (( ${#inrepo[@]} )); then
+      echo
+      echo "## git ($top)"
+      echo
+      [[ $latest == true ]] || printf '%s\n\n' "This is not the session's latest turn: the diff and status below are of the working tree now, not at the end of this turn, so they can include later changes to these files."
+      section() { [[ -n $2 ]] && printf '%s\n````\n%s\n````\n' "$1" "$2"; }
+      section "Uncommitted changes to those files vs HEAD (git diff --stat HEAD):" \
+        "$(git -C "$top" diff --stat HEAD -- "${inrepo[@]}" 2>/dev/null)"
+      section "git status --short (?? = new, untracked):" \
+        "$(git -C "$top" status --short -- "${inrepo[@]}" 2>/dev/null)"
+      section "Commits made during the turn:" \
+        "$(git -C "$top" log --since="$start" ${stop:+--until="$stop"} --format='%h %s' --stat -- "${inrepo[@]}" 2>/dev/null)"
+      git -C "$top" diff HEAD -- "${inrepo[@]}" 2>/dev/null | head -c 200000 >"$diff"
+      if [[ -s $diff ]]; then echo "Full uncommitted diff of those files: $diff"; else rm -f "$diff"; fi
+    fi
+  fi
+
+  if ((nedits > 0)); then
+    echo
+    echo "## Edit snippets (in order; long strings truncated)"
+    jq -r 'group_by(.file)[] | "\n### \(.[0].file)\n",
+           (.[:8][] | "#### \(.tool) (\(.who))\n\(.snip)\n"),
+           (if length > 8 then "[... \(length - 8) more edits to this file]\n" else empty end)' <<<"$edits"
+  fi
+} | head -c 80000 >"$brief"
+
+printf '%s\n' "$brief"
