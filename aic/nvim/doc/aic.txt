@@ -147,7 +147,9 @@ settings class:
 The app's own constants and environment variables are there, a framework's
 settings only where the app changes their default. The compiler checks the
 values against the code, and that the code of each `@NAME` line reads that
-setting. `*` on a NAME finds the lines that use it.
+setting. `gd` on an `@NAME` jumps to its value under `settings` (`<C-o>`
+back), and on a key there to its code; `*` on a NAME finds the lines that
+use it.
 
 Neovim colours names by depth and folds the doc by indentation. On a
 concept line `gd` jumps to its code and `K` shows it at a glance

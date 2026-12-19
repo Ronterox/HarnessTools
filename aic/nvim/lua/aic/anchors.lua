@@ -245,7 +245,7 @@ end
 -- (.aic/concepts/<doc>.index.json, rewritten by every compile of the doc)
 -- lists each concept's code spans. Matched by the line's text, so it still
 -- holds while lines move between compiles. -> true when handled.
-function M.follow_concept()
+function M.follow_concept(prefer)
   local doc = api.nvim_buf_get_name(0):match('/%.aic/docs/([^/]+)%.aic$')
   local f = doc and io.open(root() .. '/.aic/concepts/' .. doc .. '.index.json', 'rb')
   if not f then
@@ -265,14 +265,19 @@ function M.follow_concept()
   if not hit then
     return false
   end
-  local s = type(hit.spans) == 'table' and hit.spans[1]
+  -- prefer=NAME (a `{ k: v }` key): the span of unit `...:NAME` / `....NAME`, else span 1
+  local spans, n = type(hit.spans) == 'table' and hit.spans or {}, 1
+  for k = #spans, 1, -1 do
+    n = prefer and type(spans[k]) == 'table' and tostring(spans[k].id):match('[:.]' .. vim.pesc(prefer) .. '$') and k or n
+  end
+  local s = spans[n]
   if type(s) ~= 'table' then
     util.notify('aic: no code for this concept yet (to build)')
     return true
   end
   M.follow({ kind = 'range', abs = vim.fs.normalize(root() .. '/' .. s.file), line = s.start, ['end'] = s['end'] })
-  if #hit.spans > 1 then
-    util.notify(('aic: code span 1 of %d (aic touch %d lists them all)'):format(#hit.spans, hit.line))
+  if #spans > 1 then
+    util.notify(('aic: code span %d of %d (aic touch %d lists them all)'):format(n, #spans, hit.line))
   end
   return true
 end
@@ -280,11 +285,32 @@ end
 -- Follow the anchor under the cursor (in a concept doc: else the concept's
 -- code). fallback=true: plain `gd` otherwise.
 function M.follow_cursor(fallback)
-  local a = M.anchor_at(api.nvim_get_current_line(), api.nvim_win_get_cursor(0)[2])
+  local line, col = api.nvim_get_current_line(), api.nvim_win_get_cursor(0)[2]
+  -- in a concept doc, the `@NAME` / `$NAME` / word under the cursor, outside a `// note`
+  local s, e, w = 0, 0, nil
+  repeat
+    s, e, w = line:find('(@?%$?[%w_]+)', e + 1)
+  until not s or e > col
+  w = vim.bo.filetype == 'aic' and s and s <= col + 1 and not line:sub(1, s):find('//', 1, true) and w or ''
+  local key, ref = w:gsub('^@?%$?', ''), w:sub(1, 1) == '@'
+  -- `@NAME` -> the NAME (or $NAME) key of a `{ }` line in `settings`, the doc's last section
+  local inside
+  for i, l in ipairs(ref and api.nvim_buf_get_lines(0, 0, -1, false) or {}) do
+    inside = inside or (l .. ' '):match('^%s*settings%s')
+    local c = inside and l:match('^%s*{') and l:match('[{,]%s*()%$?' .. vim.pesc(key) .. '%s*:')
+    if c then
+      vim.cmd("normal! m'")
+      return api.nvim_win_set_cursor(0, { i, c - 1 })
+    end
+  end
+  local a = M.anchor_at(line, col)
   if a then
     return M.follow(a)
   end
-  if M.follow_concept() then
+  if ref then
+    return util.notify('aic: ' .. w .. ' has no value under settings')
+  end
+  if M.follow_concept(vim.trim(line):sub(1, 1) == '{' and key ~= '' and key or nil) then
     return
   end
   if fallback then

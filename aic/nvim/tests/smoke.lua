@@ -1126,6 +1126,31 @@ vim.api.nvim_win_set_cursor(0, { 3, 6 })
 vim.api.nvim_feedkeys('gd', 'x', false)
 ok(vim.api.nvim_get_current_buf() == db and vim.tbl_contains(notes, 'aic: no code for this concept yet (to build)'),
   'gd on a concept with no code stays and says so')
+-- `@NAME` leads to its key under `settings`; a key there leads to its own code span
+local sets = root .. '/.aic/docs/sets.aic'
+write(sets, 'app\n    limit @LIMIT @NOPE\n    settings\n        { MAX: 3, LIMIT: 9 }\n')
+write(root .. '/.aic/concepts/sets.index.json', vim.json.encode({ concepts = { { line = 4, text = '{ MAX: 3, LIMIT: 9 }',
+  spans = { { id = 'src/app.js:MAX', file = 'src/app.js', start = 2, ['end'] = 2 },
+    { id = 'src/app.js:LIMIT', file = 'src/app.js', start = 5, ['end'] = 5 } } } } }))
+vim.cmd.edit(vim.fn.fnameescape(sets))
+vim.api.nvim_win_set_cursor(0, { 2, 12 })
+vim.api.nvim_feedkeys('gd', 'x', false)
+local landed = vim.api.nvim_win_get_cursor(0)
+vim.api.nvim_feedkeys(vim.keycode('<C-o>'), 'x', false)
+ok(landed[1] == 4 and landed[2] == 18 and vim.fn.line('.') == 2, 'gd on @NAME -> its key under settings, <C-o> back')
+vim.api.nvim_win_set_cursor(0, { 2, 19 })
+vim.api.nvim_feedkeys('gd', 'x', false)
+ok(vim.fn.line('.') == 2 and vim.tbl_contains(notes, 'aic: @NOPE has no value under settings'),
+  'gd on @NAME with no key under settings stays and says so')
+vim.api.nvim_win_set_cursor(0, { 4, 19 })
+vim.api.nvim_feedkeys('gd', 'x', false)
+ok(at(root .. '/src/app.js', 5) and vim.tbl_contains(notes, 'aic: code span 2 of 2 (aic touch 4 lists them all)'),
+  'gd on a key under settings -> the span of its own unit')
+vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'x', false)
+vim.cmd('Aic doc demo')
+vim.cmd('bwipeout! ' .. vim.fn.bufnr(sets))
+os.remove(sets)
+os.remove(root .. '/.aic/concepts/sets.index.json')
 local n_demo = count(read(log), 'compile %-%-doc demo')
 vim.cmd('silent write')
 ok(wait(3000, function()
