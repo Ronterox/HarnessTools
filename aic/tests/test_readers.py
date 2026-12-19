@@ -17,6 +17,9 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, compiler, concepts, foreign, graph, paths, readers, style  # noqa: E402
 
 VENV = readers.venv_python()
@@ -177,6 +180,7 @@ def venv_py(code):
     return p.stdout.strip()
 
 
+@needs_engine
 class EngineTest(unittest.TestCase):
     """The base layer: the same rules for every language (moved from aiblob with the engine)."""
 
@@ -675,6 +679,7 @@ class ThroughAicTest(XdgCase):
 
 
 # -- the real engine with extensions ------------------------------------------
+@needs_engine
 class ExtensionTest(XdgCase):
     def test_capture_vocabulary_extends_and_the_python_half(self):
         self.ext("base", {"language": "gdscript"}, {"gdscript.scm": '''
@@ -774,6 +779,7 @@ def facts(files, found, ctx):
             if 'ctx.add(rel, "call"' in l)}, r["why"]["hud.tscn:StartButton"])
 
 
+@needs_engine
 class StabilityTest(XdgCase):
     """The engine moved from aiblob to aic: every unit id, hash and piece is what aiblob's engine gave (its
     graph facts too), for the same input (fixtures/readers: recorded before the move)."""

@@ -8,6 +8,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, compiler, docs, fixes, paths, worker  # noqa: E402
 
 DOC = "<!-- aic: compile -->\n# Spec\n- retry on error\n- log it\n- retry on error later\n"

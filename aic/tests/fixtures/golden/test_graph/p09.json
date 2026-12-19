@@ -1,0 +1,66 @@
+{
+"entries": [],
+"graph": {
+"app.py:f": {
+"calls": [
+"m.py:Repo.frobnicate"
+],
+"guessed": [
+"m.py:Repo.frobnicate"
+]
+},
+"m.py:Repo": {},
+"m.py:Repo.frobnicate": {
+"called_by": [
+"app.py:f"
+]
+},
+"m.py:Repo.save": {}
+},
+"units": {
+"app.py:f": {
+"hash": "a1394b7eade2966c5719bac5d60880854b439dab",
+"kind": "def",
+"pieces": [
+[
+4,
+6
+]
+],
+"test": false
+},
+"m.py:Repo": {
+"hash": "b557b3278e998cc03c7ec54bfafc75915b084206",
+"kind": "class",
+"pieces": [
+[
+1,
+6
+]
+],
+"test": false
+},
+"m.py:Repo.frobnicate": {
+"hash": "8cdf5a99c942fb7912304ebf32e795d5b39aac0a",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+},
+"m.py:Repo.save": {
+"hash": "eefdfef607ae431511941df9414de94981373565",
+"kind": "def",
+"pieces": [
+[
+2,
+3
+]
+],
+"test": false
+}
+}
+}

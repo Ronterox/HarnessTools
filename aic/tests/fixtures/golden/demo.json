@@ -1,0 +1,3455 @@
+{
+"entries": [
+"api.py:create_note",
+"api.py:delete_note",
+"api.py:list_notes",
+"auth.py:login",
+"auth.py:logout",
+"auth.py:register",
+"auth.py:token",
+"notes.py:count",
+"notes.py:create",
+"notes.py:delete",
+"notes.py:duplicate",
+"notes.py:edit",
+"notes.py:index",
+"notes.py:share",
+"notes.py:shared",
+"notes.py:unshare",
+"notes.py:view",
+"errors.py:render_error",
+"auth.py:load_logged_in_user",
+"db.py:close_db",
+"app.py:__main__",
+"app.py:create_app",
+"tests/test_app.py:test_404_html_and_json",
+"tests/test_app.py:test_500_handler_hides_details",
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_requires_token",
+"tests/test_app.py:test_api_validates_input",
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_hash_password_is_salted_and_verifiable",
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_login_next_does_not_open_redirect",
+"tests/test_app.py:test_login_rate_limited_after_five_failures",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_note_requires_title",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested",
+"tests/test_app.py:test_rate_limit_expires_after_window",
+"tests/test_app.py:test_regenerating_token_revokes_old_one",
+"tests/test_app.py:test_register_logs_in_and_redirects",
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords",
+"tests/test_app.py:test_session_cookie_is_httponly",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable",
+"tests/test_app.py:test_unknown_share_token_404"
+],
+"graph": {
+"api.py:_token_from_request": {
+"called_by": [
+"api.py:token_required"
+],
+"reached_from": {
+"api.py:create_note": 2,
+"api.py:delete_note": 2,
+"api.py:list_notes": 2
+}
+},
+"api.py:bp": {},
+"api.py:create_note": {
+"aborts": [
+400
+],
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_validates_input"
+],
+"calls": [
+"api.py:token_required",
+"models.py:Note.to_dict",
+"models.py:create_note"
+],
+"codes": [
+201,
+400
+],
+"data": [
+"g:api_user"
+],
+"entry": {
+"endpoint": "api.create_note",
+"endpoints": [
+"api.create_note"
+],
+"kind": "route",
+"label": "POST /api/notes",
+"routes": [
+[
+[
+"POST"
+],
+"/api/notes"
+]
+]
+},
+"guessed": [
+"models.py:Note.to_dict"
+],
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"api.py:create_note": 0
+}
+},
+"api.py:delete_note": {
+"aborts": [
+403,
+404
+],
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token"
+],
+"calls": [
+"api.py:token_required",
+"models.py:delete_note",
+"models.py:get_note"
+],
+"codes": [
+204,
+403,
+404
+],
+"data": [
+"g:api_user"
+],
+"entry": {
+"endpoint": "api.delete_note",
+"endpoints": [
+"api.delete_note"
+],
+"kind": "route",
+"label": "DELETE /api/notes/<int:note_id>",
+"routes": [
+[
+[
+"DELETE"
+],
+"/api/notes/<int:note_id>"
+]
+]
+},
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"api.py:delete_note": 0
+}
+},
+"api.py:list_notes": {
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_requires_token",
+"tests/test_app.py:test_regenerating_token_revokes_old_one"
+],
+"calls": [
+"api.py:token_required",
+"models.py:Note.to_dict",
+"models.py:list_notes"
+],
+"data": [
+"g:api_user"
+],
+"entry": {
+"endpoint": "api.list_notes",
+"endpoints": [
+"api.list_notes"
+],
+"kind": "route",
+"label": "GET /api/notes",
+"routes": [
+[
+[
+"GET"
+],
+"/api/notes"
+]
+]
+},
+"guessed": [
+"models.py:Note.to_dict"
+],
+"reached_from": {
+"api.py:list_notes": 0
+}
+},
+"api.py:token_required": {
+"aborts": [
+401
+],
+"called_by": [
+"api.py:create_note",
+"api.py:delete_note",
+"api.py:list_notes"
+],
+"calls": [
+"api.py:_token_from_request",
+"models.py:get_user_by_token"
+],
+"codes": [
+401
+],
+"data": [
+"g:api_user"
+],
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"api.py:create_note": 1,
+"api.py:delete_note": 1,
+"api.py:list_notes": 1
+}
+},
+"app.py:__main__": {
+"calls": [
+"app.py:create_app"
+],
+"data": [
+"env:FLASK_DEBUG"
+],
+"entry": {
+"kind": "main",
+"label": "python app.py"
+},
+"reached_from": {
+"app.py:__main__": 0
+}
+},
+"app.py:create_app": {
+"called_by": [
+"app.py:__main__",
+"tests/test_app.py:app"
+],
+"calls": [
+"db.py:init_app",
+"errors.py:register"
+],
+"data": [
+"config:DATABASE",
+"config:SECRET_KEY",
+"config:SESSION_COOKIE_HTTPONLY",
+"config:SESSION_COOKIE_SAMESITE",
+"config:SESSION_COOKIE_SECURE",
+"env:SECRET_KEY",
+"env:SESSION_COOKIE_SECURE"
+],
+"entry": {
+"kind": "factory",
+"label": "app factory"
+},
+"reached_from": {
+"app.py:__main__": 1,
+"app.py:create_app": 0
+}
+},
+"auth.py:LOGIN_WINDOW_SECONDS": {
+"reached_from": {
+"auth.py:login": 2
+},
+"used_by": [
+"auth.py:recent_failures",
+"auth.py:record_failure",
+"tests/test_app.py:test_rate_limit_expires_after_window"
+]
+},
+"auth.py:MAX_FAILED_LOGINS": {
+"reached_from": {
+"auth.py:login": 1
+},
+"used_by": [
+"auth.py:login"
+]
+},
+"auth.py:PBKDF2_ITERATIONS": {
+"reached_from": {
+"auth.py:login": 3,
+"auth.py:register": 2
+},
+"used_by": [
+"auth.py:hash_password"
+]
+},
+"auth.py:_safe_next": {
+"called_by": [
+"auth.py:login"
+],
+"reached_from": {
+"auth.py:login": 1
+},
+"refs": [
+"notes.py:index"
+]
+},
+"auth.py:bp": {},
+"auth.py:clear_failures": {
+"called_by": [
+"auth.py:login"
+],
+"calls": [
+"db.py:execute"
+],
+"data": [
+"table:login_attempts"
+],
+"reached_from": {
+"auth.py:login": 1
+}
+},
+"auth.py:hash_password": {
+"called_by": [
+"auth.py:register",
+"auth.py:verify_password",
+"tests/test_app.py:test_hash_password_is_salted_and_verifiable"
+],
+"reached_from": {
+"auth.py:login": 2,
+"auth.py:register": 1
+},
+"uses": [
+"auth.py:PBKDF2_ITERATIONS"
+]
+},
+"auth.py:load_logged_in_user": {
+"calls": [
+"models.py:get_user"
+],
+"data": [
+"g:user",
+"session:user_id"
+],
+"entry": {
+"kind": "hook",
+"label": "hook before_app_request"
+},
+"reached_from": {
+"auth.py:load_logged_in_user": 0
+}
+},
+"auth.py:login": {
+"aborts": [
+429
+],
+"called_by": [
+"tests/test_app.py:login",
+"tests/test_app.py:test_login_next_does_not_open_redirect",
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested"
+],
+"calls": [
+"auth.py:_safe_next",
+"auth.py:clear_failures",
+"auth.py:recent_failures",
+"auth.py:verify_password",
+"models.py:get_user_by_username"
+],
+"codes": [
+302,
+401,
+429
+],
+"data": [
+"session",
+"session:user_id"
+],
+"entry": {
+"endpoint": "auth.login",
+"endpoints": [
+"auth.login"
+],
+"kind": "route",
+"label": "GET,POST /auth/login",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/login"
+]
+]
+},
+"error_calls": [
+"auth.py:record_failure"
+],
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"auth.py:login": 0
+},
+"refd_by": [
+"auth.py:login_required",
+"auth.py:logout",
+"templates/base.html:nav"
+],
+"refs": [
+"templates/login.html"
+],
+"uses": [
+"auth.py:MAX_FAILED_LOGINS"
+]
+},
+"auth.py:login_required": {
+"called_by": [
+"auth.py:token",
+"notes.py:count",
+"notes.py:create",
+"notes.py:delete",
+"notes.py:duplicate",
+"notes.py:edit",
+"notes.py:index",
+"notes.py:share",
+"notes.py:unshare",
+"notes.py:view"
+],
+"codes": [
+302
+],
+"data": [
+"g:user"
+],
+"reached_from": {
+"auth.py:token": 1,
+"notes.py:count": 1,
+"notes.py:create": 1,
+"notes.py:delete": 1,
+"notes.py:duplicate": 1,
+"notes.py:edit": 1,
+"notes.py:index": 1,
+"notes.py:share": 1,
+"notes.py:unshare": 1,
+"notes.py:view": 1
+},
+"refs": [
+"auth.py:login"
+]
+},
+"auth.py:logout": {
+"called_by": [
+"tests/test_app.py:logout"
+],
+"codes": [
+302
+],
+"data": [
+"session"
+],
+"entry": {
+"endpoint": "auth.logout",
+"endpoints": [
+"auth.logout"
+],
+"kind": "route",
+"label": "POST /auth/logout",
+"routes": [
+[
+[
+"POST"
+],
+"/auth/logout"
+]
+]
+},
+"reached_from": {
+"auth.py:logout": 0
+},
+"refd_by": [
+"templates/base.html:nav"
+],
+"refs": [
+"auth.py:login"
+]
+},
+"auth.py:now": {
+"called_by": [
+"auth.py:recent_failures",
+"auth.py:record_failure"
+],
+"reached_from": {
+"auth.py:login": 2
+}
+},
+"auth.py:recent_failures": {
+"called_by": [
+"auth.py:login"
+],
+"calls": [
+"auth.py:now",
+"db.py:query"
+],
+"data": [
+"table:login_attempts"
+],
+"reached_from": {
+"auth.py:login": 1
+},
+"uses": [
+"auth.py:LOGIN_WINDOW_SECONDS"
+]
+},
+"auth.py:record_failure": {
+"called_by": [
+"auth.py:login"
+],
+"calls": [
+"auth.py:now",
+"db.py:execute"
+],
+"data": [
+"table:login_attempts"
+],
+"reached_from": {
+"auth.py:login": 1
+},
+"uses": [
+"auth.py:LOGIN_WINDOW_SECONDS"
+]
+},
+"auth.py:register": {
+"called_by": [
+"tests/test_app.py:register"
+],
+"calls": [
+"auth.py:hash_password",
+"models.py:create_user",
+"models.py:get_user_by_username"
+],
+"codes": [
+302,
+400
+],
+"data": [
+"session",
+"session:user_id"
+],
+"entry": {
+"endpoint": "auth.register",
+"endpoints": [
+"auth.register"
+],
+"kind": "route",
+"label": "GET,POST /auth/register",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/register"
+]
+]
+},
+"reached_from": {
+"auth.py:register": 0
+},
+"refd_by": [
+"templates/base.html:nav"
+],
+"refs": [
+"notes.py:index",
+"templates/register.html"
+]
+},
+"auth.py:token": {
+"called_by": [
+"tests/test_app.py:api_token",
+"tests/test_app.py:test_regenerating_token_revokes_old_one"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:regenerate_api_token"
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "auth.token",
+"endpoints": [
+"auth.token"
+],
+"kind": "route",
+"label": "GET,POST /auth/token",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/token"
+]
+]
+},
+"reached_from": {
+"auth.py:token": 0
+},
+"refd_by": [
+"templates/base.html:nav"
+],
+"refs": [
+"templates/token.html"
+]
+},
+"auth.py:verify_password": {
+"called_by": [
+"auth.py:login",
+"tests/test_app.py:test_hash_password_is_salted_and_verifiable"
+],
+"calls": [
+"auth.py:hash_password"
+],
+"reached_from": {
+"auth.py:login": 1
+}
+},
+"db.py:SCHEMA": {
+"data": [
+"table:login_attempts",
+"table:notes",
+"table:users"
+],
+"reached_from": {
+"app.py:__main__": 4,
+"app.py:create_app": 3
+},
+"used_by": [
+"db.py:init_db"
+]
+},
+"db.py:close_db": {
+"data": [
+"g:db"
+],
+"entry": {
+"kind": "hook",
+"label": "hook teardown_appcontext"
+},
+"reached_from": {
+"db.py:close_db": 0
+},
+"refd_by": [
+"db.py:init_app"
+]
+},
+"db.py:connect": {
+"called_by": [
+"db.py:get_db"
+],
+"reached_from": {
+"api.py:create_note": 4,
+"api.py:delete_note": 4,
+"api.py:list_notes": 4,
+"app.py:__main__": 5,
+"app.py:create_app": 4,
+"auth.py:load_logged_in_user": 4,
+"auth.py:login": 4,
+"auth.py:register": 4,
+"auth.py:token": 4,
+"notes.py:count": 4,
+"notes.py:create": 4,
+"notes.py:delete": 4,
+"notes.py:duplicate": 4,
+"notes.py:edit": 4,
+"notes.py:index": 4,
+"notes.py:share": 4,
+"notes.py:shared": 4,
+"notes.py:unshare": 4,
+"notes.py:view": 5
+}
+},
+"db.py:execute": {
+"called_by": [
+"auth.py:clear_failures",
+"auth.py:record_failure",
+"models.py:create_note",
+"models.py:create_user",
+"models.py:delete_note",
+"models.py:regenerate_api_token",
+"models.py:save_note"
+],
+"calls": [
+"db.py:get_db"
+],
+"reached_from": {
+"api.py:create_note": 2,
+"api.py:delete_note": 2,
+"auth.py:login": 2,
+"auth.py:register": 2,
+"auth.py:token": 2,
+"notes.py:create": 2,
+"notes.py:delete": 2,
+"notes.py:duplicate": 2,
+"notes.py:edit": 2,
+"notes.py:share": 2,
+"notes.py:unshare": 2
+}
+},
+"db.py:get_db": {
+"called_by": [
+"db.py:execute",
+"db.py:init_db",
+"db.py:query"
+],
+"calls": [
+"db.py:connect"
+],
+"data": [
+"config:DATABASE",
+"g:db"
+],
+"reached_from": {
+"api.py:create_note": 3,
+"api.py:delete_note": 3,
+"api.py:list_notes": 3,
+"app.py:__main__": 4,
+"app.py:create_app": 3,
+"auth.py:load_logged_in_user": 3,
+"auth.py:login": 3,
+"auth.py:register": 3,
+"auth.py:token": 3,
+"notes.py:count": 3,
+"notes.py:create": 3,
+"notes.py:delete": 3,
+"notes.py:duplicate": 3,
+"notes.py:edit": 3,
+"notes.py:index": 3,
+"notes.py:share": 3,
+"notes.py:shared": 3,
+"notes.py:unshare": 3,
+"notes.py:view": 4
+}
+},
+"db.py:init_app": {
+"called_by": [
+"app.py:create_app"
+],
+"calls": [
+"db.py:init_db"
+],
+"reached_from": {
+"app.py:__main__": 2,
+"app.py:create_app": 1
+},
+"refs": [
+"db.py:close_db"
+]
+},
+"db.py:init_db": {
+"called_by": [
+"db.py:init_app"
+],
+"calls": [
+"db.py:get_db"
+],
+"data": [
+"table:login_attempts",
+"table:notes",
+"table:users"
+],
+"reached_from": {
+"app.py:__main__": 3,
+"app.py:create_app": 2
+},
+"uses": [
+"db.py:SCHEMA"
+]
+},
+"db.py:query": {
+"called_by": [
+"auth.py:recent_failures",
+"models.py:get_note",
+"models.py:get_note_by_share_token",
+"models.py:get_user",
+"models.py:get_user_by_token",
+"models.py:get_user_by_username",
+"models.py:list_notes"
+],
+"calls": [
+"db.py:get_db"
+],
+"reached_from": {
+"api.py:create_note": 3,
+"api.py:delete_note": 2,
+"api.py:list_notes": 2,
+"auth.py:load_logged_in_user": 2,
+"auth.py:login": 2,
+"auth.py:register": 2,
+"notes.py:count": 2,
+"notes.py:create": 3,
+"notes.py:delete": 3,
+"notes.py:duplicate": 3,
+"notes.py:edit": 3,
+"notes.py:index": 2,
+"notes.py:share": 3,
+"notes.py:shared": 2,
+"notes.py:unshare": 3,
+"notes.py:view": 3
+}
+},
+"errors.py:HANDLED_CODES": {
+"reached_from": {
+"app.py:__main__": 3,
+"app.py:create_app": 2
+},
+"used_by": [
+"errors.py:register"
+]
+},
+"errors.py:register": {
+"called_by": [
+"app.py:create_app"
+],
+"reached_from": {
+"app.py:__main__": 2,
+"app.py:create_app": 1
+},
+"refs": [
+"errors.py:render_error"
+],
+"uses": [
+"errors.py:HANDLED_CODES"
+]
+},
+"errors.py:render_error": {
+"calls": [
+"errors.py:wants_json"
+],
+"codes": [
+500
+],
+"entry": {
+"codes": [
+400,
+401,
+403,
+404,
+405,
+429,
+500
+],
+"kind": "error-handler",
+"label": "error handler 400,401,403,404,405,429,500"
+},
+"reached_from": {
+"errors.py:render_error": 0
+},
+"refd_by": [
+"errors.py:register"
+],
+"refs": [
+"templates/error.html"
+]
+},
+"errors.py:wants_json": {
+"called_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"errors.py:render_error": 1
+}
+},
+"models.py:Note": {},
+"models.py:Note.from_row": {
+"called_by": [
+"models.py:get_note",
+"models.py:get_note_by_share_token",
+"models.py:list_notes"
+],
+"reached_from": {
+"api.py:create_note": 3,
+"api.py:delete_note": 2,
+"api.py:list_notes": 2,
+"notes.py:count": 2,
+"notes.py:create": 3,
+"notes.py:delete": 3,
+"notes.py:duplicate": 3,
+"notes.py:edit": 3,
+"notes.py:index": 2,
+"notes.py:share": 3,
+"notes.py:shared": 2,
+"notes.py:unshare": 3,
+"notes.py:view": 3
+}
+},
+"models.py:Note.to_dict": {
+"called_by": [
+"api.py:create_note",
+"api.py:list_notes"
+],
+"reached_from": {
+"api.py:create_note": 1,
+"api.py:list_notes": 1
+}
+},
+"models.py:User": {},
+"models.py:User.from_row": {
+"called_by": [
+"models.py:get_user",
+"models.py:get_user_by_token",
+"models.py:get_user_by_username"
+],
+"reached_from": {
+"api.py:create_note": 3,
+"api.py:delete_note": 3,
+"api.py:list_notes": 3,
+"auth.py:load_logged_in_user": 2,
+"auth.py:login": 2,
+"auth.py:register": 2,
+"notes.py:shared": 2
+}
+},
+"models.py:create_note": {
+"called_by": [
+"api.py:create_note",
+"notes.py:create",
+"notes.py:duplicate"
+],
+"calls": [
+"db.py:execute",
+"models.py:get_note"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"api.py:create_note": 1,
+"notes.py:create": 1,
+"notes.py:duplicate": 1
+}
+},
+"models.py:create_user": {
+"called_by": [
+"auth.py:register"
+],
+"calls": [
+"db.py:execute",
+"models.py:get_user",
+"models.py:new_token"
+],
+"data": [
+"table:users"
+],
+"reached_from": {
+"auth.py:register": 1
+}
+},
+"models.py:delete_note": {
+"called_by": [
+"api.py:delete_note",
+"notes.py:delete"
+],
+"calls": [
+"db.py:execute"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"api.py:delete_note": 1,
+"notes.py:delete": 1
+}
+},
+"models.py:get_note": {
+"called_by": [
+"api.py:delete_note",
+"models.py:create_note",
+"notes.py:get_owned_note"
+],
+"calls": [
+"db.py:query",
+"models.py:Note.from_row"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"api.py:create_note": 2,
+"api.py:delete_note": 1,
+"notes.py:create": 2,
+"notes.py:delete": 2,
+"notes.py:duplicate": 2,
+"notes.py:edit": 2,
+"notes.py:share": 2,
+"notes.py:unshare": 2,
+"notes.py:view": 2
+}
+},
+"models.py:get_note_by_share_token": {
+"called_by": [
+"notes.py:shared"
+],
+"calls": [
+"db.py:query",
+"models.py:Note.from_row"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"notes.py:shared": 1
+}
+},
+"models.py:get_user": {
+"called_by": [
+"auth.py:load_logged_in_user",
+"models.py:create_user",
+"notes.py:shared"
+],
+"calls": [
+"db.py:query",
+"models.py:User.from_row"
+],
+"data": [
+"table:users"
+],
+"reached_from": {
+"auth.py:load_logged_in_user": 1,
+"auth.py:register": 2,
+"notes.py:shared": 1
+}
+},
+"models.py:get_user_by_token": {
+"called_by": [
+"api.py:token_required"
+],
+"calls": [
+"db.py:query",
+"models.py:User.from_row"
+],
+"data": [
+"table:users"
+],
+"reached_from": {
+"api.py:create_note": 2,
+"api.py:delete_note": 2,
+"api.py:list_notes": 2
+}
+},
+"models.py:get_user_by_username": {
+"called_by": [
+"auth.py:login",
+"auth.py:register"
+],
+"calls": [
+"db.py:query",
+"models.py:User.from_row"
+],
+"data": [
+"table:users"
+],
+"reached_from": {
+"auth.py:login": 1,
+"auth.py:register": 1
+}
+},
+"models.py:list_notes": {
+"called_by": [
+"api.py:list_notes",
+"notes.py:count",
+"notes.py:index"
+],
+"calls": [
+"db.py:query",
+"models.py:Note.from_row"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"api.py:list_notes": 1,
+"notes.py:count": 1,
+"notes.py:index": 1
+}
+},
+"models.py:new_token": {
+"called_by": [
+"models.py:create_user",
+"models.py:regenerate_api_token",
+"notes.py:share"
+],
+"reached_from": {
+"auth.py:register": 2,
+"auth.py:token": 2,
+"notes.py:share": 1
+}
+},
+"models.py:regenerate_api_token": {
+"called_by": [
+"auth.py:token"
+],
+"calls": [
+"db.py:execute",
+"models.py:new_token"
+],
+"data": [
+"table:users"
+],
+"reached_from": {
+"auth.py:token": 1
+}
+},
+"models.py:save_note": {
+"called_by": [
+"notes.py:edit",
+"notes.py:share",
+"notes.py:unshare"
+],
+"calls": [
+"db.py:execute"
+],
+"data": [
+"table:notes"
+],
+"reached_from": {
+"notes.py:edit": 1,
+"notes.py:share": 1,
+"notes.py:unshare": 1
+}
+},
+"notes.py:_read_form": {
+"called_by": [
+"notes.py:create",
+"notes.py:edit"
+],
+"reached_from": {
+"notes.py:create": 1,
+"notes.py:edit": 1
+}
+},
+"notes.py:bp": {},
+"notes.py:count": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:list_notes"
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "notes.count",
+"endpoints": [
+"notes.count"
+],
+"kind": "route",
+"label": "GET /notes/count",
+"routes": [
+[
+[
+"GET"
+],
+"/notes/count"
+]
+]
+},
+"reached_from": {
+"notes.py:count": 0
+}
+},
+"notes.py:create": {
+"called_by": [
+"tests/test_app.py:create_note",
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_note_requires_title",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:create_note",
+"notes.py:_read_form"
+],
+"codes": [
+302,
+400
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "notes.create",
+"endpoints": [
+"notes.create"
+],
+"kind": "route",
+"label": "GET,POST /notes/new",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/notes/new"
+]
+]
+},
+"reached_from": {
+"notes.py:create": 0
+},
+"refd_by": [
+"templates/base.html:nav",
+"templates/notes/index.html"
+],
+"refs": [
+"notes.py:view",
+"templates/notes/form.html"
+]
+},
+"notes.py:delete": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:delete_note",
+"notes.py:get_owned_note"
+],
+"codes": [
+302
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "notes.delete",
+"endpoints": [
+"notes.delete"
+],
+"kind": "route",
+"label": "POST /notes/<int:note_id>/delete",
+"routes": [
+[
+[
+"POST"
+],
+"/notes/<int:note_id>/delete"
+]
+]
+},
+"reached_from": {
+"notes.py:delete": 0
+},
+"refd_by": [
+"templates/notes/view.html"
+],
+"refs": [
+"notes.py:index"
+]
+},
+"notes.py:duplicate": {
+"calls": [
+"auth.py:login_required",
+"models.py:create_note",
+"notes.py:get_owned_note"
+],
+"codes": [
+302
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "notes.duplicate",
+"endpoints": [
+"notes.duplicate"
+],
+"kind": "route",
+"label": "POST /notes/<int:note_id>/duplicate",
+"routes": [
+[
+[
+"POST"
+],
+"/notes/<int:note_id>/duplicate"
+]
+]
+},
+"reached_from": {
+"notes.py:duplicate": 0
+},
+"refs": [
+"notes.py:view"
+]
+},
+"notes.py:edit": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_notes_crud"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:save_note",
+"notes.py:_read_form",
+"notes.py:get_owned_note"
+],
+"codes": [
+302,
+400
+],
+"entry": {
+"endpoint": "notes.edit",
+"endpoints": [
+"notes.edit"
+],
+"kind": "route",
+"label": "GET,POST /notes/<int:note_id>/edit",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/notes/<int:note_id>/edit"
+]
+]
+},
+"reached_from": {
+"notes.py:edit": 0
+},
+"refd_by": [
+"templates/notes/view.html"
+],
+"refs": [
+"notes.py:view",
+"templates/notes/form.html"
+]
+},
+"notes.py:get_owned_note": {
+"aborts": [
+403,
+404
+],
+"called_by": [
+"notes.py:delete",
+"notes.py:duplicate",
+"notes.py:edit",
+"notes.py:share",
+"notes.py:unshare",
+"notes.py:view"
+],
+"calls": [
+"models.py:get_note"
+],
+"codes": [
+403,
+404
+],
+"data": [
+"g:user"
+],
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"notes.py:delete": 1,
+"notes.py:duplicate": 1,
+"notes.py:edit": 1,
+"notes.py:share": 1,
+"notes.py:unshare": 1,
+"notes.py:view": 1
+}
+},
+"notes.py:index": {
+"called_by": [
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_register_logs_in_and_redirects"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:list_notes"
+],
+"data": [
+"g:user"
+],
+"entry": {
+"endpoint": "notes.index",
+"endpoints": [
+"notes.index"
+],
+"kind": "route",
+"label": "GET /",
+"routes": [
+[
+[
+"GET"
+],
+"/"
+]
+]
+},
+"reached_from": {
+"notes.py:index": 0
+},
+"refd_by": [
+"auth.py:_safe_next",
+"auth.py:register",
+"notes.py:delete",
+"templates/base.html:nav"
+],
+"refs": [
+"templates/notes/index.html"
+]
+},
+"notes.py:share": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:new_token",
+"models.py:save_note",
+"notes.py:get_owned_note"
+],
+"codes": [
+302
+],
+"entry": {
+"endpoint": "notes.share",
+"endpoints": [
+"notes.share"
+],
+"kind": "route",
+"label": "POST /notes/<int:note_id>/share",
+"routes": [
+[
+[
+"POST"
+],
+"/notes/<int:note_id>/share"
+]
+]
+},
+"reached_from": {
+"notes.py:share": 0
+},
+"refd_by": [
+"templates/notes/view.html"
+],
+"refs": [
+"notes.py:view"
+]
+},
+"notes.py:shared": {
+"aborts": [
+404
+],
+"called_by": [
+"tests/test_app.py:test_unknown_share_token_404"
+],
+"calls": [
+"models.py:get_note_by_share_token",
+"models.py:get_user"
+],
+"codes": [
+404
+],
+"entry": {
+"endpoint": "notes.shared",
+"endpoints": [
+"notes.shared"
+],
+"kind": "route",
+"label": "GET /share/<token>",
+"routes": [
+[
+[
+"GET"
+],
+"/share/<token>"
+]
+]
+},
+"handled_by": [
+"errors.py:render_error"
+],
+"reached_from": {
+"notes.py:shared": 0
+},
+"refd_by": [
+"templates/notes/view.html"
+],
+"refs": [
+"templates/share.html"
+]
+},
+"notes.py:unshare": {
+"called_by": [
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"models.py:save_note",
+"notes.py:get_owned_note"
+],
+"codes": [
+302
+],
+"entry": {
+"endpoint": "notes.unshare",
+"endpoints": [
+"notes.unshare"
+],
+"kind": "route",
+"label": "POST /notes/<int:note_id>/unshare",
+"routes": [
+[
+[
+"POST"
+],
+"/notes/<int:note_id>/unshare"
+]
+]
+},
+"reached_from": {
+"notes.py:unshare": 0
+},
+"refd_by": [
+"templates/notes/view.html"
+],
+"refs": [
+"notes.py:view"
+]
+},
+"notes.py:view": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login_required",
+"notes.py:get_owned_note"
+],
+"entry": {
+"endpoint": "notes.view",
+"endpoints": [
+"notes.view"
+],
+"kind": "route",
+"label": "GET /notes/<int:note_id>",
+"routes": [
+[
+[
+"GET"
+],
+"/notes/<int:note_id>"
+]
+]
+},
+"reached_from": {
+"notes.py:view": 0
+},
+"refd_by": [
+"notes.py:create",
+"notes.py:duplicate",
+"notes.py:edit",
+"notes.py:share",
+"notes.py:unshare",
+"templates/notes/index.html"
+],
+"refs": [
+"templates/notes/view.html"
+]
+},
+"templates/base.html": {
+"calls": [
+"templates/base.html:head",
+"templates/base.html:nav"
+],
+"reached_from": {
+"auth.py:login": 2,
+"auth.py:register": 2,
+"auth.py:token": 2,
+"errors.py:render_error": 2,
+"notes.py:create": 2,
+"notes.py:edit": 2,
+"notes.py:index": 2,
+"notes.py:shared": 2,
+"notes.py:view": 2
+},
+"used_by": [
+"templates/error.html",
+"templates/login.html",
+"templates/notes/form.html",
+"templates/notes/index.html",
+"templates/notes/view.html",
+"templates/register.html",
+"templates/share.html",
+"templates/token.html"
+]
+},
+"templates/base.html:head": {
+"called_by": [
+"templates/base.html"
+],
+"calls": [
+"templates/base.html:style"
+]
+},
+"templates/base.html:nav": {
+"called_by": [
+"templates/base.html"
+],
+"refs": [
+"auth.py:login",
+"auth.py:logout",
+"auth.py:register",
+"auth.py:token",
+"notes.py:create",
+"notes.py:index"
+]
+},
+"templates/base.html:style": {
+"called_by": [
+"templates/base.html:head"
+]
+},
+"templates/error.html": {
+"reached_from": {
+"errors.py:render_error": 1
+},
+"refd_by": [
+"errors.py:render_error"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/login.html": {
+"calls": [
+"templates/login.html:form"
+],
+"reached_from": {
+"auth.py:login": 1
+},
+"refd_by": [
+"auth.py:login"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/login.html:form": {
+"called_by": [
+"templates/login.html"
+],
+"reached_from": {
+"auth.py:login": 2
+}
+},
+"templates/notes/form.html": {
+"calls": [
+"templates/notes/form.html:form"
+],
+"reached_from": {
+"notes.py:create": 1,
+"notes.py:edit": 1
+},
+"refd_by": [
+"notes.py:create",
+"notes.py:edit"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/notes/form.html:form": {
+"called_by": [
+"templates/notes/form.html"
+],
+"reached_from": {
+"notes.py:create": 2,
+"notes.py:edit": 2
+}
+},
+"templates/notes/index.html": {
+"reached_from": {
+"notes.py:index": 1
+},
+"refd_by": [
+"notes.py:index"
+],
+"refs": [
+"notes.py:create",
+"notes.py:view"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/notes/view.html": {
+"reached_from": {
+"notes.py:view": 1
+},
+"refd_by": [
+"notes.py:view"
+],
+"refs": [
+"notes.py:delete",
+"notes.py:edit",
+"notes.py:share",
+"notes.py:shared",
+"notes.py:unshare"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/register.html": {
+"calls": [
+"templates/register.html:form"
+],
+"reached_from": {
+"auth.py:register": 1
+},
+"refd_by": [
+"auth.py:register"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/register.html:form": {
+"called_by": [
+"templates/register.html"
+],
+"reached_from": {
+"auth.py:register": 2
+}
+},
+"templates/share.html": {
+"reached_from": {
+"notes.py:shared": 1
+},
+"refd_by": [
+"notes.py:shared"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"templates/token.html": {
+"reached_from": {
+"auth.py:token": 1
+},
+"refd_by": [
+"auth.py:token"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"tests/test_app.py:<module>": {},
+"tests/test_app.py:PASSWORD": {
+"used_by": [
+"tests/test_app.py:login",
+"tests/test_app.py:register",
+"tests/test_app.py:test_login_next_does_not_open_redirect"
+]
+},
+"tests/test_app.py:api_token": {
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_validates_input",
+"tests/test_app.py:test_regenerating_token_revokes_old_one"
+],
+"calls": [
+"auth.py:token"
+]
+},
+"tests/test_app.py:app": {
+"called_by": [
+"tests/test_app.py:client",
+"tests/test_app.py:test_500_handler_hides_details"
+],
+"calls": [
+"app.py:create_app"
+]
+},
+"tests/test_app.py:client": {
+"called_by": [
+"tests/test_app.py:test_404_html_and_json",
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_requires_token",
+"tests/test_app.py:test_api_validates_input",
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_login_next_does_not_open_redirect",
+"tests/test_app.py:test_login_rate_limited_after_five_failures",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_note_requires_title",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested",
+"tests/test_app.py:test_rate_limit_expires_after_window",
+"tests/test_app.py:test_regenerating_token_revokes_old_one",
+"tests/test_app.py:test_register_logs_in_and_redirects",
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords",
+"tests/test_app.py:test_session_cookie_is_httponly",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable",
+"tests/test_app.py:test_unknown_share_token_404"
+],
+"calls": [
+"tests/test_app.py:app"
+]
+},
+"tests/test_app.py:create_note": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"notes.py:create"
+]
+},
+"tests/test_app.py:login": {
+"called_by": [
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_login_rate_limited_after_five_failures",
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested",
+"tests/test_app.py:test_rate_limit_expires_after_window",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:login"
+],
+"uses": [
+"tests/test_app.py:PASSWORD"
+]
+},
+"tests/test_app.py:logout": {
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_login_next_does_not_open_redirect",
+"tests/test_app.py:test_login_rate_limited_after_five_failures",
+"tests/test_app.py:test_rate_limit_expires_after_window",
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:logout"
+]
+},
+"tests/test_app.py:register": {
+"called_by": [
+"tests/test_app.py:test_api_cannot_delete_other_users_note",
+"tests/test_app.py:test_api_crud_with_token",
+"tests/test_app.py:test_api_validates_input",
+"tests/test_app.py:test_cannot_access_other_users_notes",
+"tests/test_app.py:test_login_logout",
+"tests/test_app.py:test_login_next_does_not_open_redirect",
+"tests/test_app.py:test_login_rate_limited_after_five_failures",
+"tests/test_app.py:test_note_body_is_escaped",
+"tests/test_app.py:test_note_requires_title",
+"tests/test_app.py:test_notes_crud",
+"tests/test_app.py:test_rate_limit_expires_after_window",
+"tests/test_app.py:test_regenerating_token_revokes_old_one",
+"tests/test_app.py:test_register_logs_in_and_redirects",
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords",
+"tests/test_app.py:test_session_cookie_is_httponly",
+"tests/test_app.py:test_share_link_is_read_only_and_revocable"
+],
+"calls": [
+"auth.py:register"
+],
+"uses": [
+"tests/test_app.py:PASSWORD"
+]
+},
+"tests/test_app.py:test_404_html_and_json": {
+"calls": [
+"tests/test_app.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_404_html_and_json"
+}
+},
+"tests/test_app.py:test_500_handler_hides_details": {
+"calls": [
+"tests/test_app.py:app"
+],
+"data": [
+"config:PROPAGATE_EXCEPTIONS"
+],
+"entry": {
+"endpoints": [
+"boom"
+],
+"kind": "test",
+"label": "test test_500_handler_hides_details; GET /boom",
+"routes": [
+[
+[
+"GET"
+],
+"/boom"
+]
+]
+}
+},
+"tests/test_app.py:test_api_cannot_delete_other_users_note": {
+"calls": [
+"api.py:create_note",
+"api.py:delete_note",
+"api.py:list_notes",
+"tests/test_app.py:api_token",
+"tests/test_app.py:client",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_api_cannot_delete_other_users_note"
+}
+},
+"tests/test_app.py:test_api_crud_with_token": {
+"calls": [
+"api.py:create_note",
+"api.py:delete_note",
+"api.py:list_notes",
+"tests/test_app.py:api_token",
+"tests/test_app.py:client",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_api_crud_with_token"
+}
+},
+"tests/test_app.py:test_api_requires_token": {
+"calls": [
+"api.py:list_notes",
+"tests/test_app.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_api_requires_token"
+}
+},
+"tests/test_app.py:test_api_validates_input": {
+"calls": [
+"api.py:create_note",
+"tests/test_app.py:api_token",
+"tests/test_app.py:client",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_api_validates_input"
+}
+},
+"tests/test_app.py:test_cannot_access_other_users_notes": {
+"calls": [
+"notes.py:count",
+"notes.py:create",
+"notes.py:delete",
+"notes.py:edit",
+"notes.py:share",
+"notes.py:view",
+"tests/test_app.py:client",
+"tests/test_app.py:create_note",
+"tests/test_app.py:login",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_cannot_access_other_users_notes"
+}
+},
+"tests/test_app.py:test_hash_password_is_salted_and_verifiable": {
+"calls": [
+"auth.py:hash_password",
+"auth.py:verify_password"
+],
+"entry": {
+"kind": "test",
+"label": "test test_hash_password_is_salted_and_verifiable"
+}
+},
+"tests/test_app.py:test_login_logout": {
+"calls": [
+"notes.py:index",
+"tests/test_app.py:client",
+"tests/test_app.py:login",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login_logout"
+}
+},
+"tests/test_app.py:test_login_next_does_not_open_redirect": {
+"calls": [
+"auth.py:login",
+"tests/test_app.py:client",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login_next_does_not_open_redirect"
+},
+"uses": [
+"tests/test_app.py:PASSWORD"
+]
+},
+"tests/test_app.py:test_login_rate_limited_after_five_failures": {
+"calls": [
+"tests/test_app.py:client",
+"tests/test_app.py:login",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login_rate_limited_after_five_failures"
+}
+},
+"tests/test_app.py:test_note_body_is_escaped": {
+"calls": [
+"notes.py:count",
+"notes.py:create",
+"notes.py:view",
+"tests/test_app.py:client",
+"tests/test_app.py:create_note",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_note_body_is_escaped"
+}
+},
+"tests/test_app.py:test_note_requires_title": {
+"calls": [
+"notes.py:create",
+"tests/test_app.py:client",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_note_requires_title"
+}
+},
+"tests/test_app.py:test_notes_crud": {
+"calls": [
+"notes.py:count",
+"notes.py:create",
+"notes.py:delete",
+"notes.py:edit",
+"notes.py:index",
+"notes.py:view",
+"tests/test_app.py:client",
+"tests/test_app.py:create_note",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_notes_crud"
+}
+},
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested": {
+"calls": [
+"auth.py:login",
+"tests/test_app.py:client",
+"tests/test_app.py:login"
+],
+"entry": {
+"kind": "test",
+"label": "test test_rate_limit_429_is_json_when_requested"
+}
+},
+"tests/test_app.py:test_rate_limit_expires_after_window": {
+"calls": [
+"tests/test_app.py:client",
+"tests/test_app.py:login",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_rate_limit_expires_after_window"
+},
+"uses": [
+"auth.py:LOGIN_WINDOW_SECONDS"
+]
+},
+"tests/test_app.py:test_regenerating_token_revokes_old_one": {
+"calls": [
+"api.py:list_notes",
+"auth.py:token",
+"tests/test_app.py:api_token",
+"tests/test_app.py:client",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_regenerating_token_revokes_old_one"
+}
+},
+"tests/test_app.py:test_register_logs_in_and_redirects": {
+"calls": [
+"notes.py:index",
+"tests/test_app.py:client",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_register_logs_in_and_redirects"
+}
+},
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords": {
+"calls": [
+"tests/test_app.py:client",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_register_rejects_duplicates_and_short_passwords"
+}
+},
+"tests/test_app.py:test_session_cookie_is_httponly": {
+"calls": [
+"tests/test_app.py:client",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_session_cookie_is_httponly"
+}
+},
+"tests/test_app.py:test_share_link_is_read_only_and_revocable": {
+"calls": [
+"notes.py:count",
+"notes.py:create",
+"notes.py:delete",
+"notes.py:share",
+"notes.py:unshare",
+"notes.py:view",
+"tests/test_app.py:client",
+"tests/test_app.py:create_note",
+"tests/test_app.py:login",
+"tests/test_app.py:logout",
+"tests/test_app.py:register"
+],
+"entry": {
+"kind": "test",
+"label": "test test_share_link_is_read_only_and_revocable"
+}
+},
+"tests/test_app.py:test_unknown_share_token_404": {
+"calls": [
+"notes.py:shared",
+"tests/test_app.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_unknown_share_token_404"
+}
+}
+},
+"units": {
+"api.py:_token_from_request": {
+"hash": "641ffb879c4fda45b84fa891e4cc5c2564489f6f",
+"kind": "def",
+"pieces": [
+[
+14,
+19
+]
+],
+"test": false
+},
+"api.py:bp": {
+"hash": "a0c8675928ff23fcc88a64f8eae5d6a9342440f8",
+"kind": "name",
+"pieces": [
+[
+11,
+11
+]
+],
+"test": false
+},
+"api.py:create_note": {
+"hash": "92c1cdb7fa0e63270c095cac92b47620b7db57f5",
+"kind": "def",
+"pieces": [
+[
+40,
+55
+]
+],
+"test": false
+},
+"api.py:delete_note": {
+"hash": "dad686f77ded6b7a7de68300da141fd6c784a897",
+"kind": "def",
+"pieces": [
+[
+58,
+67
+]
+],
+"test": false
+},
+"api.py:list_notes": {
+"hash": "288b716f5503290d6bc0e135c7c8162d0a1cada7",
+"kind": "def",
+"pieces": [
+[
+34,
+37
+]
+],
+"test": false
+},
+"api.py:token_required": {
+"hash": "3bba29ed903b1925073c0a793937cc003ee0afa9",
+"kind": "def",
+"pieces": [
+[
+22,
+31
+]
+],
+"test": false
+},
+"app.py:__main__": {
+"hash": "739d38e0d1954647c296679bbb35ea935e7341b9",
+"kind": "main",
+"pieces": [
+[
+36,
+37
+]
+],
+"test": false
+},
+"app.py:create_app": {
+"hash": "057473d0482a94496a7289d83d94eb1699381b7a",
+"kind": "def",
+"pieces": [
+[
+14,
+33
+]
+],
+"test": false
+},
+"auth.py:LOGIN_WINDOW_SECONDS": {
+"hash": "22098c8be98a305aa9939bc974b2c25a8e0a39d4",
+"kind": "name",
+"pieces": [
+[
+27,
+27
+]
+],
+"test": false
+},
+"auth.py:MAX_FAILED_LOGINS": {
+"hash": "1365cf10378fe5949e5e2cbb70ebc7629ca8cb23",
+"kind": "name",
+"pieces": [
+[
+26,
+26
+]
+],
+"test": false
+},
+"auth.py:PBKDF2_ITERATIONS": {
+"hash": "d2c14ee1422915793556f7f1b21e4f719ee0b732",
+"kind": "name",
+"pieces": [
+[
+25,
+25
+]
+],
+"test": false
+},
+"auth.py:_safe_next": {
+"hash": "b13f56c044d7572e6a08707ea789240c71f7cbd6",
+"kind": "def",
+"pieces": [
+[
+98,
+102
+]
+],
+"test": false
+},
+"auth.py:bp": {
+"hash": "817c2a5b480f8937ee09ecc8ecba85f8f4bf597c",
+"kind": "name",
+"pieces": [
+[
+23,
+23
+]
+],
+"test": false
+},
+"auth.py:clear_failures": {
+"hash": "63538cd127794b1f90cdd164ed9a7ee340149524",
+"kind": "def",
+"pieces": [
+[
+76,
+77
+]
+],
+"test": false
+},
+"auth.py:hash_password": {
+"hash": "4532ef63350b8fa5b2365be59754536de13bdf6c",
+"kind": "def",
+"pieces": [
+[
+37,
+44
+]
+],
+"test": false
+},
+"auth.py:load_logged_in_user": {
+"hash": "0e637e75d303e69b3d9ca26eb0f96bec70bd46af",
+"kind": "def",
+"pieces": [
+[
+82,
+85
+]
+],
+"test": false
+},
+"auth.py:login": {
+"hash": "fc517156572edbd07a9b86c2e0322adff8a65964",
+"kind": "def",
+"pieces": [
+[
+135,
+155
+]
+],
+"test": false
+},
+"auth.py:login_required": {
+"hash": "c9de7180645d2c51f01046fe01303ace37a32374",
+"kind": "def",
+"pieces": [
+[
+88,
+95
+]
+],
+"test": false
+},
+"auth.py:logout": {
+"hash": "bb7b90a4b7a5e32889c1601e6fee122bacdd7518",
+"kind": "def",
+"pieces": [
+[
+158,
+161
+]
+],
+"test": false
+},
+"auth.py:now": {
+"hash": "81654dd46893edc2649684e6af1934df6af389b0",
+"kind": "def",
+"pieces": [
+[
+30,
+32
+]
+],
+"test": false
+},
+"auth.py:recent_failures": {
+"hash": "259a3f5d83433e8ea9c783f79eb7d71e690dcfe6",
+"kind": "def",
+"pieces": [
+[
+54,
+61
+]
+],
+"test": false
+},
+"auth.py:record_failure": {
+"hash": "c26dde204036766776c3d94dadc5e38c0462d189",
+"kind": "def",
+"pieces": [
+[
+64,
+73
+]
+],
+"test": false
+},
+"auth.py:register": {
+"hash": "6b1c692f66d1717a5a8b945d88d3105b9622f11f",
+"kind": "def",
+"pieces": [
+[
+107,
+132
+]
+],
+"test": false
+},
+"auth.py:token": {
+"hash": "a72dfa67912d8b7f59d84d8d28aec554df76014d",
+"kind": "def",
+"pieces": [
+[
+164,
+170
+]
+],
+"test": false
+},
+"auth.py:verify_password": {
+"hash": "9f296f80e693caede4929ec3807a50a10930ad69",
+"kind": "def",
+"pieces": [
+[
+47,
+49
+]
+],
+"test": false
+},
+"db.py:SCHEMA": {
+"hash": "d511b2eb63dee63be9805e44857b6bf18384eb4b",
+"kind": "name",
+"pieces": [
+[
+6,
+36
+]
+],
+"test": false
+},
+"db.py:close_db": {
+"hash": "1b6b9fcb09914d4c74e0a2b5fce380e025ef229a",
+"kind": "def",
+"pieces": [
+[
+53,
+56
+]
+],
+"test": false
+},
+"db.py:connect": {
+"hash": "2ede2491ea4dfa7df3bf4861bc3167bd51bc6457",
+"kind": "def",
+"pieces": [
+[
+39,
+43
+]
+],
+"test": false
+},
+"db.py:execute": {
+"hash": "e2f54e588ab95fc97a83070e1cc8dd63e47c6916",
+"kind": "def",
+"pieces": [
+[
+74,
+81
+]
+],
+"test": false
+},
+"db.py:get_db": {
+"hash": "6c8b5fd6c89bd7dfd07ac52bc032b807e6c858ce",
+"kind": "def",
+"pieces": [
+[
+46,
+50
+]
+],
+"test": false
+},
+"db.py:init_app": {
+"hash": "8efad2506650537e8d8c3c7cc88e2e688e3b6ec5",
+"kind": "def",
+"pieces": [
+[
+84,
+87
+]
+],
+"test": false
+},
+"db.py:init_db": {
+"hash": "56b8d8d3daf7acd661e2686e785bd67fa5a17a3e",
+"kind": "def",
+"pieces": [
+[
+59,
+61
+]
+],
+"test": false
+},
+"db.py:query": {
+"hash": "74053af4482615dfc239b706ef0adaa77e44e8ed",
+"kind": "def",
+"pieces": [
+[
+64,
+71
+]
+],
+"test": false
+},
+"errors.py:HANDLED_CODES": {
+"hash": "8d1531b83b1c0a476e1903aa0c221f5671f90d4f",
+"kind": "name",
+"pieces": [
+[
+5,
+5
+]
+],
+"test": false
+},
+"errors.py:register": {
+"hash": "5298dbcb6f196ef8571dc4d875aaaee95b3f0340",
+"kind": "def",
+"pieces": [
+[
+34,
+36
+]
+],
+"test": false
+},
+"errors.py:render_error": {
+"hash": "4771cbc96a0d656281fbbcc26dbeff16e3711e96",
+"kind": "def",
+"pieces": [
+[
+15,
+31
+]
+],
+"test": false
+},
+"errors.py:wants_json": {
+"hash": "d8ef3d9a08cfaa86ec717178e6aed4ebccf8dad2",
+"kind": "def",
+"pieces": [
+[
+8,
+12
+]
+],
+"test": false
+},
+"models.py:Note": {
+"hash": "1f083bcfd3b587570e72e6380a828803b2909ffe",
+"kind": "class",
+"pieces": [
+[
+24,
+41
+]
+],
+"test": false
+},
+"models.py:Note.from_row": {
+"hash": "f68d9455e80920da51c4a3aa0e3c15f4f45c667c",
+"kind": "def",
+"pieces": [
+[
+34,
+36
+]
+],
+"test": false
+},
+"models.py:Note.to_dict": {
+"hash": "f22801183da313b3ca97ec2cd3a56162c150f92d",
+"kind": "def",
+"pieces": [
+[
+38,
+41
+]
+],
+"test": false
+},
+"models.py:User": {
+"hash": "fa124d0decf6eba60884014ef2410283f819261e",
+"kind": "class",
+"pieces": [
+[
+10,
+21
+]
+],
+"test": false
+},
+"models.py:User.from_row": {
+"hash": "f68d9455e80920da51c4a3aa0e3c15f4f45c667c",
+"kind": "def",
+"pieces": [
+[
+19,
+21
+]
+],
+"test": false
+},
+"models.py:create_note": {
+"hash": "84ed8a473cc8ebc9ebe812c54718c458d038684c",
+"kind": "def",
+"pieces": [
+[
+86,
+93
+]
+],
+"test": false
+},
+"models.py:create_user": {
+"hash": "58a13cc9a33e1e3b256009d1413ee0bffe9fa221",
+"kind": "def",
+"pieces": [
+[
+50,
+56
+]
+],
+"test": false
+},
+"models.py:delete_note": {
+"hash": "ca1e5be0911a3f73c11d81397f0378480a4f2c0a",
+"kind": "def",
+"pieces": [
+[
+126,
+130
+]
+],
+"test": false
+},
+"models.py:get_note": {
+"hash": "034e77cbf6e59758c3d320671efa5bc4134bc57f",
+"kind": "def",
+"pieces": [
+[
+96,
+97
+]
+],
+"test": false
+},
+"models.py:get_note_by_share_token": {
+"hash": "1e989488404788bf143437568748eb2e478ac60b",
+"kind": "def",
+"pieces": [
+[
+100,
+105
+]
+],
+"test": false
+},
+"models.py:get_user": {
+"hash": "8d4f02f94beb27ab19a6a792b3a9b55fc7137875",
+"kind": "def",
+"pieces": [
+[
+59,
+60
+]
+],
+"test": false
+},
+"models.py:get_user_by_token": {
+"hash": "f956b27e03827269bdb98a16caa019fd701177d8",
+"kind": "def",
+"pieces": [
+[
+69,
+74
+]
+],
+"test": false
+},
+"models.py:get_user_by_username": {
+"hash": "9cf4f12ba47c8ee1725f06a72e0ac3d062bb9134",
+"kind": "def",
+"pieces": [
+[
+63,
+66
+]
+],
+"test": false
+},
+"models.py:list_notes": {
+"hash": "e74cdb28ade9216165acc9247c65f23cd77738d1",
+"kind": "def",
+"pieces": [
+[
+108,
+113
+]
+],
+"test": false
+},
+"models.py:new_token": {
+"hash": "e9d4bef9d10048a787d0859d458caecf6fd7c183",
+"kind": "def",
+"pieces": [
+[
+44,
+45
+]
+],
+"test": false
+},
+"models.py:regenerate_api_token": {
+"hash": "1683c8919cb00bcbbd92eb6e8ab58f9cb85d0f12",
+"kind": "def",
+"pieces": [
+[
+77,
+81
+]
+],
+"test": false
+},
+"models.py:save_note": {
+"hash": "aac190a34e6e4b406d335175412ff62697974575",
+"kind": "def",
+"pieces": [
+[
+116,
+123
+]
+],
+"test": false
+},
+"notes.py:_read_form": {
+"hash": "f1dfd225f01ea561875edc76a29df0d51bfe42e1",
+"kind": "def",
+"pieces": [
+[
+19,
+27
+]
+],
+"test": false
+},
+"notes.py:bp": {
+"hash": "dc009cf3bf71ae0feb73569fdf63e92a270b13c9",
+"kind": "name",
+"pieces": [
+[
+7,
+7
+]
+],
+"test": false
+},
+"notes.py:count": {
+"hash": "6394406044d8fddba92f41d60f71f716f05c003b",
+"kind": "def",
+"pieces": [
+[
+107,
+110
+]
+],
+"test": false
+},
+"notes.py:create": {
+"hash": "a8465d831fc84f405372ceb3bceedb1bee31ff69",
+"kind": "def",
+"pieces": [
+[
+36,
+46
+]
+],
+"test": false
+},
+"notes.py:delete": {
+"hash": "bb3d6965cc8cb6fb64b80874178dd314f44f5e7d",
+"kind": "def",
+"pieces": [
+[
+70,
+76
+]
+],
+"test": false
+},
+"notes.py:duplicate": {
+"hash": "ca6f574496fc4d9060c84017c012f1cc2171f7b8",
+"kind": "def",
+"pieces": [
+[
+113,
+119
+]
+],
+"test": false
+},
+"notes.py:edit": {
+"hash": "b40d869de8b27e32d36260d7ccaaad0ba75cfb46",
+"kind": "def",
+"pieces": [
+[
+55,
+67
+]
+],
+"test": false
+},
+"notes.py:get_owned_note": {
+"hash": "fa4b1f6103986c25419652b62d0e29d9a35e7e04",
+"kind": "def",
+"pieces": [
+[
+10,
+16
+]
+],
+"test": false
+},
+"notes.py:index": {
+"hash": "c8ddf9d10cb7d04f4fe3f14c885bea8ae2b46ab0",
+"kind": "def",
+"pieces": [
+[
+30,
+33
+]
+],
+"test": false
+},
+"notes.py:share": {
+"hash": "c2928a96aec33eb3548ce2bb98eafd5aa8721475",
+"kind": "def",
+"pieces": [
+[
+79,
+86
+]
+],
+"test": false
+},
+"notes.py:shared": {
+"hash": "49e4b8f6f2948eb50a1f4bbaaf8c4ad1d86d8335",
+"kind": "def",
+"pieces": [
+[
+98,
+104
+]
+],
+"test": false
+},
+"notes.py:unshare": {
+"hash": "bef4dc1189754037bb7f2ff0c09de6600a6a8a5c",
+"kind": "def",
+"pieces": [
+[
+89,
+95
+]
+],
+"test": false
+},
+"notes.py:view": {
+"hash": "870b921a887abdf203d6725a23b905b14ee7465b",
+"kind": "def",
+"pieces": [
+[
+49,
+52
+]
+],
+"test": false
+},
+"templates/base.html": {
+"hash": "d4ff54fe46f0f9c8483be55ffaa58fd5074906f8",
+"kind": "file",
+"pieces": [
+[
+1,
+2
+],
+[
+16,
+16
+],
+[
+29,
+34
+]
+],
+"test": false
+},
+"templates/base.html:head": {
+"hash": "fd7e96397a9b8461906118256dcce704168a64dd",
+"kind": "element",
+"pieces": [
+[
+3,
+5
+],
+[
+15,
+15
+]
+],
+"test": false
+},
+"templates/base.html:nav": {
+"hash": "68f43e5c3e6ec8172474661445a1855d517c2573",
+"kind": "element",
+"pieces": [
+[
+17,
+28
+]
+],
+"test": false
+},
+"templates/base.html:style": {
+"hash": "74c37fd9868a6d686f5040e09e86ca491ecfbcff",
+"kind": "element",
+"pieces": [
+[
+6,
+14
+]
+],
+"test": false
+},
+"templates/error.html": {
+"hash": "0fc52711c89c633611d089b9441cf0c4fe833580",
+"kind": "file",
+"pieces": [
+[
+1,
+6
+]
+],
+"test": false
+},
+"templates/login.html": {
+"hash": "b24665e6c9741a682f81de90432ed8b7d75029bc",
+"kind": "file",
+"pieces": [
+[
+1,
+4
+],
+[
+10,
+10
+]
+],
+"test": false
+},
+"templates/login.html:form": {
+"hash": "36e3de349a914992949742438b1a3c9caf132070",
+"kind": "element",
+"pieces": [
+[
+5,
+9
+]
+],
+"test": false
+},
+"templates/notes/form.html": {
+"hash": "fd6c875e011181232ae0b494126d15b0c4d7a0cc",
+"kind": "file",
+"pieces": [
+[
+1,
+4
+],
+[
+10,
+10
+]
+],
+"test": false
+},
+"templates/notes/form.html:form": {
+"hash": "9f2576b539410f948df19c4658970d8f1c96b2eb",
+"kind": "element",
+"pieces": [
+[
+5,
+9
+]
+],
+"test": false
+},
+"templates/notes/index.html": {
+"hash": "ca0aef4512297c44fab0f3037419937855fdc0a5",
+"kind": "file",
+"pieces": [
+[
+1,
+13
+]
+],
+"test": false
+},
+"templates/notes/view.html": {
+"hash": "eb5f50f25f627b7e94335f845b7a550797dc7401",
+"kind": "file",
+"pieces": [
+[
+1,
+16
+]
+],
+"test": false
+},
+"templates/register.html": {
+"hash": "2ef098a5eb75f660c2ede63760fc1996cf2c80a0",
+"kind": "file",
+"pieces": [
+[
+1,
+4
+],
+[
+10,
+10
+]
+],
+"test": false
+},
+"templates/register.html:form": {
+"hash": "43defc15c1e6dee9a851dc25d1755c4293b80ff3",
+"kind": "element",
+"pieces": [
+[
+5,
+9
+]
+],
+"test": false
+},
+"templates/share.html": {
+"hash": "3a01b3e97bb9fe495d51ffc9c0e0282fb8835cff",
+"kind": "file",
+"pieces": [
+[
+1,
+7
+]
+],
+"test": false
+},
+"templates/token.html": {
+"hash": "e94fce191af560b3b0e000a00e93697c5996ac8f",
+"kind": "file",
+"pieces": [
+[
+1,
+8
+]
+],
+"test": false
+},
+"tests/test_app.py:<module>": {
+"hash": "e535663ac8178520da9ef8bedd5a6fe57894e7eb",
+"kind": "module",
+"pieces": [
+[
+7,
+7
+]
+],
+"test": true
+},
+"tests/test_app.py:PASSWORD": {
+"hash": "0745f1ae48f2cdc18f89fea5d4cfa6cf8db9b7cb",
+"kind": "name",
+"pieces": [
+[
+12,
+12
+]
+],
+"test": true
+},
+"tests/test_app.py:api_token": {
+"hash": "2da1ff51272a8a5adac427718b8dc75f8679554b",
+"kind": "def",
+"pieces": [
+[
+47,
+49
+]
+],
+"test": true
+},
+"tests/test_app.py:app": {
+"hash": "ffe1052e49e1fdf89635a0da4e15308a73cfe5ea",
+"kind": "def",
+"pieces": [
+[
+15,
+19
+]
+],
+"test": true
+},
+"tests/test_app.py:client": {
+"hash": "ff8f16272558bf14d9a78480ee647bccb8e9be46",
+"kind": "def",
+"pieces": [
+[
+22,
+24
+]
+],
+"test": true
+},
+"tests/test_app.py:create_note": {
+"hash": "7c5f30e11925cea12920fe02d37f28a3ae056dbf",
+"kind": "def",
+"pieces": [
+[
+41,
+44
+]
+],
+"test": true
+},
+"tests/test_app.py:login": {
+"hash": "177ccff4195a6f3699cdde799802c4f3cdbd0a7e",
+"kind": "def",
+"pieces": [
+[
+33,
+34
+]
+],
+"test": true
+},
+"tests/test_app.py:logout": {
+"hash": "68707fff711231a2e6db10288a87fbe12d284801",
+"kind": "def",
+"pieces": [
+[
+37,
+38
+]
+],
+"test": true
+},
+"tests/test_app.py:register": {
+"hash": "d0ea9c6f6e6f59c16ab0b503028839ee9abc48ac",
+"kind": "def",
+"pieces": [
+[
+27,
+30
+]
+],
+"test": true
+},
+"tests/test_app.py:test_404_html_and_json": {
+"hash": "aa34da758567703018732eb46717ce181b1c4b55",
+"kind": "def",
+"pieces": [
+[
+287,
+291
+]
+],
+"test": true
+},
+"tests/test_app.py:test_500_handler_hides_details": {
+"hash": "75c3e2085b78e0bc51ca7deb1a27a15334e3e1ce",
+"kind": "def",
+"pieces": [
+[
+294,
+305
+]
+],
+"test": true
+},
+"tests/test_app.py:test_api_cannot_delete_other_users_note": {
+"hash": "6a6d9bf92a3433e863be21d2b57f4ac999e50e12",
+"kind": "def",
+"pieces": [
+[
+261,
+272
+]
+],
+"test": true
+},
+"tests/test_app.py:test_api_crud_with_token": {
+"hash": "b77ab2bc2afe03a75cab225ff9b6fa01d168ed7e",
+"kind": "def",
+"pieces": [
+[
+229,
+249
+]
+],
+"test": true
+},
+"tests/test_app.py:test_api_requires_token": {
+"hash": "7c1546a6069a200cce5921808da326dc810967be",
+"kind": "def",
+"pieces": [
+[
+221,
+226
+]
+],
+"test": true
+},
+"tests/test_app.py:test_api_validates_input": {
+"hash": "ee488e631a3a8e9e59b2ec13c454ff635a1927d1",
+"kind": "def",
+"pieces": [
+[
+252,
+258
+]
+],
+"test": true
+},
+"tests/test_app.py:test_cannot_access_other_users_notes": {
+"hash": "bcacf6b4fe82d9ed0565e82b81f2bf2091a27a87",
+"kind": "def",
+"pieces": [
+[
+176,
+187
+]
+],
+"test": true
+},
+"tests/test_app.py:test_hash_password_is_salted_and_verifiable": {
+"hash": "67a1e2ea0740507b5ea8401f42fb0da1da2e785a",
+"kind": "def",
+"pieces": [
+[
+54,
+59
+]
+],
+"test": true
+},
+"tests/test_app.py:test_login_logout": {
+"hash": "0f954a64a24ddea2534069ef342388a30b19a0f0",
+"kind": "def",
+"pieces": [
+[
+77,
+87
+]
+],
+"test": true
+},
+"tests/test_app.py:test_login_next_does_not_open_redirect": {
+"hash": "fa3cc0db4a182d48e408d554e2861aa4028a4341",
+"kind": "def",
+"pieces": [
+[
+90,
+97
+]
+],
+"test": true
+},
+"tests/test_app.py:test_login_rate_limited_after_five_failures": {
+"hash": "25a2ce570b77629558dc05fd9385f920f71a75e6",
+"kind": "def",
+"pieces": [
+[
+108,
+118
+]
+],
+"test": true
+},
+"tests/test_app.py:test_note_body_is_escaped": {
+"hash": "bc4771eb42191ec78a69781277022cc8424ccba2",
+"kind": "def",
+"pieces": [
+[
+169,
+173
+]
+],
+"test": true
+},
+"tests/test_app.py:test_note_requires_title": {
+"hash": "16b6229a8667225a09a8474962e83cc1bb55874d",
+"kind": "def",
+"pieces": [
+[
+164,
+166
+]
+],
+"test": true
+},
+"tests/test_app.py:test_notes_crud": {
+"hash": "3be819a70add8c7bab46036633576855424181b2",
+"kind": "def",
+"pieces": [
+[
+147,
+161
+]
+],
+"test": true
+},
+"tests/test_app.py:test_rate_limit_429_is_json_when_requested": {
+"hash": "50e546866c50e9532bf36248e4fdfb6e07a1cde2",
+"kind": "def",
+"pieces": [
+[
+133,
+142
+]
+],
+"test": true
+},
+"tests/test_app.py:test_rate_limit_expires_after_window": {
+"hash": "12bc34d0b536e482ced31f55c9c0b2066c77fee4",
+"kind": "def",
+"pieces": [
+[
+121,
+130
+]
+],
+"test": true
+},
+"tests/test_app.py:test_regenerating_token_revokes_old_one": {
+"hash": "e1d044d83fb8747625ea4fe3df3f510b8163399b",
+"kind": "def",
+"pieces": [
+[
+275,
+282
+]
+],
+"test": true
+},
+"tests/test_app.py:test_register_logs_in_and_redirects": {
+"hash": "980a5764b2c3f16b989aaa0a6bebe9b17296328d",
+"kind": "def",
+"pieces": [
+[
+64,
+67
+]
+],
+"test": true
+},
+"tests/test_app.py:test_register_rejects_duplicates_and_short_passwords": {
+"hash": "4e46cbc2571cf7aab6b498e1b0053d80ba426a77",
+"kind": "def",
+"pieces": [
+[
+70,
+74
+]
+],
+"test": true
+},
+"tests/test_app.py:test_session_cookie_is_httponly": {
+"hash": "e2e22384b560929ff39142c9053e3844b29aa478",
+"kind": "def",
+"pieces": [
+[
+100,
+103
+]
+],
+"test": true
+},
+"tests/test_app.py:test_share_link_is_read_only_and_revocable": {
+"hash": "909e8bef06330fb57c7f1e1772c403f59ee548d1",
+"kind": "def",
+"pieces": [
+[
+192,
+212
+]
+],
+"test": true
+},
+"tests/test_app.py:test_unknown_share_token_404": {
+"hash": "4deb1fab9e2e42a4e6466a8cfa554633cfa485b0",
+"kind": "def",
+"pieces": [
+[
+215,
+216
+]
+],
+"test": true
+}
+}
+}

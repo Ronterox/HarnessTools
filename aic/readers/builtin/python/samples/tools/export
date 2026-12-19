@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from shop.store import load_prices
+
+print(load_prices())

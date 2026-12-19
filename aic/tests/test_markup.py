@@ -12,7 +12,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, compiler, concepts, graph, markup, paths  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 BASE = """<!doctype html>
 <html>
@@ -330,6 +334,7 @@ class Project(unittest.TestCase):
 FORM = "templates/login.html:form /auth/login"
 
 
+@needs_engine
 class GraphFactsTest(Project):
     def test_units_and_edges(self):
         units = concepts.scan(self.root)
@@ -418,6 +423,7 @@ class GraphFactsTest(Project):
         self.assertEqual(u["templates/login.html"]["refs"], ["web.py:login"])  # (its form's action)
 
 
+@needs_engine
 class UpgradeTest(Project):
     def old_index(self):
         """An index compiled when every template was one unit, by an older graph reader."""
@@ -458,6 +464,7 @@ class UpgradeTest(Project):
         self.assertEqual(self.compile()["index"]["calls"], 0)
 
 
+@needs_engine
 class ShowTest(Project):
     def setUp(self):
         super().setUp()

@@ -16,7 +16,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, concepts, paths, prompts, run  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "aic")
 ARGC, TMUX = shutil.which("argc"), shutil.which("tmux")
@@ -530,6 +534,7 @@ class TmuxTest(RunBase):
         self.assertIn("not inside tmux", p.stderr)
 
 
+@needs_engine
 class ConceptScanTest(unittest.TestCase):
     """The root `start` file is how the human runs the app, not part of it: concepts never index it."""
 

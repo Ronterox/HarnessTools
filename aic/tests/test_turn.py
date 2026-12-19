@@ -8,15 +8,19 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from test_concepts import ALL_OK, FIRST, Base  # noqa: E402
 
 from aic import cli, compiler, concepts, docs, paths, userstate, watch  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 BUILT = {"summary": "", "concepts": [{"line": 6, "code": ["server.py:export"], "status": "ok"},
                                      {"line": 7, "code": [], "status": "ok"}],
          "symbols": [{"id": "server.py:export", "what": "exports notes", "concepts": [6]}]}
 
 
+@needs_engine
 class AfterTurnTest(Base):
     def diag(self):
         return paths.read_json(os.path.join(self.root, ".aic/concepts/diagnostics.app.json"))
@@ -63,6 +67,7 @@ class AfterTurnTest(Base):
         self.assertEqual(self.diag()["error"], "model down")
 
 
+@needs_engine
 class TurnEndsTest(Base):
     def setUp(self):
         super().setUp()
@@ -155,6 +160,7 @@ class ExpandCacheTest(Base):
         with self.fake():
             return concepts.expand(self.root, "app", q, fresh=fresh)
 
+    @needs_engine
     def test_reused_while_the_line_and_its_code_are_the_same(self):
         self.compile(FIRST)
         a = self.expand()
@@ -188,6 +194,7 @@ class ExpandCacheTest(Base):
         renote = concepts.tree(docs.read(self.root, "app").replace("// per user", "// per ip"))
         self.assertNotEqual(k, concepts.expand_key(renote[2], [], code, t))  # its own note line
 
+    @needs_engine
     def test_refusals(self):
         with self.assertRaisesRegex(docs.DocError, "not in the index yet"):
             concepts.expand(self.root, "app", "count_failures")

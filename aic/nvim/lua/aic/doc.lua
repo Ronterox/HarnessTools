@@ -313,6 +313,10 @@ function M.compile(name)
     if ok and out:match('^%s*compile queued') then
       state.compile_queued = true
       util.notify('aic: compile queued')
+    elseif not ok and (err or ''):find('run `aic init`', 1, true) then
+      -- refused: the readers engine that reads the code is not set up (the index stays as it was); the whole
+      -- line, never cut short: its end says what to run
+      util.notify(err:match('[^\n]*run `aic init`[^\n]*'), vim.log.levels.WARN)
     elseif not ok then
       util.notify(
         util.oneline(('aic compile failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out))),

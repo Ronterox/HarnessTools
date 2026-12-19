@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+{% block content %}
+<h1>{{ note.title }}</h1>
+<p><small>Shared read-only by {{ owner.username }}</small></p>
+<pre>{{ note.body }}</pre>
+{% endblock %}

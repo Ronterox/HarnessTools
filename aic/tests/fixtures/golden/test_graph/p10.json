@@ -1,0 +1,51 @@
+{
+"entries": [],
+"graph": {
+"app.py:<module>": {},
+"app.py:g": {
+"calls": [
+"b.py:helper"
+]
+},
+"b.py:helper": {
+"called_by": [
+"app.py:g"
+]
+}
+},
+"units": {
+"app.py:<module>": {
+"hash": "94bc3728098093303a7d82ff53e946d405988943",
+"kind": "module",
+"pieces": [
+[
+1,
+4
+]
+],
+"test": false
+},
+"app.py:g": {
+"hash": "8dadf87050e6852732bb3a4c0dfee5c5704a4c35",
+"kind": "def",
+"pieces": [
+[
+7,
+8
+]
+],
+"test": false
+},
+"b.py:helper": {
+"hash": "971949297c00ccdde56d3901c0946da8d3922359",
+"kind": "def",
+"pieces": [
+[
+1,
+2
+]
+],
+"test": false
+}
+}
+}

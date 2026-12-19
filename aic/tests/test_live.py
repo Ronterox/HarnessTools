@@ -9,6 +9,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, compiler, concepts, fixes, history, live, paths, style, usage, worker  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))

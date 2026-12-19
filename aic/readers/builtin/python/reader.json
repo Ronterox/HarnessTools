@@ -1,0 +1,4 @@
+{
+  "description": "Python: calls resolved through imports, module names used, tests and fixtures, mains and commands, env/file/SQL data, error paths",
+  "language": "python"
+}

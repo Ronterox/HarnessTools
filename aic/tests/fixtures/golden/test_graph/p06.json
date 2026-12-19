@@ -1,0 +1,19 @@
+{
+"entries": [],
+"graph": {
+"a.py:f": {}
+},
+"units": {
+"a.py:f": {
+"hash": "5deb88ba5c068e6549573e80bbcfd092dd9c5dc5",
+"kind": "def",
+"pieces": [
+[
+1,
+2
+]
+],
+"test": false
+}
+}
+}

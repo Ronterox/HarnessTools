@@ -8,13 +8,17 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from test_concepts import ALL_OK, DOC, FIRST, NONE, Base  # noqa: E402
 
 from aic import cli, concepts, docs, paths, prompts, worker  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="aic-test-state-")
 
 
+@needs_engine
 class ReviewFindingsTest(Base):
     def pending(self):
         nodes, by_key, _, _ = concepts._current(self.root, "app")

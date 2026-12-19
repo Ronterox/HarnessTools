@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Notes{% endblock %}</title>
+  <style>
+    body { font-family: sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    nav { display: flex; gap: 1rem; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: .5rem; }
+    nav form { display: inline; margin: 0; }
+    .flash { background: #fee; border: 1px solid #c99; padding: .5rem; }
+    pre { white-space: pre-wrap; }
+    label { display: block; margin-top: .5rem; }
+    input[type=text], input[type=password], textarea { width: 100%; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="{{ url_for('notes.index') }}">Notes</a>
+    {% if g.user %}
+      <a href="{{ url_for('notes.create') }}">New note</a>
+      <a href="{{ url_for('auth.token') }}">API token</a>
+      <span>{{ g.user.username }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}"><button>Log out</button></form>
+    {% else %}
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+      <a href="{{ url_for('auth.register') }}">Register</a>
+    {% endif %}
+  </nav>
+  {% for message in get_flashed_messages() %}
+    <p class="flash">{{ message }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</body>
+</html>

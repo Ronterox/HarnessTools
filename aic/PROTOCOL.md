@@ -594,8 +594,8 @@ model call; the file is created `O_EXCL`).
   repo, `git ls-files -co --exclude-standard`, else a walk. Either way,
   hidden files and directories, `__pycache__`, `node_modules`, `venv`, `env`,
   `instance`, `build` and `dist` are left out, and so are binaries, files over
-  200 kB and credential-like paths. The root `start` file (a shell or plain script: how the human runs the app, `aic run`) is not app code and is left out too. Each `.py` file is split by Python's
-  `ast`: top-level functions, classes, their methods, module-level names and
+  200 kB and credential-like paths. The root `start` file (a shell or plain script: how the human runs the app, `aic run`) is not app code and is left out too. Each `.py` file is split by the
+  readers engine (below): top-level functions, classes, their methods, module-level names and
   the `__main__` block, decorators included. Its other module-level
   statements (not imports, not the docstring) are one `file:<module>` unit.
   Same-named definitions are one unit. A unit made of several pieces (those,
@@ -680,6 +680,32 @@ model call; the file is created `O_EXCL`).
   Without the venv, or when the engine fails, those files stay one unit each
   and the one-line notice says why (`aic init` sets it up); an extension's
   error is said the same way and drops only its facts.
+- **Python on the readers engine** (the only Python reader: aic's own ast
+  reader was deleted after their parity; `tests/test_golden.py` checks the
+  engine against the units and facts it produced). `.py` files and
+  python-shebang scripts (sent with `"langs": {rel: "python"}`) go to the
+  engine. Its base layer cuts them by the ast reader's rule (the units below, the same ids, pieces, hashes and
+  kinds: `def`, `class`, `name`, `main`, `module`; a file Python would not
+  parse, tree-sitter's errors or Python 2's statements, stays one unit); the
+  built-in extension `python` (every Python file) adds the generic facts
+  (calls, error calls, guessed calls, `uses`, refs, env/file/table data,
+  tests, fixtures, a test's requests, mains, commands), `flask` (`extends`
+  python; files importing `flask` or `quart`, or a module of the project that
+  does, through any chain of the project's own modules: `from app.api import
+  bp`, app/api re-exporting it from a module importing flask) the Flask ones (routes with prefixes and
+  endpoints, error handlers, hooks, CLI commands, factories, codes, aborts,
+  session/g/config data, `url_for`). Their records carry the unit `kind` and
+  aic's own entry. Without the venv, or when the engine fails, each Python
+  file stays one unit and the notice says so (`N Python files stay one
+  unit each: the readers engine is not set up …`); then every Python unit
+  id differs from the index's, so whatever would write an index refuses,
+  leaving it byte for byte: `aic compile --doc` (and `--print`) exits 1 with
+  one line on stderr, ``aic: Python is read by the readers engine, which
+  isn't set up: run `aic init` (downloads tree-sitter, once)`` (or `…, which
+  failed (WHY): the index is left as it was`), before any model call; the
+  after-turn compile records it as the doc's diagnostics `error`. Reading
+  commands (graph, touch, hover, tests, find) say the notice and go on with
+  one unit per Python file.
 - **Other languages, aiblob** (C, JS/TS, Go, shell: by extension, or a shebang
   naming sh, bash, dash, zsh or ksh; `aic/foreign.py`; temporary, until the
   readers engine reads them too): aiblob's analyzer runs
@@ -720,9 +746,10 @@ model call; the file is created `O_EXCL`).
   Id: `file:symbol` (`auth.py:login`,
   `models.py:Note.to_dict`) or `file`. A unit under a `tests`/`test` dir, or
   in `test_*.py`, `*_test.py`, `conftest.py`, is a test.
-- **Code graph** (`aic/graph.py`, built with the units, no model; Python by
-  `ast`, other files are leaves except templates). One graph per project,
-  keyed by the same unit ids. Each file's facts (what its code does, names
+- **Code graph** (`aic/graph.py`, built with the units, no model; code's facts
+  come with its units from the readers engine and aiblob, other files are
+  leaves except templates, `markup.py`). One graph per project,
+  keyed by the same unit ids. Each template's facts (its references, names
   unresolved) are cached by content hash in `concepts/graph.json`
   (`{"version": "<graph signature>", "files": {path: {"hash", "facts"}}}`;
   the signature is graph.VERSION plus a hash of graph.py's, markup.py's, foreign.py's and readers.py's

@@ -9,7 +9,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import cli, compiler, concepts, docs, fixes, paths, prompts  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 # (aic keeps grants, backups, turn ends and the expand cache in the user's state dir: never the real one here)
 os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="aic-test-state-")
@@ -123,6 +127,7 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(concepts.tree("<!-- aic: compile -->\napp\n")[0]["line"], 1)
 
 
+@needs_engine
 class ScanTest(Base):
     def test_units(self):
         self.put(".env", "KEY=secret\n")
@@ -137,6 +142,7 @@ class ScanTest(Base):
         self.assertEqual(u["templates/page.html"]["kind"], "file")
 
 
+@needs_engine
 class CompileTest(Base):
     def test_first_then_nothing_then_only_what_changed(self):
         d = self.compile(FIRST)
@@ -204,6 +210,7 @@ class CompileTest(Base):
                                                 if it["kind"] == "unspecified"])
 
 
+@needs_engine
 class ReadTest(Base):
     def setUp(self):
         super().setUp()
@@ -272,6 +279,7 @@ class ReadTest(Base):
 class ReviewTest(Base):
     """The review's cases: to-build -> ok, identity, inventory, queueing, names."""
 
+    @needs_engine
     def test_to_build_becomes_ok_when_its_code_is_written(self):
         self.compile(FIRST)
         self.put("server.py", SERVER + "\n\ndef export():\n    return []\n")
@@ -288,6 +296,7 @@ class ReviewTest(Base):
         self.assertNotIn(6, [it["line"] for it in d["items"]])
         self.assertEqual(self.compile()["index"]["calls"], 0)
 
+    @needs_engine
     def test_identity_survives_inserts_and_punctuation(self):
         self.put(".aic/docs/app.aic", "app\n    add note\n    add tag\n")
         self.compile({"summary": "", "concepts": [
@@ -320,6 +329,7 @@ class ReviewTest(Base):
         got = {k: e["text"] for k, e in concepts.match(now, old).items()}
         self.assertEqual(got, {"app": "app", "app/add": "add note", "app/add#2": "add tag"})
 
+    @needs_engine
     def test_parent_note_reasks_children(self):
         self.compile(FIRST)
         self.put(".aic/docs/app.aic", DOC.replace("log_in // lock after 5 failures", "log_in // lock after 3 failures"))
@@ -330,6 +340,7 @@ class ReviewTest(Base):
         self.assertIn("LIMIT = 5", p)
         self.assertNotIn("def health", p)
 
+    @needs_engine
     def test_inventory(self):
         self.put("mod.py", "\"doc\"\nimport os\nx = 1\napp.register(bp)\ntry:\n    import y\nexcept ImportError:\n"
                            "    y = None\na, b = 1, 2\n\n\ndef g(a: int): ...\ndef g(a):\n    return a\nx = 2\n")
@@ -343,6 +354,7 @@ class ReviewTest(Base):
         self.assertIn("app.register(bp)", m["src"])
         self.assertNotIn("import os", m["src"])
 
+    @needs_engine
     def test_pieces_print_with_their_own_lines(self):
         self.put("m.py", "x = 1\n\ndef f():\n    pass\n\nx = 2\n")
         x = concepts.scan(self.root)["m.py:x"]
@@ -350,6 +362,7 @@ class ReviewTest(Base):
         self.assertEqual(concepts._source(x), "### m.py:x (m.py:1-1, 6-6)\n```\n    1| x = 1\n    …\n    6| x = 2\n```")
         self.assertNotIn("pieces", concepts.span(concepts.scan(self.root)["m.py:f"]))
 
+    @needs_engine
     def test_git_listing(self):
         if subprocess.run(["git", "init", "-q", self.root], capture_output=True).returncode != 0:
             self.skipTest("no git")
@@ -360,12 +373,14 @@ class ReviewTest(Base):
         self.assertIn("server.py:login", u)  # untracked files count
         self.assertFalse([i for i in u if i.startswith(("build.py", "vendor/"))])
 
+    @needs_engine
     def test_diagnostics_always_in_concepts_dir(self):
         with mock.patch.object(paths, "attached", lambda r: "S1"):
             self.compile(FIRST)
         self.assertTrue(os.path.isfile(os.path.join(self.root, ".aic/concepts/diagnostics.app.json")))
         self.assertFalse(os.path.exists(os.path.join(self.root, ".aic/sessions/S1/diagnostics.app.json")))
 
+    @needs_engine
     def test_a_compile_during_a_compile_is_queued(self):
         runs, inner = [], []
         real = concepts._compile_once
@@ -408,6 +423,7 @@ class ReviewTest(Base):
         self.assertEqual(concepts.find_node(nodes, "2")["name"], "404")  # no concept named 2: a line
         self.assertEqual(concepts.find_node(nodes, 1)["name"], "errors")
 
+    @needs_engine
     def test_brief_keeps_trailing_note_lines(self):
         self.compile(FIRST)
         b = concepts.build(self.root, "app", 2)["text"]
@@ -422,6 +438,7 @@ class ReviewTest(Base):
                 concepts.new_doc(self.root, "mine")
         self.assertEqual(docs.read(self.root, "mine"), "mine\n")
 
+    @needs_engine
     def test_render_diagnostics_of_a_concept_doc(self):
         self.compile(FIRST)
         self.put(".aic/prompts/diag.md", "---\nheader: \"Look at these\"\n---\n{{diagnostics}}\n")
@@ -445,6 +462,7 @@ class NewDocTest(Base):
         self.assertIn("several concept docs", str(cm.exception))
 
 
+@needs_engine
 class TargetTest(Base):
     """What touch, graph, tests and hover act on: a concept, or code (`file:line`, `file:symbol`, a file)."""
 
@@ -545,6 +563,7 @@ class TargetTest(Base):
                                                  "to build: nothing exports notes")
 
 
+@needs_engine
 class CliTest(Base):
     def run_cli(self, *argv):
         out = io.StringIO()
@@ -684,6 +703,7 @@ class ReviewFixesTest(Base):
     """The second review: where concept diagnostics are read, the old marker, the queue, writing safely."""
     run_cli = CliTest.run_cli
 
+    @needs_engine
     def test_fix_and_ask_read_concept_diagnostics(self):
         self.compile(FIRST)
         r = fixes.propose(self.root, "S1", "app", dry=True)  # (no "no diagnostics to fix")
@@ -755,6 +775,7 @@ ALL_OK = {"summary": "", "concepts": [
 NONE = {"summary": "", "concepts": [], "symbols": []}
 
 
+@needs_engine
 class BuildTest(Base):
     """`build` with no lines: every concept the code does not implement as written (pending)."""
 
@@ -975,6 +996,7 @@ class BuildTest(Base):
             worker.send_rendered(self.root, "S1", r["header"], r["body"], bad)
 
 
+@needs_engine
 class BuildFamilyTest(Base):
     """build, plan, grill, optimize: one {{concept}}, one {{tests}} switch."""
     FAMILY = ("build", "plan", "grill", "optimize")

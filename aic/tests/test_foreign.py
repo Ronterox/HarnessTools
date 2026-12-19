@@ -8,7 +8,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from aic import compiler, concepts, foreign, graph, paths  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 MAIN_C = '''#include "util.h"
 
@@ -100,6 +104,7 @@ class ForeignTest(unittest.TestCase):
         self.caches = []
         return mock.patch.object(foreign, "run", run)
 
+    @needs_engine
     def test_units_from_the_spans(self):
         with self.fake_run():
             u = concepts.scan(self.root)
@@ -116,6 +121,7 @@ class ForeignTest(unittest.TestCase):
         self.assertIn("notes.txt", u)
         self.assertIn("tool.py:__main__", u)  # Python: ast, never aiblob
 
+    @needs_engine
     def test_graph_from_the_export(self):
         with self.fake_run():
             g = graph.build(self.root, concepts.scan(self.root))
@@ -201,6 +207,7 @@ class ForeignTest(unittest.TestCase):
         self.assertFalse(os.path.exists(stale))
         self.assertTrue(os.path.exists(path))
 
+    @needs_engine
     def test_absent_or_failing_aiblob_says_why(self):
         with mock.patch.object(foreign, "locate", lambda: (None, "aiblob not found (set AIC_AIBLOB)")):
             u = concepts.scan(self.root)
@@ -230,6 +237,7 @@ class ForeignTest(unittest.TestCase):
             concepts.scan(self.root)
         self.assertEqual((self.runs, foreign.notice), ([], None))
 
+    @needs_engine
     def test_touch_and_compile_on_c(self):
         self.put(".aic/docs/app.aic", "app\n    start\n    add_one\n")
         ans = {"summary": "", "concepts": [{"line": 1, "code": [], "status": "ok"},
@@ -287,6 +295,7 @@ AIBLOB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 
 @unittest.skipUnless(os.access(os.path.join(AIBLOB, ".venv", "bin", "python"), os.X_OK),
                      "needs aiblob with its .venv beside aic (the real exporter)")
+@needs_engine
 class RealExportTest(unittest.TestCase):
     """The real aiblob/export_graph.py: shell -> Python, C and JS calls; a planted pickle never loaded."""
 

@@ -1,0 +1,39 @@
+{
+"entries": [],
+"graph": {
+"app.py:REGISTRY": {
+"used_by": [
+"app.py:f"
+]
+},
+"app.py:f": {
+"uses": [
+"app.py:REGISTRY"
+]
+}
+},
+"units": {
+"app.py:REGISTRY": {
+"hash": "f3b3799f84715caac585611332cf748474aba34c",
+"kind": "name",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"app.py:f": {
+"hash": "a5d37d164b6ae091f64a96254e9755fd0adcef36",
+"kind": "def",
+"pieces": [
+[
+4,
+5
+]
+],
+"test": false
+}
+}
+}

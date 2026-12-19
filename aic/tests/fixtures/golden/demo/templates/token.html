@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}API token{% endblock %}
+{% block content %}
+<h1>API token</h1>
+<p>Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+<pre id="token">{{ token }}</pre>
+<form method="post"><button>Regenerate</button></form>
+{% endblock %}

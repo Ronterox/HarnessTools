@@ -179,7 +179,8 @@ EOT
 ;;
     *) echo "**answer**" ;;
   esac ;;
-  compile) if [ -f queue ]; then echo "compile queued: it runs again on your latest spec when the current one finishes"; else echo "ok compile"; fi ;;
+  compile) if [ -f noengine ]; then echo "aic: Python is read by the readers engine, which isn't set up: run \`aic init\` (downloads tree-sitter, once)" >&2; exit 1; fi
+    if [ -f queue ]; then echo "compile queued: it runs again on your latest spec when the current one finishes"; else echo "ok compile"; fi ;;
   usage) cat quota.json ;;
   compact) if [ "$2" = worker ] && [ -f refuse ]; then echo "dialog open" >&2; exit 1; fi
     echo "compacted $2 $3" ;;
@@ -741,6 +742,27 @@ ok(aic.status():find('compiling+queued', 1, true) ~= nil, 'status shows queued: 
 os.remove(root .. '/queue')
 state.compiling = false
 state.compile_queued = false
+
+-- :w when the readers engine is not set up: the backend refuses to compile; one warning, not an error
+wait(3000, function()
+  return not state.local_compiling
+end)
+write(root .. '/noengine', '')
+local levels, real_notify = {}, vim.notify
+vim.notify = function(msg, level, ...)
+  levels[msg] = level
+  return real_notify(msg, level, ...)
+end
+vim.cmd('silent write')
+local refusal = "aic: Python is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)"
+ok(wait(3000, function()
+  return levels[refusal] == vim.log.levels.WARN
+end), ':w refused for want of the readers engine: notifies its one line as a warning')
+vim.notify = real_notify
+os.remove(root .. '/noengine')
+wait(3000, function()
+  return not state.local_compiling
+end)
 
 -- folds survive re-render: open the tool node, append an event, still open
 aic.show('trace')

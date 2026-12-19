@@ -1,0 +1,1926 @@
+{
+"entries": [
+"flaskr/auth.py:login",
+"flaskr/auth.py:logout",
+"flaskr/auth.py:register",
+"flaskr/blog.py:create",
+"flaskr/blog.py:delete",
+"flaskr/blog.py:index",
+"flaskr/blog.py:update",
+"flaskr/auth.py:load_logged_in_user",
+"flaskr/db.py:close_db",
+"flaskr/db.py:init_db_command",
+"flaskr/__init__.py:create_app",
+"tests/test_auth.py:test_login",
+"tests/test_auth.py:test_login_validate_input",
+"tests/test_auth.py:test_logout",
+"tests/test_auth.py:test_register",
+"tests/test_auth.py:test_register_validate_input",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_create",
+"tests/test_blog.py:test_create_update_validate",
+"tests/test_blog.py:test_delete",
+"tests/test_blog.py:test_exists_required",
+"tests/test_blog.py:test_index",
+"tests/test_blog.py:test_login_required",
+"tests/test_blog.py:test_update",
+"tests/test_db.py:test_get_close_db",
+"tests/test_db.py:test_init_db_command",
+"tests/test_factory.py:test_config",
+"tests/test_factory.py:test_hello"
+],
+"files": {
+"LICENSE.txt": "e32a549b135c4b2b268107adc12d13cca2ca1e8c",
+"README.rst": "17dc09efb6afc1bb19f6ad78d4599d36a2fe1d9d",
+"flaskr/__init__.py": "4632e19bad8c6dc8ce66074d159cd99b44bed28c",
+"flaskr/auth.py": "a3bc098c7db4a4c2ea7faef9967303df01ef014a",
+"flaskr/blog.py": "54fcfb0ba6243994a4b4caefb561630bd7d49d30",
+"flaskr/db.py": "b0074f3401a299bfdceb364ab2de59bbc359208e",
+"flaskr/schema.sql": "6cc2344de787c05fdd34adc64b5de72ed9fe8dab",
+"flaskr/static/style.css": "1645f171053663daf415da555af8deae923c780e",
+"flaskr/templates/auth/login.html": "12a2a3bd76fb7915f905dfd80e428c0d64f63e60",
+"flaskr/templates/auth/register.html": "7c1ecbee9969b31f3e3b87f3a0c36f42ea7b5945",
+"flaskr/templates/base.html": "87241fe3170060583abb2d9c68588f16b5f149b5",
+"flaskr/templates/blog/create.html": "32aa07100ec5304fafda8fa96ffb9e306d02b329",
+"flaskr/templates/blog/index.html": "2962d396acd203210913256e7ac10a4d860108b5",
+"flaskr/templates/blog/update.html": "9cbfe22e0c158d5fcb24ed5694710439ef6b2872",
+"pyproject.toml": "6cd3252b4f1d06164a5ce614836de95fbc891ae8",
+"tests/conftest.py": "21d60a824e84eb96878bb3d2f9a1a221fad98b65",
+"tests/data.sql": "9dd7ee6505a0d4720b2603d4bbb111439d317012",
+"tests/test_auth.py": "aedb7ef928825cc0a8ee9f85c4168032bbad032c",
+"tests/test_blog.py": "a5e2766b672eee1fd6edd94e0a9ace949c409d5c",
+"tests/test_db.py": "8341ab5015389caee0e94d7accdcff2651a79870",
+"tests/test_factory.py": "dd9872f16f0ff555a1e4b18d69e31c69332e8f74"
+},
+"graph": {
+"LICENSE.txt": {},
+"README.rst": {},
+"flaskr/__init__.py:create_app": {
+"called_by": [
+"tests/conftest.py:app",
+"tests/test_factory.py:test_config",
+"tests/test_factory.py:test_hello"
+],
+"calls": [
+"flaskr/db.py:init_app"
+],
+"data": [
+"config:DATABASE",
+"config:SECRET_KEY"
+],
+"entry": {
+"endpoints": [
+"hello"
+],
+"kind": "factory",
+"label": "app factory; GET /hello",
+"routes": [
+[
+[
+"GET"
+],
+"/hello"
+]
+]
+},
+"reached_from": {
+"flaskr/__init__.py:create_app": 0
+}
+},
+"flaskr/auth.py:bp": {},
+"flaskr/auth.py:load_logged_in_user": {
+"calls": [
+"flaskr/db.py:get_db"
+],
+"data": [
+"g:user",
+"session:user_id",
+"table:user"
+],
+"entry": {
+"kind": "hook",
+"label": "hook before_app_request"
+},
+"reached_from": {
+"flaskr/auth.py:load_logged_in_user": 0
+}
+},
+"flaskr/auth.py:login": {
+"called_by": [
+"tests/conftest.py:AuthActions.login",
+"tests/test_auth.py:test_login"
+],
+"calls": [
+"flaskr/db.py:get_db"
+],
+"codes": [
+302
+],
+"data": [
+"session",
+"session:user_id",
+"table:user"
+],
+"entry": {
+"endpoint": "auth.login",
+"endpoints": [
+"auth.login"
+],
+"kind": "route",
+"label": "GET,POST /auth/login",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/login"
+]
+]
+},
+"reached_from": {
+"flaskr/auth.py:login": 0
+},
+"refd_by": [
+"flaskr/auth.py:login_required",
+"flaskr/auth.py:register",
+"flaskr/templates/base.html:nav"
+],
+"refs": [
+"flaskr/templates/auth/login.html"
+]
+},
+"flaskr/auth.py:login_required": {
+"called_by": [
+"flaskr/blog.py:create",
+"flaskr/blog.py:delete",
+"flaskr/blog.py:update"
+],
+"codes": [
+302
+],
+"data": [
+"g:user"
+],
+"reached_from": {
+"flaskr/blog.py:create": 1,
+"flaskr/blog.py:delete": 1,
+"flaskr/blog.py:update": 1
+},
+"refs": [
+"flaskr/auth.py:login"
+]
+},
+"flaskr/auth.py:logout": {
+"called_by": [
+"tests/conftest.py:AuthActions.logout"
+],
+"codes": [
+302
+],
+"data": [
+"session"
+],
+"entry": {
+"endpoint": "auth.logout",
+"endpoints": [
+"auth.logout"
+],
+"kind": "route",
+"label": "GET /auth/logout",
+"routes": [
+[
+[
+"GET"
+],
+"/auth/logout"
+]
+]
+},
+"reached_from": {
+"flaskr/auth.py:logout": 0
+},
+"refd_by": [
+"flaskr/templates/base.html:nav"
+]
+},
+"flaskr/auth.py:register": {
+"called_by": [
+"tests/test_auth.py:test_register",
+"tests/test_auth.py:test_register_validate_input"
+],
+"calls": [
+"flaskr/db.py:get_db"
+],
+"codes": [
+302
+],
+"data": [
+"table:user"
+],
+"entry": {
+"endpoint": "auth.register",
+"endpoints": [
+"auth.register"
+],
+"kind": "route",
+"label": "GET,POST /auth/register",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/register"
+]
+]
+},
+"reached_from": {
+"flaskr/auth.py:register": 0
+},
+"refd_by": [
+"flaskr/templates/base.html:nav"
+],
+"refs": [
+"flaskr/auth.py:login",
+"flaskr/templates/auth/register.html"
+]
+},
+"flaskr/blog.py:bp": {},
+"flaskr/blog.py:create": {
+"called_by": [
+"tests/test_blog.py:test_create"
+],
+"calls": [
+"flaskr/auth.py:login_required",
+"flaskr/db.py:get_db"
+],
+"codes": [
+302
+],
+"data": [
+"g:user",
+"table:post"
+],
+"entry": {
+"endpoint": "blog.create",
+"endpoints": [
+"blog.create"
+],
+"kind": "route",
+"label": "GET,POST /create",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/create"
+]
+]
+},
+"reached_from": {
+"flaskr/blog.py:create": 0
+},
+"refd_by": [
+"flaskr/templates/blog/index.html:block header"
+],
+"refs": [
+"flaskr/blog.py:index",
+"flaskr/templates/blog/create.html"
+]
+},
+"flaskr/blog.py:delete": {
+"called_by": [
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_delete"
+],
+"calls": [
+"flaskr/auth.py:login_required",
+"flaskr/blog.py:get_post",
+"flaskr/db.py:get_db"
+],
+"codes": [
+302
+],
+"data": [
+"table:post"
+],
+"entry": {
+"endpoint": "blog.delete",
+"endpoints": [
+"blog.delete"
+],
+"kind": "route",
+"label": "POST /<int:id>/delete",
+"routes": [
+[
+[
+"POST"
+],
+"/<int:id>/delete"
+]
+]
+},
+"reached_from": {
+"flaskr/blog.py:delete": 0
+},
+"refd_by": [
+"flaskr/templates/blog/update.html:form blog.delete"
+],
+"refs": [
+"flaskr/blog.py:index"
+]
+},
+"flaskr/blog.py:get_post": {
+"aborts": [
+403,
+404
+],
+"called_by": [
+"flaskr/blog.py:delete",
+"flaskr/blog.py:update"
+],
+"calls": [
+"flaskr/db.py:get_db"
+],
+"codes": [
+403,
+404
+],
+"data": [
+"g:user",
+"table:post",
+"table:user"
+],
+"reached_from": {
+"flaskr/blog.py:delete": 1,
+"flaskr/blog.py:update": 1
+}
+},
+"flaskr/blog.py:index": {
+"called_by": [
+"tests/test_auth.py:test_login",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_index"
+],
+"calls": [
+"flaskr/db.py:get_db"
+],
+"data": [
+"table:post",
+"table:user"
+],
+"entry": {
+"endpoint": "blog.index",
+"endpoints": [
+"blog.index"
+],
+"kind": "route",
+"label": "GET /",
+"routes": [
+[
+[
+"GET"
+],
+"/"
+]
+]
+},
+"reached_from": {
+"flaskr/blog.py:index": 0
+},
+"refd_by": [
+"flaskr/blog.py:create",
+"flaskr/blog.py:delete",
+"flaskr/blog.py:update"
+],
+"refs": [
+"flaskr/templates/blog/index.html"
+]
+},
+"flaskr/blog.py:update": {
+"called_by": [
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_update"
+],
+"calls": [
+"flaskr/auth.py:login_required",
+"flaskr/blog.py:get_post",
+"flaskr/db.py:get_db"
+],
+"codes": [
+302
+],
+"data": [
+"table:post"
+],
+"entry": {
+"endpoint": "blog.update",
+"endpoints": [
+"blog.update"
+],
+"kind": "route",
+"label": "GET,POST /<int:id>/update",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/<int:id>/update"
+]
+]
+},
+"reached_from": {
+"flaskr/blog.py:update": 0
+},
+"refd_by": [
+"flaskr/templates/blog/index.html:header"
+],
+"refs": [
+"flaskr/blog.py:index",
+"flaskr/templates/blog/update.html"
+]
+},
+"flaskr/db.py:<module>": {},
+"flaskr/db.py:close_db": {
+"data": [
+"g:db"
+],
+"entry": {
+"kind": "hook",
+"label": "hook teardown_appcontext"
+},
+"reached_from": {
+"flaskr/db.py:close_db": 0
+},
+"refd_by": [
+"flaskr/db.py:init_app"
+]
+},
+"flaskr/db.py:get_db": {
+"called_by": [
+"flaskr/auth.py:load_logged_in_user",
+"flaskr/auth.py:login",
+"flaskr/auth.py:register",
+"flaskr/blog.py:create",
+"flaskr/blog.py:delete",
+"flaskr/blog.py:get_post",
+"flaskr/blog.py:index",
+"flaskr/blog.py:update",
+"flaskr/db.py:init_db",
+"tests/conftest.py:app",
+"tests/test_auth.py:test_register",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_create",
+"tests/test_blog.py:test_delete",
+"tests/test_blog.py:test_update",
+"tests/test_db.py:test_get_close_db"
+],
+"data": [
+"config:DATABASE",
+"g:db"
+],
+"reached_from": {
+"flaskr/auth.py:load_logged_in_user": 1,
+"flaskr/auth.py:login": 1,
+"flaskr/auth.py:register": 1,
+"flaskr/blog.py:create": 1,
+"flaskr/blog.py:delete": 1,
+"flaskr/blog.py:index": 1,
+"flaskr/blog.py:update": 1,
+"flaskr/db.py:init_db_command": 2
+}
+},
+"flaskr/db.py:init_app": {
+"called_by": [
+"flaskr/__init__.py:create_app"
+],
+"reached_from": {
+"flaskr/__init__.py:create_app": 1
+},
+"refs": [
+"flaskr/db.py:close_db",
+"flaskr/db.py:init_db_command"
+]
+},
+"flaskr/db.py:init_db": {
+"called_by": [
+"flaskr/db.py:init_db_command",
+"tests/conftest.py:app"
+],
+"calls": [
+"flaskr/db.py:get_db"
+],
+"reached_from": {
+"flaskr/db.py:init_db_command": 1
+},
+"refs": [
+"flaskr/schema.sql"
+]
+},
+"flaskr/db.py:init_db_command": {
+"calls": [
+"flaskr/db.py:init_db"
+],
+"entry": {
+"kind": "command",
+"label": "command init-db"
+},
+"reached_from": {
+"flaskr/db.py:init_db_command": 0
+},
+"refd_by": [
+"flaskr/db.py:init_app"
+]
+},
+"flaskr/schema.sql": {
+"reached_from": {
+"flaskr/db.py:init_db_command": 2
+},
+"refd_by": [
+"flaskr/db.py:init_db"
+]
+},
+"flaskr/static/style.css": {
+"refd_by": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/auth/login.html": {
+"calls": [
+"flaskr/templates/auth/login.html:block header",
+"flaskr/templates/auth/login.html:form"
+],
+"reached_from": {
+"flaskr/auth.py:login": 1
+},
+"refd_by": [
+"flaskr/auth.py:login"
+],
+"uses": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/auth/login.html:block header": {
+"called_by": [
+"flaskr/templates/auth/login.html"
+],
+"reached_from": {
+"flaskr/auth.py:login": 2
+}
+},
+"flaskr/templates/auth/login.html:form": {
+"called_by": [
+"flaskr/templates/auth/login.html"
+],
+"reached_from": {
+"flaskr/auth.py:login": 2
+}
+},
+"flaskr/templates/auth/register.html": {
+"calls": [
+"flaskr/templates/auth/register.html:block header",
+"flaskr/templates/auth/register.html:form"
+],
+"reached_from": {
+"flaskr/auth.py:register": 1
+},
+"refd_by": [
+"flaskr/auth.py:register"
+],
+"uses": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/auth/register.html:block header": {
+"called_by": [
+"flaskr/templates/auth/register.html"
+],
+"reached_from": {
+"flaskr/auth.py:register": 2
+}
+},
+"flaskr/templates/auth/register.html:form": {
+"called_by": [
+"flaskr/templates/auth/register.html"
+],
+"reached_from": {
+"flaskr/auth.py:register": 2
+}
+},
+"flaskr/templates/base.html": {
+"calls": [
+"flaskr/templates/base.html:header",
+"flaskr/templates/base.html:nav"
+],
+"reached_from": {
+"flaskr/auth.py:login": 2,
+"flaskr/auth.py:register": 2,
+"flaskr/blog.py:create": 2,
+"flaskr/blog.py:index": 2,
+"flaskr/blog.py:update": 2
+},
+"refs": [
+"flaskr/static/style.css"
+],
+"used_by": [
+"flaskr/templates/auth/login.html",
+"flaskr/templates/auth/register.html",
+"flaskr/templates/blog/create.html",
+"flaskr/templates/blog/index.html",
+"flaskr/templates/blog/update.html"
+]
+},
+"flaskr/templates/base.html:header": {
+"called_by": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/base.html:nav": {
+"called_by": [
+"flaskr/templates/base.html"
+],
+"refs": [
+"flaskr/auth.py:login",
+"flaskr/auth.py:logout",
+"flaskr/auth.py:register"
+]
+},
+"flaskr/templates/blog/create.html": {
+"calls": [
+"flaskr/templates/blog/create.html:block header",
+"flaskr/templates/blog/create.html:form"
+],
+"reached_from": {
+"flaskr/blog.py:create": 1
+},
+"refd_by": [
+"flaskr/blog.py:create"
+],
+"uses": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/blog/create.html:block header": {
+"called_by": [
+"flaskr/templates/blog/create.html"
+],
+"reached_from": {
+"flaskr/blog.py:create": 2
+}
+},
+"flaskr/templates/blog/create.html:form": {
+"called_by": [
+"flaskr/templates/blog/create.html"
+],
+"reached_from": {
+"flaskr/blog.py:create": 2
+}
+},
+"flaskr/templates/blog/index.html": {
+"calls": [
+"flaskr/templates/blog/index.html:block content",
+"flaskr/templates/blog/index.html:block header"
+],
+"reached_from": {
+"flaskr/blog.py:index": 1
+},
+"refd_by": [
+"flaskr/blog.py:index"
+],
+"uses": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/blog/index.html:block content": {
+"called_by": [
+"flaskr/templates/blog/index.html"
+],
+"calls": [
+"flaskr/templates/blog/index.html:header"
+],
+"reached_from": {
+"flaskr/blog.py:index": 2
+}
+},
+"flaskr/templates/blog/index.html:block header": {
+"called_by": [
+"flaskr/templates/blog/index.html"
+],
+"reached_from": {
+"flaskr/blog.py:index": 2
+},
+"refs": [
+"flaskr/blog.py:create"
+]
+},
+"flaskr/templates/blog/index.html:header": {
+"called_by": [
+"flaskr/templates/blog/index.html:block content"
+],
+"reached_from": {
+"flaskr/blog.py:index": 3
+},
+"refs": [
+"flaskr/blog.py:update"
+]
+},
+"flaskr/templates/blog/update.html": {
+"calls": [
+"flaskr/templates/blog/update.html:block content",
+"flaskr/templates/blog/update.html:block header"
+],
+"reached_from": {
+"flaskr/blog.py:update": 1
+},
+"refd_by": [
+"flaskr/blog.py:update"
+],
+"uses": [
+"flaskr/templates/base.html"
+]
+},
+"flaskr/templates/blog/update.html:block content": {
+"called_by": [
+"flaskr/templates/blog/update.html"
+],
+"calls": [
+"flaskr/templates/blog/update.html:form",
+"flaskr/templates/blog/update.html:form blog.delete"
+],
+"reached_from": {
+"flaskr/blog.py:update": 2
+}
+},
+"flaskr/templates/blog/update.html:block header": {
+"called_by": [
+"flaskr/templates/blog/update.html"
+],
+"reached_from": {
+"flaskr/blog.py:update": 2
+}
+},
+"flaskr/templates/blog/update.html:form": {
+"called_by": [
+"flaskr/templates/blog/update.html:block content"
+],
+"reached_from": {
+"flaskr/blog.py:update": 3
+}
+},
+"flaskr/templates/blog/update.html:form blog.delete": {
+"called_by": [
+"flaskr/templates/blog/update.html:block content"
+],
+"reached_from": {
+"flaskr/blog.py:update": 3
+},
+"refs": [
+"flaskr/blog.py:delete"
+]
+},
+"pyproject.toml": {},
+"tests/conftest.py:<module>": {
+"refs": [
+"tests/data.sql"
+]
+},
+"tests/conftest.py:AuthActions": {
+"called_by": [
+"tests/conftest.py:auth"
+]
+},
+"tests/conftest.py:AuthActions.__init__": {
+"called_by": [
+"tests/conftest.py:auth"
+]
+},
+"tests/conftest.py:AuthActions.login": {
+"calls": [
+"flaskr/auth.py:login"
+]
+},
+"tests/conftest.py:AuthActions.logout": {
+"calls": [
+"flaskr/auth.py:logout"
+]
+},
+"tests/conftest.py:app": {
+"called_by": [
+"tests/conftest.py:client",
+"tests/conftest.py:runner",
+"tests/test_auth.py:test_register",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_create",
+"tests/test_blog.py:test_delete",
+"tests/test_blog.py:test_update",
+"tests/test_db.py:test_get_close_db"
+],
+"calls": [
+"flaskr/__init__.py:create_app",
+"flaskr/db.py:get_db",
+"flaskr/db.py:init_db"
+]
+},
+"tests/conftest.py:auth": {
+"called_by": [
+"tests/test_auth.py:test_login",
+"tests/test_auth.py:test_login_validate_input",
+"tests/test_auth.py:test_logout",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_create",
+"tests/test_blog.py:test_create_update_validate",
+"tests/test_blog.py:test_delete",
+"tests/test_blog.py:test_exists_required",
+"tests/test_blog.py:test_index",
+"tests/test_blog.py:test_update"
+],
+"calls": [
+"tests/conftest.py:AuthActions",
+"tests/conftest.py:AuthActions.__init__",
+"tests/conftest.py:client"
+]
+},
+"tests/conftest.py:client": {
+"called_by": [
+"tests/conftest.py:auth",
+"tests/test_auth.py:test_login",
+"tests/test_auth.py:test_logout",
+"tests/test_auth.py:test_register",
+"tests/test_auth.py:test_register_validate_input",
+"tests/test_blog.py:test_author_required",
+"tests/test_blog.py:test_create",
+"tests/test_blog.py:test_create_update_validate",
+"tests/test_blog.py:test_delete",
+"tests/test_blog.py:test_exists_required",
+"tests/test_blog.py:test_index",
+"tests/test_blog.py:test_login_required",
+"tests/test_blog.py:test_update",
+"tests/test_factory.py:test_hello"
+],
+"calls": [
+"tests/conftest.py:app"
+]
+},
+"tests/conftest.py:runner": {
+"called_by": [
+"tests/test_db.py:test_init_db_command"
+],
+"calls": [
+"tests/conftest.py:app"
+]
+},
+"tests/data.sql": {
+"refd_by": [
+"tests/conftest.py:<module>"
+]
+},
+"tests/test_auth.py:test_login": {
+"calls": [
+"flaskr/auth.py:login",
+"flaskr/blog.py:index",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"g:user",
+"session:user_id"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login"
+}
+},
+"tests/test_auth.py:test_login_validate_input": {
+"calls": [
+"tests/conftest.py:auth"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login_validate_input"
+}
+},
+"tests/test_auth.py:test_logout": {
+"calls": [
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"session:user_id"
+],
+"entry": {
+"kind": "test",
+"label": "test test_logout"
+}
+},
+"tests/test_auth.py:test_register": {
+"calls": [
+"flaskr/auth.py:register",
+"flaskr/db.py:get_db",
+"tests/conftest.py:app",
+"tests/conftest.py:client"
+],
+"data": [
+"table:user"
+],
+"entry": {
+"kind": "test",
+"label": "test test_register"
+}
+},
+"tests/test_auth.py:test_register_validate_input": {
+"calls": [
+"flaskr/auth.py:register",
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_register_validate_input"
+}
+},
+"tests/test_blog.py:test_author_required": {
+"calls": [
+"flaskr/blog.py:delete",
+"flaskr/blog.py:index",
+"flaskr/blog.py:update",
+"flaskr/db.py:get_db",
+"tests/conftest.py:app",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"table:post"
+],
+"entry": {
+"kind": "test",
+"label": "test test_author_required"
+}
+},
+"tests/test_blog.py:test_create": {
+"calls": [
+"flaskr/blog.py:create",
+"flaskr/db.py:get_db",
+"tests/conftest.py:app",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"table:post"
+],
+"entry": {
+"kind": "test",
+"label": "test test_create"
+}
+},
+"tests/test_blog.py:test_create_update_validate": {
+"calls": [
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_create_update_validate"
+}
+},
+"tests/test_blog.py:test_delete": {
+"calls": [
+"flaskr/blog.py:delete",
+"flaskr/db.py:get_db",
+"tests/conftest.py:app",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"table:post"
+],
+"entry": {
+"kind": "test",
+"label": "test test_delete"
+}
+},
+"tests/test_blog.py:test_exists_required": {
+"calls": [
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_exists_required"
+}
+},
+"tests/test_blog.py:test_index": {
+"calls": [
+"flaskr/blog.py:index",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_index"
+}
+},
+"tests/test_blog.py:test_login_required": {
+"calls": [
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login_required"
+}
+},
+"tests/test_blog.py:test_update": {
+"calls": [
+"flaskr/blog.py:update",
+"flaskr/db.py:get_db",
+"tests/conftest.py:app",
+"tests/conftest.py:auth",
+"tests/conftest.py:client"
+],
+"data": [
+"table:post"
+],
+"entry": {
+"kind": "test",
+"label": "test test_update"
+}
+},
+"tests/test_db.py:test_get_close_db": {
+"calls": [
+"flaskr/db.py:get_db",
+"tests/conftest.py:app"
+],
+"entry": {
+"kind": "test",
+"label": "test test_get_close_db"
+}
+},
+"tests/test_db.py:test_init_db_command": {
+"calls": [
+"tests/conftest.py:runner"
+],
+"entry": {
+"kind": "test",
+"label": "test test_init_db_command"
+}
+},
+"tests/test_factory.py:test_config": {
+"calls": [
+"flaskr/__init__.py:create_app"
+],
+"entry": {
+"kind": "test",
+"label": "test test_config"
+}
+},
+"tests/test_factory.py:test_hello": {
+"calls": [
+"flaskr/__init__.py:create_app",
+"tests/conftest.py:client"
+],
+"entry": {
+"kind": "test",
+"label": "test test_hello"
+}
+}
+},
+"units": {
+"LICENSE.txt": {
+"hash": "e32a549b135c4b2b268107adc12d13cca2ca1e8c",
+"kind": "file",
+"pieces": [
+[
+1,
+28
+]
+],
+"test": false
+},
+"README.rst": {
+"hash": "17dc09efb6afc1bb19f6ad78d4599d36a2fe1d9d",
+"kind": "file",
+"pieces": [
+[
+1,
+68
+]
+],
+"test": false
+},
+"flaskr/__init__.py:create_app": {
+"hash": "30cc5f76d3763dd13436b6c900244f5275eb5bfc",
+"kind": "def",
+"pieces": [
+[
+6,
+48
+]
+],
+"test": false
+},
+"flaskr/auth.py:bp": {
+"hash": "817c2a5b480f8937ee09ecc8ecba85f8f4bf597c",
+"kind": "name",
+"pieces": [
+[
+16,
+16
+]
+],
+"test": false
+},
+"flaskr/auth.py:load_logged_in_user": {
+"hash": "aa48d457c68f96943eee453d109134508ca343af",
+"kind": "def",
+"pieces": [
+[
+32,
+43
+]
+],
+"test": false
+},
+"flaskr/auth.py:login": {
+"hash": "7878e00b18a7a935705393c1dc9714792bd11617",
+"kind": "def",
+"pieces": [
+[
+84,
+109
+]
+],
+"test": false
+},
+"flaskr/auth.py:login_required": {
+"hash": "00a1ad98a5f01fff81a30b9957c49a930fded156",
+"kind": "def",
+"pieces": [
+[
+19,
+29
+]
+],
+"test": false
+},
+"flaskr/auth.py:logout": {
+"hash": "29c952dea7b281f0a7f04f7fba03876ad5737efc",
+"kind": "def",
+"pieces": [
+[
+112,
+116
+]
+],
+"test": false
+},
+"flaskr/auth.py:register": {
+"hash": "849466ce5ebf9408320c92e69a3d63662f418176",
+"kind": "def",
+"pieces": [
+[
+46,
+81
+]
+],
+"test": false
+},
+"flaskr/blog.py:bp": {
+"hash": "a8d020f8f6618705ab87c32219efb868c453e598",
+"kind": "name",
+"pieces": [
+[
+13,
+13
+]
+],
+"test": false
+},
+"flaskr/blog.py:create": {
+"hash": "ee07e2c07de86e4cbebf8002bf9c8243206fe872",
+"kind": "def",
+"pieces": [
+[
+60,
+83
+]
+],
+"test": false
+},
+"flaskr/blog.py:delete": {
+"hash": "5c0fabb9b94275dfa73d352e2227ef63f4df3167",
+"kind": "def",
+"pieces": [
+[
+113,
+125
+]
+],
+"test": false
+},
+"flaskr/blog.py:get_post": {
+"hash": "84a6c1f4522373213074214d35982d5e72906a81",
+"kind": "def",
+"pieces": [
+[
+28,
+57
+]
+],
+"test": false
+},
+"flaskr/blog.py:index": {
+"hash": "ea1c8aac372b25c49d832f5ec39856e35e955541",
+"kind": "def",
+"pieces": [
+[
+16,
+25
+]
+],
+"test": false
+},
+"flaskr/blog.py:update": {
+"hash": "5a3073e771014de4dad1d679e7db5ba5ea9a66b7",
+"kind": "def",
+"pieces": [
+[
+86,
+110
+]
+],
+"test": false
+},
+"flaskr/db.py:<module>": {
+"hash": "adcc0adbad195d687087a611b6b04ac14c5a75df",
+"kind": "module",
+"pieces": [
+[
+48,
+48
+]
+],
+"test": false
+},
+"flaskr/db.py:close_db": {
+"hash": "b683857e2575030cf99cc66a195961d8df249433",
+"kind": "def",
+"pieces": [
+[
+23,
+30
+]
+],
+"test": false
+},
+"flaskr/db.py:get_db": {
+"hash": "7818c7749bcad09611fcd0aafdd18768b9bc95f8",
+"kind": "def",
+"pieces": [
+[
+9,
+20
+]
+],
+"test": false
+},
+"flaskr/db.py:init_app": {
+"hash": "608ac2c654489356b345bf603b4d2673f173762c",
+"kind": "def",
+"pieces": [
+[
+51,
+56
+]
+],
+"test": false
+},
+"flaskr/db.py:init_db": {
+"hash": "d5e613a6759539061ed9a3bb16905b80de795278",
+"kind": "def",
+"pieces": [
+[
+33,
+38
+]
+],
+"test": false
+},
+"flaskr/db.py:init_db_command": {
+"hash": "94545d6a03ec6c2e4e17827395c5039939579c80",
+"kind": "def",
+"pieces": [
+[
+41,
+45
+]
+],
+"test": false
+},
+"flaskr/schema.sql": {
+"hash": "6cc2344de787c05fdd34adc64b5de72ed9fe8dab",
+"kind": "file",
+"pieces": [
+[
+1,
+20
+]
+],
+"test": false
+},
+"flaskr/static/style.css": {
+"hash": "1645f171053663daf415da555af8deae923c780e",
+"kind": "file",
+"pieces": [
+[
+1,
+134
+]
+],
+"test": false
+},
+"flaskr/templates/auth/login.html": {
+"hash": "2304deed19a7114f5414f1080a4cc21a8423dfc6",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+],
+[
+7,
+7
+],
+[
+15,
+15
+]
+],
+"test": false
+},
+"flaskr/templates/auth/login.html:block header": {
+"hash": "e4e0b9b30bbcb6dc93579e6b12df6f5a24aeb279",
+"kind": "block",
+"pieces": [
+[
+3,
+5
+]
+],
+"test": false
+},
+"flaskr/templates/auth/login.html:form": {
+"hash": "a45c138d678f6d7a4307832b75ceb78531e0da44",
+"kind": "element",
+"pieces": [
+[
+8,
+14
+]
+],
+"test": false
+},
+"flaskr/templates/auth/register.html": {
+"hash": "2304deed19a7114f5414f1080a4cc21a8423dfc6",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+],
+[
+7,
+7
+],
+[
+15,
+15
+]
+],
+"test": false
+},
+"flaskr/templates/auth/register.html:block header": {
+"hash": "e6aac7d70b1b622932e8f010b17519f5a8b76f75",
+"kind": "block",
+"pieces": [
+[
+3,
+5
+]
+],
+"test": false
+},
+"flaskr/templates/auth/register.html:form": {
+"hash": "c0a6704d5e4f667b42c3d0e9bd2207782758108b",
+"kind": "element",
+"pieces": [
+[
+8,
+14
+]
+],
+"test": false
+},
+"flaskr/templates/base.html": {
+"hash": "37baafe1c4fea1d56a0c22194a6ea480c2208c02",
+"kind": "file",
+"pieces": [
+[
+1,
+3
+],
+[
+16,
+16
+],
+[
+20,
+24
+]
+],
+"test": false
+},
+"flaskr/templates/base.html:header": {
+"hash": "8678734b9fc4aa4601af20459fd31e4b73046beb",
+"kind": "element",
+"pieces": [
+[
+17,
+19
+]
+],
+"test": false
+},
+"flaskr/templates/base.html:nav": {
+"hash": "54aba12b3f05c6a2e61522656292c700d6e48f5b",
+"kind": "element",
+"pieces": [
+[
+4,
+15
+]
+],
+"test": false
+},
+"flaskr/templates/blog/create.html": {
+"hash": "2304deed19a7114f5414f1080a4cc21a8423dfc6",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+],
+[
+7,
+7
+],
+[
+15,
+15
+]
+],
+"test": false
+},
+"flaskr/templates/blog/create.html:block header": {
+"hash": "4338ceaf8d91a0fa1ae6217dcd4a83cd0f919b43",
+"kind": "block",
+"pieces": [
+[
+3,
+5
+]
+],
+"test": false
+},
+"flaskr/templates/blog/create.html:form": {
+"hash": "3e9ee42fba411f1087a223de5ba36bae7da47427",
+"kind": "element",
+"pieces": [
+[
+8,
+14
+]
+],
+"test": false
+},
+"flaskr/templates/blog/index.html": {
+"hash": "576d6348040b36f35def77b0125877e7d3750a60",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"flaskr/templates/blog/index.html:block content": {
+"hash": "f33b15499a046a9eceb72d132610eb438bf01098",
+"kind": "block",
+"pieces": [
+[
+10,
+12
+],
+[
+22,
+28
+]
+],
+"test": false
+},
+"flaskr/templates/blog/index.html:block header": {
+"hash": "f08b32b098bcd593edd7dc949039f2727f68df10",
+"kind": "block",
+"pieces": [
+[
+3,
+8
+]
+],
+"test": false
+},
+"flaskr/templates/blog/index.html:header": {
+"hash": "13ecec5a628b56a3ced80d21a5e40fbacd5ada42",
+"kind": "element",
+"pieces": [
+[
+13,
+21
+]
+],
+"test": false
+},
+"flaskr/templates/blog/update.html": {
+"hash": "576d6348040b36f35def77b0125877e7d3750a60",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"flaskr/templates/blog/update.html:block content": {
+"hash": "5528d8745d4a4ed8b2389d7b658b851bd6a9b0d7",
+"kind": "block",
+"pieces": [
+[
+7,
+7
+],
+[
+15,
+15
+],
+[
+19,
+19
+]
+],
+"test": false
+},
+"flaskr/templates/blog/update.html:block header": {
+"hash": "4c382a2b5d8d9040eb4ae044ae607eaf345e866d",
+"kind": "block",
+"pieces": [
+[
+3,
+5
+]
+],
+"test": false
+},
+"flaskr/templates/blog/update.html:form": {
+"hash": "405f3a9c81247b8595634b38c6d36b9d1df8b98a",
+"kind": "element",
+"pieces": [
+[
+8,
+14
+]
+],
+"test": false
+},
+"flaskr/templates/blog/update.html:form blog.delete": {
+"hash": "ccd12d3903d053191184ae40464c2e504ea9ecc0",
+"kind": "element",
+"pieces": [
+[
+16,
+18
+]
+],
+"test": false
+},
+"pyproject.toml": {
+"hash": "6cd3252b4f1d06164a5ce614836de95fbc891ae8",
+"kind": "file",
+"pieces": [
+[
+1,
+45
+]
+],
+"test": false
+},
+"tests/conftest.py:<module>": {
+"hash": "fc25659bfa6946720e589dcd0810de993818dbc1",
+"kind": "module",
+"pieces": [
+[
+11,
+12
+]
+],
+"test": true
+},
+"tests/conftest.py:AuthActions": {
+"hash": "28fedd4dddfe377dbdb900cfa200473e2fc2a30e",
+"kind": "class",
+"pieces": [
+[
+47,
+57
+]
+],
+"test": true
+},
+"tests/conftest.py:AuthActions.__init__": {
+"hash": "735384546fea5dfabb9477123e64450b1940666f",
+"kind": "def",
+"pieces": [
+[
+48,
+49
+]
+],
+"test": true
+},
+"tests/conftest.py:AuthActions.login": {
+"hash": "d14facc69d5905e99fb3bc1a8819fdb5ac7af0c8",
+"kind": "def",
+"pieces": [
+[
+51,
+54
+]
+],
+"test": true
+},
+"tests/conftest.py:AuthActions.logout": {
+"hash": "779cda4809aab5b9dbe039b6c30e5e7b549ba160",
+"kind": "def",
+"pieces": [
+[
+56,
+57
+]
+],
+"test": true
+},
+"tests/conftest.py:app": {
+"hash": "3be3f744dd2d4aad61b1880ec5e11bc5933c716e",
+"kind": "def",
+"pieces": [
+[
+15,
+32
+]
+],
+"test": true
+},
+"tests/conftest.py:auth": {
+"hash": "4508563e33a19fdf3fbbeb15ce95658226c99fa0",
+"kind": "def",
+"pieces": [
+[
+60,
+62
+]
+],
+"test": true
+},
+"tests/conftest.py:client": {
+"hash": "79a650ae42cfa33a862636849d8f050799b0410e",
+"kind": "def",
+"pieces": [
+[
+35,
+38
+]
+],
+"test": true
+},
+"tests/conftest.py:runner": {
+"hash": "1900a9a8db621817bfe57a85fe5446fbcf0b8f6b",
+"kind": "def",
+"pieces": [
+[
+41,
+44
+]
+],
+"test": true
+},
+"tests/data.sql": {
+"hash": "9dd7ee6505a0d4720b2603d4bbb111439d317012",
+"kind": "file",
+"pieces": [
+[
+1,
+8
+]
+],
+"test": true
+},
+"tests/test_auth.py:test_login": {
+"hash": "3ee8aaa1abcfc35c20052a7ff4ee172b2f56aea7",
+"kind": "def",
+"pieces": [
+[
+39,
+52
+]
+],
+"test": true
+},
+"tests/test_auth.py:test_login_validate_input": {
+"hash": "b355f48f206953b318a6b86558678567c731e944",
+"kind": "def",
+"pieces": [
+[
+55,
+61
+]
+],
+"test": true
+},
+"tests/test_auth.py:test_logout": {
+"hash": "0d3b96ee6d53a6234716f5fa8dc7f56ba0632c0f",
+"kind": "def",
+"pieces": [
+[
+64,
+69
+]
+],
+"test": true
+},
+"tests/test_auth.py:test_register": {
+"hash": "2d1b4598a0bc11b8550257a70f70e4a748e3c9bf",
+"kind": "def",
+"pieces": [
+[
+8,
+21
+]
+],
+"test": true
+},
+"tests/test_auth.py:test_register_validate_input": {
+"hash": "707995672bb63720fc99ce27cb61f7192545857d",
+"kind": "def",
+"pieces": [
+[
+24,
+36
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_author_required": {
+"hash": "4c4047568db0cf9a0f921f59510be8c9e979d4e4",
+"kind": "def",
+"pieces": [
+[
+25,
+37
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_create": {
+"hash": "ab6449459df29ce9795ff4a0ad02609f5ac150e7",
+"kind": "def",
+"pieces": [
+[
+46,
+54
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_create_update_validate": {
+"hash": "4652a8bd10278d9b17636fee1aac79649fe6b51d",
+"kind": "def",
+"pieces": [
+[
+68,
+72
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_delete": {
+"hash": "917103ed7e4daa3189adf569e573d95153eb4efd",
+"kind": "def",
+"pieces": [
+[
+75,
+83
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_exists_required": {
+"hash": "e495b335622aee963ab1756f5ce79386d68a0c74",
+"kind": "def",
+"pieces": [
+[
+40,
+43
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_index": {
+"hash": "1f51e9869c118b4c1d433425ca8b7b4ef2bc3865",
+"kind": "def",
+"pieces": [
+[
+6,
+16
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_login_required": {
+"hash": "22385f42924211aed2a7938deb2f7683ab33a50a",
+"kind": "def",
+"pieces": [
+[
+19,
+22
+]
+],
+"test": true
+},
+"tests/test_blog.py:test_update": {
+"hash": "8ca5f2c7785f74dacd41934b1e6b135c3f53158d",
+"kind": "def",
+"pieces": [
+[
+57,
+65
+]
+],
+"test": true
+},
+"tests/test_db.py:test_get_close_db": {
+"hash": "d5110bfaabaf3e1661c123b0ce0711da3c56575b",
+"kind": "def",
+"pieces": [
+[
+8,
+16
+]
+],
+"test": true
+},
+"tests/test_db.py:test_init_db_command": {
+"hash": "39ee4183a949df6d0c9f35822eac138792a4595f",
+"kind": "def",
+"pieces": [
+[
+19,
+29
+]
+],
+"test": true
+},
+"tests/test_factory.py:test_config": {
+"hash": "fbf83c8afafc006db7a8c741ada925338570d38a",
+"kind": "def",
+"pieces": [
+[
+4,
+7
+]
+],
+"test": true
+},
+"tests/test_factory.py:test_hello": {
+"hash": "b3444d4d84c272d2fd2dc6139a19d7efaf915760",
+"kind": "def",
+"pieces": [
+[
+10,
+12
+]
+],
+"test": true
+}
+}
+}

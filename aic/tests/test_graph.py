@@ -8,7 +8,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from aic import cli, compiler, concepts, graph, paths  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
+from aic import cli, compiler, concepts, graph, paths, readers  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 WEB = '''import os
 
@@ -175,6 +179,7 @@ class Base(unittest.TestCase):
             return concepts.compile(self.root, "app")
 
 
+@needs_engine
 class GraphTest(Base):
     def test_entries(self):
         g = self.graph()
@@ -256,16 +261,21 @@ class GraphTest(Base):
         self.assertEqual(graph.facts_line(g, "store.py:find_user", shown={"web.py:login"}),
                          "reached from GET,POST /auth/login")
 
-    def test_cached_by_file_hash(self):
+    def test_cached_by_file_hash(self):  # (the engine's answer is cached, keyed by every file's hash; templates'
+        # facts in graph.json, by each file's)
         g = self.graph()
-        with mock.patch.object(graph, "facts", side_effect=AssertionError("re-parsed")):
-            self.assertEqual(self.graph(), g)  # nothing changed: every file's facts from the cache
+        with mock.patch.object(readers, "run", side_effect=AssertionError("re-read")), \
+                mock.patch.object(graph, "facts", side_effect=AssertionError("re-parsed")):
+            self.assertEqual(self.graph(), g)  # nothing changed: every file's facts from the caches
         self.put("store.py", STORE.replace("LIMIT = 5", "LIMIT = 3"))
-        seen = []
-        real = graph.facts
-        with mock.patch.object(graph, "facts", lambda rel, text, test=False: seen.append(rel) or real(rel, text, test)):
+        seen, facts = [], []
+        run, real = readers.run, graph.facts
+        with mock.patch.object(readers, "run", lambda req: seen.append(sorted(req["files"])) or run(req)), \
+                mock.patch.object(graph, "facts", lambda rel, text: facts.append(rel) or real(rel, text)):
             self.graph()
-        self.assertEqual(seen, ["store.py"])
+        self.assertEqual(len(seen), 1)
+        self.assertIn("store.py", seen[0])
+        self.assertEqual(facts, ["store.py"])  # (a Python file: no facts of graph.py's own)
 
     def test_a_broken_file_is_a_leaf(self):
         self.put("broken.py", "def (:\n")
@@ -273,6 +283,7 @@ class GraphTest(Base):
         self.assertEqual(g["units"]["broken.py"], {})
 
 
+@needs_engine
 class ConceptGraphTest(Base):
     def test_prompts_carry_graph_facts(self):
         self.compile(FIRST)
@@ -351,6 +362,7 @@ class ConceptGraphTest(Base):
 
 
 
+@needs_engine
 class ReviewFixesTest(unittest.TestCase):
     """The review of the graph: one small project per case."""
 
@@ -430,6 +442,7 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertEqual(u["tests/test_app.py:test_ping"]["calls"], ["app.py:create_app"])
 
 
+@needs_engine
 class GraphVersionTest(Base):
     def test_another_graph_reader_asks_nothing(self):
         self.compile(FIRST)

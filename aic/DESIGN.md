@@ -184,7 +184,7 @@ and have the AI build what you add. The code stays the truth.
 - **The index** (`.aic/concepts/<doc>.index.json`) is aic's. Every compile
   scans the whole codebase without a model: git's file list in a git repo
   (tracked and untracked, not ignored), else a walk. Python files are split by
-  `ast` into top-level functions, classes, methods, module names and the
+  the readers engine (as `ast` did) into top-level functions, classes, methods, module names and the
   `__main__` block, with decorators. The rest of a module's code (calls such
   as `app.register_blueprint`, try/with/for/if blocks, tuple assignments) is
   one `file:<module>` unit, so it is hashed too. Same-named definitions are
@@ -413,6 +413,39 @@ and have the AI build what you add. The code stays the truth.
     and a Python half that turns a scene's `[connection]` lines into calls
     from the emitting node, and from the functions that emit the signal, to
     the handler).
+  - **Python on the engine (parity phase).** Python moves onto the one
+    engine as two built-in extensions, with the ast reader kept to compare
+    until the user accepts every difference. Decisions: (1) units stay the
+    base layer's job: split.py cuts Python by graph's own rule, so ids,
+    pieces, hashes and kinds are the ast reader's (8,047 files of stdlib,
+    dist-packages, this repo and the Flask clones: zero differences), and a
+    switch of readers re-asks nothing. (2) `python` holds what any Python
+    code means (calls through imports, error paths, uses, tests, fixtures,
+    mains, commands, env/file/SQL data); `flask` holds Flask's (routes,
+    prefixes, endpoints, handlers, hooks, CLI, factories, codes, session /
+    g / config), on the files that import flask, or a module of the project
+    that does, through any chain of re-exports (a blueprint's route module
+    often imports only `bp`). So a
+    FastAPI file gets no Flask facts, and neither does a non-Flask
+    project's `return x, 300` or `config["k"]` (the ast reader's false
+    positives). (3) The python half walks tree-sitter's trees (no `ast`
+    but `literal_eval` of a string token) and leaves its project in
+    `ctx.shared` for flask; each fact carries the byte offsets that made
+    it, so flask drops what python read inside a decorator flask owns.
+    Queries say what they can alone (`abort(404)`, `render_template`). (4)
+    Without the venv Python is one unit per file, so a compile refuses
+    rather than re-ask and re-map every Python unit of an index (`aic init`
+    first); reading commands degrade with the usual notice. (5) `ctx.memo(file)` keeps what a
+    file alone says between engine runs (the halves' per-file facts, in the
+    user's cache beside the split), so an edit re-reads one file: aic's own
+    source, one file edited, 2.9 s without it, 0.8 s with it (the ast
+    reader: 0.5 s). (6) `aic/tools/python_parity.py`
+    diffs both readers (units; every fact, by kind) and times them; on the
+    Flask demo, flaskr, microblog, aic's own source and test_graph's
+    projects: no difference at all. The user accepted every difference of
+    the report and the ast reader (and its `python_reader` switch, and the
+    harness) was deleted; its output is frozen as golden facts that the
+    engine must reproduce ([tests/test_golden.py](tests/test_golden.py)).
   - **Limits.** Dynamic calls (a function looked up by name, a callback kept
     in a dict) are not seen, so the prompt calls the graph strong evidence,
     not the truth. `obj.m()` on an object of unknown class is guessed only

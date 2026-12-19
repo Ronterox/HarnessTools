@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit note' if note else 'New note' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Edit note' if note else 'New note' }}</h1>
+<form method="post">
+  <label>Title <input type="text" name="title" value="{{ title }}" maxlength="200" required></label>
+  <label>Body <textarea name="body" rows="10">{{ body }}</textarea></label>
+  <button>Save</button>
+</form>
+{% endblock %}

@@ -7,11 +7,15 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import sandbox  # noqa: E402
+sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
 from test_concepts import ALL_OK, DOC, FIRST, NONE, Base  # noqa: E402
 
 from aic import concepts, paths, prompts, userstate  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
 
 
+@needs_engine
 class SecondReviewTest(Base):
     def idx(self):
         return {c["key"]: c for c in concepts.load_index(self.root, "app")["concepts"]}

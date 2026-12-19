@@ -1,0 +1,692 @@
+{
+"entries": [
+"web.py:home",
+"web.py:login",
+"web.py:note",
+"web.py:handle",
+"web.py:close",
+"web.py:__main__",
+"tests/test_web.py:test_login",
+"tests/test_web.py:test_note",
+"tests/test_web.py:test_unit"
+],
+"graph": {
+"broken.py": {},
+"helpers.py:Counter": {
+"called_by": [
+"web.py:home"
+],
+"reached_from": {
+"web.py:home": 1
+}
+},
+"helpers.py:Counter.__init__": {
+"called_by": [
+"web.py:home"
+],
+"reached_from": {
+"web.py:home": 1
+}
+},
+"helpers.py:Counter.add": {
+"called_by": [
+"helpers.py:Counter.bump"
+],
+"reached_from": {
+"web.py:home": 2
+}
+},
+"helpers.py:Counter.bump": {
+"called_by": [
+"web.py:home"
+],
+"calls": [
+"helpers.py:Counter.add"
+],
+"reached_from": {
+"web.py:home": 1
+}
+},
+"store.py:LIMIT": {
+"reached_from": {
+"web.py:login": 1
+},
+"used_by": [
+"web.py:login"
+]
+},
+"store.py:SCHEMA": {
+"data": [
+"table:attempts"
+]
+},
+"store.py:execute": {
+"called_by": [
+"web.py:log_failure"
+],
+"reached_from": {
+"web.py:login": 2
+}
+},
+"store.py:find_user": {
+"called_by": [
+"web.py:login"
+],
+"reached_from": {
+"web.py:login": 1
+}
+},
+"store.py:query": {
+"called_by": [
+"web.py:login"
+],
+"reached_from": {
+"web.py:login": 1
+}
+},
+"templates/base.html": {
+"reached_from": {
+"web.py:home": 2,
+"web.py:login": 2
+},
+"refd_by": [
+"templates/home.html"
+],
+"refs": [
+"web.py:login"
+],
+"used_by": [
+"templates/login.html"
+]
+},
+"templates/error.html": {
+"reached_from": {
+"web.py:handle": 1
+},
+"refd_by": [
+"web.py:handle"
+]
+},
+"templates/home.html": {
+"reached_from": {
+"web.py:home": 1
+},
+"refd_by": [
+"web.py:home"
+],
+"refs": [
+"templates/base.html"
+]
+},
+"templates/login.html": {
+"reached_from": {
+"web.py:login": 1
+},
+"refd_by": [
+"web.py:login"
+],
+"uses": [
+"templates/base.html"
+]
+},
+"tests/test_web.py:client": {
+"called_by": [
+"tests/test_web.py:test_login",
+"tests/test_web.py:test_note"
+]
+},
+"tests/test_web.py:test_login": {
+"calls": [
+"tests/test_web.py:client",
+"web.py:login"
+],
+"entry": {
+"kind": "test",
+"label": "test test_login"
+}
+},
+"tests/test_web.py:test_note": {
+"calls": [
+"tests/test_web.py:client",
+"web.py:note"
+],
+"entry": {
+"kind": "test",
+"label": "test test_note"
+}
+},
+"tests/test_web.py:test_unit": {
+"calls": [
+"web.py:log_failure"
+],
+"entry": {
+"kind": "test",
+"label": "test test_unit"
+}
+},
+"web.py:CODES": {
+"reached_from": {
+"web.py:__main__": 2
+},
+"used_by": [
+"web.py:register"
+]
+},
+"web.py:__main__": {
+"calls": [
+"web.py:register"
+],
+"entry": {
+"kind": "main",
+"label": "python web.py"
+},
+"reached_from": {
+"web.py:__main__": 0
+}
+},
+"web.py:bp": {},
+"web.py:close": {
+"data": [
+"g:conn"
+],
+"entry": {
+"kind": "hook",
+"label": "hook teardown_appcontext"
+},
+"reached_from": {
+"web.py:close": 0
+},
+"refd_by": [
+"web.py:register"
+]
+},
+"web.py:handle": {
+"codes": [
+500
+],
+"entry": {
+"codes": [
+404,
+429
+],
+"kind": "error-handler",
+"label": "error handler 404,429"
+},
+"reached_from": {
+"web.py:handle": 0
+},
+"refd_by": [
+"web.py:register"
+],
+"refs": [
+"templates/error.html"
+]
+},
+"web.py:home": {
+"calls": [
+"helpers.py:Counter",
+"helpers.py:Counter.__init__",
+"helpers.py:Counter.bump"
+],
+"data": [
+"config:DB",
+"env:API_KEY"
+],
+"entry": {
+"endpoint": "auth.home",
+"endpoints": [
+"auth.home"
+],
+"kind": "route",
+"label": "GET /auth/home",
+"routes": [
+[
+[
+"GET"
+],
+"/auth/home"
+]
+]
+},
+"reached_from": {
+"web.py:home": 0
+},
+"refd_by": [
+"web.py:login"
+],
+"refs": [
+"templates/home.html"
+]
+},
+"web.py:log_failure": {
+"called_by": [
+"tests/test_web.py:test_unit",
+"web.py:login"
+],
+"calls": [
+"store.py:execute"
+],
+"data": [
+"table:attempts"
+],
+"reached_from": {
+"web.py:login": 1
+}
+},
+"web.py:login": {
+"aborts": [
+429
+],
+"called_by": [
+"tests/test_web.py:test_login"
+],
+"calls": [
+"store.py:find_user",
+"store.py:query"
+],
+"codes": [
+302,
+401,
+429
+],
+"data": [
+"session:uid",
+"table:attempts"
+],
+"entry": {
+"endpoint": "auth.login",
+"endpoints": [
+"auth.login"
+],
+"kind": "route",
+"label": "GET,POST /auth/login",
+"routes": [
+[
+[
+"GET",
+"POST"
+],
+"/auth/login"
+]
+]
+},
+"error_calls": [
+"web.py:log_failure"
+],
+"handled_by": [
+"web.py:handle"
+],
+"reached_from": {
+"web.py:login": 0
+},
+"refd_by": [
+"templates/base.html"
+],
+"refs": [
+"templates/login.html",
+"web.py:home"
+],
+"uses": [
+"store.py:LIMIT"
+]
+},
+"web.py:note": {
+"aborts": [
+404
+],
+"called_by": [
+"tests/test_web.py:test_note"
+],
+"codes": [
+404
+],
+"entry": {
+"endpoint": "auth.note",
+"endpoints": [
+"auth.note"
+],
+"kind": "route",
+"label": "GET /auth/n/<int:nid>",
+"routes": [
+[
+[
+"GET"
+],
+"/auth/n/<int:nid>"
+]
+]
+},
+"handled_by": [
+"web.py:handle"
+],
+"reached_from": {
+"web.py:note": 0
+}
+},
+"web.py:register": {
+"called_by": [
+"web.py:__main__"
+],
+"reached_from": {
+"web.py:__main__": 1
+},
+"refs": [
+"web.py:close",
+"web.py:handle"
+],
+"uses": [
+"web.py:CODES"
+]
+}
+},
+"units": {
+"broken.py": {
+"hash": "b5b0db9c4f09ad922b74b9ecb10a28fb6285399f",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"helpers.py:Counter": {
+"hash": "1f8827d983bca37d22d85431a52a6cb7d08009d3",
+"kind": "class",
+"pieces": [
+[
+1,
+9
+]
+],
+"test": false
+},
+"helpers.py:Counter.__init__": {
+"hash": "6e57ea222c6da72d8e4e5b01427ef91ae5138ef5",
+"kind": "def",
+"pieces": [
+[
+2,
+3
+]
+],
+"test": false
+},
+"helpers.py:Counter.add": {
+"hash": "43fdd017769f1515780ce0be432b35e9585a4b9f",
+"kind": "def",
+"pieces": [
+[
+8,
+9
+]
+],
+"test": false
+},
+"helpers.py:Counter.bump": {
+"hash": "59e9f11805c9edbcd2f6fdb621c8dfd33ef8ceac",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+},
+"store.py:LIMIT": {
+"hash": "17e591ee9b2ff3ccdce071f3b9e900543ab4bed7",
+"kind": "name",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"store.py:SCHEMA": {
+"hash": "81ce2870a165913ec30d38b46fcd7dfb1e02eea2",
+"kind": "name",
+"pieces": [
+[
+2,
+2
+]
+],
+"test": false
+},
+"store.py:execute": {
+"hash": "2ad0fd0ee196457d913b7bdd80ee5bfd9b330eaa",
+"kind": "def",
+"pieces": [
+[
+9,
+10
+]
+],
+"test": false
+},
+"store.py:find_user": {
+"hash": "d5c6555e4e297f1ca114e14d812ba298456f6ed8",
+"kind": "def",
+"pieces": [
+[
+13,
+14
+]
+],
+"test": false
+},
+"store.py:query": {
+"hash": "0f9824419319eed09e94a07ec1e60d076f339170",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+},
+"templates/base.html": {
+"hash": "3d7e5b7e10d3c548aea838363c701a2c696254f9",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"templates/error.html": {
+"hash": "dbe2e1f6f295102b0b93d991ab4508979aa9433e",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"templates/home.html": {
+"hash": "a76c202dc0108de3ec7ff8b911904fb83b3fd36e",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"templates/login.html": {
+"hash": "311961c57f9952a642db95a1f44155f42f58ca10",
+"kind": "file",
+"pieces": [
+[
+1,
+1
+]
+],
+"test": false
+},
+"tests/test_web.py:client": {
+"hash": "026bad2a46364b2d8e51b5c20e747b9c2571b96a",
+"kind": "def",
+"pieces": [
+[
+6,
+8
+]
+],
+"test": true
+},
+"tests/test_web.py:test_login": {
+"hash": "a2361fbb3755266101d338d8fbcaceb43d24ea89",
+"kind": "def",
+"pieces": [
+[
+11,
+12
+]
+],
+"test": true
+},
+"tests/test_web.py:test_note": {
+"hash": "363fc1aacf0fec216c5171a37a1acf2db54fef95",
+"kind": "def",
+"pieces": [
+[
+15,
+17
+]
+],
+"test": true
+},
+"tests/test_web.py:test_unit": {
+"hash": "d3db97b28784501edb44abdb026d03f65eeb53fe",
+"kind": "def",
+"pieces": [
+[
+20,
+21
+]
+],
+"test": true
+},
+"web.py:CODES": {
+"hash": "7075f6dc8991b512f17bdf18948604a2142735f2",
+"kind": "name",
+"pieces": [
+[
+10,
+10
+]
+],
+"test": false
+},
+"web.py:__main__": {
+"hash": "2dcf1a9748c02da3f1c07621a7ad8e9aaed26da0",
+"kind": "main",
+"pieces": [
+[
+59,
+60
+]
+],
+"test": false
+},
+"web.py:bp": {
+"hash": "817c2a5b480f8937ee09ecc8ecba85f8f4bf597c",
+"kind": "name",
+"pieces": [
+[
+9,
+9
+]
+],
+"test": false
+},
+"web.py:close": {
+"hash": "70ef799b25fcad3c7e7ca94c9230fd9dbbef87fb",
+"kind": "def",
+"pieces": [
+[
+55,
+56
+]
+],
+"test": false
+},
+"web.py:handle": {
+"hash": "523c6faa2083b57e7d02d07767c4ec05b27dba2d",
+"kind": "def",
+"pieces": [
+[
+45,
+46
+]
+],
+"test": false
+},
+"web.py:home": {
+"hash": "9e2f48f7f6773591a08d33fe3517ede1e3709c9d",
+"kind": "def",
+"pieces": [
+[
+29,
+33
+]
+],
+"test": false
+},
+"web.py:log_failure": {
+"hash": "6a10fda72ab1e1cb3a4cf2bd372ccd17bbc4c519",
+"kind": "def",
+"pieces": [
+[
+41,
+42
+]
+],
+"test": false
+},
+"web.py:login": {
+"hash": "3032c9012792f432370b13d3a56167a6c4bd8ec7",
+"kind": "def",
+"pieces": [
+[
+13,
+26
+]
+],
+"test": false
+},
+"web.py:note": {
+"hash": "c9ec2992a86a3f154e7939ef9d0c57a60e3fea6d",
+"kind": "def",
+"pieces": [
+[
+36,
+38
+]
+],
+"test": false
+},
+"web.py:register": {
+"hash": "59a09e85c6bd005cc2421185b2c2bb6d4d9461ec",
+"kind": "def",
+"pieces": [
+[
+49,
+52
+]
+],
+"test": false
+}
+}
+}

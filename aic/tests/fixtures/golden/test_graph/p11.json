@@ -1,0 +1,113 @@
+{
+"entries": [
+"cli.py:main",
+"bin/tool:<module>",
+"app.py:create_app",
+"tests/test_app.py:test_ping"
+],
+"graph": {
+"app.py:create_app": {
+"called_by": [
+"tests/test_app.py:test_ping"
+],
+"entry": {
+"endpoints": [
+"ping"
+],
+"kind": "factory",
+"label": "app factory; POST /ping",
+"routes": [
+[
+[
+"POST"
+],
+"/ping"
+]
+]
+},
+"reached_from": {
+"app.py:create_app": 0
+}
+},
+"bin/tool:<module>": {
+"calls": [
+"cli.py:main"
+],
+"entry": {
+"kind": "main",
+"label": "run bin/tool"
+},
+"reached_from": {
+"bin/tool:<module>": 0
+}
+},
+"cli.py:main": {
+"called_by": [
+"bin/tool:<module>"
+],
+"entry": {
+"kind": "command",
+"label": "commands init, run"
+},
+"reached_from": {
+"bin/tool:<module>": 1,
+"cli.py:main": 0
+}
+},
+"tests/test_app.py:test_ping": {
+"calls": [
+"app.py:create_app"
+],
+"entry": {
+"kind": "test",
+"label": "test test_ping"
+}
+}
+},
+"units": {
+"app.py:create_app": {
+"hash": "d54bd4fe9582222b3fae13b22d7662db1a8e4d50",
+"kind": "def",
+"pieces": [
+[
+4,
+11
+]
+],
+"test": false
+},
+"bin/tool:<module>": {
+"hash": "a716a7ba86844f1dfbb79b199547c625e99632ae",
+"kind": "module",
+"pieces": [
+[
+4,
+4
+]
+],
+"test": false
+},
+"cli.py:main": {
+"hash": "11ed6920b74741ffbb029b910f477c48dc64a42d",
+"kind": "def",
+"pieces": [
+[
+4,
+8
+]
+],
+"test": false
+},
+"tests/test_app.py:test_ping": {
+"hash": "bde8faf93b0366a561b9be2ba2259389cec036c1",
+"kind": "def",
+"pieces": [
+[
+1,
+2
+]
+],
+"test": true
+}
+}
+}

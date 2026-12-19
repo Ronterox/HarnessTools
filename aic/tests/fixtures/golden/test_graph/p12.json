@@ -1,0 +1,120 @@
+{
+"entries": [],
+"graph": {
+"a.py:f": {
+"called_by": [
+"late_name.py:use"
+]
+},
+"b.py:f": {
+"called_by": [
+"late_star.py:use",
+"stars.py:use"
+]
+},
+"late_def.py:f": {
+"called_by": [
+"late_def.py:use"
+]
+},
+"late_def.py:use": {
+"calls": [
+"late_def.py:f"
+]
+},
+"late_name.py:use": {
+"calls": [
+"a.py:f"
+]
+},
+"late_star.py:use": {
+"calls": [
+"b.py:f"
+]
+},
+"stars.py:use": {
+"calls": [
+"b.py:f"
+]
+}
+},
+"units": {
+"a.py:f": {
+"hash": "5deb88ba5c068e6549573e80bbcfd092dd9c5dc5",
+"kind": "def",
+"pieces": [
+[
+1,
+2
+]
+],
+"test": false
+},
+"b.py:f": {
+"hash": "5deb88ba5c068e6549573e80bbcfd092dd9c5dc5",
+"kind": "def",
+"pieces": [
+[
+1,
+2
+]
+],
+"test": false
+},
+"late_def.py:f": {
+"hash": "5deb88ba5c068e6549573e80bbcfd092dd9c5dc5",
+"kind": "def",
+"pieces": [
+[
+4,
+5
+]
+],
+"test": false
+},
+"late_def.py:use": {
+"hash": "79cfa69de430bd90cc07e7385bb1f16f99de6727",
+"kind": "def",
+"pieces": [
+[
+8,
+9
+]
+],
+"test": false
+},
+"late_name.py:use": {
+"hash": "79cfa69de430bd90cc07e7385bb1f16f99de6727",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+},
+"late_star.py:use": {
+"hash": "79cfa69de430bd90cc07e7385bb1f16f99de6727",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+},
+"stars.py:use": {
+"hash": "79cfa69de430bd90cc07e7385bb1f16f99de6727",
+"kind": "def",
+"pieces": [
+[
+5,
+6
+]
+],
+"test": false
+}
+}
+}

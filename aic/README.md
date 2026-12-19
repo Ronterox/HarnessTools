@@ -9,7 +9,9 @@ sides keep working.
 - Neovim client and keymaps: [nvim/README.md](nvim/README.md).
 - How to work with it, step by step: `aic help` in a terminal; in Neovim the
   manual, `:help aic` (or `:Aic help`; [nvim/doc/aic.txt](nvim/doc/aic.txt)).
-- Python 3.8+ stdlib only, no install. Needs `claude`, `tmux`, Neovim 0.10+.
+- aic itself is Python 3.8+ stdlib only. Reading code (every language, Python included) needs its readers
+  engine: a venv with tree-sitter (downloaded from PyPI) that `aic init` sets up, once; without it code stays
+  one unit per file and a concept doc with Python code will not compile. Needs `claude`, `tmux`, Neovim 0.10+.
 
 ## Quickstart
 
@@ -120,9 +122,13 @@ cd your-project
   `:Aic touch`, `:Aic graph`, `:Aic tests` and `:Aic find` show the same
   text in a float you can walk through the app with, from the concept or
   code under the cursor; `gt` lists the tests of what is under the cursor
-  and `K` on a concept line shows it at a glance. Python is read with `ast`; C, JS/TS, Go and shell through
-  [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
-  `aiblob/` beside aic), else they stay one unit per file;
+  and `K` on a concept line shows it at a glance. Python, Rust, GDScript and Godot
+  scenes, Java, C#, C++, Ruby, PHP, Lua, Swift, Kotlin and more are read by aic's readers engine (tree-sitter,
+  in its own venv that `aic init` sets up), with reader extensions for what a framework means (built-in:
+  Python's calls and data, Flask's routes, Godot's signals; write your own: [readers/README.md](readers/README.md), `aic readers`); for now C, JS/TS, Go and
+  shell through [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
+  `aiblob/` beside aic); without them those files stay one unit per file (and, for Python, a compile
+  refuses rather than re-map an index: run `aic init`);
   `<leader>zB` (`:Aic build`) sends what the doc says and the code doesn't do
   yet (new lines, mismatches, edits since the code last matched, as a diff),
   or the selected concepts, with the `build`, `plan`, `grill` or `optimize`

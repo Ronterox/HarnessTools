@@ -1,0 +1,6 @@
+{
+  "description": "Flask (and Quart): routes with blueprints' url prefixes, endpoints, error handlers and their codes, request hooks, CLI commands, app factories, session/g/config data, status codes",
+  "language": "python",
+  "extends": "python",
+  "detect": {"imports": ["flask", "quart"]}
+}

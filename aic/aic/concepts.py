@@ -7,7 +7,6 @@ concept doc; docs.py). The index is aic's:
 compile of the doc. See DESIGN.md "Concept programming" and PROTOCOL.md
 "Concepts".
 """
-import ast
 import contextlib
 import difflib
 import hashlib
@@ -325,54 +324,6 @@ def _files(root):
     return sorted({r for r in rels if not any(x.startswith(".") or x in SKIP_DIRS for x in r.split("/"))})
 
 
-def _py_units(rel, text):
-    """Top-level functions, classes and their methods, module-level names and
-    the `__main__` block, with their decorators; the rest of the module's code
-    (calls, try/with/for/if blocks, tuple assignments) as one `<module>` unit.
-    Same-named definitions (overloads, redefinitions) are one unit. None: not
-    parseable, or nothing but imports."""
-    try:
-        mod = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return None
-    lines = text.split("\n")
-    out, rest = {}, []
-
-    def add(n, name, kind):
-        start = min([d.lineno for d in getattr(n, "decorator_list", [])] + [n.lineno])
-        u = _unit(rel, name, kind, start, n.end_lineno, "\n".join(lines[start - 1:n.end_lineno]))
-        if u["id"] in out:
-            _join(out[u["id"]], u["pieces"])
-        else:
-            out[u["id"]] = u
-
-    for i, n in enumerate(mod.body):
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            add(n, n.name, "def")
-        elif isinstance(n, ast.ClassDef):
-            add(n, n.name, "class")
-            for m in n.body:
-                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    add(m, "%s.%s" % (n.name, m.name), "def")
-        elif isinstance(n, (ast.Assign, ast.AnnAssign)) and all(
-                isinstance(t, ast.Name) for t in (n.targets if isinstance(n, ast.Assign) else [n.target])):
-            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
-                add(n, t.id, "name")
-        elif isinstance(n, ast.If) and "'__name__'" in ast.dump(n.test):
-            add(n, "__main__", "main")
-        elif not isinstance(n, (ast.Import, ast.ImportFrom)) and not (
-                i == 0 and isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)
-                and isinstance(n.value.value, str)):  # (not the docstring)
-            rest.append(n)
-    if rest:
-        m = _unit(rel, "<module>", "module", rest[0].lineno, rest[0].end_lineno,
-                  "\n".join(lines[rest[0].lineno - 1:rest[0].end_lineno]))
-        for n in rest[1:]:
-            _join(m, [(n.lineno, n.end_lineno, "\n".join(lines[n.lineno - 1:n.end_lineno]))])
-        out[rel + ":<module>"] = m
-    return list(out.values()) or None
-
-
 def _join(u, pieces):
     """Add pieces to a unit: each keeps its own lines; `start`-`end` stay the
     first piece's (what `gd` and touch show), `pieces` lists them all."""
@@ -388,11 +339,13 @@ def run_file(rel, text):
 
 
 def scan(root):
-    """Every unit of code in the project, read fresh: Python files (and
-    extensionless scripts with a python shebang) by `ast` (see _py_units);
-    files in aiblob's languages (C, JS/TS, Go, shell) by aiblob's spans, when
-    aiblob is there (foreign.export, _foreign_units); every other text file as
-    one unit. Binaries, credential-like files and the root `start` file
+    """Every unit of code in the project, read fresh: files in the readers
+    engine's languages (Python and extensionless scripts with a python shebang,
+    Rust, GDScript, Godot scenes, Java, C#, ...: readers.export) and, for now,
+    in aiblob's (C, JS/TS, Go, shell: foreign.export) by their spans
+    (_foreign_units), when the engine's venv / aiblob is there (without it:
+    one unit per file, and readers.notice says why); templates into their pieces (markup.split,
+    _markup_units); every other text file as one unit. Binaries, credential-like files and the root `start` file
     (run_file) are skipped (see _files for which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
     (a unit from aiblob or the engine also has `foreign`: its facts, for graph.link)"""
     texts, rels = {}, _files(root)
@@ -404,8 +357,7 @@ def scan(root):
     other.update(readers.export(root, texts, rels))
     units = {}
     for rel, text in texts.items():
-        py = rel.endswith(".py") or graph.python_script(rel, text)
-        got = (_py_units(rel, text) if py else (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text))) or \
+        got = (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text)) or \
             [_unit(rel, None, "file", 1, max(1, text.count("\n") + (not text.endswith("\n"))), text)]
         test = _is_test(rel) or any((r.get("entry") or {}).get("kind") == "test" for r in other.get(rel) or ())
         for u in got:
@@ -547,6 +499,8 @@ def _plan(root, doc):
     text = docs.read(root, doc)
     nodes = tree(text)
     units = scan(root)
+    if readers.refusal:  # (Python left one unit per file would re-ask, and re-map, every Python unit)
+        raise compiler.CompilerError(readers.refusal)
     g = graph.build(root, units)
     gh = {i: graph.own_hash(g, i) for i in units}
     prev = paths.read_json(index_path(root, doc), {}) or {}
