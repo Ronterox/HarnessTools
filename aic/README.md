@@ -124,6 +124,9 @@ cd your-project
   template; `<C-t>` in its preview switches tests on or off. `plan` and
   `grill` may rewrite the doc for that request (aic backs it up first, and the
   docs guard lets that one file through, by Write/Edit, for that request).
+  `<leader>zx` (`:Aic expand`) unfolds the concept under the cursor: its
+  children from its code, in a float you accept from; `<leader>zX` inserts
+  them at once.
   Design: DESIGN.md "Concept programming".
 - **Mark finished sections `## [done] …`.** The compiler keeps checking they
   still hold but stops treating them as pending.
@@ -195,7 +198,7 @@ aic touch [--doc D] CONCEPT  # what changing a concept touches: code, concepts s
 aic graph [WHAT | --unit U | --concept C]  # the code graph, no model: entry points, calls, error paths, data
 aic tests TARGET             # the tests reaching a concept or code, nearest first (a test: what it reaches)
 aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
-aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
+aic expand [--doc D] [--fresh] CONCEPT # propose a concept's children from its code (you apply them; cached)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] | --rendered F|-
 aic grant [--json] | --end     # the worker's write grants (plan/grill sends), or end them now
 aic hold | continue [MESSAGE]

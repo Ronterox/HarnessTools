@@ -11,13 +11,15 @@ import ast
 import contextlib
 import difflib
 import hashlib
+import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 
-from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, paths, prompts, style
+from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, paths, prompts, style, userstate
 
 DEFAULT_DOC = "app"
 SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "instance", "build", "dist"}
@@ -1323,22 +1325,59 @@ def _indent_unit(nodes):
     return min([s for s in steps if s > 0] or [4])
 
 
-def expand(root, doc, query, dry=False):
+def expand_cache_path(root, doc):
+    """The last expand proposal per concept, with the key it holds for: in the user's state dir, outside the
+    project (userstate: expand/<doc>.json), so a file written in the project cannot feed a proposal."""
+    return userstate.path(root, "expand", "%s.json" % docs.check_name(doc))
+
+
+def _cached(cache, key, k):
+    """A cache entry for concept `key` that holds for expand key `k` and has the shape of an answer, else None."""
+    hit = cache.get(key) if isinstance(cache, dict) else None
+    if not (isinstance(hit, dict) and hit.get("key") == k and isinstance(hit.get("res"), dict)):
+        return None
+    kids = hit["res"].get("children")
+    if not (isinstance(kids, list) and all(isinstance(x, dict) and isinstance(x.get("text"), str) for x in kids)):
+        return None
+    return hit
+
+
+def expand_key(node, kids, code, t):
+    """What an expand proposal depends on: the concept's line, note and ancestors (the tree's hash), its children
+    now, the content hashes of the code it maps to (as scan() has them now), and the template. Lines elsewhere
+    in the doc do not count."""
+    return _hash(json.dumps([node["hash"], [k["text"] for k in kids], sorted((u["id"], u["hash"]) for u in code),
+                             t["source"], _hash(t["body"])]))
+
+
+def expand(root, doc, query, dry=False, fresh=False):
     """Propose a concept's children, one level down, from its code. A proposal
-    in the shape of `aic fix --doc` (fixes.<doc>.json): the human applies it."""
+    in the shape of `aic fix --doc` (fixes.<doc>.json): the human applies it.
+    The model's answer is kept per concept (expand_cache_path) and reused, with
+    no call, while expand_key() is the same; fresh: ask again anyway. The
+    proposal's edit is made from the doc as it is now either way."""
     text = docs.read(root, doc)
     nodes = tree(text)
     node = find_node(nodes, query)
-    idx = load_index(root, doc)
-    c = match(nodes, idx["concepts"]).get(node["key"])
+    idx = paths.read_json(index_path(root, doc))
+    c = match(nodes, idx["concepts"]).get(node["key"]) if isinstance(idx, dict) else None
+    if c is None:
+        raise docs.DocError("%s is not in the index yet: save the doc (it compiles), then expand" % node["key"])
+    if _norm(c.get("text")) != _norm(node["text"]) or _norm(c.get("note")) != _norm(node["note"]):
+        raise docs.DocError("%s changed since the last compile: save the doc (it compiles), then expand" % node["key"])
     units = scan(root)
     _say_foreign()
-    code = [units[i] for i in (c or {}).get("code") or [] if i in units]
+    code = [units[i] for i in c.get("code") or [] if i in units]
     if not code:
-        raise docs.DocError("%s has no code to expand from (%s)" % (
-            node["key"], "compile the doc first" if c is None else "it is to build: write its children yourself"))
+        raise docs.DocError("nothing to expand: %s has no code; build it first" % node["key"])
     kids = [n for n in nodes if n["parent"] == node["line"]]
     t = _template(root, "expand")
+    key = expand_key(node, kids, code, t)
+    hit = None if fresh or dry else _cached(userstate.read_json(expand_cache_path(root, doc)), node["key"], key)
+    if hit:  # (the same checks as a fresh answer: _proposal)
+        at = hit.get("at")
+        return _proposal(doc, text, nodes, node, kids, hit["res"], idx, None,
+                         at if isinstance(at, (int, float)) and 1e9 < at < 1e11 else paths.now())
     values = {"doc.name": doc,
               "doc": "== CONCEPT DOC `%s` (with line numbers) ==\n%s" % (doc, compiler.numbered(text)),
               "concept": "== EXPAND THIS CONCEPT: line %d, `%s` ==\nIts children now: %s\n\nIts code:\n\n%s" % (
@@ -1347,25 +1386,83 @@ def expand(root, doc, query, dry=False):
     if dry:
         return {"prompt": compiler_prompts.render(t, values), "model": compiler_prompts.model(t, compiler.COMPILE_MODEL)}
     res, out = _run(root, t, compiler_prompts.render(t, values), EXPAND_SCHEMA, "children", doc)
+    p = expand_cache_path(root, doc)
+    try:
+        cache = userstate.read_json(p)
+        cache = cache if isinstance(cache, dict) else {}
+        cache[node["key"]] = {"key": key, "at": paths.now(), "res": res}
+        userstate.write_json(p, cache)
+    except (OSError, ValueError) as e:  # (a cache: the proposal stands without it)
+        se = style.Style(sys.stderr)
+        sys.stderr.write("%s: expand cache not written: %s\n" % (se("warning", "aic"), se.auto(style.printable(str(e)))))
+    return _proposal(doc, text, nodes, node, kids, res, idx, out.get("total_cost_usd"), None)
+
+
+def _lead(raw):
+    return raw[:len(raw) - len(raw.lstrip(" \t"))]
+
+
+def _child_lead(text, nodes, node, kids):
+    """The leading whitespace of a new child line, in the doc's own characters: its first child's, else the
+    concept's plus the doc's own step (what a child line adds to its parent's, tabs or spaces), else 4 spaces."""
+    raw = text.replace("\r\n", "\n").split("\n")
+    if kids:
+        return _lead(raw[kids[0]["line"] - 1])
+    by_line = {n["line"]: n for n in nodes}
+    step = None
+    for n in nodes:
+        p = by_line.get(n["parent"])
+        if p:
+            a, b = _lead(raw[p["line"] - 1]), _lead(raw[n["line"] - 1])
+            if b.startswith(a) and len(b) > len(a):
+                step = b[len(a):]
+                break
+    return _lead(raw[node["line"] - 1]) + (step or " " * _indent_unit(nodes))
+
+
+def _proposal(doc, text, nodes, node, kids, res, idx, cost, cached_at):
+    """An expand answer (`res`: {why, children}) as a fix proposal on `text`: one edit inserting the children
+    after the concept's branch, whole lines only, as unique as it takes (lines above, else below). Children that
+    would not read as children are dropped into `rejected`: a `//` line (a note of the concept), a `{ }` line
+    (a field of it), a name it already has as a child or that is its own, a name given twice.
+    cached_at: when the answer was given, when it comes from the cache."""
     lines = text.replace("\r\n", "\n").split("\n")
     last = last_line(text, nodes, node)
-    # the branch's last line, with as many lines above it as make it unique in the doc
-    first = last
-    while fixes._count(text, "\n".join(lines[first - 1:last])) > 1 and first > 1:
+
+    def whole(a, b):  # lines a..b with their line breaks around them: only whole lines match, never part of one
+        return ("\n" if a > 1 else "") + "\n".join(lines[a - 1:b]) + ("\n" if b < len(lines) else "")
+    # the branch's last line, with as many lines above it (else below it) as make it unique in the doc
+    first, end = last, last
+    while fixes._count(text, whole(first, end)) > 1 and first > 1:
         first -= 1
-    old = "\n".join(lines[first - 1:last])
-    pad = " " * ((kids[0]["indent"] if kids else node["indent"] + _indent_unit(nodes)))
-    new_lines = []
+    while fixes._count(text, whole(first, end)) > 1 and end < len(lines):
+        end += 1
+    old = whole(first, end)
+    pad = _child_lead(text, nodes, node, kids)
+    new_lines, rejected, names = [], [], {node["name"]} | {k["name"] for k in kids}
     for ch in res.get("children") or []:
-        if isinstance(ch, dict) and _oneline(ch.get("text")):
-            s = _oneline(ch["text"])
-            new_lines.append(pad + s + (" >" if ch.get("more") and not s.endswith(">") else ""))
+        s = _oneline(ch.get("text")) if isinstance(ch, dict) and isinstance(ch.get("text"), str) else ""
+        if not s:
+            continue
+        name = tree(s)[0]["name"] if tree(s) else s
+        why = "it would be a note of the concept, not a child" if s.startswith("//") else \
+            "it would be a field of the concept, not a child" if name.startswith("{") else \
+            "the concept already has %s" % name if name in names else None
+        if why:
+            rejected.append({"title": s, "item": None, "reason": why})
+            continue
+        names.add(name)
+        new_lines.append(pad + s + (" >" if ch.get("more") and not s.endswith(">") else ""))
+    pre = "\n" if first > 1 else ""
+    new = pre + "\n".join(lines[first - 1:last] + new_lines + lines[last:end]) + ("\n" if end < len(lines) else "")
     proposed = [{"item": None, "title": "Expand %s" % node["name"], "why": res.get("why") or "",
-                 "edits": [{"old": old, "new": old + "\n" + "\n".join(new_lines)}]}] if new_lines else []
-    fs, rejected = fixes.check(text, proposed)
+                 "edits": [{"old": old, "new": new}]}] if new_lines else []
+    fs, bad = fixes.check(text, proposed)
+    for e in (e for f in fs for e in f["edits"] if e["old"].startswith("\n")):  # (its lines start after that break)
+        e["line"] += 1
     return {"doc": doc, "created_at": paths.now(), "compiled_at": idx.get("built_at"),
-            "base_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(), "fixes": fs, "rejected": rejected,
-            "skipped": [], "cost_usd": out.get("total_cost_usd")}
+            "base_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(), "fixes": fs, "rejected": rejected + bad,
+            "skipped": [], "cost_usd": cost, "concept": node["key"], "cached_at": cached_at}
 
 
 # -- build: what the doc says and the code does not do yet ----------------------

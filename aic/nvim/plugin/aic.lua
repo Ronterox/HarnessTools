@@ -130,6 +130,17 @@ local subs = {
     desc = 'the concepts that answer a question (a model call); ! shows the last result again',
   },
   hover = { fn = function() aic().hover() end, desc = 'the concept on the cursor line: status, note, touch, graph' },
+  expand = {
+    fn = function(o) aic().expand(o.args, o.bang) end,
+    nargs = '*',
+    bang = true,
+    complete = function(lead)
+      local names = require('aic.explore').complete_concepts(lead)
+      return ('--fresh'):sub(1, #lead) == lead and vim.list_extend({ '--fresh' }, names) or names
+    end,
+    desc = "the model proposes a concept's children from its code (the cursor's, or CONCEPT): pick them in a "
+      .. 'float; ! inserts them at once; --fresh asks again rather than reuse the last proposal',
+  },
   run = {
     fn = function(o) aic().run(o.args) end,
     nargs = '*',
@@ -264,6 +275,8 @@ plug('find', '<Cmd>Aic find<CR>')
 plug('graph', '<Cmd>Aic graph<CR>')
 plug('tests', '<Cmd>Aic tests<CR>')
 plug('hover', '<Cmd>Aic hover<CR>')
+plug('expand', '<Cmd>Aic expand<CR>')
+plug('expand-quick', '<Cmd>Aic expand!<CR>')
 plug('line-diagnostics', function()
   require('aic.doc').line_diagnostics()
 end)

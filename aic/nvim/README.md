@@ -96,6 +96,8 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
 | `gl` (buffer-local, aic docs) | the line's diagnostics in a float, as an LSP's `gl` shows them (only where there is no `gl` yet; an LSP's replaces it) | `(aic-line-diagnostics)` |
 | `K` (buffer-local, concept docs) | `:Aic hover`: the concept on the line at a glance | `(aic-hover)` |
+| `<prefix>x` | `:Aic expand [CONCEPT]`: the model proposes the cursor concept's children from its code; pick them in a float (see [Expand](#expand)) | `(aic-expand)` |
+| `<prefix>X` | `:Aic expand! [CONCEPT]`: the same, inserted at once (no float) | `(aic-expand-quick)` |
 
 Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
 `:Aic chat <text>`, `:Aic prev-unseen`, `:Aic refresh`, `:Aic compact compile|ask|worker`,
@@ -543,6 +545,36 @@ and the graph without the line that repeats the concept, ruled apart. One
 pending concept (see [Build](#build)) has the CLI's `pending build[, sent
 HH:MM]` under its status. No code yet: its status, that line and its comment only. A new line: its comment and "not
 indexed yet, :w".
+
+## Expand
+
+`:Aic expand` (`<prefix>x`) on a concept line of a concept doc, or `:Aic
+expand NAME` (completes the doc's concept names, like touch): the model
+proposes that concept's children, one level down, from its code (`aic expand`,
+async; the statusline and echo area show it working). The proposal opens in
+the fix float: `<Tab>` shows the lines, `<CR>` inserts them under the concept
+(after its last child and its `//` lines, one indentation step deeper, at the
+doc's own step) in one undo step, and leaves the buffer modified: `:w`
+compiles as always, `u` takes them out. `q` closes it and changes nothing. A
+child with more beneath it gets ` >`; the concept's own `>` stays (it is
+yours: delete it when you like, as the CLI does).
+
+`:Aic expand!` (`<prefix>X`) inserts the proposal when it arrives, with one
+notice (`… 2 lines inserted in flask (unsaved: :w compiles; u undoes them)`).
+It does not when the lines it goes under changed meanwhile (then the float
+opens, marked stale), when you are typing or the doc is no longer open (a
+notice says how to get it: the proposal is cached, so that costs no call).
+
+The last proposal per concept is kept (in aic's state dir, `~/.local/state/aic/`) and
+reused, with no model call, while the concept's line, note, children and the
+code it maps to are unchanged; the float says when it comes from there. To ask
+the model again anyway: `:Aic expand --fresh` (also `:Aic expand! --fresh`).
+
+Refused in one line, no float: not in a concept doc and no name given; a line
+with no concept; a line the index doesn't know yet (`:w` first); a concept
+line changed since it was saved, or since its last compile; a concept with no
+code yet (`nothing to expand: … has no code; build it first`); an expand of
+the same concept already running.
 
 ## Highlight groups
 

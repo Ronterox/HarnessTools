@@ -304,6 +304,9 @@ local function pick_doc(c)
   return #cov == 1 and cov[1] or nil
 end
 
+-- For other modules (expand): the concept at the cursor of a concept doc, the docs, the index.
+M.node_at, M.indexed, M.here, M.pick_doc = node_at, indexed, here, pick_doc
+
 ---------------------------------------------------------------------------
 -- tokens: what <CR>, t, r, gt, K and Q act on
 

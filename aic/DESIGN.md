@@ -303,6 +303,14 @@ and have the AI build what you add. The code stays the truth.
   of `aic fix --doc`, checked by the same rules, and the human applies it. To
   collapse, the human deletes lines. The parent's children then changed, so
   the next compile asks about the parent again and gives the code back to it.
+  The answer is cached per concept, keyed by what it depends on (the
+  concept's line, note and ancestors, its children, its code's content
+  hashes, the template), so asking again is instant and free until one of
+  those changes; other lines of the doc don't count, and `--fresh` asks
+  anyway. Expand refuses a concept whose own line changed since the compile,
+  as its code mapping may be wrong for it. Its edit inserts whole lines (the
+  line breaks around them are part of the match), so a line edited
+  meanwhile makes it stale rather than splicing into it.
 - **Build is a submit template.** `build` places `{{concept}}`: with no
   selection, everything the doc says that the code does not do yet; with
   one, the selected concepts. "Not done yet" is measured against what the
@@ -378,8 +386,10 @@ and have the AI build what you add. The code stays the truth.
   `K`) show the CLI's own coloured text (`--json --color always`: its `text`)
   in one float, its SGR colours turned into highlights, so the layout lives in
   one place; what they act on at the cursor (`file:line`) is resolved by the
-  CLI too. Fuller support would need:
-  - `:Aic expand`, reusing the fix float (expand already prints the fix shape);
+  CLI too. `:Aic expand` shows a concept's proposed children in the fix
+  float (accept inserts them, one undo step, unsaved); `:Aic expand!` inserts
+  them without the float unless the lines changed meanwhile. Fuller support
+  would need:
   - each concept's status and span count as virtual text;
   - `gt` and `K` on a line of a `.md` doc's concept-like text (only concept
     docs and code files have them);

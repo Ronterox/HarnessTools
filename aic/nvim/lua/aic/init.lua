@@ -177,6 +177,8 @@ local function setup_keymaps(prefix)
   map('n', 'T', '<Plug>(aic-touch)', 'what changing the concept (or code) under the cursor touches')
   map('n', '/', '<Plug>(aic-find)', 'find the concepts that answer a question')
   map('n', 'G', '<Plug>(aic-graph)', 'the code graph of what is under the cursor')
+  map('n', 'x', '<Plug>(aic-expand)', "propose the cursor concept's children from its code (pick in a float)")
+  map('n', 'X', '<Plug>(aic-expand-quick)', "insert the cursor concept's children from its code (no float)")
 end
 
 function M.setup(opts)
@@ -517,6 +519,13 @@ end
 -- :Aic grant-end: end the worker's write grants now (`aic grant --end`).
 function M.grant_end()
   run({ 'grant', '--end' }, 'grant')
+end
+
+-- :Aic expand[!] [--fresh] [CONCEPT] (<prefix>x, <prefix>X: quick): fix.lua.
+function M.expand(args, quick)
+  ensure(function()
+    mod('fix').expand({ args = args, quick = quick })
+  end)
 end
 
 function M.hover()

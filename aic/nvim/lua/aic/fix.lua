@@ -4,6 +4,8 @@
 -- shows the edits, <CR> applies the picked ones to the doc buffer in one undo
 -- step. Nothing is saved: review, then :w (or u). An applied fix stays marked
 -- applied, even when undone (it is never applied twice): :Aic fix asks again.
+-- :Aic expand shows its proposal (a concept's children, `aic expand`) in the
+-- same float; :Aic expand! inserts it without one.
 local backend = require('aic.backend')
 local state = require('aic.state')
 local util = require('aic.util')
@@ -12,6 +14,7 @@ local api = vim.api
 local M = {
   last = nil, -- the last proposal shown
   by_doc = {}, -- doc -> its last proposal (reopened by :Aic fix!)
+  expanding = {}, -- "doc\0key" -> true: an expand of that concept is running
 }
 local ns = api.nvim_create_namespace('aic-fix')
 
@@ -47,7 +50,9 @@ local function locate(f, text, lines)
     elseif s - 1 <= protect then
       return nil, 'it changes the aic marker line'
     end
-    table.insert(out, { s = s - 1, e = s - 1 + #e.old, new = e.new, line = line_of(text, s - 1) })
+    -- (an old text that starts with a line break, as expand's do, is about the line after it)
+    local line = line_of(text, s - 1) + (e.old:sub(1, 1) == '\n' and 1 or 0)
+    table.insert(out, { s = s - 1, e = s - 1 + #e.old, new = e.new, line = line })
   end
   return out
 end
@@ -115,6 +120,11 @@ local function oneline(s)
   return (tostring(s or ''):gsub('%s+', ' '))
 end
 
+-- An edit's text as lines: without the line breaks around whole lines (expand's edits have them).
+local function shown(t)
+  return (t:gsub('^\n', ''):gsub('\n$', ''))
+end
+
 function M.render(entry)
   local buf = entry.buf
   if not (buf and api.nvim_buf_is_valid(buf)) then
@@ -149,10 +159,10 @@ function M.render(entry)
     if entry.open[f.id] then
       for i, e in ipairs(f.edits) do
         add(('      @@ line %d'):format(((f.ranges or f.edits)[i] or e).line), 'Identifier')
-        for _, l in ipairs(vim.split(e.old, '\n', { plain = true })) do
+        for _, l in ipairs(vim.split(shown(e.old), '\n', { plain = true })) do
           add('      - ' .. l, 'Removed')
         end
-        for _, l in ipairs(vim.split(e.new, '\n', { plain = true })) do
+        for _, l in ipairs(vim.split(shown(e.new), '\n', { plain = true })) do
           add('      + ' .. l, 'Added')
         end
       end
@@ -162,7 +172,7 @@ function M.render(entry)
     end
   end
   if #entry.fixes == 0 then
-    add('No fixes proposed.', 'Comment')
+    add(entry.expand and 'No children proposed.' or 'No fixes proposed.', 'Comment')
   end
   if #(entry.rejected or {}) + #(entry.skipped or {}) > 0 then
     add('')
@@ -174,7 +184,12 @@ function M.render(entry)
     add(('– not a doc fix: #%s %s — %s'):format(s.item or '?', oneline(s.message), oneline(s.reason)), 'Comment')
   end
   add('')
-  add('<Space> pick · <Tab> show edits · a pick all/none · <CR> apply picked · q close', 'Comment')
+  if entry.cached_at then
+    add(('The proposal from %s, no model call (:Aic expand --fresh asks again).'):format(
+      os.date('%H:%M', math.floor(tonumber(entry.cached_at) or 0))), 'Comment')
+  end
+  add(entry.expand and '<CR> insert them · <Tab> show the lines · q close (nothing changes)'
+    or '<Space> pick · <Tab> show edits · a pick all/none · <CR> apply picked · q close', 'Comment')
   entry.at = at
   util.set_lines(buf, lines)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
@@ -315,16 +330,24 @@ function M.apply(entry)
   if entry.win and api.nvim_win_is_valid(entry.win) then
     api.nvim_win_close(entry.win, true)
   end
-  local win = require('aic.view').show_buf(b)
-  if win and api.nvim_win_get_buf(win) == b then
-    pcall(api.nvim_win_set_cursor, win, { math.min(p + 1, api.nvim_buf_line_count(b)), 0 })
+  if not entry.quick then -- (quick: inserted where it belongs; the cursor stays where the human is)
+    local win = require('aic.view').show_buf(b)
+    if win and api.nvim_win_get_buf(win) == b then
+      pcall(api.nvim_win_set_cursor, win, { math.min(p + 1, api.nvim_buf_line_count(b)), 0 })
+    end
+  end
+  if entry.expand then
+    local n = #new_lines - #lines
+    return util.notify(('aic: %s: %d line%s inserted in %s%s (unsaved: :w compiles; u undoes them)'):format(
+      entry.expand, n, n == 1 and '' or 's', entry.doc, entry.cached_at and ', from the last proposal' or ''))
   end
   util.notify(('aic: applied %d fix%s to %s (unsaved; u undoes them all)'):format(
     #picked, #picked == 1 and '' or 'es', entry.doc))
 end
 
 function M.show(entry)
-  local buf, win = util.float({ '' }, { title = ' aic fix: ' .. entry.doc .. ' ', width = 100, height = 24 })
+  local title = entry.expand and (' aic expand: %s '):format(entry.expand) or (' aic fix: ' .. entry.doc .. ' ')
+  local buf, win = util.float({ '' }, { title = title, width = 100, height = 24 })
   vim.bo[buf].modifiable = false
   vim.wo[win].cursorline = true
   entry.buf, entry.win = buf, win
@@ -378,6 +401,7 @@ local function fill(entry, res)
   entry.skipped = res.skipped or {}
   entry.fixes = res.fixes or {}
   entry.open = entry.open or {}
+  entry.cached_at = res.cached_at ~= vim.NIL and res.cached_at or nil
   return entry
 end
 
@@ -448,6 +472,128 @@ function M.reopen()
   end
   M.last = entry
   M.show(entry)
+end
+
+---------------------------------------------------------------------------
+-- :Aic expand
+
+local function typing()
+  local m = api.nvim_get_mode().mode:sub(1, 1)
+  return m == 'i' or m == 'R' or m == 'c'
+end
+
+-- The concept to expand: (root, doc, key) or nil + why. The named one (in the doc shown, or the only
+-- concept doc), else the one on the cursor line of a concept doc, which must be in the index and saved.
+local function target(name)
+  local explore = require('aic.explore')
+  local c = explore.here()
+  if not c.root then
+    return nil, 'no .aic/ here or above (:Aic initializes one)'
+  end
+  if name ~= '' then
+    local doc = explore.pick_doc(c)
+    if not doc then
+      return nil, 'which concept doc? open it, then :Aic expand ' .. name
+    end
+    return c.root, doc, name
+  end
+  if not c.doc then
+    return nil, 'not in a concept doc: put the cursor on a concept there, or name one (:Aic expand NAME)'
+  end
+  local lines = api.nvim_buf_get_lines(c.buf, 0, -1, false)
+  local n = explore.node_at(lines, c.lnum)
+  if not n then
+    return nil, 'no concept on this line'
+  elseif not explore.indexed(c.root, c.doc, n.key) then
+    return nil, ('%s is not in the index yet: :w first (it compiles), then expand'):format(n.key)
+  end
+  local saved = vim.tbl_map(function(l)
+    return (l:gsub('\r$', ''))
+  end, util.read_lines(api.nvim_buf_get_name(c.buf)) or {})
+  for _, m in ipairs(explore.tree(saved)) do
+    if m.key == n.key and vim.trim(saved[m.line]) == vim.trim(lines[n.line]) then
+      return c.root, c.doc, n.key
+    end
+  end
+  return nil, ('%s changed since it was saved: :w first (it compiles), then expand'):format(n.key)
+end
+
+-- :Aic expand[!] [--fresh] [CONCEPT], <prefix>x / <prefix>X (o.quick): the model proposes the concept's
+-- children from its code (`aic expand`, async, its progress in the statusline). The proposal opens in the
+-- fix float (<CR> inserts the lines under the concept, one undo step, unsaved); quick: inserted at once,
+-- unless the lines it goes under changed meanwhile (then the float), the doc is not open or you are typing
+-- (then a notice). A proposal still holding for the concept's line and code comes from the cache with no
+-- model call; --fresh asks again. o = { args, quick }
+function M.expand(o)
+  o = o or {}
+  local fresh, words = false, {}
+  for w in (o.args or ''):gmatch('%S+') do
+    if w == '--fresh' then
+      fresh = true
+    else
+      table.insert(words, w)
+    end
+  end
+  local root, doc, key = target(table.concat(words, ' '))
+  if not root then
+    return util.notify('aic: ' .. doc, vim.log.levels.WARN) -- (short: never cut, as oneline would)
+  end
+  if state.root ~= root then -- (the concept doc's project, as everything after this reads it)
+    return state.activate(root, function()
+      if state.root == root then
+        M.expand(o)
+      end
+    end)
+  end
+  local id = doc .. '\0' .. key
+  if M.expanding[id] then
+    return util.notify(('aic: an expand of %s is already running: its proposal comes when it is done'):format(key))
+  end
+  M.expanding[id] = true
+  local live = require('aic.live')
+  if live.root ~= root then
+    live.start(root)
+  end
+  local args = { 'expand', '--json', '-q', '--doc=' .. doc }
+  if fresh then
+    table.insert(args, '--fresh')
+  end
+  vim.list_extend(args, { '--', key })
+  backend.run(args, root, function(ok, out, err)
+    M.expanding[id] = nil
+    local res = ok and util.decode(out)
+    if type(res) ~= 'table' then
+      local msg = vim.trim(err ~= '' and err or out):gsub('^aic: ', ''):gsub('%s*\n%s*', ' · ')
+      return util.notify('aic: ' .. (msg ~= '' and msg or 'aic expand failed'), vim.log.levels.WARN)
+    end
+    key = type(res.concept) == 'string' and res.concept or key
+    local entry = fill({ doc = doc, open = {}, expand = key }, res)
+    if #entry.fixes == 0 then
+      local why = (entry.rejected[1] or {}).reason
+      return util.notify(('aic: %s: no children proposed%s'):format(key, why and (' (' .. why .. ')') or ''))
+    end
+    entry.fixes[1].picked = true -- (one proposal: <CR> inserts it)
+    M.last = entry
+    local again = (':Aic expand%s %s'):format(o.quick and '!' or '', key)
+    if typing() then
+      return util.notify(('aic: the children of %s are ready, but you are typing: %s %s them (no model call)'):format(
+        key, again, o.quick and 'inserts' or 'shows'))
+    end
+    if not o.quick then
+      return M.show(entry)
+    end
+    if not require('aic.doc').bufnr(doc) then
+      return util.notify(('aic: the children of %s are ready, but %s is not open: %s inserts them (no model call)')
+        :format(key, doc, again))
+    end
+    refresh_stale(entry)
+    if entry.fixes[1].stale then
+      util.notify(('aic: %s: not inserted, %s'):format(key, entry.fixes[1].stale), vim.log.levels.WARN)
+      return M.show(entry)
+    end
+    entry.quick = true
+    M.apply(entry)
+  end)
 end
 
 return M

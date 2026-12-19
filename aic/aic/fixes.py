@@ -220,8 +220,9 @@ def describe(res, st=style.PLAIN):
             "yellow", "(overlaps %s)" % ", ".join(map(str, f["conflicts"]))) if f["conflicts"] else ""))
         for e in f["edits"]:
             lines.append("   " + st("cyan", "@@ line ") + st("bold", str(e["line"])))
-            lines += ["   " + st("bad", "- " + l) for l in e["old"].split("\n")] + \
-                ["   " + st("good", "+ " + l) for l in e["new"].split("\n")]
+            shown = (lambda t: t[1 if t.startswith("\n") else 0:len(t) - (1 if t.endswith("\n") else 0)])
+            lines += ["   " + st("bad", "- " + l) for l in shown(e["old"]).split("\n")] + \
+                ["   " + st("good", "+ " + l) for l in shown(e["new"]).split("\n")]
     for r in res["rejected"]:
         lines.append("%s: %s %s" % (st("yellow", "rejected"), st("bold", r["title"]), st.aside("(%s)" % r["reason"])))
     for s in res["skipped"]:

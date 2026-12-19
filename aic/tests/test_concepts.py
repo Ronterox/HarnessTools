@@ -239,12 +239,14 @@ class ReadTest(Base):
         (f,) = r["fixes"]
         (e,) = f["edits"]
         self.assertEqual(e["line"], 4)  # after the branch, its trailing note line included
-        self.assertTrue(e["new"].endswith("// per user\n            read_attempts // last 10 min\n"
-                                          "            { user, at } >"))
+        self.assertTrue(e["new"].endswith("// per user\n            read_attempts // last 10 min\n"))
+        self.assertEqual(r["rejected"], [{"title": "{ user, at }", "item": None,
+                                          "reason": "it would be a field of the concept, not a child"}])
+        self.assertEqual((e["old"], e["end_line"]), ("\n            // per user\n", 4))  # whole lines only
         self.assertEqual(docs.read(self.root, "app"), DOC)  # a proposal: the doc is never written
         with self.assertRaises(docs.DocError) as cm:
             concepts.expand(self.root, "app", "export_notes")
-        self.assertIn("to build", str(cm.exception))
+        self.assertIn("has no code; build it first", str(cm.exception))
 
     def test_build_prompt_without_a_worker(self):
         r = prompts.render(self.root, None, "build", "app", 6, 6)

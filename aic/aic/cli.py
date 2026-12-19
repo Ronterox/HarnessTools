@@ -181,6 +181,7 @@ def main(argv=None):
     p.add_argument("--doc", help="the concept doc (default: the only one)")
     p.add_argument("--json", action="store_true")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
+    p.add_argument("--fresh", action="store_true", help="ask the model again, even when the last proposal still holds")
     p.add_argument("concept", help="a doc line (L12), a name, or a path like notes/share")
     p = sub.add_parser("prompts", help="list prompt templates (--compiler: the compiler's)")
     p.add_argument("--compiler", action="store_true")
@@ -334,7 +335,7 @@ def main(argv=None):
             doc = a.doc or concepts.default_doc(root)
             docs.resolve(root, doc)
             r = concepts.find(root, doc, " ".join(a.question), a.dry) if a.cmd == "find" else \
-                concepts.expand(root, doc, a.concept, a.dry)
+                concepts.expand(root, doc, a.concept, a.dry, a.fresh)
             if a.dry:
                 print(_dry(r, so))
             elif a.json:
@@ -343,6 +344,9 @@ def main(argv=None):
             else:
                 r = _for_terminal(r)
                 print(concepts.find_text(r, so) if a.cmd == "find" else fixes.describe(r, so))
+                if a.cmd == "expand" and r.get("cached_at"):
+                    print(so("dim", "(the proposal from %s: no model call; --fresh asks again)"
+                                    % concepts._clock(r["cached_at"])))
         elif a.cmd == "compile":
             docs.resolve(root, a.doc)
             if docs.is_concept(root, a.doc):

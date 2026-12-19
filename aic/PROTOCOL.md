@@ -856,17 +856,29 @@ doc as it is now (identity above); an editor matches a concept by its `text`
 - `aic find Q`: one model call (template `find`) over the index; no code is
   sent; each unit's line has its entry's `[label]`. `--json`: `{question,
   matches: [{line, key, text, why, code: [unit]}], cost_usd}`, best first.
-- `aic expand C`: the model proposes the concept's children, one level down,
+- `aic expand C [--fresh]`: the model proposes the concept's children, one level down,
   from its code (template `expand`). Output: the `fixes.<doc>.json` shape (see
   below), not written to any file, with one fix whose edit inserts the
   children after the concept's last descendant, one indentation step deeper
   (the doc's own step, else 4); the concept's trailing `//` note lines stay
-  above them. A child the model marks as having more
-  beneath gets ` >`. The concept's own `>` stays until the human removes it.
-  A concept with no code is an error.
-- **Build:** `aic render --prompt build --doc D --from N` (or a submit of the
-  concept line with template `build`) renders `{{concept}}` for the concept
-  on line N.
+  above them. The edit's `old` is whole lines with the line breaks around
+  them (`line` is its first line), so it never matches part of a line. A
+  child the model marks as having more beneath gets ` >`. The concept's own
+  `>` stays until the human removes it. Plus `concept` (its key) and
+  `cached_at`. Refusals, one line each: `C is not in the index yet: save the
+  doc (it compiles), then expand`; `C changed since the last compile: …`
+  (its line or note is not the index's: the code it maps to may be wrong);
+  `nothing to expand: C has no code; build it first`.
+  **Cache:** the model's answer is kept per concept in
+  the user's state dir (`expand/D.json`, outside the project, read like a
+  grant: see Layout; `{"<key>": {key, at, res}}`; an entry of another shape
+  is a miss) and reused with no
+  call while its key is the same: the concept's tree hash (its line, note and
+  ancestors), its children's lines, the content hashes of the code it maps to
+  as scanned now, and the template's source and text; lines elsewhere in the
+  doc do not count. Then `cached_at` is when it was answered (and the text
+  output says so); `--fresh` asks again. The edit is always made from the doc
+  as it is now.
 - **Build:** `aic render --prompt build --doc D` (or `aic submit --prompt
   build`, or `:Aic build`) renders `{{concept}}`: every **pending** concept, in
   doc order. A concept is pending when the code does not implement its own
@@ -1196,7 +1208,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic hover [--doc D] [--json] CONCEPT` | a concept's status, comment, diagnostics, touch and graph in one call (no model) | text / JSON |
 | `aic touch [--doc D] [--json] CONCEPT` | what changing a concept touches: code, concepts sharing it, tests; from the code graph: entry points, callers, status codes, error paths, shared data, templates, tests reaching it (no model) | text / JSON |
 | `aic graph [WHAT \| --unit U \| --concept C] [--doc D] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
-| `aic expand [--doc D] [--json] [--print] CONCEPT` | propose the concept's children from its code, as data; never edits the doc | readable proposal / fixes JSON |
+| `aic expand [--doc D] [--json] [--print] [--fresh] CONCEPT` | propose the concept's children from its code, as data; never edits the doc; the last proposal is reused while it holds, `--fresh` asks again | readable proposal / fixes JSON |
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, uses_concept, marks_sent, writes_doc}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
 | `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
