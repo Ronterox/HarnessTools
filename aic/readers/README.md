@@ -162,7 +162,7 @@ it is none of them, a Prolog `.pl`, counts), of templates, or of a short list of
 groovy, cobol, crystal, coffee, lean, idris, sml, `.mli`, VB, batch, zsh, ...); data, assets, documents and
 binaries never are.
 
-`aic compile --doc` (also `--after-turn`), `aic concepts` and `aic graph` print one line on stderr the first
+`aic compile --doc` (not `--after-turn`, whose stderr no one sees), `aic concepts` and `aic graph` print one line on stderr the first
 time a project has one of them, then stay quiet: `note: rust read generically (units + calls); django has no
 extension yet; .cob not read (one unit per file) — see `aic readers``. What was said is kept per project in
 aic's per-user state (`${XDG_STATE_HOME:-~/.local/state}/aic/<project>/readers/hints.json`, the names said): a
