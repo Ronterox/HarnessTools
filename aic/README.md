@@ -7,6 +7,8 @@ sides keep working.
 
 - Why and how: [DESIGN.md](DESIGN.md). File/CLI contract: [PROTOCOL.md](PROTOCOL.md).
 - Neovim client and keymaps: [nvim/README.md](nvim/README.md).
+- How to work with it, step by step: `aic help` in a terminal; in Neovim the
+  manual, `:help aic` (or `:Aic help`; [nvim/doc/aic.txt](nvim/doc/aic.txt)).
 - Python 3.8+ stdlib only, no install. Needs `claude`, `tmux`, Neovim 0.10+.
 
 ## Quickstart
@@ -100,9 +102,12 @@ cd your-project
   compiler reviews it, and aic names such an override on every compile.
 - **Keep working in parallel.** Submit what you already know while the worker
   is busy; it reads it at its next tool call.
-- **Program in concepts.** `aic concepts` writes the whole app as one tree of
+- **Program in concepts.** `aic concepts` (`:Aic concepts` in Neovim) writes the whole app as one tree of
   concepts (`.aic/docs/app.aic`: the `.aic` extension is what makes a doc a
-  concept doc), in your style from then on. Neovim highlights it (names
+  concept doc), in your style from then on; an app with something a user sees
+  also gets `look` (its theme values, what it loads) and `pages`, `screens` or
+  `scenes` (web, desktop/mobile, game: one concept per kind, mapped to the
+  templates' pieces or a scene's nodes). Neovim highlights it (names
   coloured by depth, `// notes` as comments, `>` and `{ shapes }`) and folds
   it by indentation. Each `:w` re-indexes the code against it
   (mismatch, `to build:`, unspecified), asking the model only about what
@@ -177,6 +182,7 @@ next compile, so it asks only once.
 ## CLI
 
 ```
+aic help                     # how to work with aic (Neovim: :help aic)
 aic init | sessions | attach [sid|--auto] | status
 aic watch [--no-auto-compile]  # trace builder; recompiles concept docs after a worker's turn (the plugin starts it)
 aic docs [--json]            # list docs

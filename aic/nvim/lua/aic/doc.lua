@@ -252,6 +252,49 @@ function M.names()
   return out
 end
 
+-- :Aic concepts [NAME]: `aic concepts` writes the app's first concept doc from the code (a model call:
+-- async, its progress in the statusline and echo area), then it shows here and :w indexes it. No NAME:
+-- the CLI's default (app), unless the project has a concept doc already. The CLI refuses a doc that exists.
+function M.outline(name)
+  name = vim.trim(name or ''):gsub('%.aic$', '')
+  if name == '' then
+    local have = vim.tbl_filter(M.is_concept, M.names())
+    if #have > 0 then
+      return util.notify(('aic: there is a concept doc already (%s): :Aic doc %s opens it; :Aic concepts NAME '
+        .. 'writes another'):format(table.concat(have, ', '), have[1]))
+    end
+    name = 'app'
+  end
+  if not M.valid(name) then
+    return util.notify('aic: bad doc name ' .. name .. ' (letters, digits, _ . -)', vim.log.levels.ERROR)
+  end
+  if M.outlining then
+    return util.notify(('aic: %s.aic is being written (%ds): it opens when it is done'):format(
+      M.outlining.name, os.time() - M.outlining.started))
+  end
+  local root = state.root
+  local live = require('aic.live')
+  if live.root ~= root then
+    live.start(root)
+  end
+  M.outlining = { name = name, started = os.time() }
+  util.notify(('aic: writing %s.aic from the code (a model call, a minute or two)'):format(name))
+  backend.run({ 'concepts', '-q', '--doc', name }, root, function(ok, out, err)
+    M.outlining = nil
+    if not ok then
+      local msg = vim.trim(err ~= '' and err or out):gsub('^aic: ', '')
+      return util.notify('aic: ' .. util.oneline(msg ~= '' and msg or 'aic concepts failed'), vim.log.levels.WARN)
+    end
+    local m = api.nvim_get_mode().mode:sub(1, 1)
+    if state.root ~= root or m == 'i' or m == 'R' or m == 'c' then
+      return util.notify(('aic: wrote %s.aic: :Aic doc %s opens it; :w there indexes the code against it'):format(
+        name, name))
+    end
+    M.show(name)
+    util.notify(('aic: wrote %s.aic: it is yours now; :w indexes the code against it'):format(name))
+  end)
+end
+
 ---------------------------------------------------------------------------
 -- compile + diagnostics
 

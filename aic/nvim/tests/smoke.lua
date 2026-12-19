@@ -2291,7 +2291,7 @@ do
   end
   local steps = { 'Aic', 'Aic history', 'Aic questions', 'Aic doc', 'Aic toggle', 'Aic toggle', 'Aic diagnostics',
     'Aic next-unseen', 'Aic prev-unseen', 'Aic attach', 'Aic usage', 'Aic blame', 'Aic last-answer', 'Aic ask', 'Aic what-if',
-    'Aic refresh', 'Aic compile', 'Aic hold', 'Aic continue', 'Aic fix', 'Aic fix!', 'Aic ask-template', 'Aic blame-show', 'Aic blame-lines', 'Aic run' }
+    'Aic refresh', 'Aic compile', 'Aic hold', 'Aic continue', 'Aic fix', 'Aic fix!', 'Aic ask-template', 'Aic blame-show', 'Aic blame-lines', 'Aic run', 'Aic help', 'Aic help loop' }
   local keys = { 'z', 't', 'q', 'd', 'e', 'u', 'U', 'b', 'l', '?', 'w', 'h', 'c', 'g', ']', '[', 'a', 's', 'S', 'p', 'f', 'A', 'o', 'r', 'R' }
   for _, c in ipairs(steps) do
     pcall(vim.cmd, c)
@@ -3731,6 +3731,94 @@ esac
   ok(last_note():find('not sent: app has unsaved changes, and this lets the worker rewrite it', 1, true), last_note())
   vim.cmd('silent! bwipeout!')
   vim.api.nvim_buf_call(docbuf, function() vim.cmd('silent edit!') end)
+
+  vim.cmd('silent! %bwipeout!')
+  cfg.bin, vim.env.PATH = bin0, path0
+  if root0 then
+    require('aic.state').activate(root0)
+    wait(3000, function() return require('aic.state').root == root0 end)
+  end
+end
+
+-- :Aic concepts (the real aic, a fake `claude`): async, the new doc in this window, refusals; then :Aic help
+do
+  local cfg = require('aic.config').options
+  local bin0, path0 = cfg.bin, vim.env.PATH
+  local root0 = require('aic.state').root
+  cfg.bin = vim.fn.fnamemodify(plugin_dir, ':h') .. '/bin/aic'
+  local proj = vim.fn.resolve(vim.fn.tempname())
+  local fakebin = proj .. '-bin'
+  local tree = 'notes_app\n    log_in\n        check_password\n'
+  write(fakebin .. '/claude', ([[#!/bin/sh
+cat > /dev/null
+sleep 1
+printf '%%s\n' '{"type":"system","subtype":"init","model":"claude-opus-5-5","session_id":"o"}'
+printf '%%s\n' '%s'
+]]):format(vim.json.encode({ type = 'result', subtype = 'success', is_error = false, result = '', total_cost_usd = 0,
+    session_id = 'o', usage = { input_tokens = 1, output_tokens = 1 }, structured_output = { tree = tree } })))
+  vim.fn.setfperm(fakebin .. '/claude', 'rwxr-xr-x')
+  vim.env.PATH = fakebin .. ':' .. path0
+  vim.fn.mkdir(proj .. '/.aic', 'p')
+  write(proj .. '/server.py', 'def login(user, pw):\n    return pw == "x"\n')
+  require('aic.state').activate(proj)
+  wait(5000, function() return require('aic.state').root == proj end)
+  vim.cmd('silent! %bwipeout!')
+  vim.cmd.edit(vim.fn.fnameescape(proj .. '/server.py'))
+  local code = vim.api.nvim_get_current_buf()
+  local function one_window()
+    return #vim.api.nvim_tabpage_list_wins(0) == 1 and #vim.api.nvim_list_tabpages() == 1
+  end
+  local docfile = proj .. '/.aic/docs/app.aic'
+  local function said(n, pat) -- (a notice since notes[n]: others, scheduled earlier, may come after it)
+    for i = n + 1, #notes do
+      if notes[i]:find(pat, 1, true) then
+        return notes[i]
+      end
+    end
+  end
+  local n0, t0 = #notes, vim.uv.hrtime()
+  vim.cmd('Aic concepts')
+  ok((vim.uv.hrtime() - t0) / 1e6 < 800 and vim.api.nvim_get_current_buf() == code
+    and wait(3000, function() return said(n0, 'writing app.aic from the code') ~= nil end),
+    ':Aic concepts returns at once, says it is writing app.aic')
+  n0 = #notes
+  vim.cmd('Aic concepts')
+  ok(wait(3000, function() return said(n0, 'app.aic is being written') ~= nil end), 'a second one while it runs: refused')
+  ok(wait(15000, function() return vim.api.nvim_buf_get_name(0) == docfile end) and one_window(),
+    'when done the doc shows in this window, no split')
+  ok(vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.split(vim.trim(tree), '\n'))
+    and vim.bo.filetype == 'aic' and not vim.bo.modified, 'it is the tree the model wrote, a concept doc')
+  ok(said(n0, 'wrote app.aic: it is yours now; :w indexes the code against it'), 'and says :w indexes it')
+  n0 = #notes
+  vim.cmd('Aic concepts')
+  ok(wait(3000, function() return said(n0, 'there is a concept doc already (app): :Aic doc app opens it') ~= nil end),
+    'no name, a concept doc there: says so')
+  n0 = #notes
+  vim.cmd('Aic concepts app')
+  ok(wait(5000, function() return said(n0, 'exists: it is yours now') ~= nil end)
+    and vim.api.nvim_buf_get_name(0) == docfile, 'the doc exists: the CLI refuses, in one line: '
+    .. tostring(said(n0, 'exists')))
+  n0 = #notes
+  vim.cmd('Aic concepts bad/name')
+  ok(wait(3000, function() return said(n0, 'bad doc name') ~= nil end), 'a bad name')
+
+  -- :Aic help: the manual in this window (never a split), <C-^> back, topics complete
+  local docbuf = vim.api.nvim_get_current_buf()
+  vim.cmd('Aic help concepts')
+  ok(one_window() and vim.bo.buftype == 'help' and vim.fn.getline('.'):find('*aic-concepts*', 1, true) ~= nil,
+    ':Aic help concepts: the help in this window: ' .. vim.fn.getline('.'))
+  vim.cmd('Aic help')
+  ok(one_window() and vim.fn.getline('.'):find('*aic.txt*', 1, true) ~= nil, ':Aic help: its top')
+  vim.cmd('help aic-loop')
+  ok(one_window() and vim.fn.getline('.'):find('*aic-loop*', 1, true) ~= nil, ':help from there stays here')
+  vim.cmd('execute "normal! \\<C-^>"')
+  ok(vim.api.nvim_get_current_buf() == docbuf, '<C-^> goes back to the doc')
+  n0 = #notes
+  vim.cmd('Aic help nosuch')
+  ok(one_window() and vim.api.nvim_get_current_buf() == docbuf and said(n0, 'E149: Sorry, no help for aic-nosuch'),
+    'an unknown topic: an error, the doc stays')
+  ok(vim.tbl_contains(vim.fn.getcompletion('Aic help ', 'cmdline'), 'workflow')
+    and vim.deep_equal(vim.fn.getcompletion('Aic help lo', 'cmdline'), { 'loop' }), ':Aic help <Tab>: the topics')
 
   vim.cmd('silent! %bwipeout!')
   cfg.bin, vim.env.PATH = bin0, path0

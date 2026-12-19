@@ -8,6 +8,17 @@ vim.g.loaded_aic = 1
 -- aic gives a .aic file a meaning (compile, gd, diagnostics).
 vim.filetype.add({ pattern = { ['.*/%.aic/docs/[^/]+%.aic'] = 'aic' } })
 
+-- The manual (doc/aic.txt, :help aic): its tags file, made when missing or older than it, since a plugin
+-- loaded from a dir (lazy.nvim `dir =`, a runtimepath entry) gets no :helptags of its own.
+do
+  local uv = vim.uv or vim.loop
+  local docdir = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h') .. '/doc'
+  local txt, tags = uv.fs_stat(docdir .. '/aic.txt'), uv.fs_stat(docdir .. '/tags')
+  if txt and (not tags or tags.mtime.sec < txt.mtime.sec) then
+    pcall(vim.cmd.helptags, vim.fn.fnameescape(docdir))
+  end
+end
+
 local function aic()
   return require('aic')
 end
@@ -37,6 +48,11 @@ local subs = {
     desc = 'show a doc (default: the current/last one)',
   },
   ['doc-new'] = { fn = function(o) aic().doc_new(o.args) end, nargs = '?', desc = 'new doc' },
+  concepts = {
+    fn = function(o) aic().concepts(o.args) end,
+    nargs = '?',
+    desc = "write the app's first concept doc NAME.aic (default: app) from the code (a model call), then show it",
+  },
   prompts = { fn = function() aic().prompts() end, desc = 'edit or make a prompt template' },
   submit = {
     fn = function(o) aic().submit({ range = o.range, line1 = o.line1, line2 = o.line2 }) end,
@@ -146,6 +162,12 @@ local subs = {
     nargs = '*',
     complete = function(lead, line) return require('aic.run').complete(lead, line) end,
     desc = "the start file's commands: pick one in a float, or run NAME [ARGS...]",
+  },
+  help = {
+    fn = function(o) aic().help(o.args) end,
+    nargs = '?',
+    complete = function(lead) return aic().help_topics(lead) end,
+    desc = 'the manual (:help aic, or aic-TOPIC) in this window',
   },
 }
 

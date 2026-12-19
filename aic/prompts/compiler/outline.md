@@ -18,7 +18,20 @@ Form (the human's style, follow it exactly):
 - Level one: the app itself, one line. Level two: its features as a user or a caller sees them (for example sign up,
   log in, notes, share, API, start up). Level three: the steps and rules of each feature. Level four: data shapes.
 - Fold deeper detail: a step whose code holds several rules or branches of its own ends with ` >`, and those are left
-  out (they can be expanded from the code later). Never deeper than four levels. About forty to sixty lines in all.
+  out (they can be expanded from the code later). Never deeper than four levels. About forty to sixty lines in all,
+  up to eighty with the UI sections below.
+- Only when the app has something a user SEES (web pages: templates, CSS, front-end JS; desktop or mobile
+  screens: Qt .ui, XAML, Android layouts, SwiftUI views; game scenes and HUD: Godot .tscn scenes, .tres themes),
+  two more level-two sections, last:
+  `look`: `theme` with a `{ }` line of the real values that set the appearance (fonts, sizes, colours, as
+  `{ font: sans-serif, width: 40rem, border: #2563eb }`), and `head` (web) or `loads` with a `{ }` line of what
+  is loaded (external css and js, per-page title, meta; fonts, textures, sounds, scenes).
+  Then one section named after what the app has: `pages` (web), `screens` (desktop, mobile), `scenes` (games).
+  One concept per KIND, not per URL or instance (list pages, detail pages, form pages; menu, level, game over),
+  the shared parts first and named once (`layout` with nav and flash messages, `hud`), forms with their
+  `{ fields }`, ` >` on parts not detailed. Name what a person sees, so each maps to a piece of the code (a
+  form, the nav, a block, a scene's node).
+  Nothing a user sees (a library, a CLI, an API): neither section.
 - No markdown: no bullets, headings, code fences, or blank lines inside the tree.
 - Every feature, rule and piece of data someone could want to change has a place. Leave out tests.
 Answer with tree = the doc text only.

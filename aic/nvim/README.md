@@ -4,6 +4,10 @@ Neovim client for **aic** (see `../DESIGN.md`, `../PROTOCOL.md`). Pure Lua, no
 dependencies, Neovim 0.10+. It only reads files under `.aic/` and runs the
 `aic` CLI; it never talks to Claude directly.
 
+**How to work with it** (setup, an existing project, a new one, the daily
+loop): the manual, `:help aic` or `:Aic help [TOPIC]` (`doc/aic.txt`). This
+README is the full reference.
+
 ## Install
 
 lazy.nvim (local dir):
@@ -100,7 +104,12 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>x` | `:Aic expand [CONCEPT]`: the model proposes the cursor concept's children from its code; pick them in a float (see [Expand](#expand)) | `(aic-expand)` |
 | `<prefix>X` | `:Aic expand! [CONCEPT]`: the same, inserted at once (no float) | `(aic-expand-quick)` |
 
-Other commands: `:Aic` (show the last aic view here), `:Aic doc [name]`, `:Aic compile`,
+Other commands: `:Aic` (show the last aic view here), `:Aic concepts [NAME]` (the app's
+first concept doc from its code: `aic concepts --doc NAME`, default `app`; a model call,
+async, its progress in the statusline; then the doc shows in this window and `:w` indexes
+it. Without NAME it stops when the project has a concept doc; the CLI refuses one that
+exists), `:Aic help [TOPIC]` (the manual in this window, not a split; `<Tab>` completes
+the topics), `:Aic doc [name]`, `:Aic compile`,
 `:Aic chat <text>`, `:Aic prev-unseen`, `:Aic refresh`, `:Aic compact compile|ask|worker`,
 `:Aic reset compile|ask`, `:Aic skill` (install the `aic-prompts` skill: run
 `/aic-prompts` in the worker to turn requests you repeat into templates). `<Plug>(aic-open)`,
@@ -780,6 +789,13 @@ own (`tmux -L aicrun-test-<pid>`, killed after): background windows, the
 running dot, `<CR>` going to a running one, `a` with shell-split arguments,
 `:Aic run NAME ARGS`, name completion; and with no start file the plain
 notice, or the `start` template's preview in an aic project (nothing sent).
+`:Aic concepts` with the real `aic` and a fake `claude`: async, a second one
+refused while it runs, the doc shown in this window, the refusals (a concept
+doc already there, the doc exists, a bad name); `:Aic help [TOPIC]` in the
+current window (also `:help` from there, `<C-^>` back, an unknown topic,
+topic completion). `../tests/test_manual.py` checks that every `:Aic SUB` in
+`doc/aic.txt` is in the dispatcher and every `aic SUB` in it and in `aic help`
+is a real subcommand.
 
 ```sh
 nvim --headless -u NONE -l tests/blame.lua       # AI blame, fake aigource

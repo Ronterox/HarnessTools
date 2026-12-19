@@ -5,8 +5,8 @@ import os
 import signal
 import sys
 
-from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, history, hook, live, paths, prompts,
-               run, sources, style, usage, watch, worker)
+from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, guide, history, hook, live, paths,
+               prompts, run, sources, style, usage, watch, worker)
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -100,6 +100,7 @@ def main(argv=None):
         return run.main(argv[1:])
     ap = argparse.ArgumentParser(prog="aic", description="AI compiler: review a coding AI while it works")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("help", help="how to work with aic: setup, the two ways in, the daily loop")
     sub.add_parser("init", help="create .aic/ and install worker hooks")
     p = sub.add_parser("sessions", help="list worker sessions")
     p.add_argument("--json", action="store_true")
@@ -254,6 +255,9 @@ def main(argv=None):
     try:
         if a.cmd in ("compile", "fix") and a.file:
             return _file_cmd(a)
+        if a.cmd == "help":  # (needs no .aic/)
+            print(guide.text(so))
+            return 0
         if a.cmd == "init":  # (WorkerError on a broken settings file is reported below)
             root = paths.init_root()
             sp = worker.init(root, BIN)

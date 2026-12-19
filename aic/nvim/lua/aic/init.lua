@@ -388,6 +388,13 @@ function M.doc_new(name)
   end, true)
 end
 
+-- :Aic concepts [NAME]: the first concept doc, from the code (doc.lua).
+function M.concepts(name)
+  ensure(function()
+    mod('doc').outline(name)
+  end, true)
+end
+
 -- AI blame (aigource): any file in a git repo, aic session or not.
 function M.blame()
   ensure_setup()
@@ -537,6 +544,45 @@ end
 function M.run(args)
   ensure_setup()
   mod('run').open(args)
+end
+
+-- :Aic help [TOPIC]: the manual (doc/aic.txt: `:help aic`, or `:help aic-TOPIC`) in this window, never a
+-- split: :help stays in the current window when that shows a help buffer, so an empty one goes there first.
+function M.help(topic)
+  topic = vim.trim(topic or ''):gsub('^aic%-', '')
+  local tag = topic == '' and 'aic.txt' or topic:match('^:') and topic or ('aic-' .. topic) -- (:Aic help :Aic)
+  local win, prev = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  if vim.bo[prev].buftype ~= 'help' then
+    local scratch = api.nvim_create_buf(false, true)
+    vim.bo[scratch].buftype = 'help'
+    vim.bo[scratch].bufhidden = 'wipe'
+    vim.cmd("normal! m'")
+    api.nvim_win_set_buf(win, scratch)
+  end
+  local ok, err = pcall(vim.cmd.help, tag)
+  if not ok then
+    if api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) ~= prev and api.nvim_buf_is_valid(prev) then
+      api.nvim_win_set_buf(win, prev)
+    end
+    return util.notify('aic: ' .. (tostring(err):match('E%d+:.*') or tostring(err)), vim.log.levels.ERROR)
+  end
+  local name = api.nvim_buf_is_valid(prev) and api.nvim_buf_get_name(prev) or ''
+  if name ~= '' and api.nvim_get_current_buf() ~= prev then -- (<C-^> goes back to where you were)
+    pcall(vim.cmd, 'keepjumps balt ' .. vim.fn.fnameescape(name))
+  end
+end
+
+-- Topics for :Aic help <Tab>: the manual's `aic-*` tags, without the prefix.
+function M.help_topics(lead)
+  local out = {}
+  for _, t in ipairs(vim.fn.getcompletion('aic-', 'help')) do
+    local name = t:match('^aic%-(.+)$')
+    if name and name:sub(1, #lead) == lead then
+      table.insert(out, name)
+    end
+  end
+  table.sort(out)
+  return out
 end
 
 -- Statusline component: cached, never does IO.

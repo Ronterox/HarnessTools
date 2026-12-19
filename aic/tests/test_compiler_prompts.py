@@ -174,6 +174,13 @@ class CompilerTemplatesTest(unittest.TestCase):
         self.assertEqual(ls["whatif"]["task"], "whatif")
         self.assertIn("unknown key", ls["nokey"]["error"])
 
+    def test_outline_gives_whatever_a_user_sees_a_look(self):
+        # web pages, desktop/mobile screens and game scenes: `look` and a section named after them; else neither
+        body = compiler_prompts.find(self.root, "outline")["body"]
+        for word in ("`look`", "`pages` (web)", "`screens` (desktop, mobile)", "`scenes` (games)", "Godot .tscn",
+                     "Nothing a user sees (a library, a CLI, an API): neither section."):
+            self.assertIn(word, body)
+
     def test_cli_print_asks_nothing(self):
         out = io.StringIO()
         with self.fake(), mock.patch.object(paths, "find_root", lambda *a: self.root), \

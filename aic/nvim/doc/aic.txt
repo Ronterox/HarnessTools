@@ -1,0 +1,289 @@
+*aic.txt*  Program an app in concepts; a Claude worker builds them
+
+==============================================================================
+CONTENTS                                                *aic* *aic-contents*
+
+  1. What aic is ...................................... |aic-intro|
+  2. Set up ............................................ |aic-setup|
+  3. The way to work .................................. |aic-workflow|
+     A. An existing project ........................... |aic-existing|
+     B. A new project, from zero ...................... |aic-new|
+  4. Concept docs ..................................... |aic-concepts|
+  5. Every day: edit, save, build .................... |aic-loop|
+  6. Exploring the app ................................ |aic-explore|
+  7. Pages and looks .................................. |aic-ui|
+  8. Running the app .................................. |aic-run|
+  9. Commands and keys ................................ |aic-commands|
+
+`:Aic help TOPIC` opens one of these here: `:Aic help loop`.
+
+==============================================================================
+1. WHAT AIC IS                                                    *aic-intro*
+
+aic supervises a Claude Code session, the WORKER, that edits your project
+in tmux. You write what the app is as one tree of concepts, the CONCEPT DOC
+(`.aic/docs/app.aic`). Each |:w| indexes the code against it: every line is
+built, mismatched or still to build. You send the worker what the code does
+not do yet, read along in the history, and the doc is checked again when the
+worker's turn ends. A second Claude, the compiler, does the indexing; it
+never writes files.
+
+Everything aic shows is a buffer in the current window or a float: aic never
+opens a split or a tab. `<C-o>` and `<C-^>` bring you back.
+
+The keys below use the default prefix `<leader>z` (|aic-commands|). The full
+reference of every command, key and option is the plugin's README:
+`aic/nvim/README.md`. In a terminal, `aic help` prints the same way of
+working in CLI terms.
+
+==============================================================================
+2. SET UP                                                         *aic-setup*
+
+Once per project, in its root: >sh
+    aic init
+<This makes `.aic/` (gitignored: `git clean -fdx` deletes your docs) and
+installs the worker's hooks in `.claude/settings.local.json`. In Neovim,
+`:Aic` and `:Aic concepts` offer to run it for you.
+
+The worker: start `claude` in the project, inside tmux, as usual. A Claude
+already running there must be restarted once to load the hooks. Sends
+(|aic-loop|) reach it by typing into its pane, so it must be in tmux.
+
+The plugin (lazy.nvim): >lua
+    { dir = '/path/to/aic/nvim',
+      config = function() require('aic').setup({}) end }
+<Options (prefix, keymaps, auto_compile...): `aic/nvim/README.md`, "Install".
+The plugin makes this manual's tags itself when they are missing or older
+than it, so `:help aic` works without |:helptags|.
+
+==============================================================================
+3. THE WAY TO WORK                                             *aic-workflow*
+
+Two ways in, then one loop:
+
+  A. the project has code but no concept doc: aic writes the first doc from
+     the code, and it is yours from then on (|aic-existing|);
+  B. the project is empty: you write the doc, the worker builds it
+     (|aic-new|);
+  then: edit the doc, |:w|, build what is pending (|aic-loop|).
+
+------------------------------------------------------------------------------
+A. AN EXISTING PROJECT                                         *aic-existing*
+
+1. `:Aic concepts` writes the app's first concept doc from its code (one
+   model call, a minute or two; the statusline shows it working). Without a
+   name it is `app.aic`; `:Aic concepts flask` writes `flask.aic`. When it is
+   done the doc opens in the current window.
+2. Read it. It is yours now: rename concepts, add `// notes`, delete what you
+   don't care about, in your own style.
+3. |:w| indexes the code against it. Diagnostics land on the lines (`gl`
+   shows a line's; `<leader>ze` loads them into the quickfix list).
+4. From here on it is the daily loop: change a line, |:w|, `:Aic build`
+   (|aic-loop|).
+
+`:Aic concepts` refuses when the doc exists ("it is yours now"); delete the
+file to start over. Without a name it also stops when the project has a
+concept doc already, and says which.
+
+------------------------------------------------------------------------------
+B. A NEW PROJECT, FROM ZERO                                         *aic-new*
+
+1. `aic init` in the empty project and start the worker (|aic-setup|).
+2. `:Aic doc-new app.aic` makes an empty concept doc and shows it.
+3. Write the tree (|aic-concepts|). Put the stack on the top line, as a note:
+>
+    todo_app // python flask, sqlite
+        todos
+            add_todo
+                { title, due }
+            complete_todo
+        sign_in >
+<
+4. |:w|: with no code yet every concept is "to build".
+5. Send it with one of three templates:
+     `:Aic build grill`   asks you about details and edge cases first, a few
+                        questions at a time, then plans and builds;
+     `:Aic build plan`    asks nothing: writes out the doc's part in full
+                        (it fills in the ` >` lines itself), then builds;
+     `:Aic build build`   builds the concepts as written (`:Aic build` alone
+                        does the same).
+   `plan` and `grill` may rewrite the doc for that request: aic backs it up
+   first, lets the worker write that one file, and the preview says so. The
+   doc's buffer reloads when the worker writes it (unless you have unsaved
+   changes: then you are warned and it is left alone). `:Aic grant-end` ends
+   that permission at once.
+
+==============================================================================
+4. CONCEPT DOCS                                                *aic-concepts*
+
+A concept doc is `.aic/docs/NAME.aic`: one concept per line, nested by
+indentation (four spaces a level), a child refining its parent.
+
+  `snake_case name`     a feature, a step, a rule, a thing
+  `// note`             after a name: a rule or limit worth seeing
+                      (`throttle_failures // 3 fails per 10 min, then 429`)
+  `{ a, b }`            on its own line: the shape of the data its parent
+                      owns
+  ` >` at the end       there is more here, not written yet
+
+Neovim colours names by depth and folds the doc by indentation. On a
+concept line `gd` jumps to its code and `K` shows it at a glance
+(|aic-explore|).
+
+Each |:w| compiles the doc: the compiler maps every line to code, asking the
+model only about what changed. A line is ok, mismatched (the code does
+something else), to build (no code yet) or unspecified; code no concept
+describes is a warning. `gl` shows the diagnostics of the cursor line,
+`<leader>ze` (`:Aic diagnostics`) puts them all in the quickfix list (never
+opened: |:copen| is yours), and `:Aic fix` asks the compiler for edits to
+the doc that fix them, picked in a float.
+
+==============================================================================
+5. EVERY DAY: EDIT, SAVE, BUILD                                    *aic-loop*
+
+1. Edit the doc: add a concept, change a note, delete a line.
+2. |:w|. New lines, mismatches and lines edited since the code last matched
+   them are PENDING.
+3. `:Aic build` (or `<leader>zB`, which first lets you pick build, plan,
+   grill or optimize) renders a prompt of every pending concept and opens it
+   in the current window: the PREVIEW.
+   - Select lines with |V| first (`<leader>zB` in visual mode, or
+     `:'<,'>Aic build`) to send just the concepts on them, pending or not.
+   - The preview is a buffer: edit anything. |:w| sends exactly what you
+     see; leaving it (`<C-^>`) sends nothing.
+   - `<C-t>` in the preview switches tests on or off; the choice is kept
+     for the project.
+   - `:Aic build!` sends at once, interrupting the worker's running tool.
+     Without `!` the worker reads it at its next tool call.
+4. Watch it work: `<leader>zt` shows the history (`]u` next unseen, `<CR>`
+   a node's diff, `gf` to its code). `<leader>zh` (`:Aic hold`) stops the
+   worker at its next tool call, `<leader>zc` (`:Aic continue`) lets it go.
+5. When the worker's turn ends having changed files, aic recompiles the
+   concept docs by itself (`aic watch`, which the plugin starts), updates
+   the diagnostics, and one notice says what the turn built and what is
+   still to build. Set `auto_compile = false` to turn that off.
+
+`:Aic build` refuses with no worker, with unsaved changes in the doc (|:w|
+first) and when nothing is pending. `plan` and `grill` may rewrite the doc
+(|aic-new|); `optimize` needs a selection.
+
+==============================================================================
+6. EXPLORING THE APP                                            *aic-explore*
+
+In a concept doc, on a concept line:
+
+  `K`               the concept at a glance: status, note, diagnostics, what
+                  changing it touches and its code graph
+  `gd`              its code, in this window
+  `gt`              the tests that reach it (also in code files)
+  `<leader>zT`      `:Aic touch`: what changing it touches: code, concepts
+                  sharing that code, callers, routes, tests
+  `<leader>zG`      `:Aic graph`: its code graph (on a blank line: the
+                  whole app's)
+  `<leader>zx`      `:Aic expand`: the model proposes the concept's children
+                  from its code, in a float: `<CR>` inserts them, `q` drops
+                  them
+  `<leader>zX`      `:Aic expand!`: the same, inserted at once
+
+The same commands work from a code file, on the code under the cursor, and
+take a name: `:Aic touch throttle_failures`, `:Aic graph auth.py:login`.
+
+`<leader>z/` (`:Aic find where are failed logins counted`): the concepts
+that answer a question, with their code (one model call). `:Aic find!`
+shows the last answer again.
+
+The results open in one float: `<CR>` goes to what is under the cursor,
+`t` `r` `gt` show its touch, graph or tests in place, `<BS>` goes back,
+`q` closes.
+
+==============================================================================
+7. PAGES AND LOOKS                                                   *aic-ui*
+
+When the app has something a user sees (web pages; desktop or mobile screens;
+game scenes and HUD), `:Aic concepts` gives the doc two more sections, here
+for a web app:
+>
+    look
+        theme
+            { font: sans-serif, width: 40rem, border: #2563eb }
+        head
+            { title_per_page, pico.css }
+    pages
+        layout // every page extends it
+            nav
+            flash_messages
+        login_page
+            login_form
+                { username, password }
+        notes_list_page >
+<
+`look` holds the real values that set the appearance and what is loaded;
+`pages` has one concept per kind of page, the shared layout first. A
+desktop or mobile app gets `screens`, a game `scenes` (menu, level, `hud`)
+instead. aic splits templates into pieces (head, style, nav, each form,
+each block) and Godot scenes into their nodes, so these concepts map to
+precise code: `gd` on `login_form` lands on the form. Change a colour in `theme` or a field in a form, |:w|, `:Aic build`,
+as for any concept.
+
+For every build that changes what a page looks like, the worker is asked to
+run the app the way your `start` file does (|aic-run|) and take a
+screenshot of each changed page before and after, and to tell you where it
+saved them (or why it could not).
+
+==============================================================================
+8. RUNNING THE APP                                                  *aic-run*
+
+`<leader>zR` (`:Aic run`) lists what the project's `start` file can run, in
+a float: `<CR>` starts the command under the cursor in a background tmux
+window (outside tmux: a terminal buffer here), `o` starts it and goes
+there, `a` asks for its arguments, `<Tab>` marks several. `:Aic run NAME`
+runs one directly. It needs no `.aic/`.
+
+The `start` file is an argc (or plain shell) script at the project root
+(`start NAME` in your shell). The worker keeps it current: every build that
+adds, renames or removes something you run (a server, a database step, the
+tests) updates its command. With no `start` file, `:Aic run` offers to ask
+the worker for one (the `start` template's preview; |:w| sends it).
+
+==============================================================================
+9. COMMANDS AND KEYS                                  *aic-commands* *:Aic*
+
+One command, `:Aic`, with subcommands; `<Tab>` completes them and their
+arguments. `:Aic` alone shows the last aic view here. Keys are under the
+prefix `<leader>z` (`setup({ prefix = ... })`; `keymaps = false` installs
+none). The full table: `aic/nvim/README.md`, "Keymaps".
+
+Concept docs ~
+  `:Aic concepts [NAME]`           write the first doc from the code
+  `:Aic doc-new NAME.aic`          a new, empty concept doc    `<leader>zD`
+  `:Aic doc [NAME]`, `:Aic docs`     show a doc, pick one        `<leader>zd`
+  `:Aic diagnostics`               diagnostics -> quickfix     `<leader>ze`
+  `:Aic fix`                       edits that fix them         `<leader>zf`
+  `gl` `gd` `K` `gt`                 diagnostics, code, glance, tests
+
+Building ~
+  `:Aic build[!] [TEMPLATE]`       send what is pending        `<leader>zB`
+  `:Aic grant-end`                 end a plan/grill's doc write
+  `:Aic hold`                      pause the worker            `<leader>zh`
+  `:Aic continue [MESSAGE]`        release it                  `<leader>zc`
+  `:Aic history`                   what the worker did         `<leader>zt`
+  `:Aic toggle`                    code <-> last aic view      `<leader>zz`
+
+Exploring ~
+  `:Aic touch [TARGET]`            what a change touches       `<leader>zT`
+  `:Aic graph [TARGET]`            the code graph              `<leader>zG`
+  `:Aic tests [TARGET]`            the tests that reach it     `gt`
+  `:Aic find[!] [QUESTION]`        concepts answering it       `<leader>z/`
+  `:Aic hover`                     a concept at a glance       `K`
+  `:Aic expand [CONCEPT]`          propose its children        `<leader>zx`
+  `:Aic expand! [CONCEPT]`         insert them at once         `<leader>zX`
+
+Running and more ~
+  `:Aic run [NAME [ARGS]]`         the start file's commands   `<leader>zR`
+  `:Aic usage`                     context, cost, quota        `<leader>zU`
+  `:Aic help [TOPIC]`              this manual, here
+
+Free-form docs (`.aic/docs/*.md`), `:Aic submit`, questions (`:Aic ask`),
+AI blame and the rest: `aic/nvim/README.md`.
+
+ vim:tw=78:ts=8:ft=help:norl:
