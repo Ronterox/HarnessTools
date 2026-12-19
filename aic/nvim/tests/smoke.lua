@@ -44,6 +44,8 @@ end
 vim.env.TMUX, vim.env.TMUX_PANE = nil, nil
 vim.env.TMUX_TMPDIR = vim.fn.tempname()
 vim.env.XDG_STATE_HOME = vim.fn.tempname() -- (aic's per-user state: grants, backups, the expand cache)
+vim.env.XDG_CACHE_HOME = vim.fn.tempname() -- (the readers engine's caches)
+vim.env.XDG_CONFIG_HOME = vim.fn.tempname() -- (user reader extensions)
 vim.fn.mkdir(vim.env.TMUX_TMPDIR, 'p', 448)
 
 -- silence notifications but keep them for assertions
