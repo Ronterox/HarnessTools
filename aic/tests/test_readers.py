@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
-from aic import cli, compiler, concepts, foreign, graph, paths, readers, style  # noqa: E402
+from aic import cli, compiler, concepts, graph, paths, readers, style  # noqa: E402
 
 VENV = readers.venv_python()
 HAVE_ENGINE = os.access(VENV, os.X_OK) and not readers.status()["missing"]
@@ -342,6 +342,36 @@ class EngineCacheTest(unittest.TestCase):
             self.assertEqual(self.engine.load_cache(os.path.join(tmp, "link"), "v"), {})
 
 
+class PrivateCacheTest(unittest.TestCase):
+    """The engine's answers (readers.export) live in the user's cache: 0600 files in a 0700 dir, never read when
+    writable by others or a symlink, never in the project; unused for 30 days: removed at the next save."""
+
+    def test_the_private_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}):
+                path = readers._stem("/some/project") + ".json"
+                self.assertTrue(path.startswith(os.path.join(tmp, "aic", "readers") + os.sep))
+                readers.write_private(path, {"key": "k"})
+            self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
+            self.assertEqual(oct(os.stat(os.path.dirname(path)).st_mode & 0o777), "0o700")
+            self.assertEqual(readers.read_private(path), {"key": "k"})
+            os.chmod(path, 0o622)  # writable by others: never read
+            self.assertIsNone(readers.read_private(path))
+            os.chmod(path, 0o600)
+            link = path + ".link.json"
+            os.symlink(path, link)  # a symlink: never followed
+            self.assertIsNone(readers.read_private(link))
+            stale = os.path.join(os.path.dirname(path), "0" * 64 + ".split")
+            with open(stale, "w") as f:
+                f.write("x")
+            os.utime(stale, (1, 1))
+            readers.write_private(path, {"key": "k2"})
+            self.assertFalse(os.path.exists(stale))
+            self.assertTrue(os.path.exists(path))
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": "rel/cache", "HOME": "/home/u"}):
+            self.assertEqual(readers.cache_dir(), "/home/u/.cache/aic/readers")  # (relative: ignored, XDG spec)
+
+
 # -- manifests and detection --------------------------------------------------
 class XdgCase(unittest.TestCase):
     """A temporary user config (extensions) and cache; the project in self.root."""
@@ -358,9 +388,6 @@ class XdgCase(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         p = mock.patch.object(readers, "venv_python", lambda: VENV)
-        p.start()
-        self.addCleanup(p.stop)
-        p = mock.patch.object(foreign, "locate", lambda: (None, "aiblob not found"))
         p.start()
         self.addCleanup(p.stop)
         p = mock.patch.object(paths, "attached", lambda r: None)

@@ -18,8 +18,8 @@ import sys
 import tempfile
 import time
 
-from . import anchors, compiler, compiler_prompts, docs, fixes, foreign, graph, markup, paths, prompts, readers, \
-    style, userstate
+from . import anchors, compiler, compiler_prompts, docs, fixes, graph, markup, paths, prompts, readers, style, \
+    userstate
 
 DEFAULT_DOC = "app"
 SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "instance", "build", "dist"}
@@ -340,22 +340,19 @@ def run_file(rel, text):
 
 def scan(root):
     """Every unit of code in the project, read fresh: files in the readers
-    engine's languages (Python and extensionless scripts with a python shebang,
-    Rust, GDScript, Godot scenes, Java, C#, ...: readers.export) and, for now,
-    in aiblob's (C, JS/TS, Go, shell: foreign.export) by their spans
-    (_foreign_units), when the engine's venv / aiblob is there (without it:
-    one unit per file, and readers.notice says why); templates into their pieces (markup.split,
+    engine's languages (Python and extensionless scripts with a python or shell
+    shebang, JS/TS, C, Go, shell, Rust, GDScript, Godot scenes, Java, C#, ...:
+    readers.export) by their spans (_foreign_units), when the engine's venv is
+    there (without it: one unit per file, and readers.notice says why); templates into their pieces (markup.split,
     _markup_units); every other text file as one unit. Binaries, credential-like files and the root `start` file
     (run_file) are skipped (see _files for which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
-    (a unit from aiblob or the engine also has `foreign`: its facts, for graph.link)"""
+    (a unit from the engine also has `foreign`: its facts, for graph.link)"""
     texts, rels = {}, _files(root)
     for rel in rels:
         text = _text(os.path.join(root, rel))
         if text is not None and not run_file(rel, text):
             texts[rel] = text
-    foreign.choose(root)  # (aiblob or the readers engine reads JS/TS/C/Go/shell: the parity switch)
-    other = foreign.export(root, texts)
-    other.update(readers.export(root, texts, rels))
+    other = readers.export(root, texts, rels)
     units = {}
     for rel, text in texts.items():
         got = (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text)) or \
@@ -389,7 +386,7 @@ def _markup_units(rel, text):
 
 
 def _foreign_units(rel, text, recs):
-    """A file's units from aiblob's or the readers engine's function records:
+    """A file's units from the readers engine's function records:
     one per symbol, its pieces with their real lines (file-level code:
     `<module>`; in a language of the readers engine, symbol "": the file's own
     unit, id `file`, as a template's rest; a `whole` record has no pieces: the
@@ -662,10 +659,9 @@ def compiling(root):
     return False
 
 
-def _say_foreign():
-    """One line on stderr, once per command, when files in other languages stayed one unit each (or a
-    reader extension failed)."""
-    foreign.say()
+def _say_readers():
+    """One line on stderr, once per command, when code files stayed one unit each (or a reader extension
+    failed)."""
     readers.say()
 
 
@@ -673,7 +669,7 @@ def _compile_once(root, doc):
     t0 = time.time()
     turn = _take_turn(root, doc)
     p = _plan(root, doc)
-    _say_foreign()
+    _say_readers()
     files = {}
     for u in p["ask_units"]:
         files[u["file"]] = files.get(u["file"], 0) + 1
@@ -960,7 +956,7 @@ def touch(root, doc, query, units=None, g=None, current=None):
             shared.append({"line": n["line"], "key": n["key"], "text": n["text"], "code": both})
     if units is None:
         units = scan(root)
-        _say_foreign()
+        _say_readers()
     g = g or graph.build(root, units)
     near = graph.tests_reaching(g, code)
     tests = [dict(syms[t] if t in syms else span(units[t]), hops=near[t])
@@ -1130,7 +1126,7 @@ def touch_any(root, doc, query):
     if len(names) == 1:
         docs.resolve(root, names[0])
     units = scan(root)
-    _say_foreign()
+    _say_readers()
     try:
         t = target(root, names[0] if len(names) == 1 else None, q, units, concept=len(names) == 1)
     except docs.DocError:
@@ -1158,7 +1154,7 @@ def graph_view(root, unit=None, concept=None, doc=None, what=None, why=False):
     named whole is all its units]"""
     units = scan(root)
     g = graph.build(root, units)
-    _say_foreign()
+    _say_readers()
     q = what or unit or concept
     if not q:
         r = dict(g, graph=g)
@@ -1187,7 +1183,7 @@ def tests_of(root, doc, query):
     """`aic tests`: the tests that reach what `query` names (target), nearest first; when it names
     tests, the app code they reach instead. -> {label, [concept, doc,] tests | reaches: [span + hops]}"""
     units = scan(root)
-    _say_foreign()
+    _say_readers()
     g = graph.build(root, units)
     t = target(root, doc, query, units)
     ids = [i for i in t["ids"] if i in g["units"]]
@@ -1236,7 +1232,7 @@ def hover(root, doc, query):
     touch and the graph of its code (r_touch, r_graph: for touch_text and graph.view_text; none
     when it has no code yet)."""
     units = scan(root)
-    _say_foreign()
+    _say_readers()
     g = graph.build(root, units)
     doc = doc or default_doc(root)
     r = touch(root, doc, query, units, g)
@@ -1383,7 +1379,7 @@ def find(root, doc, question, dry=False):
     nodes, by_key, syms, _ = _current(root, doc)
     t = _template(root, "find")
     g = graph.build(root, scan(root))
-    _say_foreign()
+    _say_readers()
     values = {"doc.name": doc, "index": "== THE APP'S CONCEPTS AND THEIR CODE (`Ln` = concept doc line) ==\n"
                                          + index_text(nodes, by_key, syms, g), "question": question}
     if dry:
@@ -1455,7 +1451,7 @@ def expand(root, doc, query, dry=False, fresh=False):
     if _norm(c.get("text")) != _norm(node["text"]) or _norm(c.get("note")) != _norm(node["note"]):
         raise docs.DocError("%s changed since the last compile: save the doc (it compiles), then expand" % node["key"])
     units = scan(root)
-    _say_foreign()
+    _say_readers()
     code = [units[i] for i in c.get("code") or [] if i in units]
     if not code:
         raise docs.DocError("nothing to expand: %s has no code; build it first" % node["key"])
@@ -1687,7 +1683,7 @@ def _touches(ctx, target, skip=()):
     concepts sharing it (but those in `skip`: built in the same message), and the tests reaching it."""
     if ctx.get("units") is None:
         ctx["units"] = scan(ctx["root"])
-        _say_foreign()
+        _say_readers()
         ctx["g"] = graph.build(ctx["root"], ctx["units"])
     r = touch(ctx["root"], ctx["doc"], target["line"], ctx["units"], ctx["g"],
               (ctx["nodes"], ctx["by_key"], ctx["syms"], ctx["idx"]))
@@ -1877,7 +1873,7 @@ def new_doc(root, doc, dry=False):
         raise docs.DocError("%s exists: it is yours now (compile it, or delete it to start over)"
                             % os.path.relpath(p, root))
     every = scan(root)
-    _say_foreign()
+    _say_readers()
     units = [u for u in every.values() if not u["test"]]
     t = _template(root, "outline")
     values = {"doc.name": doc, "code": "== THE APP'S CODE (%d units; tests left out) ==\n\n%s" % (

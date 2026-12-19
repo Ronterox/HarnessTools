@@ -14,7 +14,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   current                 pinned worker session id (absent = auto: most recent worker)
   workers/<sid>.json      written by the hook on every worker event
   compilers.json          ["<sid>", ...]  claude sessions owned by aic (excluded from pickers)
-  settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}, "foreign_reader": "aiblob"|"engine"}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine; foreign_reader: see Concepts, Other languages
+  settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine
   watch.pid               pid of the running `aic watch`
   docs/<name>.md          the human's docs, shared by all worker sessions (editor writes; see Docs)
   docs/<name>.aic         a concept doc (see Concepts)
@@ -604,7 +604,7 @@ model call; the file is created `O_EXCL`).
   piece's; only such a unit has `pieces: [[start, end], …]` in the index (`symbols`, `spans`). Every other text
   file is one unit, except an extensionless script whose first line is a
   python shebang (`bin/aic`), split like a `.py` file, files in the readers
-  engine's or aiblob's languages (below), and templates.
+  engine's languages (below), and templates.
 - **Templates** (`.html .htm .jinja .jinja2 .j2`: HTML with Jinja2/Django
   syntax; `aic/markup.py`, no model, nothing run): pieces are the `<head>`,
   each `<style>` and inline `<script>`, `{% block X %}`, `{% macro X %}`,
@@ -635,10 +635,10 @@ model call; the file is created `O_EXCL`).
   how to write a reader extension: `aic/readers/README.md`). Files whose
   extension is in `aic/readers/queries/languages.json` (Rust, C++, Java, C#,
   Kotlin, Swift, Ruby, PHP, Lua, GDScript, Godot `.tscn` scenes, …; never
-  pages or aiblob's below; Python too, next bullet) go to aic's engine, run as a subprocess
+  pages; Python, JS/TS, C, Go and shell too, next bullets) go to aic's engine, run as a subprocess
   with the python of its own venv: `${XDG_DATA_HOME:-~/.local/share}/aic/
   readers-venv/bin/python -I aic/readers/engine.py`, cwd `aic/readers/`, the
-  same environment rules and 120 s limit as aiblob's, the request (files'
+  only PATH, HOME, LANG, LC_*, TMPDIR, TZ, USER, LOGNAME set (never API keys), for at most 120 s, the request (files'
   texts, every project path, the active extensions' query files and Python
   halves) as JSON on stdin (format: engine.py's docstring). `aic init` creates
   the venv (`python3 -m venv`, then pip installs `aic/readers/requirements.txt`:
@@ -653,8 +653,8 @@ model call; the file is created `O_EXCL`).
   its first non-blank line. A file with no definition, over 1 MB or with more
   than 500 stays one unit, byte for byte as before. Base facts: calls and refs
   by name when one unit of the language has it, tests (a test annotation, or
-  `test…` in a test file by path), a `main`. (These are exactly the units aiblob's
-  generic splitter gave before the engine moved into aic.)
+  `test…` in a test file by path), a `main`. (These are exactly the units of
+  the generic splitter the engine was moved from.)
   Reader extensions then add facts, never units: built-in ones in
   `aic/readers/builtin/<name>/`, the user's in `${XDG_CONFIG_HOME:-~/.config}/
   aic/readers/<name>/` (same name: the user's wins; never a project's; a user
@@ -676,7 +676,11 @@ model call; the file is created `O_EXCL`).
   requirements and queries), the venv's tree-sitter packages, the active
   extensions (name, file hashes, files) and the files sent; its per-file split
   cache (`.split`, JSON, never a pickle) beside it, refused inside the project
-  or when not the user's own; failures are kept 10 minutes, as aiblob's.
+  or when not the user's own; failures are kept 10 minutes (a hanging run
+  does not hold every command). The cache directory is 0700, its files 0600,
+  opened without following symlinks and read only when the open file is a
+  regular file owned by the user and writable by no one else; cache files
+  nobody used for 30 days are removed when one is saved.
   Without the venv, or when the engine fails, those files stay one unit each
   and the one-line notice says why (`aic init` sets it up); an extension's
   error is said the same way and drops only its facts.
@@ -700,81 +704,59 @@ model call; the file is created `O_EXCL`).
   unit each: the readers engine is not set up …`); then every Python unit
   id differs from the index's, so whatever would write an index refuses,
   leaving it byte for byte: `aic compile --doc` (and `--print`) exits 1 with
-  one line on stderr, ``aic: Python is read by the readers engine, which
+  one line on stderr, ``aic: Code is read by the readers engine, which
   isn't set up: run `aic init` (downloads tree-sitter, once)`` (or `…, which
   failed (WHY): the index is left as it was`), before any model call; the
   after-turn compile records it as the doc's diagnostics `error`. Reading
   commands (graph, touch, hover, tests, find) say the notice and go on with
   one unit per Python file.
-- **Other languages, aiblob** (C, JS/TS, Go, shell: by extension, or a shebang
-  naming sh, bash, dash, zsh or ksh; `aic/foreign.py`; temporary, until the
-  readers engine reads them alone). Who reads them is a switch while the
-  engine's parity is checked: `$AIC_FOREIGN_READER`, else `.aic/settings.json`
-  `"foreign_reader"`, `aiblob` (the default) or `engine`. With `engine`, aiblob
-  never runs: the readers engine reads them (aiblob's analyzer moved into it,
-  `aic/readers/analyzer/`, grammars from its pinned language pack) with the
-  same units, ids, pieces and facts, as the built-in extensions `javascript`,
-  `c`, `go`, `shell` (every file of their languages) and the frameworks'
-  `express`, `go-http`, `go-cli` (their routes, middleware, error handlers and
-  commands, on the files that import or depend on them; see
-  `aic/readers/README.md`); the pages, `package.json` and `go.mod` files go
-  along in the request (`context`), and each file's parse is kept in the
-  engine's memo (JSON). With `aiblob`: aiblob's analyzer runs
-  as a subprocess, `<aiblob>/.venv/bin/python <aiblob>/export_graph.py ROOT
-  --files-json - --cache <parse cache>`, with those files' texts as JSON on
-  stdin (what aic hashed is what is analyzed), plus the Python files, pages,
-  `package.json` and `go.mod` that tell it how they run (never split by it).
-  It runs with only PATH, HOME, LANG, LC_*, TMPDIR, TZ, USER, LOGNAME set, for
-  at most 120 s. Nothing aiblob-related is kept in, or read from, a project:
-  the export (`<key>.json`) and aiblob's parse cache (a pickle, `.parse`) are
-  `${XDG_CACHE_HOME:-~/.cache}/aic/aiblob/<sha256 of the project's real
-  path>.*` (a relative XDG_CACHE_HOME is ignored), directory 0700, files 0600.
-  Both are opened without following symlinks and read only when the open file
-  is a regular file owned by the user and writable by no one else (the
-  exporter also refuses a cache inside the analyzed project, or one whose
-  first line is another version). Cache files nobody used for 30 days are
-  removed when one is saved. aiblob is
-  `$AIC_AIBLOB` (its python: `$AIC_AIBLOB_PYTHON`, else its `.venv`), else
-  `aiblob/` beside aic. Its output (format: the docstring of
-  `aiblob/export_graph.py`) lists each function's id (`file:symbol`, the same
-  scheme), pieces (real lines; a file's `<module>` is every line no function
-  holds), entry, resolved calls / error calls / callbacks, data and file refs.
-  Each function is a unit (`kind` `def`, or `module`), with the same ids for
-  `gd`, touch and the index; a file with no functions stays one unit. A file
-  is a test file by aic's path rule or when aiblob finds tests in it. The
-  export is cached there, keyed by the files sent (path and content hash),
-  the exporter's version (computed by aic from
-  `export_graph.py`'s VERSION and SOURCES, read with `ast`) and the
-  tree-sitter packages in aiblob's venv; an export of another version is a
-  failure. aiblob absent, or its export failing (the failure is kept under
-  the same key for 10 minutes, so a hanging export does not hold every
-  command): those
-  files stay one unit each, and every command that reads the code (compile,
-  `aic graph`, touch, find, expand, `aic concepts`) prints one line on stderr,
-  once, `aic: N files in other languages stay one unit each: <why>`. Two
-  functions on one line are one unit (aiblob's `also`); files sharing a
-  module name get no facts (aiblob's `ambiguous`).
+- **JS/TS, C, Go and shell on the readers engine** (`.js .mjs .cjs .jsx .ts
+  .mts .cts .tsx .c .h .go .sh .bash`, and extensionless scripts whose
+  shebang names sh, bash, dash, zsh or ksh, sent with `"langs": {rel:
+  "bash"}`). The engine's analyzer (`aic/readers/analyzer/`, moved from
+  aiblob) cuts them in its base layer: each function or method is a unit
+  (`file:name`, `file:Cls.method`; inline route / test / command handlers
+  carved out as `file:<GET /p>`, `file:<test name>`, `file:<cmd add>`), a
+  file's `<module>` is every line no function holds (kind `module`; the
+  others `def`); two functions on one line are one unit; a file with no
+  function stays one unit. Their facts need the whole project at once: the
+  first of the built-in extensions `javascript`, `c`, `go`, `shell` (every
+  file of their languages) to run analyses every file of these languages and
+  Python, with the pages, `package.json` and `go.mod` files the request
+  carries (`context`), once per run; each takes its files' calls (through
+  require/import/exports, C's one namespace, Go's packages via go.mod, a
+  script running `python x.py` or `node x.js`), error calls, callbacks,
+  data, file refs, mains, scripts and tests. A framework's entries are its
+  extension's, on the functions the files it is active on define or
+  register: `express` (Express-style routers, node:http branches: routes,
+  middleware hooks, error handlers; detected by package.json or imports),
+  `go-http` (net/http, chi, gorilla/mux, gin, echo, fiber, httprouter),
+  `go-cli` (cobra, urfave/cli commands). Files sharing a module name (a.js and
+  a.ts) get no facts. Each file's parse is kept in the engine's memo (JSON).
+  A file is a test file by aic's path rule or when the analyzer finds tests
+  in it. Without the venv, or when the engine fails, they behave as Python
+  (above): one unit per file with the notice, and a compile refuses.
   Id: `file:symbol` (`auth.py:login`,
   `models.py:Note.to_dict`) or `file`. A unit under a `tests`/`test` dir, or
   in `test_*.py`, `*_test.py`, `conftest.py`, is a test.
 - **Code graph** (`aic/graph.py`, built with the units, no model; code's facts
-  come with its units from the readers engine and aiblob, other files are
+  come with its units from the readers engine, other files are
   leaves except templates, `markup.py`). One graph per project,
   keyed by the same unit ids. Each template's facts (its references, names
   unresolved) are cached by content hash in `concepts/graph.json`
   (`{"version": "<graph signature>", "files": {path: {"hash", "facts"}}}`;
-  the signature is graph.VERSION plus a hash of graph.py's, markup.py's, foreign.py's and readers.py's
-  source, of aiblob's export version, of the readers engine's version and venv packages and of the reader
+  the signature is graph.VERSION plus a hash of graph.py's, markup.py's and readers.py's
+  source, of the readers engine's version and venv packages and of the reader
   extensions active in the project (their files' hashes), so a new
   reader, or an edited extension, never uses old facts; a cache that is not that shape is ignored);
   resolving names across files and the derived fields are redone every time.
-  A unit from aiblob or the readers engine takes its facts from its record: its entry (aiblob's
+  A unit from the readers engine takes its facts from its record: its entry (the analyzer's
   `entry` → `main`: `main <file>` for a C main, `run <file>` for file-level
   code; `route`, `hook`, `command`, `test` as they are), `calls` /
-  `error_calls`, callbacks as `refs`, `data` (aiblob's symbols:
+  `error_calls`, callbacks as `refs`, `data` (the analyzer's symbols:
   `global:<file>:NAME`, `env:`, `file:`, `table:`) and file `refs`; a call
-  into a Python file's file-level code is its `__main__` unit. No status codes:
-  aiblob has none; the engine's extensions add `codes`/`aborts`, `links`
+  into a Python file's file-level code is its `__main__` unit. The analyzer
+  gives no status codes; the engine's extensions add `codes`/`aborts`, `links`
   (templates, files, `url_for` endpoints, form actions, assets: resolved as a
   Python file's or a template's are), a route entry with its `routes`, and
   `facts` (the open kinds). Per unit (empty fields left out):
@@ -837,7 +819,7 @@ model call; the file is created `O_EXCL`).
     own under `N through pages that extend T:`.
     `data` also gets `asset:NAME` (a stylesheet or script URL outside the
     project), `meta:NAME`, `css:--var`.
-  - `data`: `table:x` (SQL-looking string literals, aiblob's rule; also the
+  - `data`: `table:x` (SQL-looking string literals, the analyzer's rule; also the
     tables of a module-level SQL string it uses), `env:X` (`os.environ`,
     `getenv`), `session:k` / `session` (`clear()`), `g:k` (Flask's, only when
     imported from flask/quart), `config:K`, `file:path` (`open("…")`).
@@ -985,11 +967,11 @@ doc as it is now (identity above); an editor matches a concept by its `text`
   reader made each of its facts (`why: {id: [{fact, by, at}]}`): an
   extension and its query file:line or reader.py line, the engine's base layer
   (`base gdscript`, `queries/gdscript/tags.scm:8`, or an engine rule), or the
-  reader of the whole unit (`python`, `templates`, `aiblob`); a file named
+  reader of the whole unit (`templates`); a file named
   whose own unit has its name (a split file) is all its units.
 - `aic readers [--json]`: the readers engine (venv, packages, version), each
-  reader extension with its state here (`active`, `waiting`: its language is
-  not read by the engine yet, `inactive`, `off`, `error`) and why (the files
+  reader extension with its state here (`active`, `inactive`, `off`,
+  `error`) and why (the files
   importing what it detects, the marker file, the package.json dependency,
   the setting), overrides, refused user directories. Works outside a project
   (no states then). `aic readers new NAME --language L [--extends X]`: an

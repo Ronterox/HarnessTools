@@ -1,2 +1,2 @@
-{"description": "JavaScript and TypeScript, as aiblob's analyzer read them (analyzer/lang_js.py): calls through require / import / exports, classes and `new`, data (process.env, req.*, sessions, localStorage, SQL, globals), error paths, tests, mains (package.json main / scripts.start, a page's <script src>, listen())",
+{"description": "JavaScript and TypeScript, read by the engine's analyzer (analyzer/lang_js.py): calls through require / import / exports, classes and `new`, data (process.env, req.*, sessions, localStorage, SQL, globals), error paths, tests, mains (package.json main / scripts.start, a page's <script src>, listen())",
  "language": ["javascript", "typescript", "tsx"]}

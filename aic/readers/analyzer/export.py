@@ -1,4 +1,4 @@
-"""aiblob's export for aic, inside the readers engine: the units (split.py) and facts (the built-in extensions
+"""The analyzer's export for aic, inside the readers engine: the units (split.py) and facts (the built-in extensions
 javascript, c, go, shell and their frameworks express, go-http, go-cli) of JS/TS, C, Go and shell code.
 
 Moved from aiblob/export_graph.py (VERSION 2) with the analyzer it reads (analyze.py, lang_*.py), so the ids,
@@ -11,7 +11,7 @@ them are dropped. A file's `<module>` is every line no function holds (blank end
 
 units(rel, text) is what the base layer cuts (one file alone); facts(files, found, ctx, reader) the facts of the
 whole project, analysed once per engine run (ctx.shared) with the Python files and the pages, package.json and
-go.mod that say how the code runs (ctx.context), as aiblob was sent them. Entries a framework gives (routes,
+go.mod that say how the code runs (ctx.context). Entries a framework gives (routes,
 middleware, error handlers, commands) are its extension's, on the files it is active on: those defining or
 registering the function.
 """
@@ -23,7 +23,7 @@ from . import analyze
 TEST_NAME = re.compile(r"<test\b|(?:test|Test)[A-Z_0-9]|test$")
 ROOT_KINDS = {"route", "entry", "hook", "error-handler", "command"}
 LANGS = ("javascript", "typescript", "tsx", "c", "go", "bash")  # the grammars read here (split.py)
-BASE = {"js": "javascript", "c": "c", "go": "go", "sh": "shell"}  # aiblob's language -> its extension
+BASE = {"js": "javascript", "c": "c", "go": "go", "sh": "shell"}  # the analyzer's language -> its extension
 AT = {"js": "analyzer/lang_js.py", "c": "analyzer/lang_c.py", "go": "analyzer/lang_go.py",
       "sh": "analyzer/lang_sh.py"}
 PARSED = {}  # {(rel, sha1 of text): module info} of this run (the engine is one process per run)
@@ -136,7 +136,7 @@ def _file(rel, text, lang, info, alias, funcs, facts_of):
 
 
 def units(rel, text):
-    """A file's units as aiblob cut them: ({symbol: pieces}, {line: symbol}), or None (not a file of these
+    """A file's units as the analyzer cuts them: ({symbol: pieces}, {line: symbol}), or None (not a file of these
     languages, or nothing in it)."""
     lang = lang_for(rel, text)
     if lang is None or lang.name == "py":
@@ -248,7 +248,7 @@ def _is_unit(uid, ctx):
 
 
 def _unit(t, ctx):
-    """An aiblob call target as the id of one of aic's units (graph.py's _foreign_id: the file-level code of a
+    """An analyzer call target as the id of one of aic's units (graph.py's _foreign_id: the file-level code of a
     Python file is aic's `__main__` block, or the file when it has no units), else None."""
     if _is_unit(t, ctx):
         return t
@@ -262,7 +262,7 @@ def pack(o):
     """A parsed module (analyze.load_module: dicts, lists, tuples, sets, Funcs; never changed once parsed) as JSON,
     for ctx.memo; unpack() gives it back. A Func, or a container met more than once (Go's types share their parts),
     is kept once and named by its number (else a shared tree would be written out once per path to it: Go's grow
-    exponentially). A Func is kept without its `body` (its source text: only aiblob's map reads it, for snippets).
+    exponentially). A Func is kept without its `body` (its source text: only snippets read it, which aic does not use).
     Raises TypeError (a value of another type, or a cycle of containers): then the module is not kept."""
     seen, stack = {}, [o]
     while stack:  # how often each container / Func is met (its parts walked once)
@@ -339,8 +339,8 @@ def unpack(doc):
 
 
 def _project(ctx):
-    """The project's export, once per engine run: the files aiblob was sent (these languages, Python, and the
-    files that say how they run). A file's parse is kept between runs (ctx.memo: JSON, pack), so an edit parses
+    """The project's export, once per engine run: the files of these languages, Python, and the files that say
+    how they run (ctx.context). A file's parse is kept between runs (ctx.memo: JSON, pack), so an edit parses
     that file only."""
     got = ctx.shared.get("analyzer")
     if got is None:

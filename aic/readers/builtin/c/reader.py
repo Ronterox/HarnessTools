@@ -1,4 +1,4 @@
-"""c: what aiblob's analyzer reads in C code, moved into the engine (aic/readers/analyzer/export.py):
+"""c: what the engine's analyzer (aic/readers/analyzer/export.py) reads in C code:
 the facts of the project's export (analysed once per run, ctx.shared) on the files this extension is active on."""
 from analyzer import export
 

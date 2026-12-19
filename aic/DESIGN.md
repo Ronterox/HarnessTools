@@ -321,7 +321,8 @@ and have the AI build what you add. The code stays the truth.
       concepts): 25.6 kB instead of 16.5 kB for what was pending anyway. The
       full-index prompt grew 3% (49.4 → 50.9 kB). The new graph reader alone
       asks nothing.
-  - **Other languages through aiblob.** C, JS/TS, Go and shell are read by
+  - **Other languages through aiblob (history: replaced by the engine, "JS/TS,
+    C, Go and shell on the engine" below).** C, JS/TS, Go and shell were read by
     aiblob's analyzer (tree-sitter), run as a subprocess
     (`aiblob/export_graph.py`), so aic stays stdlib-only; Python stays on
     `ast`. Its functions become units by their spans and their facts join the
@@ -388,9 +389,8 @@ and have the AI build what you add. The code stays the truth.
     and FastAPI stays right), `files` (marker files) and `package`
     (package.json) per project; `.aic/settings.json` can only switch one on
     or off; a language base layer is active on every file of its language.
-    (4) One tree-sitter engine for every language, Python included (below);
-    JS/TS/C/Go/shell stay on aiblob's analyzer (foreign.py, temporary) until
-    the engine reads them. (5) A fixed vocabulary keeps
+    (4) One tree-sitter engine for every language, Python, JS/TS, C, Go and
+    shell included (below). (5) A fixed vocabulary keeps
     its special handling (routes, entries, calls, data, codes, links, assets,
     tests: the graph's existing fields), and any `@fact.<name>` is an open
     kind shown as it is by touch, hover, the graph and the prompt, with no
@@ -406,7 +406,7 @@ and have the AI build what you add. The code stays the truth.
     extension and query file:line; facts carry their provenance through the
     engine). Extensions change facts, never units, and the active ones' file
     hashes are in the graph signature, so an edited extension re-baselines
-    and asks nothing. The safety rules are foreign.py's: no API keys in the
+    and asks nothing. The safety rules are readers.py's: no API keys in the
     subprocess, caches only in the user's cache and JSON (never a pickle),
     failures remembered, and user directories owned by someone else or
     world-writable refused. Built-in: `godot` (`@fact.signal`, `connect()`,
@@ -446,14 +446,13 @@ and have the AI build what you add. The code stays the truth.
     the report and the ast reader (and its `python_reader` switch, and the
     harness) was deleted; its output is frozen as golden facts that the
     engine must reproduce ([tests/test_golden.py](tests/test_golden.py)).
-  - **JS/TS, C, Go and shell on the engine (parity phase).** aiblob's
-    analyzer moves into the engine as it is (`aic/readers/analyzer/`:
-    analyze.py and lang_*.py, grammars from the pinned language pack, which
-    parses JS/TS/C/Go exactly as aiblob's packages do; Python and bash differ
-    a little and are bridged), with aiblob's export (`export.py`), behind a
-    switch while the user compares: `"foreign_reader": "aiblob" | "engine"`
-    in `.aic/settings.json` or `AIC_FOREIGN_READER`, default aiblob.
-    Decisions: (1) units are the base layer's (split.py `_analyzer`, aiblob's
+  - **JS/TS, C, Go and shell on the engine.** aiblob's analyzer moved into
+    the engine as it was (`aic/readers/analyzer/`: analyze.py and lang_*.py,
+    grammars from the pinned language pack, which parses JS/TS/C/Go exactly
+    as aiblob's packages did; Python and bash differ a little and are
+    bridged), with aiblob's export (`export.py`); for the parity check a
+    switch chose aiblob or the engine. Decisions: (1) units are the base
+    layer's (split.py `_analyzer`, aiblob's
     cut: carved `<GET /p>` / `<test x>` handlers included, whatever extension
     is on). (2) Facts come from one analysis of the whole project per engine
     run (cross-file and cross-language: a script running `node x.js`), with
@@ -470,9 +469,12 @@ and have the AI build what you add. The code stays the truth.
     create-vite and playground: zero differences in units and facts; by
     design, a framework's routes need it detected (`{"readers": {"express":
     true}}` forces it). aiblob's output is frozen as golden facts
-    ([tests/test_golden_foreign.py](tests/test_golden_foreign.py)); the
-    report is the parity phase's, the aiblob path stays until the user
-    accepts.
+    ([tests/test_golden_foreign.py](tests/test_golden_foreign.py)). (5) The
+    user accepted, and aic's aiblob path (foreign.py, its subprocess and
+    cache) and the switch were deleted: the engine is the only reader, and
+    without its venv these languages are one unit per file and a compile
+    refuses, as for Python. Framework detection stays required: a route
+    shape alone is no route.
   - **Limits.** Dynamic calls (a function looked up by name, a callback kept
     in a dict) are not seen, so the prompt calls the graph strong evidence,
     not the truth. `obj.m()` on an object of unknown class is guessed only

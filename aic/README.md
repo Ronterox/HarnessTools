@@ -122,15 +122,13 @@ cd your-project
   `:Aic touch`, `:Aic graph`, `:Aic tests` and `:Aic find` show the same
   text in a float you can walk through the app with, from the concept or
   code under the cursor; `gt` lists the tests of what is under the cursor
-  and `K` on a concept line shows it at a glance. Python, Rust, GDScript and Godot
+  and `K` on a concept line shows it at a glance. Python, JS/TS, C, Go, shell, Rust, GDScript and Godot
   scenes, Java, C#, C++, Ruby, PHP, Lua, Swift, Kotlin and more are read by aic's readers engine (tree-sitter,
   in its own venv that `aic init` sets up), with reader extensions for what a framework means (built-in:
-  Python's calls and data, Flask's routes, Godot's signals; write your own: [readers/README.md](readers/README.md), `aic readers`); for now C, JS/TS, Go and
-  shell through [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
-  `aiblob/` beside aic), or by the engine itself with `"foreign_reader": "engine"` in `.aic/settings.json`
-  (or `AIC_FOREIGN_READER=engine`: aiblob's analyzer moved into it, same units and facts, while its parity is
-  checked); without them those files stay one unit per file (and, for Python, a compile
-  refuses rather than re-map an index: run `aic init`);
+  Python's calls and data, Flask's routes, Express-style and Go HTTP routes, cobra commands, Godot's signals;
+  write your own: [readers/README.md](readers/README.md), `aic readers`); without it those files stay one unit
+  per file (and, for Python, JS/TS, C, Go and shell, a compile refuses rather than re-map an index: run
+  `aic init`);
   `<leader>zB` (`:Aic build`) sends what the doc says and the code doesn't do
   yet (new lines, mismatches, edits since the code last matched, as a diff),
   or the selected concepts, with the `build`, `plan`, `grill` or `optimize`

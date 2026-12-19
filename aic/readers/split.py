@@ -50,7 +50,7 @@ QUERIES = os.path.join(HERE, "queries")
 PACK = "tree-sitter-language-pack"
 SCENE = "godot_scene"
 PYTHON = "python"
-ANALYZER = ("javascript", "typescript", "tsx", "c", "go", "bash")  # cut by aiblob's rules: analyzer/export.py
+ANALYZER = ("javascript", "typescript", "tsx", "c", "go", "bash")  # cut by the analyzer: analyzer/export.py
 PY2 = {"print_statement", "exec_statement"}  # (Python 2: Python's parser refuses them)
 PY_IMPORTS = {"import_statement", "import_from_statement", "future_import_statement"}
 MAX_CHARS = 1_000_000
@@ -581,7 +581,7 @@ def split(rel, text):
 
 
 def _analyzer(rel, text, lang):
-    """JS/TS, C, Go and shell, cut as aiblob's analyzer cut them for aic (analyzer/export.py units: functions,
+    """JS/TS, C, Go and shell, cut by the analyzer (analyzer/export.py units, as aiblob cut them: functions,
     methods, carved handlers `<GET /p>` / `<test name>`, the rest `<module>`; no size limit), their facts left to
     the javascript, c, go and shell reader extensions."""
     if get_language is None:

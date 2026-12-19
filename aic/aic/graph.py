@@ -8,7 +8,8 @@ entry points reach it.
 
 The facts of code come with its units (concepts.scan: each unit's `foreign`):
 the readers engine's reader extensions (readers.py; Python: the built-in
-extensions python and flask) and, for now, aiblob's (foreign.py). Templates'
+extensions python and flask; JS/TS, C, Go, shell: javascript, c, go, shell and
+their frameworks'). Templates'
 pieces and their references are read here by markup.py (_template_edges);
 other files are leaves. This links them: names resolved to unit ids, routes,
 endpoints, error handlers, file literals, then the reverse edges and reach.
@@ -61,22 +62,20 @@ _SIGNATURE = []
 
 def signature(root=None):
     """VERSION and a hash of this file's source, markup.py's (which reads
-    templates), foreign.py's and readers.py's, the version of aiblob's export
-    and of the readers engine with its packages, and the reader extensions
+    templates) and readers.py's, the version of the readers engine with its
+    packages, and the reader extensions
     active in project `root` (their files' hashes: readers.fingerprint; which
     read other languages): what makes cached facts and the index's graph hashes
     comparable (any change to a reader, an extension included, changes it)."""
-    from . import foreign, readers  # (they import this module)
+    from . import readers  # (it imports this module)
     if not _SIGNATURE:
         h = hashlib.sha1()
-        for src in (__file__, markup.__file__, foreign.__file__, readers.__file__):
+        for src in (__file__, markup.__file__, readers.__file__):
             try:
                 with open(src, "rb") as f:
                     h.update(f.read())
             except OSError:
                 h.update(b"?")
-        d, _ = foreign.locate()
-        h.update(str(d and foreign.expected_version(d)).encode())
         _SIGNATURE.append(h)
     h = _SIGNATURE[0].copy()
     h.update(readers.fingerprint(root).encode())
@@ -120,7 +119,7 @@ def build(root, units, cache=True):
 
 
 def link(files, units):
-    """The graph from every unit's facts (its `foreign`: the readers engine's or aiblob's) and the templates'
+    """The graph from every unit's facts (its `foreign`: the readers engine's) and the templates'
     (`files`: build's per-file facts) (see build)."""
     out = {i: {} for i in units}
 
@@ -131,7 +130,7 @@ def link(files, units):
                 out[uid][field].append(x)
 
     entries = {}
-    for uid, u in units.items():  # the readers engine's entries (readers.py) and aiblob's (foreign.py)
+    for uid, u in units.items():  # the readers engine's entries (readers.py)
         e = (u.get("foreign") or {}).get("entry")
         if isinstance(e, dict) and e.get("kind"):
             entries.setdefault(uid, _foreign_entry(u, e))
@@ -143,7 +142,7 @@ def link(files, units):
     handlers = [(uid, e["codes"]) for uid, e in entries.items() if e["kind"] == "error-handler"]
     index = _path_index([i for i, u in units.items() if u.get("kind") == "file" and not i.endswith(".py")])
     known = {u["file"] for u in units.values()}
-    for uid, u in units.items():  # the readers engine's and aiblob's facts, by aic unit id
+    for uid, u in units.items():  # the readers engine's facts, by aic unit id
         r = u.get("foreign")
         if not isinstance(r, dict):
             continue
@@ -259,7 +258,7 @@ def is_template(uid):
 
 
 def _foreign_entry(u, e):
-    """aiblob's and the readers engine's entry kinds as aic's: its `entry` (a program's main or file-level
+    """The readers engine's entry kinds as aic's: an analyzer `entry` (a program's main or file-level
     code) is a main; a route keeps its routes (a reader extension's @route.path)."""
     kind, lab = e["kind"], str(e.get("label") or "")
     if (u.get("foreign") or {}).get("lang") == "python":  # (the python and flask extensions give aic's own)
@@ -324,7 +323,7 @@ def split_id(uid, files):
 
 
 def _foreign_id(t, units, files):
-    """An aiblob call target as an aic unit id (its file-level code of a Python
+    """A call target as an aic unit id (the file-level code `<module>` of a Python
     file is aic's `__main__` block or the file when there is no `<module>` unit)."""
     if t in units:
         return t

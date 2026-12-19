@@ -1,2 +1,2 @@
-{"description": "C, as aiblob's analyzer read it (analyzer/lang_c.py): calls in one global namespace (a file's own first), headers, data (globals, getenv, files), error paths, main, table callbacks (hooks), test programs",
+{"description": "C, read by the engine's analyzer (analyzer/lang_c.py): calls in one global namespace (a file's own first), headers, data (globals, getenv, files), error paths, main, table callbacks (hooks), test programs",
  "language": "c"}

@@ -10,17 +10,16 @@ framework's routes. Extensions change **facts, never units**: unit ids stay the 
 Python is read by the engine too: built-in extensions `python` and `flask` (below). (aic's own ast reader was
 deleted once they matched it; `aic/tests/test_golden.py` checks them against what it produced.) Without the
 venv each Python file is one unit, and a compile refuses to touch an index until `aic init` has set it up.
-JS/TS/C/Go/shell are read by aiblob's analyzer (foreign.py, temporary) unless `.aic/settings.json` says
-`"foreign_reader": "engine"` (or `AIC_FOREIGN_READER=engine`): then the engine reads them, with aiblob's analyzer
-moved into it (`analyzer/`, below). An extension for a language the engine does not read here is detected but not
-applied (`aic readers` says so).
+JS/TS, C, Go and shell (extensionless scripts by their shebang) too: built-in extensions `javascript`, `c`, `go`,
+`shell` and the frameworks' `express`, `go-http`, `go-cli`, on the engine's analyzer (`analyzer/`, below); without
+the venv they are one unit per file and a compile refuses, as for Python.
 
 ## Layout
 
     aic/readers/
       engine.py          the engine (a subprocess, in its own venv: requirements.txt)
       split.py           the base layer: units and generic facts of every language (tags queries)
-      analyzer/          aiblob's analyzer, moved: the units and facts of JS/TS, C, Go and shell (export.py)
+      analyzer/          the analyzer of JS/TS, C, Go and shell: their units and facts (export.py)
       queries/           languages.json + the vendored tags queries per grammar, with their licences
       builtin/<name>/    built-in extensions (python, flask, godot; javascript, c, go, shell, express, go-http,
                          go-cli)
@@ -168,11 +167,11 @@ read inside the decorators it owns (a route's arguments are not code).
 
 ## JS/TS, C, Go, shell: javascript, c, go, shell and express, go-http, go-cli (builtin/, analyzer/)
 
-These languages are what aiblob's analyzer read for aic (`aiblob/export_graph.py`). It moved into the engine as
-it was (`analyzer/analyze.py`, `lang_js.py`, `lang_c.py`, `lang_go.py`, `lang_sh.py`; grammars from the pinned
-language pack, which parses JS/TS/C/Go as aiblob's packages did; Python's and bash's grammars differ a little, see
-`analyze.py`'s `_stmt_expr`), so units, ids, pieces and facts are aiblob's (`aic/tests/test_golden_foreign.py`
-checks them against aiblob's frozen output). The base layer cuts them by aiblob's rule (split.py `_analyzer`:
+These languages are read by the analyzer in `analyzer/` (`analyze.py`, `lang_js.py`, `lang_c.py`, `lang_go.py`,
+`lang_sh.py`, `export.py`; moved from aiblob unchanged but for its grammars, the pinned language pack's: Python's
+and bash's differ a little from aiblob's, see `analyze.py`'s `_stmt_expr`), so units, ids, pieces and facts are
+those aiblob gave aic (`aic/tests/test_golden_foreign.py` checks them against its frozen output). The base layer
+cuts them by the analyzer's rule (split.py `_analyzer`:
 functions, methods, carved handlers `<GET /p>`, `<test name>`, the rest `<module>`; two functions on one line are
 one unit). Their facts need the whole project at once (calls through require/import/exports, C's one namespace,
 Go packages via go.mod, a script running `python x.py` or `node x.js`, a page's `<script src>`, package.json's

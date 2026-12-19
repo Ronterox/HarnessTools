@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
-from aic import concepts, foreign, graph, paths, readers  # noqa: E402
+from aic import concepts, graph, paths, readers  # noqa: E402
 
 GOLDEN = os.path.join(HERE, "tests", "fixtures", "golden")
 VENV = readers.venv_python()
@@ -42,7 +42,6 @@ class GoldenTest(unittest.TestCase):
         for p in (mock.patch.dict(os.environ, {"XDG_CACHE_HOME": os.path.join(self.tmp, "cache"),
                                                "XDG_CONFIG_HOME": os.path.join(self.tmp, "cfg")}),
                   mock.patch.object(readers, "venv_python", lambda: VENV),
-                  mock.patch.object(foreign, "locate", lambda: (None, "aiblob not found")),
                   mock.patch.object(paths, "attached", lambda r: None)):
             p.start()
             self.addCleanup(p.stop)

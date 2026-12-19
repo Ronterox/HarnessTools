@@ -44,10 +44,10 @@ Once per project, in its root: >sh
 <This makes `.aic/` (gitignored: `git clean -fdx` deletes your docs) and
 installs the worker's hooks in `.claude/settings.local.json`. In Neovim,
 `:Aic` and `:Aic concepts` offer to run it for you. The first time, it also
-sets up aic's readers engine, which reads the code (Python too): it downloads
-tree-sitter from PyPI, once per machine. Until then each code file is one
-unit, and saving a concept doc of a project with Python code does not compile
-it: a warning says to run `aic init` (the index stays as it was).
+sets up aic's readers engine, which reads the code: it downloads tree-sitter
+from PyPI, once per machine. Until then each code file is one unit, and saving
+a concept doc of a project with Python, JS/TS, C, Go or shell code does not
+compile it: a warning says to run `aic init` (the index stays as it was).
 
 The worker: start `claude` in the project, inside tmux, as usual. A Claude
 already running there must be restarted once to load the hooks. Sends
@@ -200,10 +200,10 @@ The results open in one float: `<CR>` goes to what is under the cursor,
 `t` `r` `gt` show its touch, graph or tests in place, `<BS>` goes back,
 `q` closes.
 
-Code (Python, Rust, GDScript and Godot scenes, Java, C#, ...) is read by
-aic's readers engine, which `aic init` sets up once (it downloads
-tree-sitter); reader extensions add what a framework means, such as Flask's
-routes or Godot's signals. `:Aic readers` shows which are active in the project and
+Code (Python, JS/TS, C, Go, shell, Rust, GDScript and Godot scenes, Java, C#,
+...) is read by aic's readers engine, which `aic init` sets up once (it
+downloads tree-sitter); reader extensions add what a framework means, such as
+Flask's or Express's routes or Godot's signals. `:Aic readers` shows which are active in the project and
 why; writing one: `aic/readers/README.md`.
 
 ==============================================================================

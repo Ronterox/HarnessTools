@@ -1,6 +1,6 @@
-"""JS/TS, C, Go and shell read by the readers engine (aiblob's analyzer moved into it, aic/readers/analyzer/;
-built-in extensions javascript, c, go, shell, express, go-http, go-cli) against what aiblob's own export gave aic
-(foreign.py): golden units and facts frozen from aiblob (tests/fixtures/golden/foreign/*.json) for aic's foreign
+"""JS/TS, C, Go and shell read by the readers engine (aic/readers/analyzer/, moved from aiblob; built-in extensions
+javascript, c, go, shell, express, go-http, go-cli) against what aiblob's own export gave aic before it moved:
+golden units and facts frozen from aiblob (tests/fixtures/golden/foreign/*.json) for aic's former aiblob test
 fixture (golden/foreign/aicfix), the built-in extensions' samples, and four clones, of which only the derived
 facts are stored (their licences: MIT; set AIC_GOLDEN_EXPRESS, AIC_GOLDEN_KY, AIC_GOLDEN_CHI to a checkout of
 expressjs/express, sindresorhus/ky, go-chi/chi, and AIC_GOLDEN_CREATE_VITE to vitejs/vite's
@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
-from aic import concepts, foreign, graph, paths, readers  # noqa: E402
+from aic import compiler, concepts, graph, paths, readers  # noqa: E402
 
 GOLDEN = os.path.join(HERE, "tests", "fixtures", "golden", "foreign")
 BUILTIN = os.path.join(HERE, "readers", "builtin")
@@ -57,10 +57,8 @@ class GoldenForeignTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for p in (mock.patch.dict(os.environ, {"XDG_CACHE_HOME": os.path.join(self.tmp, "cache"),
-                                               "XDG_CONFIG_HOME": os.path.join(self.tmp, "cfg"),
-                                               "AIC_FOREIGN_READER": "engine"}),
+                                               "XDG_CONFIG_HOME": os.path.join(self.tmp, "cfg")}),
                   mock.patch.object(readers, "venv_python", lambda: VENV),
-                  mock.patch.object(foreign, "locate", lambda: (None, "aiblob not found")),
                   mock.patch.object(paths, "attached", lambda r: None)):
             p.start()
             self.addCleanup(p.stop)
@@ -72,7 +70,6 @@ class GoldenForeignTest(unittest.TestCase):
         units = concepts.scan(root)
         g = graph.build(root, units, cache=False)
         self.assertFalse(readers.notice, readers.notice)
-        self.assertEqual(foreign.READER, "engine")
         got = json.loads(json.dumps({
             "units": {i: {"pieces": [list(p[:2]) for p in u["pieces"]], "hash": u["hash"], "kind": u["kind"],
                           "test": bool(u.get("test"))} for i, u in units.items()},
@@ -102,51 +99,87 @@ class GoldenForeignTest(unittest.TestCase):
                 CLONES.values())))
 
 
-class SwitchTest(unittest.TestCase):
-    """Who reads JS/TS/C/Go/shell: aiblob (foreign.py) until the user accepts the engine's parity."""
-
-    def setUp(self):
-        self.addCleanup(setattr, foreign, "READER", foreign.READER)
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        os.makedirs(os.path.join(self.tmp, ".aic"))
-
-    def settings(self, doc):
-        paths.write_json(os.path.join(self.tmp, ".aic", "settings.json"), doc)
-
-    def test_choose(self):
-        with mock.patch.dict(os.environ, {"AIC_FOREIGN_READER": ""}):
-            self.assertEqual(foreign.choose(self.tmp), "aiblob")  # (the default, during parity)
-            self.settings({"foreign_reader": "engine"})
-            self.assertEqual(foreign.choose(self.tmp), "engine")
-            self.settings({"foreign_reader": "tree-sitter"})  # (not a reader: the default)
-            self.assertEqual(foreign.choose(self.tmp), "aiblob")
-            self.assertEqual(foreign.choose(None), "aiblob")
-        self.settings({"foreign_reader": "engine"})
-        with mock.patch.dict(os.environ, {"AIC_FOREIGN_READER": "aiblob"}):  # (the env var wins)
-            self.assertEqual(foreign.choose(self.tmp), "aiblob")
+class LanguagesTest(unittest.TestCase):
+    """Which files the engine reads as JS/TS, C, Go or shell."""
 
     def test_who_reads_which_file(self):
-        foreign.READER = "aiblob"
-        self.assertIsNone(readers.grammar("web/app.js"))
-        self.assertFalse(readers.engine_reads("web/app.js", ""))
-        self.assertFalse(readers.engine_reads("bin/deploy", "#!/bin/bash\n"))
-        self.assertEqual(readers.language("src/a.c", ""), "c")
-        self.assertEqual(foreign.export(self.tmp, {}), {})
-        foreign.READER = "engine"
         self.assertEqual(readers.grammar("web/app.js"), "javascript")
+        self.assertEqual(readers.grammar("web/x.mjs"), "javascript")
         self.assertEqual(readers.grammar("src/a.h"), "c")
+        self.assertEqual(readers.grammar("src/a.tsx"), "tsx")
         self.assertTrue(readers.engine_reads("bin/deploy", "#!/bin/bash\n"))
+        self.assertTrue(readers.engine_reads("bin/d", "#!/usr/bin/env -S dash -e\n"))
         self.assertEqual(readers.language("bin/deploy", "#!/bin/bash\n"), "bash")
+        self.assertTrue(readers.analyzed("bin/deploy", "#!/bin/bash\n"))
+        self.assertEqual(readers.language("bin/aic", "#!/usr/bin/env python3\n"), "python")
+        self.assertFalse(readers.analyzed("bin/aic", "#!/usr/bin/env python3\n"))
+        self.assertFalse(readers.engine_reads("bin/x", "#!/usr/bin/fish\n"))  # (fish: no 'sh' substring match)
+        self.assertFalse(readers.engine_reads("bin/y", "#!/opt/shiny/run\n"))
+        self.assertFalse(readers.engine_reads("README.md", ""))
         self.assertEqual(readers.grammar("game/player.gd"), "gdscript")  # (the others as before)
-        with mock.patch.object(foreign, "run", lambda *a, **k: self.fail("aiblob ran")):
-            self.assertEqual(foreign.export(self.tmp, {"a.c": "int main(void) { return 0; }\n"}), {})
-        self.assertIsNone(foreign.notice)
+
+    def test_aic_readers_lists_them_active(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, text in (("app.js", "const express = require('express');\n"), ("main.c", "int main(void);\n"),
+                              ("main.go", "package main\n"), ("bin/deploy", "#!/bin/bash\necho hi\n"),
+                              (".aic/settings.json", "{}")):
+                os.makedirs(os.path.dirname(os.path.join(tmp, rel)) or tmp, exist_ok=True)
+                with open(os.path.join(tmp, rel), "w") as f:
+                    f.write(text)
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": os.path.join(tmp, "cfg")}):
+                got = {r["name"]: (r["state"], r["files"]) for r in readers.listing(tmp)["readers"]}
+        for name, files in (("javascript", 1), ("c", 1), ("go", 1), ("shell", 1), ("express", 1)):
+            self.assertEqual(got[name], ("active", files), name)
+        self.assertEqual(got["go-http"][0], "inactive")
+        self.assertNotIn("waiting", readers.STATE)
 
     def test_go_import_blocks_detect(self):
         text = 'package main\n\nimport (\n\t"fmt"\n\tchi "github.com/go-chi/chi/v5"\n)\n'
         self.assertEqual(readers._imports(["github.com/go-chi/chi", "net/http"], readers.imports(text)),
                          ["github.com/go-chi/chi"])
+
+    def test_ids_with_colons(self):
+        files = {"a:b.js", "r.js"}
+        self.assertEqual(graph.split_id("a:b.js:f", files), ("a:b.js", "f"))
+        self.assertEqual(graph.split_id("r.js:<GET /u/:id>", files), ("r.js", "<GET /u/:id>"))
+
+
+@unittest.skipUnless(HAVE_ENGINE, "needs the readers venv (`aic init` makes it)")
+class CTest(unittest.TestCase):
+    """C through touch and a compile: its units, callers, tests and entries (a fake model)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.root = os.path.join(self.tmp, "p")
+        shutil.copytree(LOCAL["aicfix"], self.root)
+        os.makedirs(os.path.join(self.root, ".aic", "docs"))
+        for p in (mock.patch.dict(os.environ, {"XDG_CACHE_HOME": os.path.join(self.tmp, "cache"),
+                                               "XDG_CONFIG_HOME": os.path.join(self.tmp, "cfg")}),
+                  mock.patch.object(readers, "venv_python", lambda: VENV),
+                  mock.patch.object(paths, "attached", lambda r: None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_touch_and_compile_on_c(self):
+        with open(os.path.join(self.root, ".aic", "docs", "app.aic"), "w") as f:
+            f.write("app\n    start\n    add_one\n")
+        ans = {"summary": "", "concepts": [{"line": 1, "code": [], "status": "ok"},
+                                           {"line": 2, "code": ["main.c:main"], "status": "ok"},
+                                           {"line": 3, "code": ["util.c:helper"], "status": "ok"}],
+               "symbols": []}
+        prompts = []
+        with mock.patch.object(compiler, "run_claude",
+                               lambda *a, **k: prompts.append(a[4]) or {"structured_output": ans}):
+            concepts.compile(self.root, "app")
+            r = concepts.touch(self.root, "app", "add_one")
+        # (main.c's file-level code is a run of its own, as aiblob had it: tests/fixtures/golden/foreign/aicfix.json)
+        self.assertIn("### util.c:helper (util.c:1-3)\ngraph: reached from main main.c, run main.c\n", prompts[0])
+        self.assertEqual([c["id"] for c in r["callers"]], ["main.c:main"])
+        self.assertEqual([c["concepts"] for c in r["callers"]], [[{"line": 2, "key": "app/start"}]])
+        self.assertEqual([(t["id"], t["hops"]) for t in r["tests"]],
+                         [("tests/test_util.c:test_helper", 1), ("tests/test_util.c:main", 2)])
+        self.assertEqual([e["label"] for e in r["entries"]], ["main main.c", "run main.c"])
 
 
 if __name__ == "__main__":

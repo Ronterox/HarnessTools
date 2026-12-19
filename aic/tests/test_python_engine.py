@@ -16,18 +16,17 @@ sys.path.insert(0, os.path.join(HERE, "tests"))
 
 import sandbox  # noqa: E402
 sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
-from aic import cli, compiler, concepts, docs, foreign, graph, paths, readers  # noqa: E402
+from aic import cli, compiler, concepts, docs, graph, paths, readers  # noqa: E402
 import test_graph  # noqa: E402
 from needs_engine import VENV, needs_engine  # noqa: E402
 
 
 def isolate(case, venv=None):
-    """The case's caches in a temporary directory (the venv stays the user's, or `venv`), aiblob absent."""
+    """The case's caches in a temporary directory (the venv stays the user's, or `venv`)."""
     tmp = tempfile.mkdtemp()
     case.addCleanup(shutil.rmtree, tmp, True)
     for p in (mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp, "XDG_CONFIG_HOME": os.path.join(tmp, "cfg")}),
               mock.patch.object(readers, "venv_python", lambda: venv or VENV),
-              mock.patch.object(foreign, "locate", lambda: (None, "aiblob not found")),
               mock.patch.object(paths, "attached", lambda r: None)):
         p.start()
         case.addCleanup(p.stop)
@@ -97,7 +96,7 @@ class UnitsTest(unittest.TestCase):
 
 
 NO_VENV = "/nonexistent/python"
-REFUSAL = "aic: Python is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)\n"
+REFUSAL = "aic: Code is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)\n"
 
 
 class NoEngineTest(test_graph.Base):
@@ -158,6 +157,38 @@ class NoEngineTest(test_graph.Base):
         self.assertIn("web.py", out)
         self.assertIn("the readers engine is not set up", err)
         self.same_index()
+
+    def test_js_and_c_refuse_too(self):
+        """JS/TS, C, Go and shell are the engine's too: without it they would be one unit each, so the same."""
+        for rel in ("web.py", "store.py", "helpers.py", "tests/test_web.py"):
+            os.unlink(os.path.join(self.root, rel))
+        for rel, text in (("app.js", "function a() {\n  b();\n}\n\nfunction b() {\n}\n"),
+                          ("main.c", "static int helper(void) {\n    return 1;\n}\n\nint main(void) {\n"
+                                     "    return helper();\n}\n")):
+            with self.subTest(rel):
+                for old in ("app.js", "main.c"):
+                    if os.path.exists(os.path.join(self.root, old)):
+                        os.unlink(os.path.join(self.root, old))
+                self.put(rel, text)
+                readers._said.clear()  # (the notice is said once per command: here, per subtest)
+                u = concepts.scan(self.root)
+                self.assertEqual(u[rel]["kind"], "file")
+                self.assertEqual(readers.refusal, readers.NOT_SET_UP)
+                self.assertIn("1 files in other languages stay one unit each: the readers engine is not set up",
+                              readers.notice)
+                rc, out, err = self.cli("compile", "--doc", "app")
+                self.assertEqual((rc, out, err), (1, "", REFUSAL))
+                rc, _, err = self.cli("compile", "--doc", "app", "--print")
+                self.assertEqual((rc, err), (1, REFUSAL))
+                rc, out, _ = self.cli("compile", "--after-turn", "s1")
+                self.assertEqual(rc, 1)
+                self.assertIn("app: " + REFUSAL[len("aic: "):].strip(), out)
+                self.same_index()
+                rc, out, err = self.cli("graph", rel)
+                self.assertEqual(rc, 0)
+                self.assertIn(rel, out)
+                self.assertIn("the readers engine is not set up", err)
+                self.same_index()
 
     def test_a_project_without_python_compiles(self):
         for rel in ("web.py", "store.py", "helpers.py", "tests/test_web.py"):

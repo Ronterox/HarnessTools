@@ -18,7 +18,7 @@ request: {"files": {rel: text}         the files in the engine's languages (the 
 answer:  {"format": FORMAT, "functions": [record], "unsplit": {...}, "errors": [{"reader", "error"}],
           "seconds": s}
 
-A record is aiblob's export_graph function record (id, file, symbol, lang, pieces, calls, refs, guessed,
+A record is a function record (id, file, symbol, lang, pieces, calls, refs, guessed,
 entry, ...: what concepts._foreign_units and graph.link read), plus what extensions add: `data`, `codes`,
 `aborts`, `links` ([{kind, value}]: templates, files, url_for endpoints, form actions, assets, resolved by aic),
 `facts` ([{kind, value}]: the open kinds, `@fact.<name>`), and `why` ([{fact, by, at}]: which reader and which

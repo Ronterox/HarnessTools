@@ -5,10 +5,10 @@ subprocess with the python of its own venv, ${XDG_DATA_HOME:-~/.local/share}/aic
 creates (ensure_venv). It reads the files in the languages of aic/readers/queries/languages.json (Rust, GDScript,
 Godot scenes, Java, C#, ...): their units (a base layer, the same rules for every language) and the facts of the
 reader extensions active on them. Python too, by the built-in extensions python and flask (aic's own ast
-reader was deleted after their parity: tests/test_golden.py). Without the venv those files stay one unit each
-and `notice` says why; compiling an index that has Python then refuses (python_missing). JS/TS/C/Go/shell are
-read by aiblob's analyzer (foreign.py), for now, or by the engine (aiblob's analyzer moved into it: built-in
-extensions javascript, c, go, shell, express, go-http, go-cli) when foreign.choose says so (the parity switch).
+reader was deleted after their parity: tests/test_golden.py). JS/TS, C, Go and shell too (extensionless scripts by
+their shebang), by the analyzer in aic/readers/analyzer/ and the built-in extensions javascript, c, go, shell,
+express, go-http, go-cli (tests/test_golden_foreign.py). Without the venv those files stay one unit each and
+`notice` says why; compiling an index that has code in those languages then refuses (`refusal`).
 
 An extension is a directory: reader.json (its language, what it extends, when it is active), query files whose
 capture names are the facts, an optional reader.py (facts(files, found, ctx)) and samples/. Built-in ones are in
@@ -28,32 +28,35 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 
-from . import foreign, graph, paths, style
+from . import graph, paths, style
 
 TOP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "readers")
 BUILTIN = os.path.join(TOP, "builtin")
 ENGINE = os.path.join(TOP, "engine.py")
 REQUIREMENTS = os.path.join(TOP, "requirements.txt")
 FORMAT = 1  # the engine.py FORMAT this reader knows
-TIMEOUT = foreign.TIMEOUT
-FAILURE_TTL = foreign.FAILURE_TTL
+TIMEOUT = 120
+FAILURE_TTL = 600  # s: a failed run is not retried before this, unless the files or the engine change
+KEEP_DAYS = 30  # cache files not used for this long are removed when one is saved
+# what the engine runs with: never the caller's API keys or tokens
+ENV_KEEP = {"PATH", "HOME", "LANG", "TMPDIR", "TZ", "USER", "LOGNAME"}
 MANIFEST = "reader.json"
 PYTHON_HALF = "reader.py"
 EXPECTED = "expected.json"
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,39}\Z")
 NOT_ENGINE = {"py", "pyi", "html", "htm"}
-NOT_SET_UP = "Python is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)"
-# what reads these languages while foreign.READER is aiblob (`aic readers`, `aic graph --why`); with "engine": the
-# engine (aic/readers/analyzer/)
-ELSEWHERE = {"javascript": "aiblob (temporary)", "typescript": "aiblob (temporary)", "tsx": "aiblob (temporary)",
-             "c": "aiblob (temporary)", "go": "aiblob (temporary)", "bash": "aiblob (temporary)"}
-OTHER_LANGS = {"py": "python", "js": "javascript", "mjs": "javascript", "cjs": "javascript", "jsx": "javascript",
-               "ts": "typescript", "mts": "typescript", "cts": "typescript", "tsx": "tsx", "c": "c", "h": "c",
-               "go": "go", "sh": "bash", "bash": "bash"}
+NOT_SET_UP = "Code is read by the readers engine, which isn't set up: run `aic init` (downloads tree-sitter, once)"
+# the grammars aic/readers/analyzer/ reads: a compile refuses without the engine, as for Python, and their requests
+# carry the files that say how the code runs (CONTEXT_NAMES, pages)
+ANALYZED = {"javascript", "typescript", "tsx", "c", "go", "bash"}
+CONTEXT_NAMES = {"package.json", "go.mod"}
+SHELLS = {"sh", "bash", "dash", "zsh", "ksh"}  # an extensionless file with one of these in its shebang: a script
 # import-like statements of the common languages: the module or package each names (detect.imports)
 IMPORTS = [re.compile(p, re.M) for p in (
     r"^\s*from\s+([\w.]+)\s+import\b", r"^\s*import\s+(?:static\s+)?([\w.]+)",  # Python; Java, Kotlin, Scala, Swift
@@ -67,8 +70,8 @@ IMPORTS = [re.compile(p, re.M) for p in (
 GO_IMPORTS = re.compile(r"^\s*import\s*\(([^)]*)\)", re.M)  # Go's `import ( "net/http" \n chi "github.com/..." )`
 notice = None  # why the last export() left files as one unit each, or what failed (None: nothing to say)
 errors = []  # [{reader, error}] of the last export
-# why the last export() could not read the project's Python (no engine, or it failed), or None: then a compile
-# must not touch an index (each Python file would be one unit: every Python unit id of the index would change)
+# why the last export() could not read the project's code (no engine, or it failed), or None: then a compile must
+# not touch an index (each Python, JS/TS, C, Go or shell file would be one unit: every unit id of it would change)
 refusal = None
 _said = set()
 _last = {}  # realpath(root) -> the active extensions' fingerprint of its last export (graph.signature)
@@ -104,6 +107,8 @@ def venv_python():
 
 
 def cache_dir():
+    """The user's private cache for the engine's answers: ${XDG_CACHE_HOME:-~/.cache}/aic/readers (nothing of it is
+    kept in a project, so a cloned repo cannot ship any of it)."""
     return os.path.join(_xdg("XDG_CACHE_HOME", ".cache"), "aic", "readers")
 
 
@@ -143,34 +148,34 @@ def _ext(rel):
 
 
 def grammar(rel):
-    """The engine grammar of a file, by its extension (None: the engine does not read it; JS/TS/C/Go/shell only
-    when foreign.READER is "engine")."""
-    g = languages().get(_ext(rel))
-    return None if g in ELSEWHERE and foreign.READER != "engine" else g
+    """The engine grammar of a file, by its extension (None: the engine does not read it)."""
+    return languages().get(_ext(rel))
 
 
 def is_python(rel, text):
     return rel.endswith(".py") or graph.python_script(rel, text)
 
 
+def shell_script(rel, text):
+    """An extensionless file whose shebang names a shell (bin/deploy: `#!/usr/bin/env bash`)."""
+    return "." not in rel.rsplit("/", 1)[-1] and graph.interpreter(text) in SHELLS
+
+
+def analyzed(rel, text):
+    """Is this a JS/TS, C, Go or shell file (read by aic/readers/analyzer/)?"""
+    return grammar(rel) in ANALYZED or not is_python(rel, text) and shell_script(rel, text)
+
+
 def engine_reads(rel, text):
-    """Is this a file for the engine? (Python, or a language of its that aiblob does not read)"""
-    if is_python(rel, text):
-        return True
-    if foreign.READER == "engine":  # (an extensionless shell script too)
-        return grammar(rel) is not None or foreign.wanted(rel, text)
-    return grammar(rel) is not None and not foreign.wanted(rel, text)
+    """Is this a file for the engine? (Python, a language of languages.json, or a shell script)"""
+    return is_python(rel, text) or grammar(rel) is not None or shell_script(rel, text)
 
 
 def language(rel, text):
-    """A file's language, as reader.json names it: an engine grammar, `python`, or aiblob's languages."""
-    if rel.endswith(".py") or graph.python_script(rel, text):
+    """A file's language, as reader.json names it: an engine grammar, or `python` (None: not code it reads)."""
+    if is_python(rel, text):
         return "python"
-    if engine_reads(rel, text):
-        return grammar(rel) or "bash"  # (no extension: a shell script, foreign.wanted)
-    if foreign.wanted(rel, text):
-        return OTHER_LANGS.get(_ext(rel), "bash")
-    return None
+    return grammar(rel) or ("bash" if shell_script(rel, text) else None)
 
 
 def engine_version():
@@ -316,7 +321,7 @@ def discover():
 def _order(found):
     """Parents first; an unknown `extends` (no extension, no engine language) or a cycle is an error.
     An extension that extends another and names no language has its languages."""
-    langs = set(languages().values()) | set(ELSEWHERE) | {"python"}
+    langs = set(languages().values()) | {"python"}
     out, state = {}, {}
 
     def visit(n, chain):
@@ -386,8 +391,8 @@ def _deps(root, texts):
 
 def activate(root, texts, found=None, rels=None):
     """Which extensions are active on which files, and why: {name: {state, files, why}}. state: active,
-    inactive (detect matched nothing), off (settings), waiting (its language is not read by the engine yet),
-    error. `rels`: every file of the project (marker files need not be texts); default: those of texts."""
+    inactive (detect matched nothing), off (settings), error. `rels`: every file of the project (marker files
+    need not be texts); default: those of texts."""
     found = discover()[0] if found is None else found
     rels = set(texts) if rels is None else set(rels)
     sw = settings(root)
@@ -445,10 +450,7 @@ def activate(root, texts, found=None, rels=None):
             out[name] = {"state": "inactive", "files": [], "why": "no file of its: " + _detect_text(det) if det
                          else "no %s file here" % "/".join(r["languages"])}
             continue
-        engine = [x for x in files if engine_reads(x, texts[x])]
-        state = "active" if engine else "waiting"
-        out[name] = {"state": state, "files": files, "why": "; ".join(why) + ("" if engine else " (%s files: read by "
-                     "%s, not the engine yet)" % ("/".join(r["languages"]), ELSEWHERE.get(r["languages"][0], "?")))}
+        out[name] = {"state": "active", "files": files, "why": "; ".join(why)}
     return out
 
 
@@ -506,15 +508,77 @@ def _detect_text(det):
 
 def fingerprint(root=None):
     """What graph.signature adds for the readers: the engine's version, its packages and the active extensions'
-    file hashes in this project (from its last export in this process; none yet: none), and what reads
-    JS/TS/C/Go/shell (foreign.READER)."""
-    last = _last.get(os.path.realpath(root), "") if root else ""
-    return "%s %s %s %s" % (engine_version(), ",".join(packages()), last, foreign.READER)
+    file hashes in this project (from its last export in this process; none yet: none)."""
+    return "%s %s %s" % (engine_version(), ",".join(packages()), _last.get(os.path.realpath(root), "") if root else "")
+
+
+# -- the private cache (JSON, the user's: never the project) ------------------
+def _private(st):
+    return stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & 0o022
+
+
+def read_private(path):
+    """A JSON file of ours: opened without following a symlink, read only when it is a regular file owned by
+    this user and writable by no one else (checked on the open file), in such a directory. Else None."""
+    try:
+        d = os.stat(os.path.dirname(path))
+        if d.st_uid != os.getuid() or d.st_mode & 0o022:
+            return None
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return None
+    try:
+        if not _private(os.fstat(fd)):
+            return None
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            return json.loads(f.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def write_private(path, data):
+    """Write JSON as 0600 in a 0700 directory (atomic), then remove the cache files nobody used for KEEP_DAYS."""
+    d = os.path.dirname(path)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data))  # (dumps: C; json.dump encodes in Python, seconds on a big project)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    prune(d, keep={path})
+
+
+def prune(d, keep=(), days=KEEP_DAYS):
+    old = time.time() - days * 86400
+    for name in os.listdir(d):
+        p = os.path.join(d, name)
+        if name.endswith((".json", ".split", ".memo")) and p not in keep:
+            try:
+                if os.lstat(p).st_mtime < old:
+                    os.unlink(p)
+            except OSError:
+                pass
+
+
+def _touch(*ps):
+    for p in ps:
+        try:
+            os.utime(p)
+        except OSError:
+            pass
 
 
 # -- running the engine -------------------------------------------------------
 def _env():
-    return foreign._env()  # (never the caller's API keys or tokens)
+    """The engine's environment: never the caller's API keys or tokens."""
+    return {k: v for k, v in os.environ.items() if k in ENV_KEEP or k.startswith("LC_")}
 
 
 def run(req):
@@ -553,9 +617,8 @@ def _request(found, act, code, texts, rels):
     req = {"files": {r: texts[r] for r in code}, "paths": sorted(rels), "readers": rs, "version": engine_version(),
            "langs": {r: "python" if is_python(r, texts[r]) else "bash" for r in code if not r.endswith(".py") and (
                      is_python(r, texts[r]) or not grammar(r))}}
-    if any(grammar(r) in ELSEWHERE or not grammar(r) and not is_python(r, texts[r]) for r in code):
-        # what tells aiblob's analyzer how JS/TS/C/Go/shell runs (foreign.py sent aiblob the same)
-        req["context"] = {r: t for r, t in texts.items() if r.rsplit("/", 1)[-1] in foreign.CONTEXT_NAMES
+    if any(analyzed(r, texts[r]) for r in code):  # (what tells the analyzer how JS/TS/C/Go/shell runs)
+        req["context"] = {r: t for r, t in texts.items() if r.rsplit("/", 1)[-1] in CONTEXT_NAMES
                           or _ext(r) in ("html", "htm")}
     return req
 
@@ -573,6 +636,7 @@ def export(root, texts, rels=None):
     if not code:
         return {}
     pys = [r for r in code if is_python(r, texts[r])]
+    held = [r for r in code if r in pys or analyzed(r, texts[r])]  # (left one unit each: their unit ids would change)
     fallback = " and ".join(x for x in ("%d Python files" % len(pys) if pys else "", "%d files in other languages" % (
         len(code) - len(pys)) if len(code) > len(pys) else "") if x) + " stay one unit each"
     found, refused, _ = discover()
@@ -581,7 +645,7 @@ def export(root, texts, rels=None):
     _last[real] = " ".join("%s=%s" % (x["name"], x["hash"]) for x in req["readers"])
     lines = ["aic: reader extension %s refused: %s" % (p, why) for p, why in refused]
     if not os.access(venv_python(), os.X_OK):
-        refusal = NOT_SET_UP if pys else None
+        refusal = NOT_SET_UP if held else None
         notice = "\n".join(lines + ["aic: %s: the readers engine is not set up (`aic init` sets it up; it "
                                     "downloads tree-sitter from PyPI)" % fallback])
         return {}
@@ -592,23 +656,23 @@ def export(root, texts, rels=None):
         h.update(("%s\0%s\n" % (r, hashlib.sha1(texts[r].encode("utf-8")).hexdigest())).encode())
     key = h.hexdigest()
     path = _stem(root) + ".json"
-    old = foreign.read_private(path)
+    old = read_private(path)
     old = old if isinstance(old, dict) and old.get("key") == key else {}
     if isinstance(old.get("doc"), dict):
         doc = old["doc"]
-        foreign._touch(path, _stem(root) + ".split")
+        _touch(path, _stem(root) + ".split", _stem(root) + ".split.memo")
     elif old.get("error") and time.time() - (old.get("at") or 0) < FAILURE_TTL:
         doc, err = None, str(old["error"])
     else:
         try:
             doc = run(dict(req, root=os.path.abspath(root), cache=_stem(root) + ".split"))
-            foreign.write_private(path, {"key": key, "doc": doc})
+            write_private(path, {"key": key, "doc": doc})
         except RuntimeError as e:
             doc, err = None, str(e)
-            foreign.write_private(path, {"key": key, "error": err, "at": time.time()})
+            write_private(path, {"key": key, "error": err, "at": time.time()})
     if doc is None:
-        refusal = "Python is read by the readers engine, which failed (%s): the index is left as it was" % err \
-            if pys else None
+        refusal = "Code is read by the readers engine, which failed (%s): the index is left as it was" % err \
+            if held else None
         notice = "\n".join(lines + ["aic: %s: the readers engine failed (%s)" % (fallback, err)])
         return {}
     errors = [e for e in doc.get("errors") or [] if isinstance(e, dict)]
@@ -672,7 +736,6 @@ def listing(root):
     found, refused, overridden = discover()
     act = {}
     if root:
-        foreign.choose(root)
         texts, rels = _project_texts(root)
         act = activate(root, texts, found, rels)
     rs = []
@@ -687,7 +750,7 @@ def listing(root):
             "user_dir": _short(user_dir()), "unknown_settings": unknown}
 
 
-STATE = {"active": "good", "waiting": "yellow", "inactive": "dim", "off": "dim", "available": "dim", "error": "error"}
+STATE = {"active": "good", "inactive": "dim", "off": "dim", "available": "dim", "error": "error"}
 
 
 def listing_text(r, st=style.PLAIN):
@@ -701,7 +764,7 @@ def listing_text(r, st=style.PLAIN):
             "%s %s: `aic init` sets it up (it downloads tree-sitter from PyPI); until then code files (Python "
             "too) stay one unit each and an index with Python will not compile" % (
                 _short(e["venv"]), "has no python" if not e["python"] else "lacks " + ", ".join(e["missing"])))))
-    groups = [("active", ("active", "waiting")), ("not active", ("inactive", "off", "available")), ("broken", ("error",))]
+    groups = [("active", ("active",)), ("not active", ("inactive", "off", "available")), ("broken", ("error",))]
     for title, states in groups:
         rs = [x for x in r["readers"] if x["state"] in states]
         if not rs:
@@ -810,14 +873,6 @@ def test(name=None, update=False):
     its expected.json (update: write them instead). -> [{name, sample, ok, facts, diff, errors}]."""
     if not os.access(venv_python(), os.X_OK):
         raise ValueError("the readers engine is not set up: `aic init` sets it up (it downloads tree-sitter)")
-    was, foreign.READER = foreign.READER, "engine"  # (samples are read by the engine, JS/TS/C/Go/shell too)
-    try:
-        return _test(name, update)
-    finally:
-        foreign.READER = was
-
-
-def _test(name, update):
     found, refused, _ = discover()
     if name and name not in found:
         why = [w for p, w in refused if p.rstrip("/").endswith("/" + name)]
@@ -890,11 +945,8 @@ def why(units, uid):
     name their reader."""
     u = units.get(uid) or {}
     rec = u.get("foreign")
-    if rec and (grammar(u["file"]) or rec.get("lang") in ("python", "bash")):  # (the engine's; aiblob's are js, sh)
-        return rec.get("why") or []
     if rec:
-        return [{"fact": "*", "by": "aiblob", "at": "aiblob/export_graph.py (until the engine reads %s)"
-                 % OTHER_LANGS.get(_ext(u["file"]), "it")}]
+        return rec.get("why") or []
     if graph.is_template(uid):
         return [{"fact": "*", "by": "templates", "at": "aic/aic/markup.py"}]
     return []
