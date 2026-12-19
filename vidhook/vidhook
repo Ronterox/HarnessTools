@@ -1,9 +1,127 @@
 #!/usr/bin/env bash
 # vidhook on|off|status: toggle the explainer-video Stop hook (vidhook-hook.sh).
 # Takes effect at the next Stop; no restart needed.
+# vidhook run [--last] [SESSION]: make a video of one turn of a running
+# session now, on or off.
 
 flag=$HOME/.claude/vidhook.on
 cache=$HOME/.cache/vidhook
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+usage="usage: vidhook on|off|status
+       vidhook run [--last] [SESSION]   SESSION: session id prefix, pid or project name"
+
+die() { echo "vidhook: $*" >&2; exit 1; }
+
+# fzf on the terminal; prints the first field of the picked row, or nothing
+# after Esc.
+pick() { # prompt header < rows
+  local out rc
+  out=$(fzf --delimiter '\t' --with-nth 2.. --no-sort --layout reverse --height 50% \
+    --prompt "$1> " --header "$2")
+  rc=$?
+  ((rc == 130 || rc == 1)) && return 0
+  ((rc == 0)) || die "fzf failed"
+  printf '%s\n' "${out%%$'\t'*}"
+}
+need_picker() {
+  command -v fzf >/dev/null || die "fzf is not installed; give SESSION and --last"
+  { : </dev/tty; } 2>/dev/null || die "no terminal for the picker; give SESSION and --last"
+}
+
+ago() { # seconds -> 45s, 12m, 3h, 2d
+  local s=$1
+  if ((s < 60)); then echo "${s}s"; elif ((s < 3600)); then echo "$((s / 60))m"
+  elif ((s < 86400)); then echo "$((s / 3600))h"; else echo "$((s / 86400))d"; fi
+}
+line() { tr -s '[:space:]' ' ' <<<"$1" | sed 's/^ //; s/ $//'; }
+
+run() {
+  local last='' query='' a
+  for a; do
+    case $a in
+      --last) last=1 ;;
+      -*) echo "$usage" >&2; exit 2 ;;
+      *) [[ -z $query ]] || { echo "$usage" >&2; exit 2; }; query=$a ;;
+    esac
+  done
+
+  # Live sessions, as aipanel finds them: a session file whose pid still runs
+  # the same process (field 22 of /proc/<pid>/stat is its procStart). vidhook's
+  # own renders (CLAUDE_VIDHOOK_CHILD in their environment) are left out.
+  local f pid ps sid cwd name status upd stat rest tr now rows=() sel=()
+  local -a fld
+  now=$(date +%s%3N)
+  for f in "$HOME"/.claude/sessions/*.json; do
+    IFS=$'\x1f' read -r pid ps sid cwd name status upd < <(
+      jq -r '[.pid, .procStart, .sessionId, .cwd, .name, .status, .updatedAt] | map(. // "" | tostring) | join("\u001f")' "$f" 2>/dev/null) || continue
+    [[ $pid =~ ^[0-9]+$ && -n $sid ]] || continue
+    [[ -r /proc/$pid/stat ]] && stat=$(<"/proc/$pid/stat") || continue
+    rest=${stat##*) }
+    read -ra fld <<<"$rest"
+    [[ -z $ps || ${fld[19]} == "$ps" ]] || continue
+    grep -qzxF CLAUDE_VIDHOOK_CHILD=1 "/proc/$pid/environ" 2>/dev/null && continue
+    tr=$(compgen -G "$HOME/.claude/projects/*/$sid.jsonl" | head -1)
+    [[ -n $tr ]] || continue
+    [[ $upd =~ ^[0-9]+$ ]] || upd=0
+    rows+=("$upd"$'\x1f'"$pid"$'\x1f'"$sid"$'\x1f'"$cwd"$'\x1f'"$name"$'\x1f'"$status"$'\x1f'"$tr")
+  done
+  ((${#rows[@]})) || die "no running Claude Code session"
+  mapfile -t rows < <(printf '%s\n' "${rows[@]}" | sort -t $'\x1f' -k1,1nr)
+
+  # SESSION: a session id prefix, a pid, or part of the project name.
+  local i r q=${query,,}
+  for i in "${!rows[@]}"; do
+    IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[i]}"
+    r=$(basename "$cwd")
+    if [[ -z $query || $sid == "$query"* || $pid == "$query" || ${r,,} == *"$q"* ]]; then sel+=("$i"); fi
+  done
+  ((${#sel[@]})) || die "no running session matches '$query'"
+
+  local pick_i=${sel[0]}
+  if [[ -z $query ]] || ((${#sel[@]} > 1)); then
+    need_picker
+    pick_i=$(for i in "${sel[@]}"; do
+      IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[i]}"
+      a=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" 2>/dev/null | cut -f4)
+      printf '%s\t%-18.18s  %-28.28s  %-5.5s %4s ago  %s\n' "$i" "$(basename "$cwd")" "${name:-$sid}" \
+        "$status" "$(ago $(((now - upd) / 1000)))" "$(line "$a")"
+    done | pick session "project · name · status · last update · latest prompt") || exit 1
+    [[ -n $pick_i ]] || exit 0
+  fi
+  IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[pick_i]}"
+
+  # The turn: the latest, or one of the last 30 picked newest first.
+  # Slash-command turns (/model, /compact, ...) are not offered.
+  local turn='' turns
+  if [[ -n $last ]]; then
+    turn=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" | cut -f1)
+    [[ -n $turn ]] || die "no turns in $tr"
+  else
+    need_picker
+    echo "vidhook: reading the turns of $(basename "$cwd")${name:+ · $name}…" >&2
+    turns=$("$here/vidhook-brief" --list -n 30 "$tr") || die "could not read $tr"
+    [[ -n $turns ]] || die "no turns in $tr"
+    turn=$(while IFS=$'\t' read -r a ts n f; do
+      printf '%s\t%s  %8s  %s\n' "$a" "$(date -d "$ts" '+%m-%d %H:%M' 2>/dev/null || echo "$ts")" \
+        "$n edit$( ((n == 1)) || echo s)" "$f"
+    done <<<"$turns" | pick turn "$(basename "$cwd")${name:+ · $name}: time · files edited · prompt") || exit 1
+    [[ -n $turn ]] || exit 0
+  fi
+
+  local brief running=''
+  brief=$("$here/vidhook-brief" ${turn:+--turn "$turn"} "$tr") && [[ -n $brief ]] || die "could not write the brief"
+  mkdir -p "$cache"
+  flock -n "$cache/lock" true || running=1
+  # HUP ignored: a terminal that closes as we exit (a tmux popup, say) must not
+  # take the worker with it before setsid has detached it.
+  (trap '' HUP; setsid -f "$here/vidhook-worker" "$brief" >>"$cache/worker.log" 2>&1 </dev/null)
+  echo "brief: $brief"
+  if [[ -n $running ]]; then
+    echo "a render is running; this one is next (it replaces any other pending brief)"
+  else
+    echo "rendering: the card at the top right shows progress (✕ or Super+Shift+V cancels)"
+  fi
+}
 
 case ${1:-status} in
   on)  touch "$flag" && echo "vidhook: on" ;;
@@ -23,5 +141,6 @@ case ${1:-status} in
       echo "last: none yet"
     fi
     ;;
-  *) echo "usage: vidhook on|off|status" >&2; exit 2 ;;
+  run) shift; run "$@" ;;
+  *) echo "$usage" >&2; exit 2 ;;
 esac

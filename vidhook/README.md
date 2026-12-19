@@ -3,17 +3,25 @@
 A short narrated video of what each Claude Code turn changed. After a turn
 that edited files, a Stop hook writes a brief of the turn and a detached
 worker has a headless Claude make an explainer video of it in the
-VideoMaking repo, with its `explainer-video` skill. It's off by default.
+VideoMaking repo, with its `explainer-video` skill. It's off by default;
+`vidhook run` makes one for a turn you pick, on or off.
 
 - `vidhook-hook.sh`: the Stop hook. It returns at once unless vidhook is on,
   it isn't running inside vidhook's own child (`CLAUDE_VIDHOOK_CHILD`),
-  `stop_hook_active` is false, `bg-pending` (from `notify/`) is 0, and the turn
-  edited files. Then it writes a turn brief to `~/.cache/vidhook/briefs/` and
-  starts the worker with `setsid -f`.
-  - The turn runs from the last real user prompt to the end of the transcript.
-    Tool results, task notifications and slash-command output don't count as
-    prompts. It reads the transcript backwards and stops at that prompt, so a
-    long session costs no more than its last turn.
+  `stop_hook_active` is false, and `bg-pending` (from `notify/`) is 0. Then it
+  runs `vidhook-brief --if-edits` on the latest turn, with the hook's `cwd`
+  and `last_assistant_message`, and if the turn edited files, starts the
+  worker on the brief with `setsid -f`.
+- `vidhook-brief [--turn UUID] [--cwd DIR] [--message-file FILE] [--if-edits] TRANSCRIPT`:
+  writes a turn brief to `~/.cache/vidhook/briefs/<id>.md` and prints its
+  path. `--if-edits` writes nothing and exits 1 when the turn edited no files;
+  without it, such a brief says no files were edited.
+  - A turn runs from a real user prompt to the next one, or to the end of the
+    transcript for the latest turn. Tool results, task notifications and
+    slash-command output don't count as prompts. Without
+    `--turn` it's the latest turn. It reads the transcript backwards and stops
+    at the turn's prompt, so a long session costs no more than the turns after
+    it.
   - Edits are the successful `Write`, `Edit`, `MultiEdit` and `NotebookEdit`
     calls, plus every file a `Bash` call changed (`sed -i`, scripts,
     `git apply`). Claude Code records those on the Bash call's result, as
@@ -23,14 +31,24 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
     every subagent transcript written since the prompt:
     `<session-id>/subagents/agent-*.jsonl`, nested agents in the same folder,
     workflow agents under `subagents/workflows/wf_*/`. Only a subagent's
-    entries from this turn count, so a resumed agent's older edits don't. A
-    file that Bash created and then deleted in the same transcript is scratch
-    and doesn't count.
-  - The brief has the project dir, the user prompt, the final assistant
-    message, each edited file with who edited it, snippets of each edit (old
-    and new strings, truncated), and for files in a git repo the
-    `git diff --stat HEAD`, `git status --short` and any commits made during
-    the turn. The full uncommitted diff goes next to it as `<id>.diff`.
+    entries from the turn (timestamped from its prompt to the next) count, so
+    a resumed agent's older edits don't. A file that Bash created and then
+    deleted in the same transcript is scratch and doesn't count.
+  - The brief has the project dir (`--cwd`, or the last cwd the transcript
+    recorded in the turn), when the turn started and, for a past turn, when it
+    ended, the user prompt, the final assistant message (`--message-file`, or
+    the last assistant text of the turn in the transcript), each edited file
+    with who edited it, snippets of each edit (old and new strings, truncated),
+    and for files in a git repo the `git diff --stat HEAD`, `git status --short`
+    and any commits made during the turn. The full uncommitted diff goes next
+    to it as `<id>.diff`. For a past turn the diff and status are of the
+    working tree now, not at the end of that turn, and the brief says so.
+  - `vidhook-brief --list [-n N] [--no-count] TRANSCRIPT` prints the last N
+    turns (default 30), newest first, one per line: the prompt's uuid (what
+    `--turn` takes), its timestamp, the edit count (main and subagents, the
+    same count the brief has; empty with `--no-count`), and the prompt on one
+    line. Turns whose prompt is a slash command (`/model`, `/compact`, ...)
+    are left out, though they still end the turn before them.
 - `vidhook-worker [BRIEF]`: renders briefs one at a time, under `flock` on
   `~/.cache/vidhook/lock`. A brief that arrives while a render runs takes the
   single pending slot (the latest wins), and the running worker renders it
@@ -39,7 +57,8 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
   with only `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill` and `Bash(bun:*)`
   allowed, the prompt on stdin, and the session saved like any other (its transcript is under
   `~/.claude/projects/` for the VideoMaking dir). The script id is
-  `auto-<project>-<yyyymmdd-hhmmss>`. While it runs, a card at the top right
+  `auto-<project>-<yyyymmdd-hhmmss>-<4 hex digits>`, random so that two briefs
+  in the same second differ. While it runs, a card at the top right
   (`notify/speak-popup.py`, found next to the worker's real path) shows
   "Creating explainer video — <project>", the turn's user prompt cut to one
   line, and the time elapsed. Under the prompt, the last six things the child
@@ -60,6 +79,28 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default.
   It takes effect at the next Stop, with no restart. `status` prints on or
   off, whether a render is running, the pending brief, and the last video and
   log.
+- `vidhook run [--last] [SESSION]`: a video of one turn now, whether vidhook
+  is on or off. An fzf picker lists the running Claude Code sessions, found
+  as aipanel finds them: `~/.claude/sessions/*.json` whose pid is alive and
+  still has the recorded `procStart` (field 22 of `/proc/<pid>/stat`), with a
+  transcript under `~/.claude/projects/`. vidhook's own renders
+  (`CLAUDE_VIDHOOK_CHILD=1` in their environment) are left out. Each row has
+  the project (the cwd's name), the session name, its status (busy, idle,
+  shell), how long ago it last updated, and its latest prompt that isn't a
+  slash command, on one line, most recently updated first. `SESSION` (a
+  session id prefix, a pid, or part of the project name, case ignored) skips
+  the picker when it matches one session, and narrows it when it matches
+  several. A second picker lists the session's last 30 turns, newest first:
+  the time, how many edits the turn made (main and subagents) and the prompt.
+  Slash-command turns aren't listed. Enter on the first row takes the latest
+  turn that isn't one; `--last` takes it without the picker. A turn with 0
+  edits can be picked; its brief says no files were edited. Then it writes the
+  brief with `vidhook-brief`, starts the worker with `setsid -f` (with `HUP`
+  ignored, so a terminal that closes at once doesn't take it along) and prints
+  the brief's path. The rest is the hook's: the same pending slot, card,
+  cancel key and auto-open. Esc in a picker exits 0 and does nothing. A
+  picker needs `fzf` and a terminal; without them it stops with an error, so
+  give `SESSION` and `--last`.
 
 ## Why it can't touch the conversation
 
@@ -109,14 +150,23 @@ and add a Stop entry to `~/.claude/settings.json`:
 ```
 
 It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
-the VideoMaking repo; the card needs what speak's popup does (see `notify/`).
-The hook finds the worker next to its own real path and `bg-pending` in
-`~/.claude/hooks/`.
+the VideoMaking repo, and `fzf` for `vidhook run`'s pickers; the card needs
+what speak's popup does (see `notify/`). The hook and `vidhook` find
+`vidhook-brief` and the worker next to their own real path, and the hook finds
+`bg-pending` in `~/.claude/hooks/`.
 
 ## Caveats
 
 - Every turn that edits files costs a headless Claude run, up to
   `VIDHOOK_BUDGET` each, while vidhook is on.
+- So does each `vidhook run`.
+- A turn's edits are bounded by time. A background agent still editing after
+  the next prompt has those edits counted in the next turn.
+- A past turn's brief has today's git diff and status of its files, which can
+  hold later changes; only the edit snippets are the turn's own.
+- `vidhook run`'s turn picker reads every subagent transcript written since
+  the oldest of the 30 turns, which takes some seconds in a session with
+  hundreds of MB of them.
 - A cancelled render leaves its partial files (script, `out/<id>/`) in
   VideoMaking.
 - Files changed through Bash count, but only as far as Claude Code records
