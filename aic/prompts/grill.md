@@ -2,6 +2,7 @@
 description: Ask me about details and edge cases first, then plan and build like `plan`
 header: "Before you change anything, ask me about the implementation details and edge cases of {{^several}}this concept{{/several}}{{#several}}these concepts{{/several}}, a few questions at a time, until nothing important is open. Change no code and no doc before I answer. Then plan and build as my notes below say. {{tests}}"
 requires: [concept]
+writes_doc: true
 ---
 {{concept}}
 

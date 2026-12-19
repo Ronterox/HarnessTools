@@ -15,8 +15,9 @@ local function cmd(args)
 end
 
 -- Run `aic <args>` asynchronously in `cwd`.
--- cb(ok, stdout, stderr, code) is called on the main loop. env: more environment for this call.
-function M.run(args, cwd, cb, env)
+-- cb(ok, stdout, stderr, code) is called on the main loop. env: more environment for this call;
+-- stdin: text for its stdin (else none).
+function M.run(args, cwd, cb, env, stdin)
   cb = cb or function() end
   -- AIC_PROGRESS: model calls report their progress in .aic/progress/ (aic.live shows it);
   -- NO_COLOR: output read here stays plain even with FORCE_COLOR in the environment
@@ -24,7 +25,7 @@ function M.run(args, cwd, cb, env)
   local obj
   local ok, err = pcall(function()
     -- detach: it leads its own process group, so stop_runs can end its children too
-    obj = vim.system(cmd(args), { cwd = cwd, text = true, env = env, detach = true }, function(res)
+    obj = vim.system(cmd(args), { cwd = cwd, text = true, env = env, detach = true, stdin = stdin }, function(res)
       vim.schedule(function()
         M.runs[obj] = nil
         cb(res.code == 0, res.stdout or '', res.stderr or '', res.code)

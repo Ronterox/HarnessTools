@@ -11,6 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from aic import cli, compiler, concepts, docs, fixes, paths, prompts  # noqa: E402
 
+# (aic keeps grants, backups, turn ends and the expand cache in the user's state dir: never the real one here)
+os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="aic-test-state-")
+
 DOC = """server_app
     log_in // lock after 5 failures
         count_failures
@@ -987,6 +990,7 @@ class BuildFamilyTest(Base):
             self.assertIn("2 concepts, in this order", sel["body"], name)
             self.assertIn("these concepts", sel["header"], name)
             self.assertLessEqual(len(sel["header"]), prompts.MAX_HEADER)
+            self.assertEqual(sel["receipt"]["writes_doc"], name in ("plan", "grill"), name)
             if name == "optimize":
                 continue
             r = self.render(name)
@@ -1042,6 +1046,7 @@ class BuildFamilyTest(Base):
     def test_listing_and_overrides(self):
         ls = {t["name"]: t for t in prompts.listing(self.root)}
         self.assertEqual({n for n, t in ls.items() if t.get("uses_concept")}, set(self.FAMILY))
+        self.assertEqual({n for n, t in ls.items() if t.get("writes_doc")}, {"plan", "grill"})
         self.put(".aic/prompts/build.md", '---\nheader: "Build {{^several}}it{{/several}}{{#several}}them'
                                           '{{/several}}. {{tests}}"\n---\n{{concept}}\n')
         r = self.render("build", 2, 3, tests=False)

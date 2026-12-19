@@ -514,6 +514,11 @@ function M.find(question, bang)
   mod('explore').find(question, bang)
 end
 
+-- :Aic grant-end: end the worker's write grants now (`aic grant --end`).
+function M.grant_end()
+  run({ 'grant', '--end' }, 'grant')
+end
+
 function M.hover()
   ensure_setup()
   mod('explore').hover()

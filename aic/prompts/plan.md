@@ -2,6 +2,7 @@
 description: Plan fast, no questions: write the concepts' part of the concept doc out in full, then make the code match it
 header: "Plan this quickly, without asking me questions. First rewrite the part of my concept doc that {{^several}}this concept touches{{/several}}{{#several}}these concepts touch{{/several}} into the full structure the change needs, as my notes below say. Then make the code match the doc exactly. Keep the rest working. {{tests}}"
 requires: [concept]
+writes_doc: true
 ---
 {{concept}}
 

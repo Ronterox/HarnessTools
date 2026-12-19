@@ -13,7 +13,7 @@ It never writes code.
 
 | Role | What it is | Can do |
 |---|---|---|
-| **Worker** | A normal Claude Code session, run however you like | Everything it normally does, except change your docs: the hook refuses its file tools there, and Bash commands that visibly write there (a speed bump, not a sandbox). It may write prompt templates (`/aic-prompts` drafts them from your history) |
+| **Worker** | A normal Claude Code session, run however you like | Everything it normally does, except change your docs, and for git, lose or overwrite your uncommitted docs (branch operations can change committed docs when nothing is lost): the hook refuses its file tools there, and Bash commands that visibly write there (plain attempts are refused, in the docs and in the user's aic state dir that holds grants and backups; a worker whose Bash is not sandboxed can still get around it; with Claude Code's sandbox on, the state dir is out of its reach). A `plan`/`grill` send grants it one concept doc, through Write/Edit only, for that request (backed up first). It may write prompt templates (`/aic-prompts` drafts them from your history) |
 | **Compiler** | Persistent headless `claude -p --resume` session | Read/Grep/Glob only. Advises; **never** stops the worker. On request (`:Aic fix`) it proposes doc edits as data; you pick them, and the editor applies them |
 | **Human** | You, in Neovim | Sole authority over the worker (submit / hold / redirect) |
 
@@ -332,6 +332,41 @@ and have the AI build what you add. The code stays the truth.
   Measured on a copy of the Flask demo (header + body): one pending concept
   3.8 kB, three 6.5 kB, five 8.1 kB, of which 1.7 kB each time is the
   start-file paragraph and rules.
+- **The worker may rewrite the doc** (`plan`, `grill`: `writes_doc`). Treat
+  the worker as able to issue any tool call. What decides (the grant) and
+  the human's way back (a backup per grant) live in the user's state dir,
+  read only when they are the user's own private files, and guarded like
+  the docs: plain attempts are refused there as for the docs; a worker whose
+  Bash is not sandboxed can still get around any such check; with Claude
+  Code's sandbox on (Bash confined to the project) they are out of its
+  reach. The Bash analysis (words as bash splits them, quotes, heredocs,
+  substitutions, braces, globs, `find`, git) is as far as it goes. Once a
+  grant is active the worker decides when to write, within 3 hours, until
+  the turn that writes ends. The grant belongs to the prompt that carried it:
+  written by the sender before delivery, inactive; activated by that
+  session's UserPromptSubmit carrying the send's header; it allows only
+  Write/Edit/MultiEdit of exactly that file (never Bash: a shell command
+  can't be proved to write one file and nothing else); it ends after a turn
+  that wrote the doc (so `grill`'s question-and-answer turns don't end it),
+  at the session's end, at any later send, after 3 h, or with `aic grant
+  --end`. The flag comes from the template, read again at send, and a
+  template the worker wrote can carry it: the preview names the template
+  and says the worker may rewrite the doc before the human sends.
+- **The hook decides before it does anything else**, from the tool input and
+  the out-of-tree grants: an error there denies a writing tool, and the
+  bookkeeping after it (worker records, holds, turn ends) can't lift a
+  denial. The guarded projects are `$CLAUDE_PROJECT_DIR` and every ancestor
+  of the cwd with a `.aic`, so making a `.aic` somewhere never moves the
+  guard. What the hook and the sender trust in `.aic` (holds, sessions,
+  worker records, settings, the index, `.gitignore`) is guarded too; the
+  worker keeps `.aic/prompts`. git is judged by one principle: the human's
+  text must not be lost. Naming a guarded path is refused (but for read-only
+  subcommands); a whole-tree rewrite is refused only when the guarded paths
+  of that repository hold something git would lose (tracked and
+  uncommitted, or untracked files `clean` would delete), so `git reset
+  --hard` with `.aic` ignored, or with the docs committed, goes through, and
+  a nested, unrelated repository is not the project's. Not handled: on a
+  case-insensitive file system the path check can be sidestepped by case.
 - **Neovim, what falls out:** `gd` on a concept line jumps to its first code
   span, from the index. It matches by the line's text, so it still works while
   lines move between compiles. The quickfix and signs come from the existing

@@ -43,6 +43,7 @@ end
 -- no tmux call may reach a live server: not the one we may run in ($TMUX), not the default one
 vim.env.TMUX, vim.env.TMUX_PANE = nil, nil
 vim.env.TMUX_TMPDIR = vim.fn.tempname()
+vim.env.XDG_STATE_HOME = vim.fn.tempname() -- (aic's per-user state: grants, backups, the expand cache)
 vim.fn.mkdir(vim.env.TMUX_TMPDIR, 'p', 448)
 
 -- silence notifications but keep them for assertions
@@ -161,7 +162,7 @@ EOT
   esac
   if [ -f render.json ]; then cat render.json; exit 0; fi
   printf '{"header":"[aic] Rendered by %%s","body":"body one\\nbody two","receipt":{"prompt":"%%s","doc":"%%s","marks_sent":false}}\n' "$4" "$4" "$6" ;;
-  submit) if [ "$2" = --rendered ]; then cp "$3" rendered.json; fi; echo "submitted to %%9: sent" ;;
+  submit) if [ "$2" = --rendered ] && [ "$3" = - ]; then cat > rendered.json; elif [ "$2" = --rendered ]; then cp "$3" rendered.json; fi; echo "submitted to %%9: sent" ;;
   fix) prev=; for a in "$@"; do if [ "$prev" = --content-file ]; then cp "$a" fixcontent.md; fi; prev=$a; done
     if [ -f fixfail ]; then echo "aic: no diagnostics to fix in notes (compile it first)" >&2; exit 1; fi
     cat fixes.json ;;

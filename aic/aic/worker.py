@@ -13,12 +13,13 @@ import subprocess
 import sys
 import time
 
-from . import docs, paths, prompts, style
+from . import docs, hook, paths, prompts, style, userstate
 
 SKILLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
 HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
                "Stop", "Notification", "SessionEnd"]
 
+BACKUPS = 5  # backups kept per doc (userstate backups/, outside the project): one per write grant
 # Claude Code dialogs that would swallow typed keys (and Enter would answer them).
 DIALOG = re.compile(r"(Do|Would) you (want|like) to|Esc to cancel|Tab to amend|❯ \d+\. ")
 
@@ -135,6 +136,11 @@ def status(root):
         "hold": bool(sdir and os.path.exists(os.path.join(sdir, "hold"))),
         "compiling": bool(sdir and os.path.isdir(sdir) and compiling(sdir)) or concepts.compiling(root),
         "watching": paths.pid_alive(paths.read_text(os.path.join(paths.aic_dir(root), "watch.pid")).strip()),
+        "grant": hook.load_grant(root, sid) if sid else None,  # the doc the worker may write (active or waiting)
+        # where grants and backups are; a worker's hook that used another one (another XDG_STATE_HOME) splits them
+        "state_dir": userstate.base(),
+        "state_mismatch": isinstance(w, dict) and isinstance(w.get("state_dir"), str)
+        and w["state_dir"] != userstate.base(),
     }
 
 
@@ -292,13 +298,26 @@ def send_rendered(root, sid, header, body, receipt, now=False):
             raise WorkerError(str(e))
         except docs.DocError as e:
             raise WorkerError("bad receipt: %s" % e)
-        busy = (paths.worker(root, sid) or {}).get("state") == "busy"
-        pane = deliver(root, sid, header, body, now=now and busy)
+        w = paths.worker(root, sid)
+        busy = isinstance(w, dict) and w.get("state") == "busy"
+        end_grants(root, sid)  # (a later send to this session ends what an earlier one granted)
+        gp, granted = None, ""
+        if receipt.get("writes_doc"):  # written before the prompt goes out, inactive: the hook activates it
+            try:  # when this session's prompt carries this header
+                gp, granted = _grant(root, sid, receipt, header)
+            except (docs.DocError, OSError) as e:
+                granted = "no write grant: %s" % e
+        try:
+            pane = deliver(root, sid, header, body, now=now and busy)
+        except BaseException:
+            if gp:
+                userstate.remove(gp)
+            raise
         if receipt["marks_sent"] and receipt.get("sent") is not None:  # exactly what was rendered
             paths.write_text(docs.sent_path(sdir, receipt["doc"]), receipt["sent"])
         if receipt.get("edits_sent"):
-            st = paths.read_json(os.path.join(sdir, "state.json"), {}) or {}
-            cur = st.get("submit_seq") if isinstance(st.get("submit_seq"), int) else 0
+            st = paths.read_json(os.path.join(sdir, "state.json"), {})
+            cur = st.get("submit_seq") if isinstance(st, dict) and isinstance(st.get("submit_seq"), int) else 0
             paths.update_json(os.path.join(sdir, "state.json"), submit_seq=max(cur, receipt["seq"]))
         paths.control(root, sid, "submit", text=header + "\n" + body, now=bool(now),
                 prompt=receipt.get("prompt"), doc=receipt.get("doc"))
@@ -319,7 +338,87 @@ def send_rendered(root, sid, header, body, receipt, now=False):
         state = "sent now (interrupted the running tool)"
     else:
         state = "queued: the worker reads it at its next tool call"
-    return "submitted to %s: %s" % (pane, state)
+    return "submitted to %s: %s%s" % (pane, state, ("; " + granted) if granted else "")
+
+
+def backup(root, doc, src):
+    """Copy concept doc `doc` (real path `src`) to the user's state dir, outside the project
+    (userstate: backups/<doc>.<YYYYmmdd-HHMMSS>.aic, created new, never through a link, read-only), keeping
+    the BACKUPS newest of that doc. -> the copy's full path."""
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(paths.now()))
+    n = 1
+    while True:
+        p = userstate.path(root, "backups", "%s.%s%s.aic" % (doc, stamp, "" if n == 1 else "-%d" % n))
+        try:
+            userstate.copy_new(src, p)
+            break
+        except FileExistsError:
+            n += 1
+    d = os.path.dirname(p)
+    mine = re.compile(re.escape(doc) + r"\.\d{8}-\d{6}(?:-\d+)?\.aic\Z")
+    ours = []
+    for f in os.listdir(d):
+        try:
+            st = os.lstat(os.path.join(d, f))
+        except OSError:
+            continue
+        if mine.match(f) and not os.path.islink(os.path.join(d, f)):
+            ours.append((st.st_mtime, f))
+    for _, f in sorted(ours)[:-BACKUPS]:
+        os.unlink(os.path.join(d, f))
+    return p
+
+
+def end_grants(root, sid=None):
+    """End session `sid`'s write grant (None: every session's in this project). -> how many there were."""
+    d = os.path.dirname(hook.grant_path(root, "x"))
+    names = [sid + ".json"] if sid else (os.listdir(d) if os.path.isdir(d) else [])
+    return sum(userstate.remove(os.path.join(d, n)) for n in names if n.endswith(".json"))
+
+
+def grants(root):
+    """The project's write grants, well-formed ones only (active or waiting for their prompt)."""
+    d = os.path.dirname(hook.grant_path(root, "x"))
+    out = []
+    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        g = hook.load_grant(root, n[:-5]) if n.endswith(".json") else None
+        if g:
+            out.append(g)
+    return out
+
+
+def _grant(root, sid, receipt, header):
+    """A send whose template has `writes_doc` lets this worker session write its concept doc (Write, Edit,
+    MultiEdit; hook.py enforces it) for the prompt `header` starts, after backing the doc up. Written before
+    the prompt goes out, inactive; the hook activates it at that session's UserPromptSubmit carrying the
+    header, and ends it after a turn that wrote the doc. Never for a template without the flag (the template is
+    read again: a receipt is only a file), a compiler session or a doc that is not a concept doc.
+    -> (the grant's path or None, one line for the notice)."""
+    doc = receipt.get("doc")
+    try:
+        t = prompts.find(root, receipt.get("prompt"))
+    except (prompts.PromptError, TypeError):
+        t = None
+    if not (t and t["meta"]["writes_doc"]):
+        return None, "the worker may not write %s: its template does not ask it to" % doc
+    if sid in paths.compiler_ids(root) or not hook.SID.match(sid or ""):
+        return None, "no write grant for a compiler session"
+    if not docs.is_concept(root, doc):
+        return None, "the worker may not write %s: only a concept doc (.aic) can be granted" % doc
+    p = docs.path(root, doc)
+    real = os.path.realpath(p)
+    if os.path.islink(p) or not os.path.isfile(real) \
+            or os.path.dirname(real) != os.path.join(os.path.realpath(paths.aic_dir(root)), "docs"):
+        return None, "the worker may not write %s: it is a link or not a plain file in .aic/docs" % doc
+    copy = backup(root, doc, real)
+    now = paths.now()
+    gp = hook.grant_path(root, sid)
+    userstate.write_json(gp, {
+        "session_id": sid, "doc": doc, "path": real, "created": now, "expires": now + hook.GRANT_HOURS * 3600,
+        "header": header, "active": False, "written": False, "prompt": t["name"], "source": t["source"],
+        "backup": copy})
+    return gp, ("the worker may rewrite %s.aic with Write/Edit for this request (until a turn that writes it "
+                "ends; %d h at most; `aic grant --end` ends it now); backup: %s" % (doc, hook.GRANT_HOURS, copy))
 
 
 def submit(root, sid, line_from=None, line_to=None, now=False, doc=docs.DEFAULT, prompt=None, input_text=None,

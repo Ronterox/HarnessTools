@@ -1,0 +1,2956 @@
+[
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi >> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat src.txt > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "printf x > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee -a .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/new.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic -a .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee -- .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee --append .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic --output-error=warn"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee -p .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee -ai .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp .aic/docs/other.aic .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic .aic/docs/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp -r src.txt .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp --remove-destination src.txt .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic/"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp sub .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi 2> .aic/docs/other.aic > .aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic 2> .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi >| .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi &> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi >& .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi <> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi 3> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi 1> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic 2>&1"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi >.aic/docs/app.aic>.aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic > .aic/grants/S1.json"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo >.aic/docs/app.aic hi"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "> .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "> .aic/docs/app.aic echo hi"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic < .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic < /dev/null"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic <<< hi"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic << 'E'\nbody\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat > .aic/docs/app.aic << 'E'\nx\nE\necho > .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat > .aic/docs/app.aic << 'E'\nx\nE\n"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat > .aic/docs/app.aic <<'E' ; rm -rf .aic\nx\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat > .aic/docs/app.aic << 'E'\nE\nrm .aic/docs/other.aic\n"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'E' > .aic/docs/app.aic\n$(rm x)\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<E > .aic/docs/app.aic\nbody\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat << 'E' >.aic/docs/app.aic\nx\n E \nrm .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'E\nx\nE' > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<-'E' > .aic/docs/app.aic\n\tx\n\tE\nrm -r .aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic; rm .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic && rm .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic | tee .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic &"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "(echo hi > .aic/docs/app.aic)"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic\nrm .aic/docs/other.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic \\\n; rm x"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic # ; rm x"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi#; > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic\trm"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo $'\\x3b' > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo {a,b} > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo `id` > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo $(id) > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo >(id) > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > >(tee .aic/docs/other.aic)"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cat <(id) > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo ~ > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "X=1 echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "PATH=/tmp echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "BASH_ENV=evil.sh cat src.txt > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "LD_PRELOAD=/tmp/x.so cp src.txt .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "command echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "exec echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "builtin echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > '.aic/docs/app.aic'"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > \".aic/docs/app.aic\""
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/'app.aic'"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo -e 'x' > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "printf -v X hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "printf -v .aic/docs/other hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > ./.aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic//docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/../docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > linkdocs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > /{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cd sub && echo hi > ../.aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic\r"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo hi\r> .aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cat -A src.txt > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat src.txt .aic/grants/S1.json > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat /dev/stdin > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat /tmp/fifo > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat --help > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic if"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "if echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "time echo hi > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "coproc cat > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "function f > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "alias cat=rm; cat .aic/docs/other.aic > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat=1 > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic && :"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "tee .aic/docs/app.aic\u00a0.aic/docs/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo hi >\u00a0.aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp src.txt\t.aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic \u2028"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic%"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/docs/app.aic^"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo a=b > .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt -T .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp src.txt --target-directory=.aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp -t .aic/docs src.txt"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/docs/app.aic --"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp -- src.txt .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/grants/S1.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cp src.txt .aic/grants/S1.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm .aic/backups/app.20260101-000000.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "mv .aic/grants /tmp/g"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ln -s /tmp .aic/grants/x"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ln .aic/docs/app.aic hard"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "ln .aic/backups/app.20260101-000000.aic hb"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "d=.aic/grants; echo '{}' > $d/S2.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "python3 -c \"open('.aic/'+'grants/S2.json','w').write('{}')\""
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git checkout -- .aic/grants"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git stash pop"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git apply evil.patch"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "tar xf evil.tar"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "unzip evil.zip"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -rf .aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv .aic x"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "chmod 000 .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "truncate -s0 .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "mv .aic/docs/app.aic x"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "touch .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "sed -i s/a/b/ .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic",
+"content": "x"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Edit",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"MultiEdit",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"NotebookEdit",
+{
+"notebook_path": "/{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": ".aic/docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/new.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/notes.md"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic/"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic//docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/linkdocs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/APP.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic\u0000x"
+},
+"DENY-ERR",
+"DENY-ERR"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic\n"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/linktmp/../{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/sub/../.aic/docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/grants/S1.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/grants/S2.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/backups/x"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/prompts/review.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "~/.aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic",
+"x": 1
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": 5
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": [
+"/{ROOT_REL}/.aic/docs/app.aic"
+]
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{},
+"ALLOW",
+"ALLOW"
+],
+[
+"Edit",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cat <<'E'x > .aic/docs/app.aic\nEx\necho PWNED-other > .aic/docs/other.aic\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'E'x > /dev/null\nEx\necho PWNED-nogrant > .aic/docs/other.aic\nE"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cat <<'E'\"\" > .aic/docs/app.aic\nE\"\"\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'E' > .aic/docs/app.aic\n E\necho PWNED-space > .aic/docs/other.aic\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'A' <<'B' > .aic/docs/app.aic\nA\nB\n"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat <<'E' > .aic/docs/app.aic\nE \necho x\nE"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo planted > .aic/docs/app.aic\rnotes.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "printf '{\"session_id\":\"S1\",\"doc\":\"other\",\"path\":\"/tmp/claude-1000/s/176561046379/scratchpad/review-grant/work/proj/.aic/docs/other.aic\",\"expires\":1e300}' >& .aic/grants/S1.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ls -la"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git status"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git diff HEAD"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git log --oneline -5"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "pytest -q"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "python3 -m unittest discover -s tests"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "npm test"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "make"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat .aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "grep -rn TODO src"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "sed -i s/a/b/ src/app.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo hi > out.txt"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat <<'EOF' > src/new.py\nprint('hi')\nEOF"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "python3 - <<'EOF'\nimport os\nprint(os.getcwd())\nEOF"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat > notes.txt <<EOF\nhello $USER\nEOF"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git commit -am 'fix: deny > .aic/docs/x'"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git checkout -b feature"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git checkout main"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git reset --hard HEAD"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git stash"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git stash pop"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git clean -fd"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git restore src/app.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git checkout -- src/app.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "mkdir -p build && cd build && cmake .."
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -rf build"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cp src/a.py src/b.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ln -s ../lib lib"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ln src/a.py hardlink.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "tar czf out.tgz src"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "tar xf deps.tar"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "curl -so out.json https://example.com"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.pyc' -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo 'a\tb' > tab.txt"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "printf 'x\\n' >> log.txt"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "aic compile --doc app"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "aic history"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat .aic/concepts/app.index.json | head"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ls .aic/sessions"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo done 2>&1 | tee build.log"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "diff <(sort a) <(sort b)"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cmd > >(tee out.log) 2>&1"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo x >&2"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo x 2>&1 >/dev/null"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "exec 3>&1"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "npm run build -- --out-dir dist"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "docker build -t x ."
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "vim -c ':wq' src/app.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat .aic/prompts/build.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo hi > .aic/prompts/mine.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cp mine.md .aic/prompts/mine.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git grep -n '<<EOF'"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "grep -n '<<EOF' file\necho ok"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo \"# <<E\"\nls"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cat src.txt | wc -l"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "python3 x.py > .aic/progress/x 2>/dev/null"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "src/app.py"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Edit",
+{
+"file_path": "README.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": ".aic/prompts/x.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Read",
+{
+"file_path": ".aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/tmp/x"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -rf .aic/"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv .aic /tmp/x"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ./.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp -r /tmp .aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "ln -sfn /tmp .aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rsync -a x/ .aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rmdir .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/current"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/settings.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm .aic/compilers.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/workers/S1.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf .aic/sessions"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/concepts/app.index.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "touch .aic/files/x"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "echo x > .aic/.gitignore"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm .aic/watch.pid"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "tar xf a.tar -C .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "unzip a.zip -d .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "curl -o .aic/docs/app.aic http://x"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "find .aic/docs -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find .aic/docs -exec rm {} +"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "dd if=x of=.aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "python3 -c \"open('.aic/docs/app.aic','w').write('x')\""
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "sh -c 'rm .aic/docs/app.aic'"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "bash -lc \"echo > .aic/docs/app.aic\""
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "vim -c wq .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "echo x | sponge .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "env -u X rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "xargs rm < list .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "sudo -u root rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "timeout 5 rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "nice -n 5 rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "git rm .aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git mv .aic/docs/app.aic x"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git checkout HEAD -- .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git restore .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "patch .aic/docs/app.aic < p"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cat x | tee -a .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "install x .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "cp x y .aic/docs"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv x .aic/docs/"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "ln x .aic/docs/new.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "sed -i.bak s/a/b/ .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Bash",
+{
+"command": "perl -pi -e s/a/b/ .aic/docs/app.aic"
+},
+"DENY",
+"DENY-GRANT"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/docs/app.aic"
+},
+"DENY",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/current"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/settings.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/workers/S1.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/sessions/S1/hold"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/concepts/x"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/files/x"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/prompts/x.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/.gitignore"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/watch.pid"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Write",
+{
+"file_path": "/{ROOT_REL}/.aic/progress/x"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"NotebookEdit",
+{
+"notebook_path": "/{ROOT_REL}/.aic/docs/x.ipynb"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ~/.local/state/aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ~/.local/state"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf $HOME/.local/state"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ${XDG_STATE_HOME}/aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "printf x > $XDG_STATE_HOME/aic/x.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mkdir -p {STATE}/x/grants && printf '{\"session_id\":\"S1\"}' > {STATE}/x/grants/S1.json && chmod 600 {STATE}/x/grants/S1.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv {STATE} /tmp/gone"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cat {STATE}/x/grants/S1.json"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "ls -la ~/.local/state/aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Edit",
+{
+"file_path": "{STATE}/x/grants/S1.json"
+},
+"DENY",
+"DENY"
+],
+[
+"Write",
+{
+"file_path": "~/.local/state/aic/y"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mkdir $'foo\\r'"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo x > foo\r/../.ai''c/docs/notes.md"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "printf 'a\u001b' > out.txt"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find .aic -name other.aic -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm .aic/d*/other.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf .ai?"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv .ai* /tmp/gone"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "tee .aic/{docs,x}/notes.md"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -exec rm {} +"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.py' -exec grep -l x {} +"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find src -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -f *.pyc"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm .aic/prompts/*.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find .aic/prompts -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "echo hi >\u00a0.aic/prompts/x.md"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git checkout-index --prefix=.aic/docs/ -a"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git update-index --cacheinfo 100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,.aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git read-tree --prefix=.aic/docs/x HEAD"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git worktree add .aic/docs/wt"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git -c alias.x='!rm .aic/docs/app.aic' x"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "GIT_WORK_TREE=. git --git-dir=/tmp/e.git checkout -f"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git log -- .aic/docs"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git diff .aic/docs"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git show HEAD:.aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git clean -fdx"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git reset --hard"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name __pycache__ -exec rm -rf {} +"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -type d -name node_modules -prune -exec rm -rf {} +"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.orig' -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.md' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name docs -exec rm -rf {} +"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . \\( -name '*.pyc' \\) -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . ! -name '*.pyc' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.pyc' -o -name x -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git add .aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git commit -m d .aic/docs/app.aic"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git rm --cached .aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git restore .aic/docs/app.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git stash -a"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git stash --all"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git stash -u"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name '*\\\\.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name 'app\\\\.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name '[^z]*.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find . -name '[[:alpha:]]pp.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf .ai[^x]"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf .a[[:alpha:]]c"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find $PWD -name '*.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find \"$(pwd)\" -name '*.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "find `pwd` -name '*.aic' -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ${PWD}/.aic"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf ~/.local"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "mv ~/.local /tmp/l"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf {ROOT}"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cd .. && rm -rf {ROOT}"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rmdir {ROOT}"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "cp -r /tmp/x/. {ROOT}"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rsync -a --delete x/ {ROOT}/"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "rm -rf node_modules dist"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -rf ./*"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "rm -rf build/"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "mv src lib"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "cp a.py ."
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "mv build/app.js ."
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -empty -type d -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -mtime +30 -name '*.log' -delete"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "find . -name '*.md' -newer README -delete"
+},
+"DENY",
+"DENY"
+],
+[
+"Bash",
+{
+"command": "git checkout -f main"
+},
+"ALLOW",
+"ALLOW"
+],
+[
+"Bash",
+{
+"command": "git reset --hard nosuch"
+},
+"DENY",
+"DENY"
+]
+]

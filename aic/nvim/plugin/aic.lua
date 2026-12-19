@@ -60,6 +60,10 @@ local subs = {
       .. 'takes concepts (build, plan, grill, optimize), with preview; ! sends now',
   },
   hold = { fn = function() aic().hold() end, desc = 'hold the worker' },
+  ['grant-end'] = {
+    fn = function() aic().grant_end() end,
+    desc = 'end the write grants of plan/grill sends now (the statusline shows ✎doc while one is live or waiting)',
+  },
   continue = { fn = function(o) aic().continue(o.args) end, nargs = '*', desc = 'release hold [with message]' },
   skill = { fn = function() aic().skill() end, desc = 'install the aic-prompts skill (run /aic-prompts in the worker)' },
   compile = { fn = function() aic().compile() end, desc = 'compile the current doc' },
@@ -235,6 +239,7 @@ plug('build', function() -- (the visual lines, then out of visual mode)
   aic().build({ pick = true, range = 2, line1 = math.min(a, b), line2 = math.max(a, b) })
 end, 'x')
 plug('hold', '<Cmd>Aic hold<CR>')
+plug('grant-end', '<Cmd>Aic grant-end<CR>')
 plug('continue', '<Cmd>Aic continue<CR>')
 plug('compile', '<Cmd>Aic compile<CR>')
 plug('fix', '<Cmd>Aic fix<CR>')

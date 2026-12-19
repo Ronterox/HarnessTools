@@ -469,6 +469,83 @@ function M.line_diagnostics()
 end
 
 ---------------------------------------------------------------------------
+-- a doc changed on disk (the worker rewrote it under a write grant)
+
+local dir_watch = {} -- docs dir -> fs_event handle
+
+-- Doc buffer `b` and its file: the same text, nothing to do; else an unmodified buffer reloads (its undo
+-- history kept, as 'undoreload' allows), a modified one is never touched: one warning per change on disk.
+-- (Whoever put the same text in the buffer already, like an undo-step hook, is left alone.)
+function M.check_disk(b)
+  if not (api.nvim_buf_is_loaded(b) and vim.b[b].aic_doc) then
+    return
+  end
+  local file = api.nvim_buf_get_name(b)
+  local st = uv.fs_stat(file)
+  if not st then
+    return
+  end
+  local sig = { st.mtime.sec, st.mtime.nsec, st.size }
+  if vim.deep_equal(vim.b[b].aic_disk, sig) then
+    return -- (what the buffer read or wrote)
+  end
+  local disk = vim.tbl_map(function(l)
+    return (l:gsub('\r$', ''))
+  end, util.read_lines(file) or {})
+  if vim.deep_equal(disk, api.nvim_buf_get_lines(b, 0, -1, false)) then
+    vim.b[b].aic_disk = sig -- (the same text: no reload, so no undo step and nothing for `u` to mark modified)
+    return
+  end
+  if not vim.bo[b].modified then
+    local ur = vim.o.undoreload
+    vim.o.undoreload = -1 -- (this reload is an undo step whatever the doc's length or your setting)
+    pcall(api.nvim_buf_call, b, function()
+      vim.bo[b].autoread = true
+      vim.cmd('silent! checktime ' .. b)
+      vim.cmd('setlocal autoread<')
+    end)
+    vim.o.undoreload = ur
+    require('aic.explore').remember_disk(b)
+    util.notify(('aic: %s changed on disk (the worker?): reloaded (u brings your version back)'):format(
+      vim.fn.fnamemodify(file, ':t')))
+    return
+  end
+  local key = table.concat(sig, ':')
+  if vim.b[b].aic_warned ~= key then
+    vim.b[b].aic_warned = key
+    util.notify(('aic: %s changed on disk (the worker?), and your buffer has unsaved changes: not reloaded. '
+      .. ':e! takes the file (your changes go), :w writes yours over it'):format(vim.fn.fnamemodify(file, ':t')),
+      vim.log.levels.WARN)
+  end
+end
+
+local function watch_dir(dir)
+  if dir_watch[dir] then
+    return
+  end
+  local h = uv.new_fs_event()
+  if not h then
+    return
+  end
+  local soon = util.debounce(config.options.debounce, function()
+    for _, b in ipairs(api.nvim_list_bufs()) do
+      if api.nvim_buf_is_loaded(b) and vim.fs.dirname(api.nvim_buf_get_name(b)) == dir then
+        M.check_disk(b)
+      end
+    end
+  end)
+  if h:start(dir, {}, function(err)
+    if not err then
+      soon()
+    end
+  end) then
+    dir_watch[dir] = h
+  else
+    h:close()
+  end
+end
+
+---------------------------------------------------------------------------
 -- anchors
 
 -- Set up a doc buffer (called from BufReadPost/BufNewFile).
@@ -478,6 +555,7 @@ function M.attach(buf)
   end
   vim.b[buf].aic_doc = true
   vim.bo[buf].swapfile = false
+  watch_dir(vim.fs.dirname(api.nvim_buf_get_name(buf))) -- (a worker's rewrite reloads it, or is warned about)
   require('aic.anchors').attach(buf)
   -- (no LSP attaches here, so no gl: aic's, unless there is one; an LSP's later replaces it)
   if config.options.keymaps and api.nvim_buf_call(buf, function()

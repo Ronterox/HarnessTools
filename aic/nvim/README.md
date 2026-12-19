@@ -322,6 +322,22 @@ no range), while it compiles, and when nothing is pending. A template of yours
 that sends several concepts without `{{several}}` in it is named in a notice
 (its words may say "this concept").
 
+`plan` and `grill` let the worker rewrite the concept doc: the preview's banner
+says `the worker may rewrite <doc>.aic for this request` (and names the
+template when it is yours, not the built-in), the send is refused while the
+doc has unsaved changes, and the send's notice gives the full path of the
+backup aic made first (in `~/.local/state/aic/`, guarded like the docs; out of
+the worker's reach only with Claude Code's sandbox on). Once active, the worker
+decides when to write, within 3 hours, until the turn that writes ends. While
+the grant waits for its prompt or is live the statusline shows `✎<doc>`; only
+the worker's Write/Edit of that one file go through, never a shell command,
+until a turn that wrote it ends; `:Aic grant-end` (`aic grant --end`) ends it
+at once (PROTOCOL.md "Write grants"). When the file changes on disk,
+the doc's buffer reloads if it has no unsaved changes (one undo step, whatever
+your 'undoreload': `u` brings your version back; the same text is not
+reloaded, so an undo-step hook that put it in already is left alone), and otherwise is never touched:
+one warning, `:e!` takes the file, `:w` writes yours over it. `K` on a pending concept says
+`pending build` (and `sent HH:MM` when a build sent it as it reads now).
 
 In the preview of a template with `{{tests}}`, the line under the header says
 `tests on` or `tests off`, and `<C-t>` swaps the sentence (`Add tests for each
@@ -427,7 +443,8 @@ on its own.
 ## Statusline
 
 `require('aic').status()` returns a cached string, e.g. `aic 3● 2E held`
-(unseen count, compile errors, `held`/`compiling`/`no-worker`). It returns `""`
+(unseen count, compile errors, `held`/`compiling`/`no-worker`, `✎flask` while
+the worker may rewrite that concept doc). It returns `""`
 when aic is inactive and never does IO. While aic calls the model (a compile
 on `:w`, an ask, a fix...) it says what the call does now, e.g.
 `aic compiling flask · 12s · Read auth.py`.

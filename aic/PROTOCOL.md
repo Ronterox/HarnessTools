@@ -42,6 +42,29 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
     watch.json            watcher resume point: offsets, seq, parser states (worker's and subagents'; backend-private)
 ```
 
+Per user (`aic/userstate.py`), out of the project tree: `${XDG_STATE_HOME:-~/.local/state}/aic/<sha256 of
+the project's real path>/` (a relative XDG_STATE_HOME is ignored). The hook
+guards it like `.aic/docs` (and the default `~/.local/state/aic` too, and
+`$XDG_STATE_HOME`/`~/.local/state` themselves against removal): plain
+attempts are refused there as for the docs; a worker whose Bash is not
+sandboxed can still get around any such check; with Claude Code's sandbox on
+(Bash confined to the project) it is out of the worker's reach. `aic status`
+shows the dir in use (`state_dir`), and `state_mismatch` when the worker's
+hook used another one (a different XDG_STATE_HOME for the editor and for
+Claude Code splits the state: the hook records its dir in
+`workers/<sid>.json`):
+
+```
+  grants/<sid>.json       the concept doc worker <sid> may write (see Write grants; written by the sender)
+  backups/<doc>.<YYYYmmdd-HHMMSS>.aic  a concept doc as it was before a write grant (0400, the 5 newest per doc)
+  turns/<sid>.json        {"from", "at"}: when the session's last turn began and ended, as the hook saw it
+  expand/<doc>.json       the last expand proposal per concept (see Concepts, expand)
+```
+Directories 0700, files 0600. A file there is read only through a
+descriptor opened without following a link, when it is a regular file owned
+by the user and writable by no one else, in such a directory; else it is not
+there.
+
 ## workers/<sid>.json
 
 ```json
@@ -50,6 +73,8 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
  "state": "busy" | "idle" | "held" | "asking" | "ended",
  "last_event": "PreToolUse", "updated": 1760000000.12, "prompted": 1760000000.0}
 ```
+The worker can write this file (with Bash): aic reads it defensively, and
+nothing that decides what the worker may write comes from it.
 `tmux_socket` = the server `pane` belongs to (from `$TMUX`); aic addresses
 that server only (null: written before it was recorded, the default server).
 `pid`/`tty` = the Claude Code TUI process; delivery types into `pane` only while
@@ -154,6 +179,7 @@ description: one line for the picker
 header: "Typed into the worker as your own words: ask it to act on the body"
 requires: [changed]   # refuse to render while these are empty
 marks_sent: true      # this send makes the doc the worker's diff base
+writes_doc: true      # it asks the worker to write the doc: a send grants it, for a concept doc (see Write grants)
 input: Message        # {{input}} is asked for (the prompt text)
 ---
 the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
@@ -209,7 +235,15 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   "Placed" means actually rendered: a `{{hand_edits}}` inside a section that
   is left out does not count.
 - **Receipt** (part of `aic render --json`): `{prompt, source, doc,
-  marks_sent, sent, previous_hash, uses_previous, edits_sent, seq}`. It comes
+  marks_sent, sent, previous_hash, uses_previous, edits_sent, seq,
+  writes_doc}`, plus `built: [{key, text}]` when the body placed a non-empty
+  `concept`, and `tests` (bool) when the template uses `{{tests}}`; then the
+  render's JSON also has `tests_forms: {on, off}`, the two sentences (an editor
+  swaps one for the other in its preview and sets `tests`). The render's JSON
+  may have `warnings`: one-line notices for the human (`aic render` prints
+  them on stderr, Neovim shows them): a template that does not place
+  `{{several}}` and renders more than one concept (its words may say "this
+  concept"), and a ranged build from a stale index. It comes
   back from a file, so sending checks it first (types; `seq` an int within
   the trace; the doc name). Sending applies it: `sent.<doc>.md` := `sent`
   only when `marks_sent`; `submit_seq` := max(current, `seq`) only when
@@ -221,6 +255,60 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   (check, type, record under one lock). Editing the body in a preview does not
   change what is recorded as sent: a `marks_sent` send records the doc as
   rendered.
+
+## Write grants
+
+A send whose template has `writes_doc: true` (`plan`, `grill`, or a project
+or user template that sets it: the flag is the human's, and every editor
+send shows the rendered prompt first, whose banner then says "the worker may
+rewrite <doc>.aic for this request", naming the template when it is not
+built-in: "(project template `review`, shadows the built-in)") lets that
+worker session write that one concept doc, for the request that send carries.
+
+- **Made by the sender, before delivery, inactive** (`worker._grant`): the
+  template is read again (a receipt is only a file: its `writes_doc` alone
+  grants nothing), the session must not be a compiler's, the doc must be a
+  concept doc (`.aic`; never a `.md` doc) that is a plain file directly in
+  `.aic/docs` (not a link). The doc is first copied to the backups (outside
+  the project, see Layout), then the grant is written there:
+  `{session_id, doc, path (real path), created, expires, header, active:
+  false, written: false, prompt, source, backup (full path)}`. If delivery
+  fails it is removed. The send's notice gives the backup's full path. Any
+  later send to that session ends the grant it holds. Neovim refuses such a
+  send while the doc's buffer has unsaved changes. Rendering and previewing
+  never grant.
+- **Activated by its prompt:** the hook activates it at that session's
+  UserPromptSubmit whose prompt starts with the send's header (whitespace
+  aside; an aic send always types it first; a prompt that only contains it
+  further on is ignored). A worker able to type into its own pane can type a
+  prompt starting with that header and so activate a pending grant: it gains
+  only the write the human asked for (see Limits). An inactive grant
+  allows nothing. (A send queued while the worker is busy may be absorbed
+  mid-turn with no UserPromptSubmit: then the grant stays inactive and the
+  worker, refused, proposes the doc text in its answer, as plan/grill ask.)
+- **What it allows:** from that session only, while it is active and live,
+  Write, Edit and MultiEdit whose target's real path (and the real path of
+  its normalized form) is exactly that doc. Not NotebookEdit, not other docs,
+  not `.aic/docs` itself, and no Bash command at all: one that writes the
+  doc is refused with a reason that says to use Write or Edit.
+- **Live** (hook.py `load_grant`): it parses as an object with exactly those
+  keys and types, finite numbers, `created` not in the future, `0 < expires -
+  created <= 3 h`, not expired, its session and path matching, the doc a
+  regular file that is not a link. Anything else: no grant.
+- **Once active, the worker decides when to write**, within 3 hours, until
+  the turn that writes it ends; `aic grant --end` (`:Aic grant-end`) stops it.
+- **When it ends:** at the first Stop of that session after a turn in which
+  the doc was written under it (turns that only ask or answer questions, as
+  `grill` needs, don't end it), at that session's SessionEnd, at expiry (3 h,
+  `hook.GRANT_HOURS`), at any later send to that session, and with `aic grant
+  --end` (`:Aic grant-end`), at once. A hold neither ends nor extends it.
+- **Seen:** `aic grant` lists the project's grants (`--json`), `aic status
+  --json` has `grant` (the attached worker's, active or waiting for its
+  prompt, or null); Neovim's statusline shows `✎<doc>` meanwhile. When the
+  doc changes on disk, Neovim reloads its buffer if it has no unsaved changes
+  (one undo step, whatever 'undoreload' says; the same text is not reloaded,
+  so an undo-step hook that put it in already is left alone), and else never
+  touches it and warns once per change.
 
 ## Compiler templates
 
@@ -283,32 +371,161 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
     built-in, so a worker that writes one changes how its own work is
     reviewed: aic names every non-built-in template on each compile and at
     load (`[compile, project]`), which is the only defence.
-  - **The docs guard.** The hook refuses the worker's file tools in
-    `.aic/docs/`, and Bash commands that write there.
-    - The command is read the way a shell reads it: quoted text is one word,
-      and paths resolve against the cwd, following `cd`.
+  - **The docs guard.** What it is: plain attempts are refused, in the docs
+    and in the state dir alike; a worker whose Bash is not sandboxed can
+    still get around any such check (a variable, a script, an archive, a
+    program that writes files); with Claude Code's sandbox on (Bash confined
+    to the project) the state dir, and the grants and backups in it, are out
+    of its reach. The Bash analysis below is as far as it goes. The hook
+    refuses the worker's file tools, and Bash commands that write, under
+    each guarded project's `.aic`: `docs/`, `sessions/` (holds, mailboxes,
+    traces), `workers/`, `concepts/`, `files/`, and the files `current`,
+    `compilers.json`, `settings.json`, `.gitignore`; `.aic` itself for what
+    replaces or removes it; and the user's aic state dir (Layout). Reading is
+    allowed. Left to the worker: `prompts/` (its templates, by design),
+    `progress/`, `watch.pid`. The one exception is a write grant (see Write
+    grants). What it does not handle is listed under Limits, below.
+    - Guarded projects: `$CLAUDE_PROJECT_DIR` (the session's), and every
+      ancestor of the cwd with a `.aic`, so a `.aic` made in a subdirectory
+      never hides the real one. A path counts when its real path, or the
+      real path of its normalized form (`L/..` with `L` a link elsewhere), is
+      guarded.
+    - Order: the decision comes first, from the tool input, the paths and
+      the out-of-tree grants only; nothing the worker can write in the
+      project feeds it. An error while deciding on Bash or a file tool
+      denies (`could not check`); bookkeeping after it (the worker's record,
+      holds, grant activation, turn ends) each runs in its own try and can
+      only add a hold. The reason names what was refused.
+    - The command is read the way bash reads it: words split on space, tab
+      and newline only, quoted text is one word, paths resolve against the
+      cwd, following `cd`; `~`, `$HOME`, `$XDG_STATE_HOME`, `$PWD`, `$(pwd)`
+      and `` `pwd` `` are expanded, braces too (`{a,b}`). A word with
+      `*`/`?`/`[` is not expanded against the file system: its pattern, made
+      absolute, is matched component by component against each guarded path
+      and its ancestors, as bash matches (a name starting with `.` only by a
+      component starting with `.`), so there is no cap; a component with `\`,
+      `[^` or `[[:` (where Python's fnmatch reads it otherwise than bash)
+      matches any name. A word with any other `$` is not followed. Nothing the decision reads in the
+      tree is opened in a way that can block (a FIFO, a link): non-blocking,
+      not following links, regular files only, size-capped.
     - Only this project's `.aic/docs` counts, and `.aic`
       itself only for what replaces or removes it. They count only as a
       destination:
-      - a `>`/`>>`/`&>` redirect
-      - the target of `cp`/`rsync`/`install`/`ln`
-      - the files of `mv`/`rm`/`touch`/`tee`/`mkdir`/…
+      - a `>`/`>>`/`&>` redirect, and `>&WORD` when WORD is not an fd number
+        or `-`
+      - the target of `cp`/`rsync`/`install`/`ln`/`mv`; one that holds a
+        guarded dir or the state dir (a project, `~/.local`) when what is put
+        there could land on it: a source named like the way down to it
+        (`.aic`, `.local`), a source's contents (`dir/.`, `.`, `..`, rsync's
+        `dir/`), or `rsync --delete`
+      - the files of `mv`/`rm`/`touch`/`tee`/`mkdir`/…; for `rm -r`, `mv`'s
+        sources and `rmdir`, also a directory that holds a guarded dir or the
+        state dir (`rm -rf ~/.local`, `cd .. && rm -rf proj`; not `rm -rf
+        ./*`, which bash never expands to `.aic`)
       - `dd of=`
       - in-place `sed`/`perl`/`awk`
-      - `find -delete`, or `find -exec` running any of these
+      - `find` whose start is, holds or is inside a guarded dir (the state
+        dir too), with `-fprint*`/`-fls`; or with `-delete` or an
+        `-exec`/`-execdir`/`-ok` whose command writes. When the start is above
+        the guarded dirs (also as `$PWD`, `$(pwd)`) and the expression only
+        ANDs what can be evaluated, what really exists in those dirs and
+        between the start and them is matched against it (a bounded walk: at
+        most 20,000 entries, else refused), and only a match is refused.
+        Evaluated: `-name`, `-iname`, `-path`, `-ipath`, `-wholename` with
+        patterns made of literal characters, `*`, `?` and bracket sets
+        `[abc]`, `[a-z]`, `[!x]` (fnmatch; a pattern with `\`, `[^` or `[[:`
+        is not evaluated); `-type f|d|l`; `-empty`; `-maxdepth`, `-mindepth`;
+        `-prune`, `-print`, `-print0`, `-depth`, `-a`. Narrowing tests not
+        evaluated (`-mtime`, `-mmin`, `-newer`, `-size`, `-perm`, `-user`,
+        `-group`, `-links`, `-readable`, `-writable`…) are taken as true:
+        they could only make fewer entries match. So `find . -name '*.pyc'
+        -delete`, `find . -type d -name node_modules -prune -exec rm -rf {}
+        +`, `find . -empty -type d -delete` go through, and `find . -name
+        '*.md' -newer README -delete` does not when a doc is `.md`. Anything
+        else (`-o`, `!`, `-not`, parentheses, `-regex`, an unevaluated
+        pattern, a start inside a guarded dir): `-delete` is refused, and an
+        `-exec` whose command writes a guarded dir (`{}` = each). `-exec
+        grep` never is.
       - a command's own output flag (`curl -o`, `wget -O`, `sort -o`,
         `unzip -d`, `tar -x -C`, `cp -t`)
-      - a `git` subcommand that writes files (not `--cached`/`--staged`)
-    - `$(…)` and backticks outside single quotes are read too, and so is
-      `sh -c`/`bash -lc`. Wrappers and their options (`env -u X`, `sudo -u`,
+      - git, by one principle: the human's text must not be lost.
+        - Explicit paths: any subcommand but the read-only ones (log, diff,
+          show, status, grep, blame, ls-files, cat-file, rev-parse…) and `add`
+          and `commit` (staging and committing change no file: a repository
+          that tracks its docs commits them), plumbing included
+          (`checkout-index --prefix=`, `update-index --cacheinfo …,PATH`,
+          `read-tree --prefix=`, `worktree add`, `rm` with or without
+          `--cached`, `mv`, `restore`, `checkout -- PATH`), naming a guarded
+          path is refused. A `-c` value is read as the
+          command it may run (`alias.x=!…`).
+        - `git apply`/`am`: the patch is read here (bounded, never blocking)
+          and refused only when its paths fall under a guarded dir; a patch
+          from stdin or one that can't be read is refused when the tree holds
+          `.aic`.
+        - Whole-tree rewrites (`reset --hard`/`--merge`, `checkout .`/`--
+          …`/`-f`, `switch -f`, `restore`, `stash` push/pop/apply (with `-u`
+          or `-a` also as `clean` would take untracked or ignored files), `clean`,
+          `read-tree -u`, `checkout-index -a`, merge/pull/rebase/cherry-pick/
+          revert, `am --abort`): refused only when the guarded paths of this
+          repository hold something git would lose: tracked files with
+          uncommitted changes (worktree content hashed here, raw: no filter
+          runs; or staged changes, or a conflict), or for `clean`, untracked
+          files it would delete (not ignored; with `-x` ignored too, `-X`
+          ignored only). Clean against HEAD, or ignored and untouched: allowed.
+          A command that writes another commit's tree (`checkout`/`switch`
+          with a target, with or without `-f`, `reset --hard TARGET`,
+          `checkout TARGET -- …`, `read-tree -u`) is refused when one of that
+          tree's paths under the guarded dirs (`git ls-tree -r TARGET`) exists
+          in the work tree untracked or ignored, or is uncommitted and differs
+          in the target; a target that can't be resolved is refused (in a
+          repository with commits). Merge, rebase, cherry-pick and revert of a
+          named commit: the same, for the paths that commit changes. A pathspec that
+          covers no guarded dir (`git checkout -- src/app.py`) is allowed.
+        - Scope: the repository the command runs in (the nearest `.git` up
+          from its `-C` directory; no git process needed); a nested,
+          unrelated repository is not the project's. With `--git-dir`,
+          `--work-tree`, `GIT_DIR=` or `GIT_WORK_TREE=`, a rewrite in a work
+          tree holding `.aic` is refused (not decided).
+        - The queries are `git -c core.fsmonitor= -C TOP ls-files|ls-tree|
+          rev-parse|diff|diff-tree --no-ext-diff --no-textconv --name-only`, as argv, 5 s
+          at most: no hook, filter, pager or external diff runs. When one
+          fails or times out, the rewriting command is refused (nothing else).
+      - a hard link to a guarded file (`ln` without `-s`, `cp -l`)
+    - A command with a control character (but tab and newline: a carriage
+      return, an escape…) is refused in a project with a guarded dir,
+      whatever it names: bash and this check would read it differently. One
+      with an unusual space or invisible character (no-break, line
+      separator, zero-width…) is refused when it names a guarded path (not
+      `.aic/prompts`, the worker's own).
+    - `$(…)`, backticks and `<(…)`/`>(…)` outside single quotes are read too,
+      and so are the bodies of unquoted heredocs (bash expands them) and
+      `sh -c`/`bash -lc`. A heredoc ends where bash ends it: at the first line
+      that is exactly its delimiter (quotes removed from the whole word, as
+      in `<<'E'x`); `<<` inside quotes or a comment opens none; a command line
+      that goes on past its end inside a quote is read whole. Wrappers and their options (`env -u X`, `sudo -u`,
       `nice -n`, `timeout -s`) are skipped.
     - An inline python/node/ruby/perl script counts when it names such a path
       and calls something that writes files.
     - Reading and mentioning go through: grep, cat, ls, copies out, commit
-      messages, test strings, heredoc bodies.
-    - Not followed: variables, globs, script files, scripts fed on stdin or
-      through a here-string, `eval`, `pushd`, `find . -name … -delete`. This
-      is a speed bump, not a sandbox.
+      messages, test strings, quoted heredoc bodies.
+    - Not followed: see Limits.
+    - **Limits** (the Bash analysis is as far as it goes; Claude Code's
+      sandbox, with Bash confined to the project, is the real containment):
+      - variables other than `$HOME`, `$PWD` and `$XDG_STATE_HOME`; `eval`;
+        script files; scripts fed on stdin or through a here-string; `sh -c`
+        with positional parameters (`sh -c 'rm "$1"' _ .aic/docs/x`);
+      - `shopt -s dotglob` (then `*` matches `.aic`; read here as without it);
+      - `find -L`/`-follow` through a link that leads outside into a guarded
+        dir;
+      - git plumbing or branch operations that change the docs while nothing
+        is lost (a clean, committed doc rewritten to another commit's
+        version), and git aliases defined in a config file;
+      - archives extracted without `-C`/`-d` (`tar xf`, `unzip`), `pushd`;
+      - a worker typing a prompt that starts with a pending grant's header
+        into its own pane activates that grant (it gains only the write the
+        human asked for);
+      - on a case-insensitive file system the path check can be sidestepped
+        by case.
   - **What a project template can't change.** It shapes instructions only: its
     `model:` is ignored, and its own `@anchors` resolve inside the project only
     (no outside files, no `--add-dir`). User and built-in templates can do both.
@@ -964,7 +1181,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic init` | create `.aic/`, install hooks into `.claude/settings.local.json` | message |
 | `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, attached}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
-| `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool}` | JSON |
+| `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
 | `aic watch` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Exits when stdin closes or on SIGTERM. Writes watch.pid. | log lines |
 | `aic docs [--json]` | list docs | JSON `[{name, path, mtime, compile, compile_template, prompt, concepts}]`, newest first |
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |
@@ -980,11 +1197,12 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic touch [--doc D] [--json] CONCEPT` | what changing a concept touches: code, concepts sharing it, tests; from the code graph: entry points, callers, status codes, error paths, shared data, templates, tests reaching it (no model) | text / JSON |
 | `aic graph [WHAT \| --unit U \| --concept C] [--doc D] [--json]` | the code graph (no model): entry points, or one unit's / a concept's code's facts | text / JSON |
 | `aic expand [--doc D] [--json] [--print] CONCEPT` | propose the concept's children from its code, as data; never edits the doc | readable proposal / fixes JSON |
-| `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, marks_sent}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
+| `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, uses_concept, marks_sent, writes_doc}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
 | `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
 | `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
-| `aic submit --rendered FILE [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited); applies its receipt | message |
+| `aic submit --rendered FILE\|- [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt | message |
+| `aic grant [--json] \| --end` | the project's write grants (see Write grants), or end them all now | text / JSON / one line |
 | `aic hold` | set hold | message |
 | `aic continue [message...]` | clear hold; type `message` (default "continue") into worker pane | message |
 | `aic usage [--json]` | per-session context/cost + account quota, and every recorded model call: the recent ones and totals by task, doc/file and (concept compiles) file (see Usage); no worker needed | text / JSON |

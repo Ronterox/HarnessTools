@@ -94,6 +94,14 @@ local function mark(buf, ctx)
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   local h = api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ''
   local tests = ctx.forms and (' · tests %s (<C-t>)'):format(ctx.receipt.tests and 'on' or 'off') or ''
+  if ctx.receipt.writes_doc then -- (the template's own flag: the worker may rewrite the doc for this request)
+    local src = ctx.receipt.source
+    local sh = type(ctx.receipt.shadows) == 'table' and vim.tbl_contains(ctx.receipt.shadows, 'built-in')
+    tests = tests .. (' · the worker may rewrite %s.aic for this request%s: once active it decides when, within '
+      .. '3 h, until the turn that writes it ends (:Aic grant-end stops it)'):format(ctx.receipt.doc,
+      (type(src) == 'string' and src ~= 'built-in') and (' (%s template `%s`%s)'):format(src,
+        tostring(ctx.receipt.prompt), sh and ', shadows the built-in' or '') or '')
+  end
   api.nvim_buf_set_extmark(buf, ns, 0, 0, {
     virt_lines = { { { ('── pasted below (%s)%s · :w sends · leave to cancel ──'):format(ctx.now and 'send now' or 'queued',
       tests), 'Comment' } } },
@@ -123,19 +131,24 @@ local function send(buf, ctx)
     util.notify('aic: not sent: ' .. problems[1].msg, vim.log.levels.ERROR)
     return
   end
+  local db = ctx.receipt.writes_doc and doc_mod().bufnr(ctx.receipt.doc)
+  if db and vim.bo[db].modified then -- (the worker would write over what is not saved)
+    util.notify(('aic: not sent: %s has unsaved changes, and this lets the worker rewrite it: :w it first')
+      :format(ctx.receipt.doc), vim.log.levels.ERROR)
+    return
+  end
   ctx.sending = true
-  local tmp = vim.fn.tempname() .. '.json'
-  util.write_file(tmp, vim.json.encode({
+  -- (on stdin: no file between here and the CLI that anything else could swap)
+  local rendered = vim.json.encode({
     header = header,
     body = table.concat(vim.list_slice(lines, 2), '\n'),
     receipt = ctx.receipt,
-  }))
-  local args = { 'submit', '--rendered', tmp }
+  })
+  local args = { 'submit', '--rendered', '-' }
   if ctx.now then
     table.insert(args, '--now')
   end
   backend.run(args, state.root, function(ok, out, err, code)
-    os.remove(tmp)
     ctx.sending = false
     out, err = vim.trim(out), vim.trim(err)
     if not ok then -- the preview stays (if still open): fix it and :w again
@@ -152,7 +165,8 @@ local function send(buf, ctx)
       pcall(api.nvim_buf_delete, buf, { force = true })
     end
     state.refresh()
-  end)
+    state.resolve() -- (a write grant shows in the statusline)
+  end, nil, rendered)
 end
 
 -- <C-t> in the preview: swap {{tests}}'s sentence for the other one where it still reads as rendered (the

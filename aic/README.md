@@ -82,7 +82,14 @@ cd your-project
   refused if it has digits, `@` or invisible characters, and every send from
   Neovim shows you the rendered prompt first; `aic submit` without a preview
   only uses built-in templates. The worker's Write/Edit tools can't change
-  `.aic/docs/` (the hook refuses and the trace shows `⛔ blocked`); the
+  `.aic/docs/` (the hook refuses and the trace shows `⛔ blocked`), except
+  the concept doc a `plan`/`grill` send grants it (Write/Edit only, for that
+  request; `aic grant --end` ends it; once active the worker decides when to
+  write, within 3 h). Grants and the backups made before them live in
+  `~/.local/state/aic/`, guarded like the docs: plain attempts are refused
+  there as for the docs; a worker whose Bash is not sandboxed can still get
+  around any such check; with Claude Code's sandbox on (Bash confined to the
+  project) they are out of its reach; the
   compiler never writes files, so compiles and their quickfix are unaffected.
 - **Let the worker find your templates.** `:Aic skill` installs the
   `aic-prompts` skill; run `/aic-prompts` in the worker. It reads what you
@@ -114,7 +121,9 @@ cd your-project
   `<leader>zB` (`:Aic build`) sends what the doc says and the code doesn't do
   yet (new lines, mismatches, edits since the code last matched, as a diff),
   or the selected concepts, with the `build`, `plan`, `grill` or `optimize`
-  template; `<C-t>` in its preview switches tests on or off.
+  template; `<C-t>` in its preview switches tests on or off. `plan` and
+  `grill` may rewrite the doc for that request (aic backs it up first, and the
+  docs guard lets that one file through, by Write/Edit, for that request).
   Design: DESIGN.md "Concept programming".
 - **Mark finished sections `## [done] …`.** The compiler keeps checking they
   still hold but stops treating them as pending.
@@ -188,6 +197,7 @@ aic tests TARGET             # the tests reaching a concept or code, nearest fir
 aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
 aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] | --rendered F|-
+aic grant [--json] | --end     # the worker's write grants (plan/grill sends), or end them now
 aic hold | continue [MESSAGE]
 aic run [--json]             # what the nearest `start` file can run (needs no .aic/)
 aic run [--tmux [--goto]] NAME [ARGS...]   # run it here (exit code passed on), or in a new tmux window
@@ -243,5 +253,10 @@ cd aic/nvim && nvim --headless -u NONE -l tests/blame_e2e.lua   # AI blame, real
   tool call; some workers write none. Ask the compiler instead.
 - Edits the worker makes through Bash are attributed live by diffing the tree;
   a trace rebuilt later (`aic watch` restart) can't recover them.
+- The docs guard refuses plain attempts; it reads Bash the way bash does
+  (words, quotes, heredocs, substitutions, braces, globs, `find`, git) and
+  that is as far as it goes: a worker whose Bash is not sandboxed can still
+  get around it. On a case-insensitive file system the path check can be
+  sidestepped by case. See PROTOCOL.md "The docs guard".
 - Each compile/ask is a real Claude call (compile ≈ 10s, ~$0.10 on Sonnet in
   the test project).

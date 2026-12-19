@@ -50,6 +50,13 @@ function M.update()
       elseif w.state == 'busy' then
         table.insert(parts, '⚙')
       end
+      local g = state.status and type(state.status.grant) == 'table' and state.status.grant
+      if state.status and state.status.state_mismatch == true then
+        table.insert(parts, 'state≠') -- the worker's hook uses another aic state dir (XDG_STATE_HOME): see aic status
+      end
+      if g and type(g.doc) == 'string' then
+        table.insert(parts, '✎' .. g.doc) -- a write grant on this concept doc, live or waiting for its prompt
+      end
     end
     local live = require('aic.live').text() -- a model call running: what it does now
     if state.compile_queued then

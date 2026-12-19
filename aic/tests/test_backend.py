@@ -13,6 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from aic import anchors, compiler, docs, history, hook, paths, prompts, usage, watch, worker  # noqa: E402
 from aic.transcript import Parser  # noqa: E402
 
+# (aic keeps grants, backups, turn ends and the expand cache in the user's state dir: never the real one here)
+os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="aic-test-state-")
+
 
 def build_submit(root, sid, line_from=None, line_to=None, doc="spec"):
     """What `aic submit` renders (the doc's text as sent in "spec")."""
@@ -191,8 +194,13 @@ class ProjectTest(unittest.TestCase):
             self.assertNotIn("continue", out)  # the worker carries on with its turn
         os.symlink(os.path.join(self.root, ".aic", "docs"), os.path.join(self.root, "sneaky"))
         self.assertIsNotNone(pre("Write", "sneaky/notes.md"))  # through a symlink
+        for tool, path in (("Write", ".aic/sessions/S1/hold"), ("Write", ".aic/sessions/S1/x"),
+                           ("Write", ".aic/workers/S2.json"), ("Write", ".aic/current"), ("Edit", ".aic/compilers.json"),
+                           ("Write", ".aic/settings.json"), ("Write", ".aic/concepts/app.index.json"),
+                           ("Write", ".aic/files/a.py/state.json")):  # aic's records: the human's too
+            self.assertIsNotNone(pre(tool, path), (tool, path))
         for tool, path in (("Write", "src/app.py"), ("Edit", ".aic/docsish.md"), ("Read", ".aic/docs/notes.md"),
-                           ("Write", ".aic/sessions/S1/x"), ("Write", ".aic/prompts/mine.md"),
+                           ("Write", ".aic/progress/1-1.json"), ("Write", ".aic/prompts/mine.md"),
                            ("Edit", ".aic/prompts/compiler/compile.md")):  # templates: the worker's too
             self.assertIsNone(pre(tool, path), (tool, path))
         ev = paths.read_jsonl(os.path.join(paths.session_dir(self.root, self.sid), "control.jsonl"))
@@ -229,7 +237,7 @@ class ProjectTest(unittest.TestCase):
                     "git commit -m 'guard: deny `cp x .aic/prompts/y` and $(rm .aic/docs/x)'",
                     "python3 -c \"print(open('.aic/docs/spec.md').read().replace('a','b'))\"",
                     "dd if=.aic/docs/spec.md of=/tmp/x", "tee /tmp/copy.md < .aic/docs/spec.md",
-                    "nvim --headless -c 'q' .aic/docs/spec.md", "git rm --cached .aic/docs/spec.md", "chmod 700 .aic",
+                    "nvim --headless -c 'q' .aic/docs/spec.md", "chmod 700 .aic",
                     "echo hi > .aic/prompts/compiler/compile.md", "cp mine.md .aic/prompts/mine.md"):  # templates: allowed
             self.assertIsNone(pre(cmd), cmd)
         ev = paths.read_jsonl(os.path.join(paths.session_dir(self.root, self.sid), "control.jsonl"))

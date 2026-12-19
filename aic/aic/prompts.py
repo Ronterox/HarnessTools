@@ -7,6 +7,7 @@ A template is markdown with a small front matter:
     header: "Typed as your own words: asks the worker to act on the body"
     requires: [changed]      # refuse to render while these are empty
     marks_sent: true         # the doc counts as sent (diff base for the next submit)
+    writes_doc: true         # the worker may write the doc: a send grants that concept doc for its turn (hook.py)
     input: Message           # {{input}} is asked for with this prompt
     ---
     body: pasted under the header
@@ -30,7 +31,7 @@ import unicodedata
 from . import anchors, docs, paths
 
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts")
-KEYS = {"description", "header", "requires", "marks_sent", "input"}
+KEYS = {"description", "header", "requires", "marks_sent", "writes_doc", "input"}
 VARS = ["doc", "doc.name", "selection", "selection.lines", "content", "previous", "changed", "diff",
         "anchors", "hand_edits", "diagnostics", "input", "concept", "several", "tests", "start_rules"]
 DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept", "several"}
@@ -145,6 +146,7 @@ def parse(text, name="?"):
         if r not in VARS:
             raise PromptError("template %s: requires unknown %r (known: %s)" % (name, r, ", ".join(VARS)))
     meta["marks_sent"] = meta.get("marks_sent") is True
+    meta["writes_doc"] = meta.get("writes_doc") is True
     _tree(meta["header"], name)  # syntax errors surface at load time
     _tree(body, name)
     return meta, body
@@ -194,7 +196,8 @@ def find(root, name, builtin_only=False):
             name, ", ".join(d for _, d in dirs(root))))
     source, p = found[0]
     meta, body = parse(paths.read_text(p), name)
-    return {"name": name, "source": source, "path": p, "meta": meta, "body": body}
+    return {"name": name, "source": source, "path": p, "meta": meta, "body": body,
+            "shadows": [s for s, _ in found[1:]]}
 
 
 def needs_doc(root, name):
@@ -211,7 +214,8 @@ def listing(root):
             meta, body = parse(paths.read_text(item["path"]), item["name"])
             item.update(description=meta.get("description") or "", header=meta["header"],
                         requires=meta["requires"], input=meta.get("input"),
-                        marks_sent=meta["marks_sent"], uses_input=_uses(meta["header"] + body, "input"),
+                        marks_sent=meta["marks_sent"], writes_doc=meta["writes_doc"],
+                        uses_input=_uses(meta["header"] + body, "input"),
                         uses_concept=_uses(meta["header"] + body, "concept"))
         except PromptError as e:
             item["error"] = str(e)
@@ -484,7 +488,8 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
                "sent": text if meta["marks_sent"] else None, "previous_hash": _hash(previous),
                # a diff/previous in the body goes stale like a marks_sent send does
                "uses_previous": bool(placed & {"diff", "previous", "changed"}),
-               "edits_sent": bool(edits), "seq": paths.last_seq(sdir) if sdir else 0}
+               "edits_sent": bool(edits), "seq": paths.last_seq(sdir) if sdir else 0,
+               "writes_doc": meta["writes_doc"], "shadows": t["shadows"]}
     if built and "concept" in placed:  # (a send records them: .aic/concepts/<doc>.sent.json)
         receipt["built"] = built
     out = {"header": header, "body": body, "receipt": receipt}
@@ -516,7 +521,7 @@ def check_receipt(root, sid, receipt):
     if not isinstance(receipt.get("marks_sent"), bool) or not isinstance(receipt.get("prompt"), str) \
             or not isinstance(receipt.get("sent"), (str, type(None))) \
             or not isinstance(receipt.get("edits_sent", False), bool) \
-            or not isinstance(receipt.get("tests", False), bool):
+            or not isinstance(receipt.get("tests", False), bool) or not isinstance(receipt.get("writes_doc", False), bool):
         raise PromptError("bad receipt: render the prompt again")
     if receipt["marks_sent"] or receipt.get("uses_previous"):
         cur = paths.read_text(docs.sent_path(sdir, doc))

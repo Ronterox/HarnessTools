@@ -204,6 +204,9 @@ def main(argv=None):
     p.add_argument("--now", action="store_true", help="interrupt the running tool (Claude Code send-now)")
     _tests(p)
     sub.add_parser("hold", help="stop the worker at its next tool call")
+    p = sub.add_parser("grant", help="the worker's write grants (a plan/grill send's): list them, or --end them")
+    p.add_argument("--end", action="store_true", help="end every write grant of this project now")
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("continue", help="release a hold and resume the worker")
     p.add_argument("message", nargs="*")
     p = sub.add_parser("usage", help="context/cost per session and account quota")
@@ -382,7 +385,13 @@ def main(argv=None):
         elif a.cmd == "submit":
             sid = _sid(root)
             if a.rendered:
-                r = paths.read_json(a.rendered)
+                if a.rendered == "-":  # (the editor passes it on stdin: no file for anyone to swap)
+                    try:
+                        r = json.loads(sys.stdin.read())
+                    except ValueError:
+                        r = None
+                else:
+                    r = paths.read_json(a.rendered)
                 if not isinstance(r, dict) or not isinstance(r.get("receipt"), dict):
                     raise worker.WorkerError("%s is not a rendered prompt (aic render --json)" % a.rendered)
                 print(so.say(worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"],
@@ -419,6 +428,20 @@ def main(argv=None):
             signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # `aic history | head` just stops
             items = history.prompts(root) + history.questions(root)
             print(json.dumps(items) if a.json else history.text(items, st=so))
+        elif a.cmd == "grant":
+            if a.end:
+                n = worker.end_grants(root)
+                print(so.say("ended %d write grant%s" % (n, "" if n == 1 else "s")))
+            else:
+                gs = worker.grants(root)
+                print(json.dumps(gs) if a.json else "\n".join(
+                    "%s  %s%s  %s  %s %s  %s %s" % (
+                        so("dim", style.printable(g["session_id"])), so("bold", style.printable(g["doc"])),
+                        so("dim", ".aic"),
+                        so("good", "active") if g["active"] else so("yellow", "waiting for its prompt"),
+                        so("dim", "until"), so("bold", concepts._clock(g["expires"])), so("dim", "backup"),
+                        so("dim", style.printable(str(g["backup"]))))
+                    for g in gs) or so("dim", "no write grant"))
         elif a.cmd == "hold":
             print(so.say(worker.hold(root, _sid(root))))
         elif a.cmd == "continue":
