@@ -3356,5 +3356,1094 @@ class CliPromptFlow(PromptFlow):
             self.assertEqual(app.stash.load(), [])
 
 
+def perf_sessions(d, panes):
+    """A claude dir with one live session (this process) per pane."""
+    for k, pane in enumerate(panes):
+        write(os.path.join(d, "sessions", f"{k}.json"),
+              {"pid": os.getpid(), "sessionId": f"S{k}", "cwd": "/x/p", "status": "idle",
+               "tmux": f"s:@0.{pane}", "startedAt": k})
+
+
+def perf_stat(root, pid, comm, ppid=1, start=7):
+    """A full-length /proc/<pid>/stat (and comm) that ProcSampler can parse."""
+    write(os.path.join(root, str(pid), "stat"),
+          f"{pid} ({comm}) S {ppid} 0 0 0 0 " + " ".join(["0"] * 5) + f" 0 0 0 0 0 0 1 0 {start} 0 0\n")
+    write(os.path.join(root, str(pid), "comm"), comm + "\n")
+
+
+class TestPerfDataCapture(unittest.TestCase):
+    PANES = ["%91", "%92", "%93", "%94"]
+
+    def test_filter_picks_panes_and_others_get_placeholder(self):
+        seen, calls = [], []
+        def fake(self_, pane, cli="claude"):
+            calls.append((pane, cli))
+            return ("screen " + pane,)
+        def pick(t):
+            seen.append((t.id, t.lines))              # metadata only: not captured yet
+            return t.pane in ("%91", "%93")
+        with tempfile.TemporaryDirectory() as d:
+            perf_sessions(d, self.PANES)
+            with patch.object(g.Source, "capture", fake):
+                tiles = g.Source(d, NO_TMUX).tiles(capture_filter=pick)
+                self.assertEqual(sorted(calls), [("%91", "claude"), ("%93", "claude")])
+                self.assertEqual([t.lines for t in tiles], [("screen %91",), ["(screen not captured)"],
+                                                            ("screen %93",), ["(screen not captured)"]])
+                self.assertEqual(len(seen), 4)
+                self.assertTrue(all(lines is None for _, lines in seen))
+                calls.clear()
+                tiles = g.Source(d, NO_TMUX).tiles(capture=False, capture_filter=pick)
+                self.assertEqual(calls, [])
+                self.assertEqual(tiles[0].lines, ["(screen not captured in tree view)"])
+
+    def test_captures_run_in_parallel(self):
+        def slow(self_, pane, cli="claude"):
+            time.sleep(0.2)
+            return (pane,)
+        with tempfile.TemporaryDirectory() as d:
+            perf_sessions(d, self.PANES)
+            with patch.object(g.Source, "capture", slow):
+                t0 = time.monotonic()
+                tiles = g.Source(d, NO_TMUX).tiles()
+                took = time.monotonic() - t0
+        self.assertEqual([t.lines for t in tiles], [(p,) for p in self.PANES])
+        self.assertLess(took, 0.6)                            # serial would be >= 0.8 s
+
+    def test_capture_errors_stay_per_tile(self):
+        with tempfile.TemporaryDirectory() as d:
+            perf_sessions(d, ["%91"])
+            (t,) = g.Source(d, NO_TMUX).tiles()
+        self.assertTrue(t.lines[0].startswith("(tmux capture failed"), t.lines)
+
+    def test_tuple_lines_render(self):
+        t = g.Tile("s:1", "main", "t", "idle", "%1", lines=("a", "b"))
+        frame, _ = g.compose([t], 30, 6, 0, "")
+        self.assertIn("a", "".join(frame))
+
+
+class TestPerfDataScreenCache(unittest.TestCase):
+    def test_unchanged_pane_reuses_lines(self):
+        out = {"stdout": "hello\n\x1b[1mworld\n"}
+        run = lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=out["stdout"], stderr="")
+        src = g.Source("/nonexistent", ["tmux", "-L", "aipanelperf"])
+        with patch.object(g.subprocess, "run", side_effect=run), \
+                patch.object(g, "carry_sgr", wraps=g.carry_sgr) as carry:
+            a = src.capture("%1")
+            b = src.capture("%1")
+            self.assertIs(a, b)
+            self.assertIsInstance(a, tuple)
+            self.assertEqual(carry.call_count, 1)
+            src.capture("%1", "codex")                        # another cli: its own entry
+            self.assertEqual(carry.call_count, 2)
+            out["stdout"] = "changed\n"
+            self.assertEqual(src.capture("%1"), ("changed",))
+            self.assertEqual(carry.call_count, 3)
+            t = g.Tile("s:2", "main", "t", "idle", "%2")      # only %2 captured this tick
+            src.capture_tiles([t])
+            self.assertEqual(set(src.screens), {("%2", "claude")})
+
+
+class TestPerfDataProc(unittest.TestCase):
+    def test_sampler_reads_comm(self):
+        with tempfile.TemporaryDirectory() as d:
+            FakeProc(d).write(10, 1, 5, start=3)
+            perf_stat(d, 11, "codex", ppid=10)
+            ps = g.ProcSampler(root=d, clk=100, clock=Clock())
+            ps.sample()
+        self.assertEqual(ps.comm, {10: "a (weird) name", 11: "codex"})
+        self.assertEqual(ps.cur[10], (1, 5, "3"))
+
+    def test_cli_procs_from_snapshot(self):
+        with tempfile.TemporaryDirectory() as d:
+            proc = os.path.join(d, "proc")
+            perf_stat(proc, 500, "codex")
+            perf_stat(proc, 501, "codex", ppid=500)            # helper child: skipped
+            perf_stat(proc, 502, "codex-code-mode")            # other comm: ignored
+            perf_stat(proc, 503, "codex", ppid=502)
+            src = g.Source(os.path.join(d, "claude"), NO_TMUX, codex_dir=os.path.join(d, "codex"), proc_root=proc)
+            old = src.cli_procs()
+            ps = g.ProcSampler(root=proc, clk=100, clock=Clock())
+            ps.sample()
+            with patch.object(g, "find_procs", side_effect=AssertionError("scanned")), \
+                    patch.object(g, "proc_fields", side_effect=AssertionError("re-read")), \
+                    patch.object(g.os, "listdir", side_effect=AssertionError("listdir")):
+                new = src.cli_procs(ps)
+        self.assertEqual(old, [(500, "codex"), (503, "codex")])
+        self.assertEqual(new, old)
+
+    def test_sessions_from_snapshot_and_cached_facts(self):
+        class Snap:
+            def __init__(self, root, cur):
+                self.root, self.cur, self.comm = root, cur, {}
+        with tempfile.TemporaryDirectory() as d:
+            claude, proc = os.path.join(d, "claude"), os.path.join(d, "proc")
+            write(os.path.join(claude, "sessions", "a.json"), {"pid": 4242, "sessionId": "A", "procStart": "77"})
+            write(os.path.join(claude, "sessions", "b.json"), {"pid": 4243, "sessionId": "B", "procStart": "1"})
+            write(os.path.join(claude, "sessions", "c.json"), {"pid": 4244, "sessionId": "C"})
+            os.makedirs(os.path.join(proc, "4242"))
+            with open(os.path.join(proc, "4242", "environ"), "wb") as f:
+                f.write(b"A=1\0")
+            src = g.Source(claude, NO_TMUX)
+            snap = Snap(proc, {4242: (1, 0, "77"), 4243: (1, 0, "99")})
+            with patch.object(g, "proc_start", side_effect=AssertionError("stat re-read")), \
+                    patch.object(g, "is_ask_process", wraps=g.is_ask_process) as ask:
+                got = [s["sessionId"] for _, s, _ in src.sessions(snap)]
+                self.assertEqual(got, ["A"])                   # B: pid reused; C: not running
+                src.sessions(snap)
+                self.assertEqual(ask.call_count, 1)            # per (pid, starttime), not per tick
+                src.tiles(capture=False, proc_snapshot=Snap(proc, {}))
+                self.assertEqual(src.pfacts, {})               # pruned: the process is gone
+
+    def test_metrics_update_without_sampling(self):
+        ps = g.ProcSampler(root="/nonexistent", clk=100, clock=Clock())
+        m = g.Metrics(ps)
+        with patch.object(ps, "sample") as sample:
+            m.update([], sample=False)
+            sample.assert_not_called()
+            m.update([])
+            sample.assert_called_once()
+
+
+class TestPerfDataSubagents(unittest.TestCase):
+    def test_stale_meta_unopened_and_parsed_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            sub = os.path.join(d, "projects", "-p", "S1", "subagents")
+            write(os.path.join(d, "projects", "-p", "S1.jsonl"), "")
+            for aid in ("agent-old", "agent-new"):
+                write(os.path.join(sub, aid + ".meta.json"), {"agentType": "x", "description": aid})
+                write(os.path.join(sub, aid + ".jsonl"), "")
+            old = time.time() - g.SUB_MAX_AGE - 100
+            os.utime(os.path.join(sub, "agent-old.jsonl"), (old, old))
+            src = g.Source(d, NO_TMUX)
+            opened = []
+            real_open = open
+            def spy(path, *a, **k):
+                if "w" not in (a[0] if a else k.get("mode", "r")):
+                    opened.append(str(path))              # reads only (the test's own write is not one)
+                return real_open(path, *a, **k)
+            with patch("builtins.open", spy):
+                first = src.subagents("S1", time.time())
+                second = src.subagents("S1", time.time())
+                write(os.path.join(sub, "agent-new.meta.json"), {"agentType": "x", "description": "changed!"})
+                third = src.subagents("S1", time.time())
+        metas = [p for p in opened if p.endswith(".meta.json")]
+        self.assertEqual([m[2]["description"] for m in first], ["agent-new"])
+        self.assertEqual(second, first)
+        self.assertEqual(third[0][2]["description"], "changed!")
+        self.assertFalse(any("agent-old" in p for p in metas))
+        self.assertEqual(len(metas), 2)                       # first call, then after the change
+
+
+class TestPerfDataSqlite(unittest.TestCase):
+    CONV, KID = AgyTiles.CONV, AgyTiles.KID
+
+    def opens(self, spy, name):
+        return sum(1 for c in spy.call_args_list if c.args[0].endswith(name))
+
+    def test_agy_summaries_read_once_per_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = agy_tree(d, self.CONV, self.KID)
+            proc = os.path.join(d, "proc")
+            fake_proc(proc, 700, "agy", "/work/Pine",
+                      held=[os.path.join(home, "presence", c + ".lock") for c in (self.KID, self.CONV)])
+            src = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home, proc_root=proc)
+            with patch.object(g, "ro_queries", wraps=g.ro_queries) as spy:
+                a = src.tiles(capture=False)
+                self.assertEqual(self.opens(spy, "conversation_summaries.db"), 1)
+                b = src.tiles(capture=False)
+                self.assertEqual(self.opens(spy, "conversation_summaries.db"), 1)
+                db = os.path.join(home, "conversation_summaries.db")
+                os.utime(db, (1, 1))
+                src.tiles(capture=False)
+                self.assertEqual(self.opens(spy, "conversation_summaries.db"), 2)
+        self.assertEqual([t.id for t in a], ["g:" + self.CONV, "ga:" + self.KID])
+        self.assertEqual([(t.id, t.label, t.status) for t in b], [(t.id, t.label, t.status) for t in a])
+
+    def test_codex_state_db_cached_while_unchanged(self):
+        with open(os.path.join(FIX, "codex_rollout.jsonl")) as f:
+            lines = f.read().split("\n")[:-1]
+        with tempfile.TemporaryDirectory() as d:
+            home = codex_home(d, {TID: lines, KID: lines[:12]},
+                              rows=[{"id": TID, "name": "parser fix", "thread_source": "user"},
+                                    {"id": KID, "agent_nickname": "Kant", "thread_source": "subagent"}],
+                              edges=[(TID, KID)])
+            proc = os.path.join(d, "proc")
+            fake_proc(proc, 500, "codex", "/work/demo", held=[os.path.join(home, "thread-writer-locks", TID + ".lock")])
+            src = g.Source(os.path.join(d, "claude"), NO_TMUX, codex_dir=home, proc_root=proc)
+            with patch.object(g, "ro_queries", wraps=g.ro_queries) as spy, \
+                    patch.object(g, "codex_state_db", wraps=g.codex_state_db) as resolve:
+                a = src.tiles(capture=False)
+                n = self.opens(spy, "state_5.sqlite")
+                self.assertGreater(n, 0)
+                self.assertEqual(resolve.call_count, 1)        # once per tick, not per query
+                b = src.tiles(capture=False)
+                self.assertEqual(self.opens(spy, "state_5.sqlite"), n)
+        self.assertEqual([t.id for t in a], ["x:" + TID, "xa:" + KID])
+        self.assertEqual([(t.id, t.label) for t in b], [(t.id, t.label) for t in a])
+
+
+class PerfUISource:
+    """Source with the capture_filter / proc_snapshot contract: fresh tiles per call, captured
+    screens as tuples, uncaptured ones marked; records (capture, capture_filter) per call."""
+
+    def __init__(self, n=6, projects=("P1", "P2"), delay=0.0):
+        self.n, self.projects, self.delay, self.calls, self.fail = n, projects, delay, [], 0
+        self.started, self.ended = [], []
+
+    def make(self):
+        return [g.Tile(f"s:{i}", "main", f"tile {i}", "idle", f"%{i}", project=self.projects[i % len(self.projects)],
+                       sid=f"S{i}", mtime=i) for i in range(self.n)]
+
+    def tiles(self, capture=True, capture_filter=None, proc_snapshot=None):
+        self.calls.append((capture, capture_filter))
+        self.started.append(time.monotonic())
+        if self.delay:
+            time.sleep(self.delay)
+        if self.fail:
+            self.fail -= 1
+            self.ended.append(time.monotonic())
+            raise RuntimeError("boom")
+        out = self.make()
+        for t in out:
+            if capture and (capture_filter is None or capture_filter(t)):
+                t.lines = (f"screen of {t.id}", "second line")
+            else:
+                t.lines = ("(screen not captured)",)
+        self.ended.append(time.monotonic())
+        return out
+
+
+class FakeStash:
+    def __init__(self, entries):
+        self.entries = entries
+
+    def load(self):
+        return list(self.entries)
+
+
+class TestPerfUIRefreshSplit(unittest.TestCase):
+    def app(self):
+        app = g.App(PerfUISource(), NO_TMUX, filters_path="/nonexistent/filters.json")
+        app.stash = FakeStash([{"id": "e1", "sid": "S1"}, {"id": "e2", "sid": "S1"}, {"id": "e3", "sid": "S4"}])
+        app.asks = {"a1": g.Ask(id="a1", target_id="s:2")}
+        return app
+
+    def state(self, app):
+        return ([t.id for t in app.all], [t.id for t in app.tiles], [f["name"] for f in app.filters],
+                app.sel, app.sel_id, [(t.id, t.stash_n, t.ask_n, t.lines) for t in app.all])
+
+    def test_apply_of_collect_is_refresh(self):
+        a, b = self.app(), self.app()
+        a.refresh()
+        b.apply_refresh(b.collect_refresh())
+        self.assertEqual(self.state(a), self.state(b))
+        st = {t.id: (t.stash_n, t.ask_n) for t in a.all}
+        self.assertEqual(st["s:1"], (2, 0))
+        self.assertEqual(st["s:4"], (1, 0))
+        self.assertEqual(st["s:2"], (0, 1))
+        self.assertIn("Project · P2", [f["name"] for f in a.filters])
+
+    def test_collect_leaves_ui_state_alone(self):
+        app = self.app()
+        app.refresh()
+        app.sel, app.sel_id = 2, "s:2"
+        done = g.Ask(id="d", question="why", status="done")
+        app.done_queue.append(done)
+        keys = ("all", "tiles", "filters", "filter", "active", "sel", "sel_id", "zoom", "view", "msg",
+                "captured", "picker", "files", "card_pos")
+        before = {k: getattr(app, k) for k in keys}
+        lines = [t.lines for t in app.all]
+        snap = app.collect_refresh(view="grid", filter_match={"project": "P1"}, zoom_id=None, capture_needed=True)
+        for k in keys:
+            self.assertIs(getattr(app, k), before[k], k)
+        self.assertEqual([t.lines for t in app.all], lines)
+        self.assertEqual(app.done_queue, [done])                # messages are apply_refresh's job
+        self.assertEqual(snap["params"]["filter_match"], {"project": "P1"})
+        self.assertTrue(snap["params"]["selective"])
+
+    def test_refresh_after_collect_error_keeps_state(self):
+        app = self.app()
+        app.refresh()
+        app.src.fail = 1
+        with self.assertRaises(RuntimeError):
+            app.collect_refresh()
+        self.assertFalse(app.collect_lock.locked())
+        self.assertEqual(len(app.all), 6)
+
+
+class TestPerfUICapture(unittest.TestCase):
+    def setUp(self):
+        self.src = PerfUISource()
+        self.app = g.App(self.src, NO_TMUX, filters_path="/nonexistent/filters.json")
+        self.app.refresh()
+
+    def captured(self, snap):
+        return [t.id for t in snap["tiles"] if t.lines[0] != "(screen not captured)"]
+
+    def test_only_filtered_tiles_captured(self):
+        self.app.set_filters([{"name": "P2", "match": {"project": "P2"}}])
+        snap = self.app.collect_refresh()
+        cap, cf = self.src.calls[-1]
+        self.assertTrue(cap)
+        self.assertEqual(self.captured(snap), ["s:1", "s:3", "s:5"])
+        self.assertFalse(cf(g.Tile("s:0", "main", "", "idle", "%0", project="P1")))
+
+    def test_only_zoomed_tile_captured(self):
+        self.app.zoom = "s:4"
+        snap = self.app.collect_refresh()
+        self.assertEqual(self.captured(snap), ["s:4"])
+
+    def test_tree_and_overlays_capture_nothing(self):
+        for setup in (lambda a: setattr(a, "view", "tree"), lambda a: setattr(a, "files", {"x": 1}),
+                      lambda a: setattr(a, "asks_open", {"sel": None, "pos": []}),
+                      lambda a: setattr(a, "stash_open", {"sel": None, "pos": []}),
+                      lambda a: setattr(a, "ask_out", {"id": "x", "top": None})):
+            app = g.App(self.src, NO_TMUX, filters_path="/nonexistent/filters.json")
+            setup(app)
+            snap = app.collect_refresh()
+            self.assertEqual(self.src.calls[-1][0], False)
+            self.assertEqual(self.captured(snap), [])
+            self.assertFalse(snap["params"]["capture"])
+
+    def test_stale_snapshot_triggers_a_refresh(self):
+        hits = []
+        self.app.trigger_refresh = lambda: hits.append(1)
+        self.app.apply_refresh(self.app.collect_refresh(zoom_id="s:4"))   # collected while zoomed
+        self.assertEqual(hits, [1])                             # the grid shows all 6 now
+        self.app.apply_refresh(self.app.collect_refresh())
+        self.assertEqual(hits, [1])
+        self.app.apply_refresh(self.app.collect_refresh(view="tree"))
+        self.assertEqual(hits, [1, 1])
+
+    def test_unzoom_and_wider_filter_reveal_uncaptured(self):
+        self.app.zoom = "s:4"
+        self.app.refresh()
+        self.assertFalse(self.app.capture_missing())
+        self.app.key("tab")                                    # unzoom: 5 tiles without a screen
+        self.assertTrue(self.app.capture_missing())
+        self.app.set_filters([{"name": "P1", "match": {"project": "P1"}}])
+        self.app.refresh()
+        self.assertFalse(self.app.capture_missing())
+        self.app.set_filters([])
+        self.assertTrue(self.app.capture_missing())
+        self.app.key("tree")                                   # the tree needs no screens
+        self.assertFalse(self.app.capture_missing())
+
+    def test_tree_key_triggers_instead_of_refreshing(self):
+        hits = []
+        self.app.trigger_refresh = lambda: hits.append(1)
+        n = len(self.src.calls)
+        self.app.key("tree")
+        self.assertEqual((hits, len(self.src.calls)), ([1], n))
+        self.app.trigger_refresh = None
+        self.app.key("tree")                                   # no worker: synchronous as before
+        self.assertEqual(len(self.src.calls), n + 1)
+        self.assertEqual(self.app.view, "grid")
+
+    def test_old_style_source_captures_all(self):
+        app = g.App(FakeSource([T("s:a"), T("s:b", project="Q")]), NO_TMUX)
+        app.refresh()
+        app.set_filters([{"name": "Q", "match": {"project": "Q"}}])
+        self.assertFalse(app.captured["selective"])
+        app.set_filters([])
+        self.assertFalse(app.capture_missing())
+
+
+class TestPerfUIBoxCache(unittest.TestCase):
+    def setUp(self):
+        g._box_cache.clear()
+        self.app = g.App(PerfUISource(n=20), NO_TMUX, filters_path="/nonexistent/filters.json")
+        self.app.refresh()
+
+    def misses(self, fn):
+        with patch.object(g, "box", wraps=g.box) as spy:
+            fn()
+        return spy.call_count
+
+    def test_selection_move_redraws_two_tiles(self):
+        self.assertEqual(self.misses(lambda: self.app.frame(200, 50)), 20)
+        self.assertEqual(self.misses(lambda: self.app.frame(200, 50)), 0)
+        self.app.key("right")
+        self.assertEqual(self.misses(lambda: self.app.frame(200, 50)), 2)
+        self.app.key("down")                                   # tile 1 unselected is still cached
+        self.assertEqual(self.misses(lambda: self.app.frame(200, 50)), 1)
+
+    def test_every_input_invalidates(self):
+        app = self.app
+        app.frame(200, 50)
+        t = app.tiles[5]
+        changes = [lambda: setattr(t, "lines", ("new screen",)),
+                   lambda: setattr(t, "title", "renamed"),
+                   lambda: setattr(t, "status", "busy"),
+                   lambda: setattr(t, "cpu", 42.0),
+                   lambda: setattr(t, "gpu", (10.0, 512)),
+                   lambda: setattr(t, "ctx", 1000) or setattr(t, "ctx_max", 200000),
+                   lambda: setattr(t, "stash_n", 2),
+                   lambda: setattr(t, "ask_n", 1)]
+        for ch in changes:
+            ch()
+            self.assertEqual(self.misses(lambda: app.frame(200, 50)), 1)
+        self.assertEqual(self.misses(lambda: app.frame(201, 50)), 4)    # one column got wider
+
+    def test_cached_frame_equals_uncached(self):
+        self.app.tiles[3].events = [("text", "hello **there**")]
+        self.app.tiles[3].lines = None
+        first = self.app.frame(200, 50)
+        cached = self.app.frame(200, 50)
+        g._box_cache.clear()
+        self.assertEqual(cached, self.app.frame(200, 50))
+        self.assertEqual(first, cached)
+        self.assertTrue(all(g.dwidth(r) == 200 for r in cached))
+
+    def test_tuple_bodies(self):
+        lines = g.box("t", ("a", "b"), 10, 6, "idle", False)
+        self.assertEqual(len(lines), 6)
+        self.assertTrue(all(g.dwidth(l) == 10 for l in lines))
+
+
+class TestPerfUIPositions(unittest.TestCase):
+    def app(self, n=8):
+        app = g.App(PerfUISource(n=n, projects=("P1", "P2", "P3")), NO_TMUX, filters_path="/nonexistent/f.json")
+        app.refresh()
+        return app
+
+    def test_tree_move_reuses_frame_positions(self):
+        app = self.app()
+        app.key("tree")
+        app.frame(160, 40)
+        with patch.object(g, "cards_view", wraps=g.cards_view) as spy:
+            app.key("down")
+            self.assertEqual(spy.call_count, 0)
+            moved = app.sel
+            app.all[0].status = "busy"                         # reorders the cards: recompute
+            app.key("down")
+            self.assertEqual(spy.call_count, 1)
+        self.assertNotEqual(moved, 0)
+
+    def test_tree_key_before_any_frame(self):
+        app = self.app()
+        app.key("tree")
+        with patch.object(g, "cards_view", wraps=g.cards_view) as spy:
+            app.key("down")
+        self.assertEqual(spy.call_count, 1)
+        self.assertNotEqual(app.sel, 0)
+
+    def test_files_move_reuses_frame_positions(self):
+        app = self.app()
+        files = [{"path": f"/r/d/f{i}.py", "rel": f"d/f{i}.py", "edits": 1, "state": "nogit", "plus": None,
+                  "minus": None, "agent": (1, 0), "missing": False} for i in range(4)]
+        app.files = {"tile": app.tiles[0], "mode": "tree", "reads": False, "sel": None, "pos": [],
+                     "model": {"files": files, "reads": [], "root": "/r"}}
+        app.frame(160, 40)
+        first = app.files["sel"]
+        with patch.object(g, "files_view", wraps=g.files_view) as spy:
+            app.key("down")
+            self.assertEqual(spy.call_count, 0)
+            self.assertNotEqual(app.files["sel"], first)
+            app.key("tree")                                    # flat mode: other positions
+            app.key("down")
+            self.assertGreater(spy.call_count, 0)
+
+    def test_asks_move_reuses_frame_positions(self):
+        app = self.app()
+        app.asks = {f"a{i}": g.Ask(id=f"a{i}", question=f"q{i}", target={"project": "P"}, started=100 + i,
+                                   status="done") for i in range(3)}
+        app.key("asks")
+        app.frame(160, 40)
+        first = app.asks_open["sel"]
+        with patch.object(g, "asks_view", wraps=g.asks_view) as spy:
+            app.key("down")
+            self.assertEqual(spy.call_count, 0)
+        self.assertNotEqual(app.asks_open["sel"], first)
+
+    def test_stash_move_reuses_frame_positions(self):
+        app = self.app()
+        app.stash = FakeStash([{"id": f"e{i}", "project": "P", "updated": 100 + i, "text": f"t{i}",
+                                "sid": "S0", "session": "s"} for i in range(3)])
+        app.key("stash")
+        app.frame(160, 40)
+        first = app.stash_open["sel"]
+        with patch.object(g, "stash_view", wraps=g.stash_view) as spy:
+            app.key("down")
+            self.assertEqual(spy.call_count, 0)
+            self.assertNotEqual(app.stash_open["sel"], first)
+            app.stash.entries.append({"id": "e9", "project": "Q", "updated": 999, "text": "x", "sid": "S0"})
+            app.key("down")
+            self.assertEqual(spy.call_count, 1)
+
+
+class TestPerfUIRunTty(unittest.TestCase):
+    """run_tty on a pty: keys are handled while a slow refresh runs on the worker thread."""
+
+    def drive(self, app, script, interval, **kw):
+        import fcntl, io, struct, termios, threading
+        master, slave = os.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 160, 0, 0))
+        stdin = os.fdopen(slave, "rb", buffering=0)
+        stdout = io.TextIOWrapper(os.fdopen(os.dup(slave), "wb"))
+        stop = threading.Event()
+
+        def drain():
+            while not stop.is_set():
+                try:
+                    if not os.read(master, 65536):
+                        return
+                except OSError:
+                    return
+        threading.Thread(target=drain, daemon=True).start()
+        th = threading.Thread(target=script, args=(lambda b: os.write(master, b),), daemon=True)
+        sigs = {s: g.signal.getsignal(s) for s in (g.signal.SIGINT, g.signal.SIGWINCH, g.signal.SIGTERM)}
+        try:
+            with patch.object(sys, "stdin", stdin), patch.object(sys, "stdout", stdout):
+                th.start()
+                g.run_tty(app, interval, **kw)
+        finally:
+            for s, h in sigs.items():
+                g.signal.signal(s, h)
+            stop.set()
+            th.join(3)
+            stdout.close()
+            stdin.close()
+            os.close(master)
+
+    def test_keys_handled_while_refresh_is_slow(self):
+        src = PerfUISource(n=6)
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.refresh()
+        src.delay = 1.0
+        log = []
+        key, frame = app.key, app.frame
+        app.key = lambda k: (log.append(("key", k, time.monotonic())), key(k))[1]
+        app.frame = lambda W, H: (log.append(("frame", None, time.monotonic())), frame(W, H))[1]
+
+        def script(send):
+            deadline = time.monotonic() + 3
+            while len(src.started) < 2 and time.monotonic() < deadline:   # the slow refresh began
+                time.sleep(0.01)
+            for _ in range(3):
+                send(b"l")
+                time.sleep(0.05)
+            time.sleep(0.1)
+            send(b"q")
+        t0 = time.monotonic()
+        self.drive(app, script, interval=0.05)
+        self.assertLess(time.monotonic() - t0, 2.5)
+        keys = [e for e in log if e[0] == "key"]
+        self.assertEqual([k for _, k, _ in keys], ["right"] * 3 + ["quit"])
+        slow_start = src.started[1]
+        self.assertTrue(all(ts - slow_start < 0.7 for _, _, ts in keys))   # long before the 1 s refresh ends
+        frames_after_keys = [ts for e, _, ts in log if e == "frame" and keys[0][2] < ts < slow_start + 0.7]
+        self.assertGreaterEqual(len(frames_after_keys), 3)
+        self.assertEqual(app.sel, 3)
+        self.assertEqual(log[0][0], "frame")                   # drawn at once on entry
+
+    def test_snapshots_applied_and_errors_survived(self):
+        src = PerfUISource(n=4)
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.refresh()
+        src.fail = 1
+        msgs = []
+        say = app.say
+        app.say = lambda m, err=False: (msgs.append(m), say(m, err))[1]
+
+        def script(send):
+            deadline = time.monotonic() + 3
+            while len(src.ended) < 4 and time.monotonic() < deadline:   # an error, then good ones
+                time.sleep(0.01)
+            time.sleep(0.1)
+            send(b"q")
+        self.drive(app, script, interval=0.02)
+        self.assertTrue(any(m.startswith("refresh failed: RuntimeError") for m in msgs))
+        self.assertGreaterEqual(len(src.ended), 4)
+        self.assertEqual(len(app.all), 4)
+
+
+# ---------------------------------------------------------------- cold startup
+
+
+def _ref_get(b, *path):
+    """pb_get as it was before _pb_scan: pb_fields at every step (the reference)."""
+    vals = [b]
+    for f in path:
+        vals = [v for x in vals if isinstance(x, bytes) for k, v in g.pb_fields(x) if k == f]
+    return vals
+
+
+def _ref_str(b, *path):
+    v = [x for x in _ref_get(b, *path) if isinstance(x, bytes)]
+    return v[-1].decode("utf-8", "replace") if v else ""
+
+
+def _ref_int(b, *path):
+    v = [x for x in _ref_get(b, *path) if isinstance(x, int)]
+    return None if not v else (v[-1] - (1 << 64) if v[-1] >= 1 << 63 else v[-1])
+
+
+def _ref_agy_step(idx, step_type, status, payload):
+    """agy_step as it was (rescanning the payload per AGY_FIELDS path): the equivalence oracle."""
+    kind, F = g.AGY_STEP_TYPES.get(step_type), g.AGY_FIELDS
+    p = payload if isinstance(payload, bytes) else b""
+    if kind == "user":
+        txt = (_ref_str(p, *F["user"]) or _ref_str(p, *F["query"])
+               or "\n".join(x.decode("utf-8", "replace") for x in _ref_get(p, *F["items"]) if isinstance(x, bytes)))
+        return ([("user", txt.strip())] if txt.strip() else []), None
+    if kind == "planner":
+        txt = (_ref_str(p, *F["modified"]) or _ref_str(p, *F["response"])).strip()
+        u = (_ref_get(p, *F["usage"]) or [b""])[-1]
+        n = sum(_ref_int(u, k) or 0 for k in (2, 4, 5))
+        return ([("text", txt)] if txt else []), (n or None)
+    if kind == "error":
+        d = (_ref_get(p, *F["error_msg"]) or [b""])[-1]
+        txt = (_ref_str(d, 1) or _ref_str(d, 2)).strip()
+        return ([("result", None, txt, True)] if txt else []), None
+    if kind != "generic" or not (_ref_get(p, *F["call"]) or _ref_get(p, F["args"][0])):
+        return [], None
+    call = (_ref_get(p, *F["call"]) or [b""])[-1]
+    name, cid = _ref_str(call, 2) or "?", _ref_str(call, 1) or f"agy-step-{idx}"
+    try:
+        inp = json.loads(_ref_str(call, 3))
+    except Exception:
+        inp = None
+    if not isinstance(inp, dict):
+        inp = {_ref_str(e, 1): _ref_str(e, 2) for e in _ref_get(p, *F["args"])}
+    claude, keys = g.AGY_TOOLS.get(name, (name, ()))
+    arg = next((g._str(inp.get(k)) for k in keys if g._str(inp.get(k)).strip()), "")
+    arg = g.re.sub(r"^file://", "", arg) or g._str(inp.get("toolSummary")) or g.tool_arg(
+        {k: v for k, v in inp.items() if k not in ("toolAction", "toolSummary")})
+    if claude == "Bash":
+        act = g.bash_activity(arg)
+    elif claude == "Agent":
+        subs = inp.get("Subagents") if isinstance(inp.get("Subagents"), list) else []
+        act = g.tool_activity("Agent", {"subagent_type": " ".join(
+            g._str(s.get("TypeName")) for s in subs if isinstance(s, dict))})
+    else:
+        act = g.tool_activity(claude, inp)
+    ev = [("tool", claude, " ".join(arg.split()), cid, act)]
+    if status in g.AGY_STEP_DONE:
+        err = (_ref_get(p, *F["error"]) or [None])[-1]
+        txt = _ref_str(p, *F["result"]) or (_ref_str(err, 2) or _ref_str(err, 1) if err is not None else "")
+        code = _ref_int(p, *F["exit"])
+        m = g._AGY_RESULT_HEAD.match(txt)
+        if m and code is None and m.group(1):
+            code = int(m.group(1))
+        ev.append(("result", cid, txt[m.end():] if m else txt,
+                   status in g.AGY_STEP_FAILED or err is not None or code not in (None, 0)))
+    return ev, None
+
+
+def _safe(fn, *a):
+    try:
+        return fn(*a)
+    except Exception as e:
+        return ("raised", type(e).__name__)
+
+
+def _fixed(f, wt, v):
+    return g_vi(f << 3 | wt) + v.to_bytes(8 if wt == 1 else 4, "little")
+
+
+def g_vi(n):
+    return _vi(n)
+
+
+class PbScan(unittest.TestCase):
+    def blobs(self):
+        import random
+        rnd = random.Random(7)
+        msgs = [pb((1, 150), (2, "hi"), (3, pb((4, -3))), (2, "again"), (140, "far field"), (19, 5)),
+                _fixed(1, 1, 2 ** 63 + 5) + _fixed(5, 5, 7) + pb((1, 1), (5, "x")) + _fixed(1, 1, 3),
+                pb((2, "x" * 300), (1, 2 ** 64 - 1), (2, b"\x00\xff")),      # 2-byte length, max varint
+                b"\x0b\x08\x01", b"\xff" * 12, b"\x08" + b"\x80" * 9 + b"\x01", b"\x08" + b"\x80" * 10 + b"\x01",
+                b"\x00\x01", b"", b"\x12\x05ab", b"\x09\x01\x02"]
+        msgs += [r[3] for r in agy_rows()]
+        out = []
+        for m in msgs:
+            out += [m] + [m[:k] for k in range(len(m)) if k % 3 == 0 or len(m) < 40]   # truncations
+        out += [bytes(rnd.randrange(256) for _ in range(rnd.randrange(1, 40))) for _ in range(400)]
+        return out
+
+    def test_scan_matches_pb_fields(self):
+        for b in self.blobs():
+            ref = g.pb_fields(b)
+            for f in (1, 2, 3, 5, 19, 140):
+                self.assertEqual(g._pb_scan(b, f), [v for k, v in ref if k == f], (b, f))
+            want = {1, 2, 5, 140}
+            self.assertEqual(g._pb_scan(b, want), {f: [v for k, v in ref if k == f] for f in want}, b)
+        self.assertEqual(g._pb_scan(None, {1}), {1: []})
+        self.assertEqual(g._pb_scan("str", 1), [])
+        self.assertEqual(g._pb_scan(bytearray(pb((1, 5))), 1), [5])
+
+    def test_get_str_int_match_reference(self):
+        paths = [(1,), (2,), (3, 4), (5, 4, 2), (19, 2), (140, 2, 1), (140, 2, 3, 10, 3, 3), (20, 9, 5), ()]
+        for b in self.blobs() + [bytearray(b"\x08\x01"), None, 5]:
+            for path in paths:
+                self.assertEqual(g.pb_get(b, *path), _ref_get(b, *path), (b, path))
+                self.assertEqual(g.pb_str(b, *path), _ref_str(b, *path), (b, path))
+                self.assertEqual(g.pb_int(b, *path), _ref_int(b, *path), (b, path))
+
+    def test_unwanted_large_field_is_skipped_uncopied(self):
+        big = b"z" * 2_000_000
+        made = []
+
+        class Spy(bytes):                                    # records every slice taken of it
+            def __getitem__(self, k):
+                if isinstance(k, slice):
+                    made.append(k.stop - k.start)
+                return super().__getitem__(k)
+        msg = Spy(pb((2, big), (1, 7), (2, big), (1, 8)) + _fixed(3, 1, 9))
+        self.assertEqual(g._pb_scan(msg, 1), [7, 8])
+        self.assertEqual(made, [])                           # nothing sliced for fields 2 / 3
+        self.assertEqual(g._pb_scan(msg, {1, 5}), {1: [7, 8], 5: []})
+        self.assertEqual(made, [])
+        self.assertEqual(g._pb_scan(msg, {2, 3}), {2: [big, big], 3: [9]})
+        self.assertEqual(made, [len(big), len(big), 8])
+
+    def test_agy_step_matches_reference(self):
+        import random
+        rnd = random.Random(3)
+        rows = agy_rows()
+        cases = []
+        for idx, typ, st, p in rows:
+            cases.append((idx, typ, st, p))
+            for t in (14, 15, 17, 132):
+                cases.append((idx, t, st, p))                # every decoder over every kind of blob
+                cases.append((idx, t, 7, p))
+            for k in range(0, len(p), 5):
+                cases.append((idx, typ, st, p[:k]))          # truncated
+            for _ in range(20):                              # one corrupted byte
+                b = bytearray(p)
+                if b:
+                    b[rnd.randrange(len(b))] = rnd.randrange(256)
+                cases.append((idx, typ, st, bytes(b)))
+        dup = pb((1, 132), (5, pb((4, pb((1, "a"), (2, "run_command"), (3, '{"CommandLine": "ls"}'))))),
+                 (5, pb((4, pb((1, "b"), (2, "view_file"))))), (31, pb((1, "first"))), (31, pb((2, "second"))),
+                 (140, pb((1, pb((1, "AbsolutePath"), (2, "/x"))), (2, pb((1, "out1"))))),
+                 (140, pb((2, pb((1, "out2"), (3, pb((10, pb((3, pb((3, 4))))))))))))
+        cases += [(1, 132, 3, dup), (2, 132, 3, pb((140, pb((1, pb((1, "k"), (2, "v"))))))),
+                  (3, 14, 3, pb((19, pb((3, pb((1, "a"))), (3, pb((1, "b"))))), (19, pb((3, pb((1, "c"))))))),
+                  (4, 15, 3, pb((5, pb((9, pb((2, 1), (4, 2), (5, 3))))), (5, pb((9, pb((2, 10))))))),
+                  (5, 17, 3, pb((24, pb((3, pb((1, " boom ")))))))]
+        for c in cases:
+            self.assertEqual(_safe(g.agy_step, *c), _safe(_ref_agy_step, *c), c)
+        self.assertEqual(g.agy_step(1, 132, 3, dup)[0][1][2], "out2")
+
+    def test_agy_gen_single_scan_matches_reference(self):
+        import sqlite3
+        F = g.AGY_FIELDS
+        datas = [pb((2, pb((1, 1))), (3, pb((1, 532), (28, "gem-high"))),
+                    (1, pb((1, "s" * 100_000), (19, "gem"), (9, pb((10, pb((1, 50000), (4, 400000)))))))),
+                 pb((1, pb((19, "only-response"), (9, pb((10, pb((4, 9))))))), (1, pb((9, pb((10, pb((1, 3)))))))),
+                 pb((1, pb((9, pb((10, pb((1, 0), (4, -1)))))))), b"\x0a\x05ab", b""]
+        with tempfile.TemporaryDirectory() as d:
+            for k, data in enumerate(datas):
+                db = os.path.join(d, f"{k}.db")
+                con = sqlite3.connect(db)
+                con.execute("create table gen_metadata (idx integer primary key, data blob)")
+                con.execute("insert into gen_metadata values (0, ?)", (data,))
+                con.commit(); con.close()
+                want = {}
+                model = _ref_str(data, *F["model"]) or _ref_str(data, *F["response_model"])
+                if model:
+                    want["model"] = model
+                for key in ("ctx", "ctx_max"):
+                    n = _ref_int(data, *F[key])
+                    if n and n > 0:
+                        want[key] = n
+                self.assertEqual(g.agy_gen(db), want, k)
+        self.assertEqual(g._agy_gen[os.path.join(d, "0.db")][1],
+                         {"model": "gem-high", "ctx": 50000, "ctx_max": 400000})
+
+
+def agy_steps_db(path, rows):
+    import sqlite3
+    con = sqlite3.connect(path)
+    con.execute("create table steps (idx integer primary key, step_type integer, status integer, step_payload blob)")
+    con.executemany("insert into steps values (?, ?, ?, ?)", rows)
+    con.commit(); con.close()
+
+
+class AgyTail(unittest.TestCase):
+    def rows(self, n):
+        S = lambda typ, status, *body: pb((1, typ), (4, status), *body)
+        out = []
+        for i in range(n):
+            if i % 3 == 0:
+                out.append((i, 23, 3, b"\x99" * 50_000))      # checkpoint: big blob, never decoded
+            else:
+                out.append((i, 15, 3, S(15, 3, (20, pb((1, f"text {i}"))))))
+        return out
+
+    def test_limit_and_cache_per_limit(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "c.db")
+            agy_steps_db(db, self.rows(60))
+            ev10, info10 = g.agy_transcript(db, limit=10)
+            self.assertEqual([s["idx"] for s in info10["steps"]], list(range(59, 49, -1)))
+            self.assertEqual(ev10[-1], ("text", "text 59"))
+            ev, info = g.agy_transcript(db)                   # the default tail: not the cached 10
+            self.assertEqual(len(info["steps"]), 60)
+            self.assertEqual(len(ev), 40)
+            self.assertIs(g.agy_transcript(db, limit=10)[0], ev10)   # both stay cached
+            self.assertIs(g.agy_transcript(db)[0], ev)
+            self.assertEqual(g.AGY_TAIL_STEPS, 200)
+            self.assertLess(g.AGY_MAIN_TAIL_STEPS, g.AGY_TAIL_STEPS)
+
+    def test_other_step_types_counted_but_blob_never_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "c.db")
+            rows = self.rows(9) + [(9, 23, 8, b"\x99" * 50_000)]   # newest: an unfinished checkpoint
+            agy_steps_db(db, rows)
+            sqls = []
+            real = g.ro_queries
+            with patch.object(g, "ro_queries", lambda path, qs: (sqls.extend(qs), real(path, qs))[1]):
+                with patch.object(g, "parse_agy", wraps=g.parse_agy) as pa:
+                    ev, info = g.agy_transcript(db)
+            fetched = [a for q, a in sqls if "step_payload from steps where idx in" in q]
+            self.assertEqual(sorted(i for a in fetched for i in a), [1, 2, 4, 5, 7, 8])
+            self.assertEqual(pa.call_count, 6)
+            self.assertEqual([s["idx"] for s in info["steps"]], list(range(9, -1, -1)))   # all 10 counted
+            self.assertEqual(info["steps"][0], {"idx": 9, "status": 8})
+            self.assertTrue(g.agy_busy(info["steps"], {}, 0, time.time()))   # the checkpoint keeps it busy
+            self.assertEqual([e[1] for e in ev], [f"text {i}" for i in (1, 2, 4, 5, 7, 8)])
+
+    def test_main_tile_reads_a_short_tail_subagent_the_full_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = agy_tree(d, AgyTiles.CONV, AgyTiles.KID)
+            proc = os.path.join(d, "proc")
+            fake_proc(proc, 700, "agy", "/work/Pine", held=[os.path.join(home, "presence", AgyTiles.CONV + ".lock")])
+            calls = []
+            real = g.agy_transcript
+            with patch.object(g, "agy_transcript", lambda db, limit=g.AGY_TAIL_STEPS: (
+                    calls.append((os.path.basename(db), limit)), real(db, limit))[1]):
+                tiles = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home, proc_root=proc).tiles(capture=False)
+        self.assertEqual([t.kind for t in tiles], ["main", "sub"])
+        self.assertIn((AgyTiles.CONV + ".db", g.AGY_MAIN_TAIL_STEPS), calls)
+        self.assertIn((AgyTiles.KID + ".db", g.AGY_TAIL_STEPS), calls)
+
+
+class AgyIndexOneQuery(unittest.TestCase):
+    def summaries(self, d, rows, with_time=True):
+        import sqlite3
+        home = os.path.join(d, "agy")
+        os.makedirs(home)
+        con = sqlite3.connect(os.path.join(home, "conversation_summaries.db"))
+        cols = "conversation_id text, parent_conversation_id text" + (", last_modified_time" if with_time else "")
+        con.execute(f"create table conversation_summaries ({cols})")
+        con.executemany(f"insert into conversation_summaries values ({','.join('?' * len(rows[0]))})", rows)
+        con.commit(); con.close()
+        return home
+
+    def test_one_query_and_sqlite_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            # mixed types sort like ORDER BY: NULL, numbers, text; ties keep row order
+            home = self.summaries(d, [("k1", "P", "2026-01-02"), ("k2", "P", 5), ("k3", "P", None),
+                                      ("k4", "P", 2.5), ("k5", "P", "2026-01-01"), ("k6", "P", 5),
+                                      ("P", None, 1), ("k7", "Q", "b")])
+            src = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home)
+            sqls = []
+            real = g.ro_queries
+            with patch.object(g, "ro_queries", lambda path, qs: (sqls.extend(q for q, _ in qs), real(path, qs))[1]):
+                by_id, subs, kids = src.agy_index()
+            self.assertEqual(sqls, ["select * from conversation_summaries"])
+            self.assertEqual([r["conversation_id"] for _, r in kids["P"]], ["k3", "k4", "k2", "k6", "k5", "k1"])
+            positions = [pos for _, rows in kids.items() for pos, _ in rows]
+            self.assertEqual(sorted(positions), list(range(8)))
+            self.assertEqual(subs, {"k1", "k2", "k3", "k4", "k5", "k6", "k7"})
+            self.assertEqual(set(by_id), {"k1", "k2", "k3", "k4", "k5", "k6", "k7", "P"})
+
+    def test_missing_time_column_no_subagents(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = self.summaries(d, [("k1", "P"), ("P", "")], with_time=False)
+            by_id, subs, kids = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=home).agy_index()
+        self.assertEqual((set(by_id), subs, kids), ({"k1", "P"}, {"k1"}, {}))
+
+    def test_missing_db_not_cached(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = g.Source(os.path.join(d, "claude"), NO_TMUX, agy_dir=d)
+            self.assertEqual(src.agy_index(), ({}, set(), {}))
+            self.assertIsNone(src.agy_idx)
+
+
+class ParallelTiles(unittest.TestCase):
+    def claude_dir(self, d):
+        """Two session files for the same live session (ids get @pid), one with a subagent, plus a
+        session whose tiles raise."""
+        now = time.time()
+        tr = os.path.join(d, "projects", "p", "S1.jsonl")
+        write(tr, json.dumps(rec("user", "hello")) + "\n")
+        sub = os.path.join(d, "projects", "p", "S1", "subagents", "agent-x")
+        write(sub + ".meta.json", {"agentType": "explore", "description": "look"})
+        write(sub + ".jsonl", json.dumps(rec("user", "go")) + "\n")
+        os.utime(sub + ".jsonl", (now, now))
+        for k, sid in enumerate(["S1", "S2", "S1", "BAD", "S3"]):
+            write(os.path.join(d, "sessions", f"{k}.json"),
+                  {"pid": os.getpid(), "sessionId": sid, "cwd": f"/x/p{k}", "status": "idle",
+                   "tmux": f"s:@0.%9{k}", "startedAt": k})
+
+    def run_tiles(self, d, parallel):
+        real = g.Source.session_tiles
+
+        def st(self_, s, pid, now, capture=True):
+            if s.get("sessionId") == "BAD":
+                raise ValueError("odd session")
+            return real(self_, s, pid, now, capture)
+        with patch.object(g.Source, "session_tiles", st), patch.object(g.Source, "PARALLEL", parallel), \
+                patch.object(g.Source, "PARALLEL_MIN", 1):
+            tiles = g.Source(d, NO_TMUX).tiles(capture=False)
+        return [(t.id, t.kind, t.parent, t.sid, t.project, t.title) for t in tiles]
+
+    def test_parallel_is_identical_to_serial(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.claude_dir(d)
+            serial = self.run_tiles(d, False)
+            for _ in range(5):
+                self.assertEqual(self.run_tiles(d, True), serial)
+        pid = os.getpid()
+        self.assertEqual([x[:3] for x in serial],
+                         [("s:S1", "main", None), ("a:agent-x", "sub", "s:S1"), ("s:S2", "main", None),
+                          (f"s:S1@{pid}", "main", None), (f"a:agent-x@{pid}", "sub", f"s:S1@{pid}"),
+                          ("err:" + os.path.join(d, "sessions", "3.json"), "main", None), ("s:S3", "main", None)])
+
+
+class StartupFilters(unittest.TestCase):
+    class PlanSource(PerfUISource):
+        """PerfUISource with the capture_plan contract; records the captured tile ids."""
+
+        def tiles(self, capture=True, capture_filter=None, proc_snapshot=None, capture_plan=None):
+            if capture and capture_plan is not None:
+                capture_filter = capture_plan(self.make())
+            return super().tiles(capture, capture_filter, proc_snapshot)
+
+    def captured(self, snap):
+        return [t.id for t in snap["tiles"] if t.lines[0] != "(screen not captured)"]
+
+    def test_saved_filter_resolved_before_capture(self):
+        src = self.PlanSource()
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.pending_filters = ["project · p2", "Gone"]       # find_filter matching; unknown dropped
+        snap = app.collect_refresh()
+        self.assertEqual(self.captured(snap), ["s:1", "s:3", "s:5"])   # P1 panes never captured
+        self.assertEqual(snap["params"]["filter_match"], {"project": ["P2"]})
+        app.apply_refresh(snap)
+        self.assertEqual(app.filter["names"], ["Project · P2"])
+        self.assertIsNone(app.pending_filters)
+        self.assertEqual([t.id for t in app.tiles], ["s:1", "s:3", "s:5"])
+        self.assertFalse(app.capture_missing())
+
+    def test_choice_made_while_loading_wins(self):
+        src = self.PlanSource()
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.pending_filters = ["Project · P2"]
+        snap = app.collect_refresh()
+        app.set_filters([{"name": "Idle", "match": {"status": "!busy"}}])
+        app.apply_refresh(snap)
+        self.assertEqual(app.filter["names"], ["Idle"])
+
+    def test_sources_without_capture_plan_still_get_the_filter(self):
+        src = PerfUISource()
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.pending_filters = ["Project · P1"]
+        app.refresh()
+        self.assertEqual([t.id for t in app.tiles], ["s:0", "s:2", "s:4"])
+
+    def test_loading_message_until_first_refresh(self):
+        src = self.PlanSource(n=0)
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.loading = True
+        self.assertIn("loading sessions…", "".join(g.strip_ansi(r) for r in app.frame(100, 10)))
+        app.refresh()
+        self.assertFalse(app.loading)
+        text = "".join(g.strip_ansi(r) for r in app.frame(100, 10))
+        self.assertNotIn("loading", text)
+        self.assertIn("no live Claude Code / Codex / agy sessions", text)
+        src.n = 2
+        app.loading = True
+        app.stash_open = {"sel": None, "pos": [], "agent": None}   # --stash before any tile existed
+        app.refresh()
+        self.assertEqual(app.stash_open["agent"].id, "s:0")
+
+    def main_once(self, d, *extra, state=None):
+        import io as _io, contextlib
+        claude = os.path.join(d, "claude")
+        for k, proj in enumerate(["Alpha", "Beta", "Alpha", "Beta"]):
+            write(os.path.join(claude, "sessions", f"{k}.json"),
+                  {"pid": os.getpid(), "sessionId": f"S{k}", "cwd": f"/x/{proj}", "status": "idle",
+                   "tmux": f"s:@0.%8{k}", "startedAt": k})
+        st = os.path.join(d, "state.json")
+        if state is not None:
+            write(st, {"filters": state})
+        calls = []
+
+        def fake(self_, pane, cli="claude"):
+            calls.append(pane)
+            return ("screen " + pane,)
+        out = _io.StringIO()
+        with patch.object(g.Source, "capture", fake), contextlib.redirect_stdout(out):
+            g.main(["--once", "--size", "120x30", "--claude-dir", claude, "--state-file", st, "--no-codex",
+                    "--no-agy", "--stash-file", os.path.join(d, "s.jsonl"), "--asks-dir", os.path.join(d, "asks"),
+                    "--filters-file", os.path.join(d, "f.json")] + list(extra))
+        return sorted(calls), out.getvalue()
+
+    def test_main_captures_only_what_it_shows(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.main_once(d, state=["Project · Beta"])[0], ["%81", "%83"])
+        with tempfile.TemporaryDirectory() as d:
+            calls, out = self.main_once(d, "--filter", "project · alpha", state=["Project · Beta"])
+            self.assertEqual(calls, ["%80", "%82"])
+            self.assertIn("── Project · Alpha ──", g.strip_ansi(out.splitlines()[-1]))
+        for extra in (["--stash"], ["--asks"], ["--view", "tree"], ["--files", "Beta"]):
+            with tempfile.TemporaryDirectory() as d:
+                self.assertEqual(self.main_once(d, *extra)[0], [], extra)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.main_once(d)[0], ["%80", "%81", "%82", "%83"])
+
+    def test_main_once_overlaps_gpu_and_keeps_cpu_window(self):
+        events = []
+        with tempfile.TemporaryDirectory() as d:
+            def poll(self_):
+                events.append(("gpu start", time.monotonic()))
+                time.sleep(0.2)
+                events.append(("gpu end", time.monotonic()))
+            real_sleep = time.sleep
+            with patch.object(g.GpuSampler, "poll", poll), \
+                    patch.object(g.time, "sleep", lambda s: (events.append(("sleep", s)), real_sleep(s))[1]):
+                t0 = time.monotonic()
+                self.main_once(d)
+                took = time.monotonic() - t0
+        names = [e[0] for e in events]
+        self.assertIn("gpu end", names)
+        sleeps = [e[1] for e in events if e[0] == "sleep" and e[1] != 0.2]
+        self.assertEqual(len(sleeps), 1)
+        self.assertLessEqual(sleeps[0], 0.3)
+        self.assertLess(took, 1.2)                            # was poll + 0.3 s + refresh, one after another
+
+
+class ProgressiveTty(TestPerfUIRunTty):
+    def test_first_frame_before_any_refresh_then_populated(self):
+        src = StartupFilters.PlanSource(n=4)
+        app = g.App(src, NO_TMUX, filters_path="/nonexistent/f.json")
+        app.loading, app.pending_filters = True, ["Project · P2"]
+        log = []
+        frame = app.frame
+        app.frame = lambda W, H: (log.append((time.monotonic(), len(src.started),
+                                              "".join(g.strip_ansi(r) for r in frame(W, H)))), log[-1][2])[1]
+
+        def script(send):
+            deadline = time.monotonic() + 3
+            while not app.all and time.monotonic() < deadline:
+                time.sleep(0.01)
+            time.sleep(0.1)
+            send(b"q")
+        t0 = time.monotonic()
+        self.drive(app, script, interval=5.0, initial_refresh=True)   # a 5 s interval: the poke starts it
+        self.assertLess(time.monotonic() - t0, 2.5)
+        self.assertEqual(log[0][1], 0)                         # drawn before the first refresh began
+        self.assertIn("loading sessions…", log[0][2])
+        self.assertEqual(len(src.calls), 1)                    # one refresh, no wasted second capture
+        self.assertEqual([t.id for t in app.tiles], ["s:1", "s:3"])
+        self.assertFalse(app.loading)
+        self.assertIn("tile 1", log[-1][2])
+
+
 if __name__ == "__main__":
     unittest.main()

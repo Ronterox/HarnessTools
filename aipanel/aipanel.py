@@ -6,7 +6,7 @@ Main sessions show their real tmux screen (colors kept, input box cut away);
 subagents show a CLI-like view rebuilt from their transcript tail.
 Keys: arrows/hjkl move, Enter jumps to the tile's tmux pane, f picks a filter, q/Esc quits.
 """
-import argparse, collections, datetime, difflib, fcntl, functools, shlex, tempfile, uuid, glob, json, math, os, re, select, signal, sqlite3, subprocess, sys, termios, threading, time, tty, unicodedata, urllib.parse
+import argparse, collections, datetime, fcntl, functools, glob, json, math, os, re, select, signal, sqlite3, subprocess, sys, termios, threading, time, tty, unicodedata, urllib.parse
 
 RESET = "\x1b[0m"
 ESC_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|[ -/]*[0-~])")
@@ -75,6 +75,8 @@ AGY_STEP_DONE = {3, 4, 5, 6, 7, 12}   # agy steps.status (CortexStepStatus) of f
 AGY_STEP_FAILED = {6, 7, 12}   # a tool step ending CANCELED / ERROR / INTERRUPTED: red result
 AGY_BUSY_AGE = 10          # agy also counts as busy if its conversation db changed this recently (s)
 AGY_TAIL_STEPS = 200       # how many of the last steps of an agy conversation are decoded
+AGY_MAIN_TAIL_STEPS = 40   # ... for a main tile (it shows its tmux screen; status / activity / trail
+                           # need only the last few steps)
 # agy conversation dbs keep each step as a protobuf blob. The field numbers below come from the
 # schema agy itself embeds (serialized FileDescriptorProtos in the binary: gemini_coder.Step,
 # exa.cortex_pb.*, exa.codeium_common_pb.*), not from guessing. A path is the field numbers from
@@ -234,7 +236,6 @@ SGR_FLAGS = {"1": "bold", "2": "dim", "3": "italic", "4": "underline", "5": "bli
              "8": "hidden", "9": "strike", "53": "overline"}
 SGR_OFF = {"22": ("bold", "dim"), "23": ("italic",), "24": ("underline",), "25": ("blink",),
            "27": ("reverse",), "28": ("hidden",), "29": ("strike",), "55": ("overline",)}
-FLAG_CODE = {v: k for k, v in SGR_FLAGS.items()}
 
 
 def sgr_apply(state, params):
@@ -823,7 +824,7 @@ def box(title, body, w, h, status, selected, gauges=None):
         top = col + tl + hz + " " + RESET + t + " " + col + hz * (iw - 3 - used) + tr + RESET
     else:
         top = col + tl + hz * iw + tr + RESET
-    body = body[-ih:] if ih else []
+    body = list(body[-ih:]) if ih else []     # list(): captured screens are tuples
     body = [""] * (ih - len(body)) + body
     side = col + vt + RESET
     g = gauges(iw - 3) if gauges and iw >= 4 else ""
@@ -854,6 +855,10 @@ def tag(activity):
     return f"{acolor(activity)}[{ACTIVITY_STYLE[activity][1]}]{RESET} "
 
 
+BOX_CACHE = 256            # rendered tiles kept: moving the selection redraws only 2 boxes
+_box_cache = collections.OrderedDict()
+
+
 def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code sessions"):
     """Full frame: list of H+1 strings (tiles area H rows + status bar), each W cells."""
     H = max(0, H)
@@ -867,17 +872,28 @@ def compose(tiles, W, H, sel, status_bar, empty_msg="no live Claude Code session
             body = t.body(w - 2)
         except Exception as e:                # a broken transcript must not kill the dashboard
             body = [f"(render error: {type(e).__name__}: {e})"]
-        for k, line in enumerate(box(stash_badge(t).strip() + (" " if stash_badge(t) else "") + t.title,
-                                     body, w, h, t.status, i == sel,
-                                     functools.partial(tile_gauges, t))):
-            canvas[y + k].append((x, line))
+        badge = stash_badge(t)
+        title = badge.strip() + (" " if badge else "") + t.title
+        g = tile_gauges(t, w - 5) if w >= 6 else ""   # what box() asks gauges() for (room iw - 3)
+        # everything box() output depends on; box() only shows the last h - 2 body lines
+        key = (title, tuple(body[-(h - 2):]) if h > 2 else (), w, h, t.status, i == sel, g)
+        lines = _box_cache.get(key)
+        if lines is None:
+            lines = box(title, body, w, h, t.status, i == sel, (lambda room, g=g: g) if g else None)
+            _box_cache[key] = lines
+            if len(_box_cache) > BOX_CACHE:
+                _box_cache.popitem(last=False)
+        else:
+            _box_cache.move_to_end(key)
+        for k, line in enumerate(lines):
+            canvas[y + k].append((x, w, line))   # box lines are exactly w cells
     if not tiles and H > 0:
-        canvas[H // 2].append((0, fit(" " * max(0, (W - dwidth(empty_msg)) // 2) + GRAY + empty_msg, W)))
+        canvas[H // 2].append((0, W, fit(" " * max(0, (W - dwidth(empty_msg)) // 2) + GRAY + empty_msg, W)))
     frame = []
     for segs in canvas:
         segs.sort(key=lambda s: s[0])
-        row = "".join(s for _, s in segs)
-        used = sum(dwidth(s) for _, s in segs)
+        row = "".join(s for _, _, s in segs)
+        used = sum(w for _, w, _ in segs)
         frame.append(row + " " * max(0, W - used))
     frame.append(status_bar)
     return frame, rects
@@ -985,11 +1001,11 @@ def card_lines(title, rows, w):
     return [fit(l, w) for l in out]
 
 
-def pack_cards(cards, W, H, sel=None, footer="", min_inner=CARD_MIN_INNER):
+def pack_cards(cards, W, H, sel=None, footer="", min_inner=CARD_MIN_INNER, empty=""):
     """Rounded cards flowing in masonry columns (each card goes to the shortest column), scrolled
     so the selected row stays visible; a dim footer and, if there is room, the activity legend
     at the bottom. cards: [(title, [(key, row_fn)])] where row_fn(inner width) -> colored row.
-    Returns (H lines of exactly W cells, positions [(key, column, virtual y)] in reading order)."""
+    empty: a gray message centered when there are no cards. Returns (H lines of exactly W cells, positions [(key, column, virtual y)] in reading order)."""
     if H <= 0 or W <= 0:
         return [], []
     ncol, cw = card_columns(len(cards), W, min_inner)
@@ -1031,7 +1047,10 @@ def pack_cards(cards, W, H, sel=None, footer="", min_inner=CARD_MIN_INNER):
             used = x + dwidth(seg)
         out.append(line + " " * max(0, W - used))
     out += [" " * W] * (avail - len(out))
-    return (out + bottom)[:H], positions
+    out = (out + bottom)[:H]
+    if empty and not cards and len(out) > 2:
+        out[len(out) // 2 - 1] = fit(" " * max(0, (W - dwidth(empty)) // 2) + GRAY + empty, W)
+    return out, positions
 
 
 def agent_row(t, pre, name, namew, iw):
@@ -1182,14 +1201,18 @@ def load_state(path):
         return []
 
 
-def save_state(path, names):
-    """Atomic write of the remembered filter ticks."""
+def atomic_write(path, write_fn, prefix=".tmp-", mode=None):
+    """Write path atomically: write_fn(f) fills a temp file in its directory (created 0700), which
+    then replaces path; mode: chmod the file first. The temp file is removed on any failure."""
     d = os.path.dirname(path)
     os.makedirs(d, mode=0o700, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".state-", suffix=".tmp")
+    import tempfile  # lazy: not needed at startup
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=prefix, suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as f:
-            json.dump({"filters": list(names)}, f)
+            write_fn(f)
+        if mode is not None:
+            os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -1197,6 +1220,11 @@ def save_state(path, names):
         except OSError:
             pass
         raise
+
+
+def save_state(path, names):
+    """Atomic write of the remembered filter ticks."""
+    atomic_write(path, lambda f: json.dump({"filters": list(names)}, f), ".state-")
 
 
 def filter_error(f):
@@ -1254,14 +1282,29 @@ def all_filters(projects, path):
 # ---------------------------------------------------------------- data
 
 
+def _read_stat(pid, root="/proc"):
+    """(comm, fields after it) of /proc/<pid>/stat: comm is the name between the first '(' and the
+    last ')'; fields[0] = state, 1 = ppid, 2 = pgrp, 5 = tpgid, 11/12 = utime/stime, 19 = starttime.
+    Raises OSError / ValueError."""
+    with open(os.path.join(root, str(pid), "stat"), "rb") as f:
+        data = f.read()
+    end = data.rindex(b")")
+    return (data[data.index(b"(") + 1:end].decode("utf-8", "replace"),
+            data[end + 2:].decode("ascii", "replace").split())
+
+
+def proc_fields(pid, root="/proc"):
+    """Fields after the command name of /proc/<pid>/stat (see _read_stat), or None."""
+    try:
+        return _read_stat(pid, root)[1]
+    except (OSError, ValueError):
+        return None
+
+
 def proc_start(pid):
     """Field 22 (starttime) of /proc/<pid>/stat, or None."""
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            data = f.read()
-        return data[data.rindex(")") + 2:].split()[19]
-    except Exception:
-        return None
+    f = proc_fields(pid)
+    return f[19] if f and len(f) > 19 else None
 
 
 def _num(v):
@@ -1296,15 +1339,19 @@ def find_procs(names, root="/proc"):
     return out
 
 
-def proc_environ(pid, root="/proc"):
-    """TMUX / TMUX_PANE of a process's environment ({} if unreadable)."""
+def _read_environ(pid, root="/proc"):
+    """A process's environment as a list of b"KEY=value" items ([] if unreadable)."""
     try:
         with open(os.path.join(root, str(pid), "environ"), "rb") as f:
-            data = f.read()
+            return f.read().split(b"\0")
     except OSError:
-        return {}
+        return []
+
+
+def proc_environ(pid, root="/proc"):
+    """TMUX / TMUX_PANE of a process's environment ({} if unreadable)."""
     out = {}
-    for item in data.split(b"\0"):
+    for item in _read_environ(pid, root):
         k, sep, v = item.partition(b"=")
         if sep and k in (b"TMUX", b"TMUX_PANE"):
             out[k.decode()] = v.decode("utf-8", "replace")
@@ -1387,21 +1434,59 @@ def tmux_socket(tmux_cmd, env=None):
     return os.path.join(base, "default")
 
 
-def ro_query(path, sql, args=()):
-    """Rows as dicts from an SQLite file opened read-only; [] when missing, locked or the schema
-    differs (another process owns the file: never write, never wait long)."""
+def ro_queries(path, queries):
+    """Several [(sql, args)] over one read-only connection: per query its rows as dicts, or None
+    when it failed (file missing, locked, schema differs)."""
     try:
         con = sqlite3.connect(f"file:{urllib.parse.quote(path)}?mode=ro", uri=True, timeout=0.2)
     except Exception:
-        return []
+        return [None] * len(queries)
+    out = []
     try:
-        cur = con.execute(sql, tuple(args))
-        cols = [c[0] for c in cur.description or []]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
-    except Exception:
-        return []
+        for sql, args in queries:
+            try:
+                cur = con.execute(sql, tuple(args))
+                cols = [c[0] for c in cur.description or []]
+                out.append([dict(zip(cols, r)) for r in cur.fetchall()])
+            except Exception:
+                out.append(None)
     finally:
         con.close()
+    return out
+
+
+def ro_query(path, sql, args=()):
+    """Rows as dicts from an SQLite file opened read-only; [] when missing, locked or the schema
+    differs (another process owns the file: never write, never wait long)."""
+    return ro_queries(path, [(sql, args)])[0] or []
+
+
+def ro_query_or_none(path, sql, args=()):
+    """ro_query, but None (not []) when the query failed."""
+    return ro_queries(path, [(sql, args)])[0]
+
+
+def sql_order(v):
+    """Sort key ordering SQLite values like ORDER BY does: NULL, numbers, text, blobs."""
+    if v is None:
+        return (0, 0)
+    if isinstance(v, (int, float)):
+        return (1, v)
+    if isinstance(v, str):
+        return (2, v)                         # code point order = SQLite's BINARY (UTF-8 bytes)
+    return (3, bytes(v)) if isinstance(v, (bytes, bytearray, memoryview)) else (4, repr(v))
+
+
+def db_sig(path):
+    """(mtime_ns, size) of an SQLite file and of its WAL: changes whenever its content may have."""
+    out = []
+    for p in (path, path + "-wal"):
+        try:
+            st = os.stat(p)
+            out.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append(None)
+    return tuple(out)
 
 
 def codex_state_db(codex_dir):
@@ -1458,6 +1543,18 @@ def _patch_files(patch):
     return ", ".join(re.findall(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", _str(patch), re.M))
 
 
+def _codex_records(raw_lines):
+    """(record, payload dict) of each parseable codex rollout line."""
+    for r in raw_lines:
+        try:
+            e = json.loads(r)
+        except Exception:
+            continue
+        p = e.get("payload") if isinstance(e, dict) else None
+        if isinstance(p, dict):
+            yield e, p
+
+
 def parse_codex(raw_lines, info=None):
     """Codex rollout jsonl lines -> the same events as parse_events. Shell commands become Bash,
     patches Edit, image views Read, web searches WebSearch, so the activity rules apply unchanged.
@@ -1478,14 +1575,7 @@ def parse_codex(raw_lines, info=None):
     def result(cid, text, err):
         ev.append(("result", _key(cid), _str(text), bool(err)))
 
-    for r in raw_lines:
-        try:
-            e = json.loads(r)
-        except Exception:
-            continue
-        p = e.get("payload") if isinstance(e, dict) else None
-        if not isinstance(p, dict):
-            continue
+    for e, p in _codex_records(raw_lines):
         typ, pt = e.get("type"), p.get("type")
         if typ == "turn_context":
             if _str(p.get("model")):
@@ -1580,13 +1670,8 @@ def parse_codex(raw_lines, info=None):
 
 def codex_prompt_in(raw_lines):
     """First user prompt in codex rollout lines (event_msg user_message / item_completed UserMessage)."""
-    for r in raw_lines:
-        try:
-            e = json.loads(r)
-        except Exception:
-            continue
-        p = e.get("payload") if isinstance(e, dict) else None
-        if not isinstance(p, dict) or e.get("type") != "event_msg":
+    for e, p in _codex_records(raw_lines):
+        if e.get("type") != "event_msg":
             continue
         if p.get("type") == "user_message":
             txt = _str(p.get("message")).strip()
@@ -1645,26 +1730,110 @@ def pb_fields(b):
     return out
 
 
+def _pb_scan(b, want):
+    """The values of only the wanted fields of one protobuf message, in one pass: want an int ->
+    [values], a set -> {field: [values]} (every wanted field present, maybe empty). Same values and
+    the same quiet stop at a malformed / truncated field as pb_fields, but unwanted fields are
+    stepped over without being copied or decoded."""
+    single = isinstance(want, int)
+    out = [] if single else {f: [] for f in want}
+    if not isinstance(b, (bytes, bytearray)):
+        return out
+    i, n = 0, len(b)
+    try:
+        while i < n:
+            c = b[i]
+            if c < 0x80:                      # one-byte tag: nearly all of them
+                tag, i = c, i + 1
+            else:
+                tag, i = _pb_varint(b, i)
+            f, wt = tag >> 3, tag & 7
+            if f == 0:
+                break
+            hit = f == want if single else f in want
+            if wt == 0:
+                if hit:
+                    v, i = _pb_varint(b, i)
+                else:                         # skip it: same 10-byte cap as _pb_varint
+                    j = i
+                    while b[j] >= 0x80:
+                        j += 1
+                        if j - i >= 10:
+                            raise IndexError("varint too long")
+                    i = j + 1
+                    continue
+            elif wt == 2:
+                c = b[i]
+                if c < 0x80:
+                    ln, i = c, i + 1
+                else:
+                    ln, i = _pb_varint(b, i)
+                j = i + ln
+                if j > n:
+                    break
+                if hit:
+                    v = bytes(b[i:j])
+                i = j
+            elif wt == 1 or wt == 5:
+                j = i + (8 if wt == 1 else 4)
+                if j > n:
+                    break
+                if hit:
+                    v = int.from_bytes(b[i:j], "little")
+                i = j
+            else:
+                break                         # groups: not used by agy
+            if hit:
+                (out if single else out[f]).append(v)
+    except IndexError:
+        pass
+    return out
+
+
+def _pb_walk(vals, *path):
+    """pb_get over several messages at once (non-bytes values are dropped at each step)."""
+    for f in path:
+        vals = [v for x in vals if isinstance(x, bytes) for v in _pb_scan(x, f)]
+    return vals
+
+
+def _pb_many(vals, want):
+    """{field: values} of the wanted fields of every bytes message in vals, in order."""
+    out = {f: [] for f in want}
+    for x in vals:
+        if isinstance(x, bytes):
+            for f, v in _pb_scan(x, want).items():
+                out[f] += v
+    return out
+
+
+def _pb_s(vals):
+    """pb_str of a value list: the last bytes value decoded, or ''."""
+    v = [x for x in vals if isinstance(x, bytes)]
+    return v[-1].decode("utf-8", "replace") if v else ""
+
+
+def _pb_i(vals):
+    """pb_int of a value list: the last int (signed 64-bit), or None."""
+    v = [x for x in vals if isinstance(x, int)]
+    if not v:
+        return None
+    return v[-1] - (1 << 64) if v[-1] >= 1 << 63 else v[-1]
+
+
 def pb_get(b, *path):
     """All values at a field-number path (repeated fields at any level are all followed)."""
-    vals = [b]
-    for f in path:
-        vals = [v for x in vals if isinstance(x, bytes) for k, v in pb_fields(x) if k == f]
-    return vals
+    return _pb_walk([b], *path)
 
 
 def pb_str(b, *path):
     """The string at path ('' if none; a repeated / doubled singular field: the last one wins)."""
-    v = [x for x in pb_get(b, *path) if isinstance(x, bytes)]
-    return v[-1].decode("utf-8", "replace") if v else ""
+    return _pb_s(pb_get(b, *path))
 
 
 def pb_int(b, *path):
     """The (signed 64-bit) int at path, or None."""
-    v = [x for x in pb_get(b, *path) if isinstance(x, int)]
-    if not v:
-        return None
-    return v[-1] - (1 << 64) if v[-1] >= 1 << 63 else v[-1]
+    return _pb_i(pb_get(b, *path))
 
 
 # Lines agy puts before a tool's output: timestamps (older CLIs), a command's exit code.
@@ -1672,40 +1841,59 @@ _AGY_RESULT_HEAD = re.compile(r"(?:(?:Created|Completed) At: [^\n]*\n)*"
                               r"(?:Command exited with code (-?\d+)\.\s*(?:Command output:\n)?)?")
 
 
-def _agy_inp(call, payload):
-    """Tool input dict: the call's arguments_json, else the generic step's string args."""
+def _agy_inp(call, payload, args=None):
+    """Tool input dict: the call's arguments_json, else the generic step's string args (args: the
+    payload's generic.args entries, if the caller scanned them already)."""
     try:
         inp = json.loads(pb_str(call, 3))
     except Exception:
         inp = None
     if isinstance(inp, dict):
         return inp
-    return {pb_str(e, 1): pb_str(e, 2) for e in pb_get(payload, *AGY_FIELDS["args"])}
+    if args is None:
+        args = pb_get(payload, *AGY_FIELDS["args"])
+    out = {}
+    for e in args:
+        kv = _pb_scan(e, {1, 2})
+        out[_pb_s(kv[1])] = _pb_s(kv[2])
+    return out
 
 
 def agy_step(idx, step_type, status, payload):
     """One agy step (steps row) -> (events like parse_events', context tokens of its model call or
-    None). Unknown step types and undecodable payloads give ([], None)."""
-    kind, F = AGY_STEP_TYPES.get(step_type), AGY_FIELDS
+    None). Unknown step types and undecodable payloads give ([], None). Each message on the way
+    is scanned once for just the fields of AGY_FIELDS this step type reads."""
+    kind = AGY_STEP_TYPES.get(step_type)
     p = payload if isinstance(payload, bytes) else b""
-    if kind == "user":
-        txt = (pb_str(p, *F["user"]) or pb_str(p, *F["query"])
-               or "\n".join(x.decode("utf-8", "replace") for x in pb_get(p, *F["items"]) if isinstance(x, bytes)))
+    if kind == "user":                        # 19 user_input: 2 user_response, 1 query, 3 items[].1
+        u = _pb_many(_pb_scan(p, 19), {1, 2, 3})
+        txt = (_pb_s(u[2]) or _pb_s(u[1])
+               or "\n".join(x.decode("utf-8", "replace") for x in _pb_walk(u[3], 1) if isinstance(x, bytes)))
         return ([("user", txt.strip())] if txt.strip() else []), None
-    if kind == "planner":
-        txt = (pb_str(p, *F["modified"]) or pb_str(p, *F["response"])).strip()
-        u = (pb_get(p, *F["usage"]) or [b""])[-1]
-        n = sum(pb_int(u, k) or 0 for k in (2, 4, 5))
+    if kind == "planner":                     # 20 planner_response {1, 8}, 5 metadata.9 model_usage
+        top = _pb_scan(p, {5, 20})
+        r = _pb_many(top[20], {1, 8})
+        txt = (_pb_s(r[8]) or _pb_s(r[1])).strip()
+        u = (_pb_walk(top[5], 9) or [b""])[-1]
+        us = _pb_scan(u, {2, 4, 5})
+        n = sum(_pb_i(us[k]) or 0 for k in (2, 4, 5))
         return ([("text", txt)] if txt else []), (n or None)
-    if kind == "error":
-        d = (pb_get(p, *F["error_msg"]) or [b""])[-1]
-        txt = (pb_str(d, 1) or pb_str(d, 2)).strip()
+    if kind == "error":                       # 24 error_message.3 error {1, 2}
+        d = (_pb_walk(_pb_scan(p, 24), 3) or [b""])[-1]
+        ds = _pb_scan(d, {1, 2})
+        txt = (_pb_s(ds[1]) or _pb_s(ds[2])).strip()
         return ([("result", None, txt, True)] if txt else []), None
-    if kind != "generic" or not (pb_get(p, *F["call"]) or pb_get(p, F["args"][0])):
+    if kind != "generic":
         return [], None
-    call = (pb_get(p, *F["call"]) or [b""])[-1]
-    name, cid = pb_str(call, 2) or "?", pb_str(call, 1) or f"agy-step-{idx}"
-    inp = _agy_inp(call, p)
+    top = _pb_scan(p, {5, 31, 140})           # 5 metadata.4 tool_call, 140 generic, 31 error
+    calls = _pb_walk(top[5], 4)
+    if not (calls or top[140]):
+        return [], None
+    g = _pb_many(top[140], {1, 2})            # generic: 1 args entries, 2 result
+    call = (calls or [b""])[-1]
+    c = _pb_scan(call, {1, 2})
+    name, cid = _pb_s(c[2]) or "?", _pb_s(c[1]) or f"agy-step-{idx}"
+    inp = _agy_inp(call, p, g[1])
     claude, keys = AGY_TOOLS.get(name, (name, ()))
     arg = next((_str(inp.get(k)) for k in keys if _str(inp.get(k)).strip()), "")
     arg = re.sub(r"^file://", "", arg) or _str(inp.get("toolSummary")) or tool_arg(
@@ -1720,9 +1908,15 @@ def agy_step(idx, step_type, status, payload):
         act = tool_activity(claude, inp)
     ev = [("tool", claude, " ".join(arg.split()), cid, act)]
     if status in AGY_STEP_DONE:
-        err = (pb_get(p, *F["error"]) or [None])[-1]
-        txt = pb_str(p, *F["result"]) or (pb_str(err, 2) or pb_str(err, 1) if err is not None else "")
-        code = pb_int(p, *F["exit"])
+        err = (top[31] or [None])[-1]
+        res = _pb_many(g[2], {1, 3})          # result: 1 text, 3 step_render_info (.10.3.3 exit code)
+        if err is None:
+            etxt = ""
+        else:
+            es = _pb_scan(err, {1, 2})
+            etxt = _pb_s(es[2]) or _pb_s(es[1])
+        txt = _pb_s(res[1]) or etxt
+        code = _pb_i(_pb_walk(res[3], 10, 3, 3))
         m = _AGY_RESULT_HEAD.match(txt)
         if m and code is None and m.group(1):
             code = int(m.group(1))
@@ -1747,7 +1941,7 @@ def parse_agy(rows, info=None):
     return ev
 
 
-_agy_tx = {}                                  # db -> (write time, {idx: (row sig, events, ctx)}, events, info)
+_agy_tx = {}                                  # (db, limit) -> (write time, {idx: (row sig, events, ctx)}, events, info)
 _agy_gen = {}                                 # db -> ((idx, size) of the last gen_metadata row, info)
 _agy_first = {}                               # db -> first prompt
 
@@ -1764,32 +1958,35 @@ def agy_gen(db):
     if key:
         rows = ro_query(db, "select data from gen_metadata where idx = ?", (key[0],))
         d = rows[0].get("data") if rows else None
-        F = AGY_FIELDS
-        model = pb_str(d, *F["model"]) or pb_str(d, *F["response_model"])
+        top = _pb_scan(d, {1, 3})           # one pass over the (large) blob
+        cm = _pb_many(top[1], {9, 19})        # chat_model: 19 response_model, 9 chat_start_metadata
+        model = _pb_s(_pb_walk(top[3], 28)) or _pb_s(cm[19])
         if model:
             info["model"] = model
-        for k in ("ctx", "ctx_max"):
-            n = pb_int(d, *F[k])
+        cw = _pb_many(_pb_walk(cm[9], 10), {1, 4})   # context_window_metadata: 1 used, 4 max
+        for k, f in (("ctx", 1), ("ctx_max", 4)):
+            n = _pb_i(cw[f])
             if n and n > 0:
                 info[k] = n
     _agy_gen[db] = (key, info)
     return info
 
 
-def agy_transcript(db):
-    """(events, info) of an agy conversation db: its last AGY_TAIL_STEPS steps decoded, oldest first.
+def agy_transcript(db, limit=AGY_TAIL_STEPS):
+    """(events, info) of an agy conversation db: its last `limit` steps decoded, oldest first.
     Cached by the db's write time; on a change only the steps whose type / status / payload size
-    changed are read again. info: "steps" ([{idx, status}] newest first, for agy_busy), "ctx",
+    changed are read again, and only steps of a type in AGY_STEP_TYPES have their payload read at
+    all (the others still count in info["steps"]). info: "steps" ([{idx, status}] newest first, for agy_busy), "ctx",
     "ctx_max", "model" (the last model call's, else ctx from the last step usage)."""
     mt = agy_mtime(db)
-    hit = _agy_tx.get(db)
+    hit = _agy_tx.get((db, limit))
     if hit and hit[0] == mt:
         return hit[2], hit[3]
     old = hit[1] if hit else {}
     rows = ro_query(db, "select idx, step_type, status, length(step_payload) as n from steps"
-                        " order by idx desc limit ?", (AGY_TAIL_STEPS,))
+                        " order by idx desc limit ?", (limit,))
     sig = {r.get("idx"): (r.get("step_type"), r.get("status"), r.get("n")) for r in rows}
-    need = [i for i, s in sig.items() if i not in old or old[i][0] != s]
+    need = [i for i, s in sig.items() if (i not in old or old[i][0] != s) and s[0] in AGY_STEP_TYPES]
     blobs = {}
     for k in range(0, len(need), 500):        # stay under SQLite's bound-variable limit
         part = need[k:k + 500]
@@ -1800,6 +1997,8 @@ def agy_transcript(db):
         s = sig[i]
         if i in old and old[i][0] == s:
             steps[i] = old[i]
+        elif s[0] not in AGY_STEP_TYPES:      # never decoded: no payload read
+            steps[i] = (s, [], None)
         elif i in blobs:
             si = {}
             steps[i] = (s, parse_agy([(i, s[0], s[1], blobs[i])], si), si.get("ctx"))
@@ -1811,7 +2010,7 @@ def agy_transcript(db):
     if ctx:
         info["ctx"] = ctx
     info.update(agy_gen(db))
-    _agy_tx[db] = (mt if complete else None, steps, ev, info)
+    _agy_tx[(db, limit)] = (mt if complete else None, steps, ev, info)
     return ev, info
 
 
@@ -1880,6 +2079,24 @@ def agy_prompt(agy_dir, conv):
     return hit[1].get(conv)
 
 
+def _try(fn, default, path, *args):
+    """fn(path, *args); default if path is empty or fn raises (an unreadable file must not kill a tile)."""
+    if not path:
+        return default
+    try:
+        return fn(path, *args)
+    except Exception:
+        return default
+
+
+def codex_transcript(path):
+    """(events, info) of a codex rollout jsonl."""
+    return transcript_events(path, parse_codex), _tx_cache[path][2]
+
+
+_UNSET = object()
+
+
 class Source:
     def __init__(self, claude_dir, tmux_cmd, codex_dir=None, agy_dir=None, proc_root="/proc"):
         """codex_dir / agy_dir None: that CLI is not looked for (main passes the real dirs)."""
@@ -1887,8 +2104,19 @@ class Source:
         self.codex_dir, self.agy_dir, self.proc_root = codex_dir, agy_dir, proc_root
         self.socket = tmux_socket(tmux_cmd)
         self.tx_path = {}
+        self.tx_miss = set()                  # session ids without a transcript this tick
+        # Caches, written only by tiles() (one call at a time) and pruned by it every tick:
+        self.screens = {}                     # (pane, cli) -> (raw capture, screen lines tuple)
+        self.metas = {}                       # subagent meta path -> ((mtime_ns, size), parsed meta)
+        self.pfacts = {}                      # (kind, pid, starttime) -> is_ask_process / proc_environ
+        self.qcache = {}                      # (db, db_sig, sql, args) -> rows (codex state db)
+        self.agy_idx = None                   # (path, db_sig, by_id, sub_ids, kids) of the summaries db
+        self.codex_db = None                  # (newest state db,) resolved once per tick
+        self.metas_seen, self.q_seen = set(), set()
 
     def capture(self, pane, cli="claude"):
+        """Screen lines above the input box (a tuple; the same object while the pane is unchanged),
+        or a one-line error list."""
         try:
             p = subprocess.run(self.tmux + ["capture-pane", "-p", "-e", "-t", pane],
                                capture_output=True, text=True, timeout=2, errors="replace")
@@ -1896,10 +2124,16 @@ class Source:
             return [f"(tmux capture failed: {e})"]
         if p.returncode:
             return [f"(tmux capture failed: {p.stderr.strip()})"]
-        return screen_lines(p.stdout, cli)
+        hit = self.screens.get((pane, cli))
+        if hit and hit[0] == p.stdout:
+            return hit[1]
+        lines = tuple(screen_lines(p.stdout, cli))
+        self.screens[(pane, cli)] = (p.stdout, lines)
+        return lines
 
     def transcript(self, sid):
-        if not sid:
+        """A session's transcript path; a miss is remembered until the next tiles() (one glob a tick)."""
+        if not sid or sid in self.tx_miss:
             return None
         p = self.tx_path.get(sid)
         if p and os.path.exists(p):
@@ -1908,10 +2142,75 @@ class Source:
         if hits:
             self.tx_path[sid] = hits[0]
             return hits[0]
+        self.tx_miss.add(sid)
         return None
 
-    def sessions(self):
-        """[(file, session dict, pid)] of live sessions; a reused pid (procStart differs) is skipped."""
+    def _alloc_id(self, prefix, key, suffix):
+        """A tile id unique this tick: prefix + key, with @suffix if that is taken (the same session
+        live twice). Inside tiles() a session's tiles may be built on a worker thread: they then
+        get a placeholder, settled by _settle_ids in session order as if built one by one."""
+        tid = prefix + key
+        task = getattr(getattr(self, "_tl", None), "task", None)
+        if task is not None:
+            ph = f"\x00{task[0]}.{len(task[1])}"
+            task[1].append((ph, tid, suffix))
+            return ph
+        if tid in self.seen_ids:
+            tid += f"@{suffix}"
+        self.seen_ids.add(tid)
+        return tid
+
+    @staticmethod
+    def _screen_stub(capture, pane, no_pane):
+        """A new main tile's screen lines: None (tiles() captures the pane) or a placeholder."""
+        if not capture:
+            return ["(screen not captured in tree view)"]
+        return None if pane else [no_pane]
+
+    @staticmethod
+    def _main_title(st, proj, act, parts, cli="claude"):
+        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
+        return f"{dot} {cli_tag(cli)}{tag(act)}{BOLD}{proj}{RESET} · " + " · ".join(parts)
+
+    @staticmethod
+    def _sub_title(sact, name, model, desc, age):
+        return f"↳ {tag(sact)}{BOLD}{name}{RESET} ({model}) · {desc} · {ago(age)} ago"
+
+    @staticmethod
+    def _walk_subs(root, fetch_level, make_tile, prefix):
+        """Subagent tiles up to 3 levels below root. fetch_level(ids, seen) -> [(id, row)] of the
+        next level's children not in seen; make_tile(id, row) -> Tile, or None (too old); one that
+        raises becomes an error tile with id prefix + id."""
+        out, todo, seen = [], [root], {root}
+        for _ in range(3):
+            if not todo:
+                break
+            level = fetch_level(todo, seen)
+            todo = [k for k, _ in level]
+            seen.update(todo)
+            for k, row in level:
+                try:
+                    t = make_tile(k, row)
+                except Exception as e:
+                    t = error_tile(prefix + k, k, e)
+                if t is not None:
+                    out.append(t)
+        return out
+
+    def proc_fact(self, fn, pid, root, snap):
+        """fn(pid, root) cached per (pid, starttime) of a ProcSampler snapshot (a process's
+        environment never changes); no snapshot or pid not in it: fn uncached."""
+        start = (snap.cur.get(pid) or (None, None, None))[2] if snap is not None else None
+        if start is None:
+            return fn(pid, root)
+        key = (fn, pid, start)
+        if key not in self.pfacts:
+            self.pfacts[key] = fn(pid, root)
+        return self.pfacts[key]
+
+    def sessions(self, snap=None):
+        """[(file, session dict, pid)] of live sessions; a reused pid (procStart differs) is skipped.
+        snap: a ProcSampler sampled this tick (liveness and starttime come from it, not /proc)."""
         out = []
         for sf in glob.glob(os.path.join(self.dir, "sessions", "*.json")):
             try:
@@ -1924,49 +2223,56 @@ class Source:
             pid = s.get("pid")
             if isinstance(pid, str) and pid.isdigit():
                 pid = int(pid)
-            if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 or not os.path.exists(f"/proc/{pid}"):
+            if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+                continue
+            if snap is not None:
+                if pid not in snap.cur:
+                    continue
+                start = snap.cur[pid][2]
+            elif not os.path.exists(f"/proc/{pid}"):
                 continue
             ps = s.get("procStart")
-            if isinstance(ps, (str, int)) and not isinstance(ps, bool) and str(ps) != proc_start(pid):
+            if isinstance(ps, (str, int)) and not isinstance(ps, bool) and str(ps) != (
+                    start if snap is not None else proc_start(pid)):
                 continue                      # the pid now belongs to another process
-            if is_ask_process(pid):
+            if self.proc_fact(is_ask_process, pid, snap.root if snap is not None else "/proc", snap):
                 continue                      # a side question started by aipanel, not an agent
             out.append((sf, s, pid))
         out.sort(key=lambda x: (_num(x[1].get("startedAt")), x[2]))
         return out
 
-    def subagents(self, sid, now):
-        tr = self.transcript(sid)
+    def subagents(self, sid, now, tr=_UNSET):
+        """[(meta path, jsonl path, meta, jsonl mtime)] of a session's live subagents. tr: its
+        transcript, if the caller has it."""
+        tr = self.transcript(sid) if tr is _UNSET else tr
         if not tr:
             return []
         subs = []
         for m in glob.glob(glob.escape(tr[:-6]) + "/subagents/*.meta.json"):
             j = m[:-len(".meta.json")] + ".jsonl"
             try:
-                with open(m) as f:
-                    meta = json.load(f)
                 mt = os.path.getmtime(j)
-                order = os.path.getmtime(m)
+                if now - mt > SUB_MAX_AGE:    # stale: its meta is never opened
+                    continue
+                st = os.stat(m)
+                key = (st.st_mtime_ns, st.st_size)
+                self.metas_seen.add(m)
+                hit = self.metas.get(m)
+                if hit and hit[0] == key:
+                    meta = hit[1]
+                else:
+                    with open(m) as f:
+                        meta = json.load(f)
+                    meta = meta if isinstance(meta, dict) else {}
+                    self.metas[m] = (key, meta)
+                order = st.st_mtime
             except Exception:
                 continue
-            meta = meta if isinstance(meta, dict) else {}
-            if meta.get("finished") is True or now - mt > SUB_MAX_AGE:
+            if meta.get("finished") is True:
                 continue
             subs.append((order, m, j, meta, mt))
         subs.sort(key=lambda x: (x[0], x[1]))
         return [s[1:] for s in subs]
-
-    def events_of(self, path):
-        try:
-            return transcript_events(path) if path else None
-        except Exception:
-            return None
-
-    def ctx_of(self, path):
-        try:
-            return transcript_ctx(path) if path else (None, "")
-        except Exception:
-            return None, ""
 
     def hud_window(self, sid):
         """Context window size the statusline last reported for this session (HUD cache), or None."""
@@ -1979,12 +2285,6 @@ class Source:
         except Exception:
             return None
 
-    def prompt_of(self, path):
-        try:
-            return first_prompt(path) if path else None
-        except Exception:
-            return None
-
     def session_tiles(self, s, pid, now, capture=True):
         sid = _str(s.get("sessionId")) or None
         st = _str(s.get("status"), "?") or "?"
@@ -1992,29 +2292,18 @@ class Source:
         name = _str(s.get("name"))
         pane = _str(s.get("tmux")).rsplit(".", 1)[-1] or None
         tr = self.transcript(sid)
-        tx = self.events_of(tr) or []
+        tx = _try(transcript_events, [], tr)
         act = classify(tx)
-        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
-        names = " · ".join(([name] if name else []) + [st])
-        title = f"{dot} {tag(act)}{BOLD}{proj}{RESET} · {names}"
-        if not capture:
-            lines = ["(screen not captured in tree view)"]
-        else:
-            lines = self.capture(pane) if pane else ["(no tmux pane)"]
-        tid = "s:" + (sid or f"pid{pid}")
-        if tid in self.seen_ids:              # the same session id live twice: keep tile ids unique
-            tid += f"@{pid}"
-        self.seen_ids.add(tid)
-        try:
-            mtime = os.path.getmtime(tr) if tr else 0
-        except OSError:
-            mtime = 0
-        ctx, model = self.ctx_of(tr)
+        title = self._main_title(st, proj, act, ([name] if name else []) + [st])
+        lines = self._screen_stub(capture, pane, "(no tmux pane)")
+        tid = self._alloc_id("s:", sid or f"pid{pid}", pid)
+        ctx, model = _try(transcript_ctx, (None, ""), tr)
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
-                    prompt=self.prompt_of(tr), tx=tx, label=name or proj, mtime=mtime, pid=pid,
+                    prompt=_try(first_prompt, None, tr), tx=tx, label=name or proj,
+                    mtime=_try(os.path.getmtime, 0, tr), pid=pid,
                     ctx=ctx, ctx_max=self.hud_window(sid) or context_window(model),
                     path=tr, cwd=_str(s.get("cwd")) or None, sid=sid, model=model or "")]
-        for m, j, meta, mt in self.subagents(sid, now):
+        for m, j, meta, mt in self.subagents(sid, now, tr):
             aid = os.path.basename(j)[:-len(".jsonl")]
             try:
                 typ = _str(meta.get("agentType"), "?").split(":")[-1] or "?"
@@ -2025,14 +2314,13 @@ class Source:
                 except Exception as e:
                     ev = [("text", f"(transcript unreadable: {e})")]
                 sact = classify(ev)
-                title = f"↳ {tag(sact)}{BOLD}{typ}{RESET} ({model}) · {desc} · {ago(age)} ago"
+                title = self._sub_title(sact, typ, model, desc, age)
                 sst = "busy" if age < SUB_BUSY_AGE else "idle"
-                sctx, smodel = self.ctx_of(j)
+                sctx, smodel = _try(transcript_ctx, (None, ""), j)
                 wt = _str(meta.get("worktreePath")) or None
-                sub_id = "a:" + aid + (f"@{pid}" if "a:" + aid in self.seen_ids else "")
-                self.seen_ids.add(sub_id)
+                sub_id = self._alloc_id("a:", aid, pid)
                 out.append(Tile(sub_id, "sub", title, sst, pane, parent=tid, events=ev, project=proj,
-                                activity=sact, text=f"{desc} {typ}", prompt=self.prompt_of(j),
+                                activity=sact, text=f"{desc} {typ}", prompt=_try(first_prompt, None, j),
                                 parent_label=name or proj, label=desc or typ, model=model, mtime=mt,
                                 worktree=wt, ctx=sctx,
                                 ctx_max=context_window(smodel or _str(meta.get("pickedEffortModel"))),
@@ -2041,69 +2329,185 @@ class Source:
                 out.append(error_tile("a:" + aid, aid, e))
         return out
 
-    def tiles(self, capture=True):
-        """All tiles; capture=False skips the tmux screen captures (the tree view needs none)."""
+    # Building the sessions' tiles on threads: off. Measured with 15 live tiles it was ~35% slower
+    # than one by one (median 287 vs 211 ms): what is left after the targeted protobuf decoding is
+    # GIL-bound Python. The path stays exact (same tiles, ids, order) for a free-threaded Python.
+    PARALLEL = False
+    PARALLEL_MIN = 4                          # sessions + codex / agy processes before threads are used
+    PARALLEL_MAX = 6
+
+    def tiles(self, capture=True, capture_filter=None, proc_snapshot=None, capture_plan=None):
+        """All tiles; capture=False skips the tmux screen captures (the tree view needs none).
+        capture_filter(tile) -> bool picks the main tiles whose panes are captured (the rest get a
+        placeholder); it sees the tiles' metadata before any capture. Captures run in parallel (the
+        sessions themselves too with PARALLEL and PARALLEL_MIN or more: same tiles, same order).
+        proc_snapshot: a ProcSampler already sampled this tick; /proc is then not scanned again.
+        capture_plan(tiles) -> capture_filter: called with all the tiles before any capture (for a
+        filter that depends on them, like one named before the projects were known)."""
         now = time.time()
-        self.seen_ids = set()
-        tiles = []
-        for sf, s, pid in self.sessions():
-            try:
-                tiles += self.session_tiles(s, pid, now, capture)
-            except Exception as e:            # one odd session file must not kill the dashboard
-                tiles.append(error_tile("err:" + sf, os.path.basename(sf), e))
+        self.seen_ids, self.codex_db, self.tx_miss = set(), None, set()
+        self.metas_seen, self.q_seen = set(), set()
+        snap = proc_snapshot
+        tasks = [("claude", sf, s, pid) for sf, s, pid in self.sessions(snap)]
+        procs_err = None
         try:
-            procs = self.cli_procs()
+            procs = self.cli_procs(snap)
         except Exception as e:
-            return tiles + [error_tile("err:procs", "codex/agy scan", e)]
-        for pid, cli in procs:
+            procs, procs_err = [], e
+        tasks += [(cli, None, None, pid) for pid, cli in procs]
+        clis = {t[0] for t in tasks}
+        try:                                  # shared lookups once, before any worker thread
+            if "agy" in clis:
+                self.agy_index()
+            if "codex" in clis:
+                self.codex_db = (codex_state_db(self.codex_dir),)
+        except Exception:
+            pass                              # retried (and reported) per tile
+        tl = self.__dict__.setdefault("_tl", threading.local())
+
+        def build(i):
+            cli, sf, s, pid = tasks[i]
+            tl.task = (i, [])
             try:
-                tiles += (self.codex_tiles if cli == "codex" else self.agy_tiles)(pid, now, capture)
-            except Exception as e:            # same for one odd codex / agy process
-                tiles.append(error_tile(f"err:{cli}{pid}", f"{cli} {pid}", e))
+                if cli == "claude":
+                    try:
+                        out = self.session_tiles(s, pid, now, capture)
+                    except Exception as e:    # one odd session file must not kill the dashboard
+                        out = [error_tile("err:" + sf, os.path.basename(sf), e)]
+                else:
+                    try:
+                        out = (self.codex_tiles if cli == "codex" else self.agy_tiles)(pid, now, capture, snap)
+                    except Exception as e:    # same for one odd codex / agy process
+                        out = [error_tile(f"err:{cli}{pid}", f"{cli} {pid}", e)]
+                return tl.task[1], out
+            finally:
+                tl.task = None
+
+        if self.PARALLEL and len(tasks) >= self.PARALLEL_MIN:
+            import concurrent.futures  # lazy: ~25 ms (logging), not needed for the first frame
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(self.PARALLEL_MAX, len(tasks))) as ex:
+                groups = list(ex.map(build, range(len(tasks))))
+        else:
+            groups = [build(i) for i in range(len(tasks))]
+        if procs_err is not None:             # where the serial scan put it: after the Claude sessions
+            nc = sum(1 for t in tasks if t[0] == "claude")
+            groups.insert(nc, ([], [error_tile("err:procs", "codex/agy scan", procs_err)]))
+        tiles = self._settle_ids(groups)
+        if capture and capture_plan is not None:
+            capture_filter = capture_plan(tiles)
+        if capture:
+            self.capture_tiles(tiles, capture_filter)
+        self.metas = {k: v for k, v in self.metas.items() if k in self.metas_seen}
+        self.qcache = {k: v for k, v in self.qcache.items() if k in self.q_seen}
+        if snap is not None:
+            self.pfacts = {k: v for k, v in self.pfacts.items() if (snap.cur.get(k[1]) or (0, 0, None))[2] == k[2]}
         return tiles
+
+    def _settle_ids(self, groups):
+        """[(id allocations, tiles)] per session, in session order -> all tiles, with the final ids
+        _alloc_id would have handed out building them one after another (ids, parents, sids)."""
+        final = {}
+        for allocs, _ in groups:
+            for ph, tid, suffix in allocs:
+                if tid in self.seen_ids:
+                    tid += f"@{final.get(suffix, suffix)}"
+                self.seen_ids.add(tid)
+                final[ph] = tid
+        out = []
+        for _, ts in groups:
+            for t in ts:
+                if final:
+                    t.id = final.get(t.id, t.id)
+                    if t.parent is not None:
+                        t.parent = final.get(t.parent, t.parent)
+                    if isinstance(t.sid, str):
+                        t.sid = final.get(t.sid, t.sid)
+                out.append(t)
+        return out
+
+    def capture_tiles(self, tiles, capture_filter=None):
+        """Fill in the screen lines of the main tiles left uncaptured (lines None), in parallel."""
+        want = [t for t in tiles if t.kind == "main" and t.pane and t.lines is None]
+        todo = []
+        for t in want:
+            if capture_filter is None or capture_filter(t):
+                todo.append(t)
+            else:
+                t.lines = ["(screen not captured)"]
+        def grab(t):
+            try:
+                return self.capture(t.pane, t.cli)
+            except Exception as e:
+                return [f"(tmux capture failed: {e})"]
+        if todo:
+            import concurrent.futures  # lazy: ~25 ms (logging), not needed for the first frame
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(todo))) as ex:
+                for t, lines in zip(todo, ex.map(grab, todo)):
+                    t.lines = lines
+        keep = {(t.pane, t.cli) for t in todo}
+        for k in list(self.screens):          # list(): capture() may run on another thread meanwhile
+            if k not in keep:
+                self.screens.pop(k, None)
 
     # ---- codex / agy (see "other CLIs" above Source)
 
-    def cli_procs(self):
-        """[(pid, cli)] of live codex / agy processes; a helper child of a live one is skipped."""
+    def cli_procs(self, snap=None):
+        """[(pid, cli)] of live codex / agy processes; a helper child of a live one is skipped.
+        snap: a ProcSampler sampled this tick (its comm / ppid instead of another /proc scan)."""
         want = {c for c, d in (("codex", self.codex_dir), ("agy", self.agy_dir)) if d}
         if not want:
             return []
-        procs = find_procs(want, self.proc_root)
+        if snap is not None:
+            procs = {pid: c.strip() for pid, c in snap.comm.items() if c.strip() in want}
+        else:
+            procs = find_procs(want, self.proc_root)
         out = []
         for pid, cli in sorted(procs.items()):
-            f = proc_fields(pid, self.proc_root)
-            if f and f[1].isdigit() and procs.get(int(f[1])) == cli:
-                continue
+            if snap is not None:
+                if procs.get(snap.cur[pid][0]) == cli:
+                    continue
+            else:
+                f = proc_fields(pid, self.proc_root)
+                if f and f[1].isdigit() and procs.get(int(f[1])) == cli:
+                    continue
             out.append((pid, cli))
         return out
 
-    def proc_pane(self, pid):
+    def proc_pane(self, pid, snap=None):
         """The process's tmux pane (TMUX_PANE) if it runs on the tmux server aipanel talks to."""
-        env = proc_environ(pid, self.proc_root)
+        env = self.proc_fact(proc_environ, pid, self.proc_root, snap)
         pane, sock = env.get("TMUX_PANE"), env.get("TMUX", "").split(",")[0]
         if not pane or not sock:
             return None
         return pane if os.path.realpath(sock) == os.path.realpath(self.socket) else None
 
-    def cli_main(self, cli, pid, sid, capture):
-        """Shared parts of a codex / agy main tile: tile id, cwd, project, pane, screen lines."""
+    def cli_main(self, cli, pid, sid, capture, snap=None):
+        """Shared parts of a codex / agy main tile: tile id, cwd, project, pane, screen lines
+        (None: tiles() captures them)."""
         cwd = proc_cwd(pid, self.proc_root)
         proj = os.path.basename((cwd or "").rstrip("/")) or "?"
-        pane = self.proc_pane(pid)
-        if not capture:
-            lines = ["(screen not captured in tree view)"]
-        else:
-            lines = self.capture(pane, cli) if pane else ["(no tmux pane on this tmux server)"]
-        tid = ("x:" if cli == "codex" else "g:") + (sid or f"pid{pid}")
-        if tid in self.seen_ids:
-            tid += f"@{pid}"
-        self.seen_ids.add(tid)
+        pane = self.proc_pane(pid, snap)
+        lines = self._screen_stub(capture, pane, "(no tmux pane on this tmux server)")
+        tid = self._alloc_id("x:" if cli == "codex" else "g:", sid or f"pid{pid}", pid)
         return tid, cwd, proj, pane, lines
 
     def codex_rows(self, sql, args=()):
-        db = codex_state_db(self.codex_dir)
-        return ro_query(db, sql, args) if db else []
+        """Rows from the newest state db (found once per tick), cached while the db and its WAL
+        are unchanged."""
+        if self.codex_db is None:
+            self.codex_db = (codex_state_db(self.codex_dir),)
+        db = self.codex_db[0]
+        if not db:
+            return []
+        key = (db, db_sig(db), sql, tuple(args))
+        self.q_seen.add(key)
+        rows = self.qcache.get(key)
+        if rows is None:
+            rows = ro_queries(db, [(sql, args)])[0]
+            if rows is None:
+                return []                     # failed (locked?): not cached, retried next call
+            self.qcache[key] = rows
+        return rows
 
     def codex_rollout(self, thread, row=None):
         """Rollout jsonl of a codex thread: the state db's rollout_path, else a sessions/ glob."""
@@ -2120,7 +2524,7 @@ class Source:
             return hits[-1]
         return None
 
-    def codex_tiles(self, pid, now, capture=True):
+    def codex_tiles(self, pid, now, capture=True, snap=None):
         locks = held_files(pid, os.path.join(self.codex_dir, "thread-writer-locks"), self.proc_root)
         ids = sorted(os.path.basename(p)[:-len(".lock")] for p in locks if p.endswith(".lock"))
         rows = {}
@@ -2130,19 +2534,15 @@ class Source:
         mains = [i for i in ids if not codex_is_sub(rows.get(i))] or ids
         thread = max(mains, key=lambda i: (_num(rows.get(i, {}).get("updated_at")), i)) if mains else None
         row = rows.get(thread) or {}
-        tid, cwd, proj, pane, lines = self.cli_main("codex", pid, thread, capture)
+        tid, cwd, proj, pane, lines = self.cli_main("codex", pid, thread, capture, snap)
         tr = self.codex_rollout(thread, row) if thread else None
-        tx, info = self.codex_events(tr)
-        try:
-            mtime = os.path.getmtime(tr) if tr else 0
-        except OSError:
-            mtime = 0
+        tx, info = _try(codex_transcript, ([], {}), tr)
+        mtime = _try(os.path.getmtime, 0, tr)
         st = codex_status(info, mtime, now)
         act = classify(tx)
         name = _str(row.get("name"))
-        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
-        names = " · ".join(([name] if name else []) + [st] + ([] if thread else ["no thread yet"]))
-        title = f"{dot} {cli_tag('codex')}{tag(act)}{BOLD}{proj}{RESET} · {names}"
+        title = self._main_title(st, proj, act, ([name] if name else []) + [st] + ([] if thread else ["no thread yet"]),
+                                 "codex")
         model = info.get("model") or _str(row.get("model"))
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name,
                     prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
@@ -2153,113 +2553,92 @@ class Source:
             out += self.codex_subs(thread, tid, name or proj, proj, cwd, pane, now)
         return out
 
-    def codex_events(self, path):
-        try:
-            if path:
-                ev = transcript_events(path, parse_codex)
-                return ev, _tx_cache[path][2]
-        except Exception:
-            pass
-        return [], {}
-
     def codex_prompt(self, path):
-        try:
-            return first_prompt(path, codex_prompt_in) if path else None
-        except Exception:
-            return None
+        return _try(first_prompt, None, path, codex_prompt_in)
 
     def codex_subs(self, thread, parent_tid, parent_label, proj, cwd, pane, now):
         """Subagent tiles: spawned threads (and theirs, a few levels) written in the last SUB_MAX_AGE."""
-        out, todo, seen = [], [thread], {thread}
-        for _ in range(3):
-            if not todo:
-                break
+        def level(todo, seen):
             q = ",".join("?" * len(todo))
             kids = [r.get("child_thread_id") for r in self.codex_rows(
                 f"select child_thread_id from thread_spawn_edges where parent_thread_id in ({q})", todo)]
             kids = [k for k in kids if isinstance(k, str) and k not in seen]
-            seen.update(kids)
-            todo = kids
             if not kids:
-                break
+                return []
             q = ",".join("?" * len(kids))
             rows = {r.get("id"): r for r in self.codex_rows(f"select * from threads where id in ({q})", kids)}
-            for k in kids:
-                try:
-                    row = rows.get(k) or {}
-                    tr = self.codex_rollout(k, row)
-                    mt = os.path.getmtime(tr) if tr else 0
-                    if now - mt > SUB_MAX_AGE:
-                        continue
-                    ev, info = self.codex_events(tr)
-                    sact = classify(ev)
-                    nick = _str(row.get("agent_nickname")) or _str(row.get("agent_role")) or k[:8]
-                    what = _str(row.get("agent_path")) or _str(row.get("title"))
-                    model = info.get("model") or _str(row.get("model"), "?")
-                    sst = codex_status(info, mt, now)
-                    title = f"↳ {tag(sact)}{BOLD}{nick}{RESET} ({model}) · {what} · {ago(now - mt)} ago"
-                    sid = "xa:" + k + (f"@{parent_tid}" if "xa:" + k in self.seen_ids else "")
-                    self.seen_ids.add(sid)
-                    out.append(Tile(sid, "sub", title, sst, pane, parent=parent_tid, events=ev, project=proj,
-                                    activity=sact, text=f"{nick} {what}",
-                                    prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
-                                    parent_label=parent_label, label=nick, model=model, mtime=mt,
-                                    ctx=info.get("ctx"), ctx_max=info.get("ctx_max"), path=tr,
-                                    cwd=_str(row.get("cwd")) or cwd, cli="codex"))
-                except Exception as e:
-                    out.append(error_tile("xa:" + k, k, e))
-        return out
+            return [(k, rows.get(k) or {}) for k in kids]
 
-    def agy_summaries(self, sql, args=()):
-        return ro_query(os.path.join(self.agy_dir, "conversation_summaries.db"), sql, args)
+        def tile(k, row):
+            tr = self.codex_rollout(k, row)
+            mt = os.path.getmtime(tr) if tr else 0
+            if now - mt > SUB_MAX_AGE:
+                return None
+            ev, info = _try(codex_transcript, ([], {}), tr)
+            sact = classify(ev)
+            nick = _str(row.get("agent_nickname")) or _str(row.get("agent_role")) or k[:8]
+            what = _str(row.get("agent_path")) or _str(row.get("title"))
+            model = info.get("model") or _str(row.get("model"), "?")
+            return Tile(self._alloc_id("xa:", k, parent_tid), "sub", self._sub_title(sact, nick, model, what, now - mt),
+                        codex_status(info, mt, now), pane, parent=parent_tid, events=ev, project=proj,
+                        activity=sact, text=f"{nick} {what}",
+                        prompt=_str(row.get("first_user_message")).strip() or self.codex_prompt(tr),
+                        parent_label=parent_label, label=nick, model=model, mtime=mt,
+                        ctx=info.get("ctx"), ctx_max=info.get("ctx_max"), path=tr,
+                        cwd=_str(row.get("cwd")) or cwd, cli="codex")
+        return self._walk_subs(thread, level, tile, "xa:")
+
+    def agy_index(self):
+        """conversation_summaries.db as (rows by conversation_id, ids of subagent conversations,
+        {parent id: [(position by last_modified_time, row)]}), read once per change of the db / WAL."""
+        path = os.path.join(self.agy_dir, "conversation_summaries.db")
+        sig = db_sig(path)
+        idx = self.agy_idx
+        if idx and idx[0] == (path, sig):
+            return idx[1]
+        rows = ro_query_or_none(path, "select * from conversation_summaries")
+        if rows is None:
+            return {}, set(), {}              # missing / locked: not cached, retried next call
+        by_id, subs, kids = {}, set(), {}
+        for r in rows:
+            by_id.setdefault(r.get("conversation_id"), r)
+            if r.get("parent_conversation_id") not in (None, ""):
+                subs.add(r.get("conversation_id"))
+        if rows and "last_modified_time" in rows[0]:   # no such column: no subagents
+            ordered = sorted(rows, key=lambda r: sql_order(r.get("last_modified_time")))
+            for pos, r in enumerate(ordered):
+                kids.setdefault(r.get("parent_conversation_id"), []).append((pos, r))
+        self.agy_idx = ((path, sig), (by_id, subs, kids))
+        return self.agy_idx[1]
 
     def agy_db(self, conv):
         return os.path.join(self.agy_dir, "conversations", f"{conv}.db")
 
-    def agy_events(self, db):
-        try:
-            if db and os.path.exists(db):
-                return agy_transcript(db)
-        except Exception:
-            pass
-        return [], {}
-
-    def agy_prompt_of(self, db):
-        try:
-            return agy_first_prompt(db) if db and os.path.exists(db) else None
-        except Exception:
-            return None
-
-    def agy_tiles(self, pid, now, capture=True):
+    def agy_tiles(self, pid, now, capture=True, snap=None):
         locks = held_files(pid, os.path.join(self.agy_dir, "presence"), self.proc_root)
         convs = sorted(os.path.basename(p)[:-len(".lock")] for p in locks if p.endswith(".lock"))
         if len(convs) > 1:                    # prefer a top-level conversation over a subagent's
-            q = ",".join("?" * len(convs))
-            subs = {r.get("conversation_id") for r in self.agy_summaries(
-                f"select conversation_id from conversation_summaries where conversation_id in ({q})"
-                " and parent_conversation_id != ''", convs)}
+            subs = self.agy_index()[1]
             convs = [c for c in convs if c not in subs] or convs
         conv = max(convs, key=lambda c: (agy_mtime(self.agy_db(c)), c)) if convs else None
-        tid, cwd, proj, pane, lines = self.cli_main("agy", pid, conv, capture)
+        tid, cwd, proj, pane, lines = self.cli_main("agy", pid, conv, capture, snap)
         db = self.agy_db(conv) if conv else None
+        live_db = db if db and os.path.exists(db) else None
         summ, mtime = {}, 0
-        tx, info = self.agy_events(db)
-        if db and os.path.exists(db):
+        tx, info = _try(agy_transcript, ([], {}), live_db, AGY_MAIN_TAIL_STEPS)
+        if live_db:
             mtime = agy_mtime(db)
-            summ = next(iter(self.agy_summaries("select * from conversation_summaries where conversation_id = ?",
-                                                (conv,))), {})
+            summ = self.agy_index()[0].get(conv, {})
         steps = info.get("steps", [])
         n = (_num(steps[0].get("idx")) + 1) if steps else 0
         st = "busy" if agy_busy(steps, summ, mtime, now) else "idle"
         act = classify(tx)
         name = _str(summ.get("title"))
-        dot = (STATUS_COLOR["busy"] + "●" + RESET) if st == "busy" else "○"
-        names = " · ".join(([name] if name else []) + ([f"{n} steps"] if n else []) + [st]
-                           + ([] if conv else ["no conversation yet"]))
-        title = f"{dot} {cli_tag('agy')}{tag(act)}{BOLD}{proj}{RESET} · {names}"
+        title = self._main_title(st, proj, act, ([name] if name else []) + ([f"{n} steps"] if n else []) + [st]
+                                 + ([] if conv else ["no conversation yet"]), "agy")
         model = info.get("model", "")
         out = [Tile(tid, "main", title, st, pane, lines=lines, project=proj, activity=act, text=name, tx=tx,
-                    prompt=self.agy_prompt_of(db) or agy_prompt(self.agy_dir, conv) or name or None,
+                    prompt=_try(agy_first_prompt, None, live_db) or agy_prompt(self.agy_dir, conv) or name or None,
                     label=name or proj, mtime=mtime, pid=pid, ctx=info.get("ctx"),
                     ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None),
                     path=db, cwd=cwd or None, model=model, cli="agy", sid=tid)]
@@ -2271,42 +2650,33 @@ class Source:
     def agy_subs(self, conv, parent_tid, parent_label, proj, cwd, pane, now):
         """Subagent tiles: conversations whose summary names this one as parent (and theirs, a few
         levels), written in the last SUB_MAX_AGE."""
-        out, todo, seen = [], [conv], {conv}
-        for _ in range(3):
-            if not todo:
-                break
-            q = ",".join("?" * len(todo))
-            rows = [r for r in self.agy_summaries(
-                f"select * from conversation_summaries where parent_conversation_id in ({q})"
-                " order by last_modified_time", todo)
-                if isinstance(r.get("conversation_id"), str) and r["conversation_id"] not in seen]
-            todo = [r["conversation_id"] for r in rows]
-            seen.update(todo)
-            for r in rows:
-                k = r["conversation_id"]
-                try:
-                    db = self.agy_db(k)
-                    mt = agy_mtime(db) if os.path.exists(db) else 0
-                    if now - mt > SUB_MAX_AGE:
-                        continue
-                    ev, info = self.agy_events(db)
-                    sact = classify(ev)
-                    nick = _str(r.get("agent_name")) or k[:8]
-                    prompt = self.agy_prompt_of(db)
-                    what = _str(r.get("title")) or first_line(prompt or "")
-                    model = info.get("model") or "?"
-                    sst = "busy" if agy_busy(info.get("steps", []), r, mt, now) else "idle"
-                    title = f"↳ {tag(sact)}{BOLD}{nick}{RESET} ({model}) · {what} · {ago(now - mt)} ago"
-                    sid = "ga:" + k + (f"@{parent_tid}" if "ga:" + k in self.seen_ids else "")
-                    self.seen_ids.add(sid)
-                    out.append(Tile(sid, "sub", title, sst, pane, parent=parent_tid, events=ev, project=proj,
-                                    activity=sact, text=f"{nick} {what}", prompt=prompt,
-                                    parent_label=parent_label, label=nick, model=model, mtime=mt,
-                                    ctx=info.get("ctx"), path=db, cwd=cwd, cli="agy",
-                                    ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None)))
-                except Exception as e:
-                    out.append(error_tile("ga:" + k, k, e))
-        return out
+        def level(todo, seen):
+            kids = self.agy_index()[2]
+            rows = [r for _, r in sorted((pr for p in dict.fromkeys(todo) for pr in kids.get(p, [])),
+                                         key=lambda pr: pr[0])
+                    if isinstance(r.get("conversation_id"), str) and r["conversation_id"] not in seen]
+            return [(r["conversation_id"], r) for r in rows]
+
+        def tile(k, r):
+            db = self.agy_db(k)
+            live_db = db if os.path.exists(db) else None
+            mt = agy_mtime(db) if live_db else 0
+            if now - mt > SUB_MAX_AGE:
+                return None
+            ev, info = _try(agy_transcript, ([], {}), live_db)
+            sact = classify(ev)
+            nick = _str(r.get("agent_name")) or k[:8]
+            prompt = _try(agy_first_prompt, None, live_db)
+            what = _str(r.get("title")) or first_line(prompt or "")
+            model = info.get("model") or "?"
+            sst = "busy" if agy_busy(info.get("steps", []), r, mt, now) else "idle"
+            return Tile(self._alloc_id("ga:", k, parent_tid), "sub", self._sub_title(sact, nick, model, what, now - mt),
+                        sst, pane, parent=parent_tid, events=ev, project=proj,
+                        activity=sact, text=f"{nick} {what}", prompt=prompt,
+                        parent_label=parent_label, label=nick, model=model, mtime=mt,
+                        ctx=info.get("ctx"), path=db, cwd=cwd, cli="agy",
+                        ctx_max=info.get("ctx_max") or (context_window(model) if info.get("ctx") else None))
+        return self._walk_subs(conv, level, tile, "ga:")
 
 # ---------------------------------------------------------------- load: CPU, GPU, context
 
@@ -2332,6 +2702,7 @@ def bar(frac):
 
 def spark(values):
     """Colored sparkline of percentages (0..100)."""
+    values = list(values)                     # a copy: the samplers append from other threads
     return "".join(load_color(v) + bar(v / 100) + RESET for v in values)
 
 
@@ -2353,20 +2724,14 @@ class ProcSampler:
         self.clk = clk or os.sysconf("SC_CLK_TCK")
         self.prev, self.prev_t, self.prev_stat = {}, None, None
         self.cur, self.delta, self.dt = {}, {}, 0.0
-        self.children = {}
+        self.children, self.comm = {}, {}     # comm: {pid: process name}
         self.total = None                     # whole machine, 0..100
         self.hist = collections.deque(maxlen=8)
         self._cwd = {}
 
-    def _stat(self, pid):
-        with open(os.path.join(self.root, pid, "stat"), "rb") as f:
-            data = f.read().decode("ascii", "replace")
-        rest = data[data.rindex(")") + 2:].split()
-        return int(rest[1]), int(rest[11]) + int(rest[12]), rest[19]    # ppid, utime+stime, starttime
-
     def sample(self):
         now = self.clock()
-        cur, children = {}, {}
+        cur, children, comms = {}, {}, {}
         try:
             names = os.listdir(self.root)
         except OSError:
@@ -2375,11 +2740,12 @@ class ProcSampler:
             if not name.isdigit():
                 continue
             try:
-                ppid, jif, start = self._stat(name)
+                comm, rest = _read_stat(name, self.root)
+                ppid, jif, start = int(rest[1]), int(rest[11]) + int(rest[12]), rest[19]
             except Exception:
                 continue                      # gone, or unreadable
             pid = int(name)
-            cur[pid] = (ppid, jif, start)
+            cur[pid], comms[pid] = (ppid, jif, start), comm
             children.setdefault(ppid, []).append(pid)
         self.delta = {}
         if self.prev_t is not None:
@@ -2396,7 +2762,7 @@ class ProcSampler:
                 self.total = max(0.0, min(100.0, 100.0 * busy / tot))
                 self.hist.append(self.total)
         self.prev, self.prev_t, self.prev_stat = cur, now, stat or self.prev_stat
-        self.cur, self.children, self._cwd = cur, children, {}
+        self.cur, self.children, self.comm, self._cwd = cur, children, comms, {}
 
     def _machine(self):
         try:
@@ -2421,10 +2787,7 @@ class ProcSampler:
 
     def cwd(self, pid):
         if pid not in self._cwd:
-            try:
-                self._cwd[pid] = os.readlink(os.path.join(self.root, str(pid), "cwd"))
-            except OSError:
-                self._cwd[pid] = None
+            self._cwd[pid] = proc_cwd(pid, self.root)
         return self._cwd[pid]
 
     def pct(self, pids):
@@ -2521,9 +2884,11 @@ class Metrics:
         self.proc = proc or ProcSampler()
         self.gpu = gpu
 
-    def update(self, tiles):
+    def update(self, tiles, sample=True):
+        """sample=False: the caller already ran self.proc.sample() this tick."""
         t0 = time.perf_counter()
-        self.proc.sample()
+        if sample:
+            self.proc.sample()
         gd = self.gpu.data if self.gpu else None
         subs = {}
         for t in tiles:
@@ -2646,7 +3011,10 @@ def fit_rule(variants, W, right=""):
     return fit(RULE_C + "─" * W + RESET, W)
 
 
-def ago_short(sec):
+def ago_short(sec, now_under=None):
+    """'2d 3h' / '5h' / '12m'; now_under: "now" below that many seconds."""
+    if now_under is not None and sec < now_under:
+        return "now"
     sec = max(0, int(sec))
     d, h, m = sec // 86400, sec % 86400 // 3600, sec % 3600 // 60
     return f"{d}d {h}h" if d else f"{h}h" if h else f"{m}m"
@@ -2732,9 +3100,7 @@ def week_segment(u, now, buckets=True, reset=True):
     if u["stale"]:
         age = f" · {ago_short(u['age'])} old" if u.get("age") is not None else " · stale"
         return GRAY + f"week {u['pct']:.0f}%" + age + RESET
-    m = load_color(u["pct"])
-    k = max(0, min(8, round(u["pct"] / 100 * 8)))
-    s = LABEL_C + "week " + RESET + m + "▰" * k + RESET + GRAY + "▱" * (8 - k) + RESET + " " + m + f"{u['pct']:.0f}%" + RESET
+    s = LABEL_C + "week " + RESET + meter(u["pct"], 8) + " " + load_color(u["pct"]) + f"{u['pct']:.0f}%" + RESET
     if u.get("five") is not None:
         s += SECOND_C + " · 5h " + RESET + load_color(u["five"]) + f"{u['five']:.0f}%" + RESET
     if buckets:
@@ -2804,6 +3170,7 @@ def line_delta(old, new):
     """(+lines, -lines) between two texts, like diff (common lines don't count)."""
     a, b = text_lines(old), text_lines(new)
     plus = minus = 0
+    import difflib  # lazy: not needed at startup
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op != "equal":
             minus += i2 - i1
@@ -3081,6 +3448,7 @@ class FileIndex:
             old = read_text(bp) if bp else ""
             new = read_text(f["path"])
             name = os.path.basename(f["path"])
+            import difflib  # lazy: not needed at startup
             out = list(difflib.unified_diff(old.splitlines(), new.splitlines(),
                                             f"a/{name} (before the agent's first edit)", f"b/{name}",
                                             lineterm=""))
@@ -3241,10 +3609,8 @@ def files_view(model, W, H, sel, mode, show_reads, tile):
         footer = "read · " + " · ".join(os.path.basename(r["rel"]) for r in model["reads"]) + "   " + note
     else:
         footer = note
-    lines, pos = pack_cards(packed, W, H - len(top), sel, footer, FILE_CARD_MIN_INNER)
-    if not cards and len(lines) > 2:
-        msg = "no files touched yet" if not model.get("error") else f"files unavailable: {model['error']}"
-        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - dwidth(msg)) // 2) + GRAY + msg, W)
+    empty = "no files touched yet" if not model.get("error") else f"files unavailable: {model['error']}"
+    lines, pos = pack_cards(packed, W, H - len(top), sel, footer, FILE_CARD_MIN_INNER, empty)
     return top + lines, pos
 
 
@@ -3261,72 +3627,12 @@ def stash_badge(t):
 _PLACEHOLDER = re.compile(r"\[(Pasted text|Image) #\d+")
 
 
-def input_box(lines):
-    """Pending text in Claude's input box from a plain pane capture: the lines between the rule
-    above the ❯ line and the closing rule below it (searching from the bottom). Returns
-    {"text", "lines", "opaque", "width"} or None if no input box is visible.
-    Limits: the screen shows the box wrapped, so wrapped lines are re-joined by a width rule
-    (a line continues the previous one if its first word would not have fitted there) — a real
-    newline right after an almost full line is joined too; pasted text Claude shows as
-    "[Pasted text #n …]" (and images) can't be read back ("opaque")."""
-    plain = [strip_ansi(l).rstrip() for l in lines]
-    for i in range(len(plain) - 1, 0, -1):
-        if plain[i].lstrip().startswith("❯") and is_rule(plain[i - 1]):
-            j = next((k for k in range(i + 1, len(plain)) if is_rule(plain[k])), None)
-            if j is None:
-                return None
-            width = dwidth(plain[i - 1])
-            body = []
-            for k, l in enumerate(plain[i:j]):
-                if k == 0:
-                    l = l.lstrip()[1:]
-                    l = l[1:] if l[:1] in ("\xa0", " ") else l
-                else:
-                    l = l[2:] if l.startswith("  ") else l.lstrip(" ")
-                body.append(l)
-            cw = max(1, width - 2)
-            text, prev = "", None
-            for l in body:
-                if prev is None:
-                    text = l
-                elif l and not l.startswith(" ") and dwidth(prev) >= cw:
-                    text += l                 # a long word wrapped mid-way
-                elif l and not l.startswith(" ") and dwidth(prev) + 1 + dwidth(l.split(" ")[0]) > cw:
-                    text += " " + l           # wrapped at a space
-                else:
-                    text += "\n" + l
-                prev = l
-            text = text.rstrip()
-            return {"text": text, "lines": tuple(body), "opaque": bool(_PLACEHOLDER.search(text)), "width": width}
-    return None
-
-
 _PLACEHOLDERS_ONLY = re.compile(r"^(\s*\[(Pasted text #\d+( \+\d+ lines)?|Image #\d+)\]\s*)+$")
-
-
-def cli_rejoin(body, hard, soft):
-    """Codex / agy box lines (mark / indent removed) -> text. Both wrap at spaces and break a
-    word only if it doesn't fit on a line of its own, so a mid-word break follows a full line
-    without spaces (hard = text width); a line was wrapped at a space if its first word wouldn't
-    have fitted after the previous one (soft = the width a word may end at: agy keeps one cell
-    free after it)."""
-    text, prev = "", None
-    for l in body:
-        if prev is None:
-            text = l
-        elif l and not l.startswith(" ") and " " not in prev and dwidth(prev) >= hard:
-            text += l                 # a long word wrapped mid-way
-        elif l and not l.startswith(" ") and dwidth(prev) + 1 + dwidth(l.split(" ")[0]) > soft:
-            text += " " + l           # wrapped at a space
-        else:
-            text += "\n" + l
-        prev = l
-    return text.rstrip()
 
 
 # How to find and work each CLI's input box (one place; verified live with Claude Code 2.1.353,
 # Codex 0.179.0, agy 1.6.1). Claude's box is read by input_box from a plain capture; Codex's and
-# agy's by cli_box from a coloured one:
+# agy's by cli_box from a coloured one (both via _read_box):
 #   mark      first character of the box's first line
 #   hint(st)  SGR state of the first typed cell -> True if it is the CLI's grey "Ask Codex to do
 #             anything" style hint of an empty box, not typed text (Claude: plain text is enough)
@@ -3338,7 +3644,8 @@ def cli_rejoin(body, hard, soft):
 #             when busy). agy: per its queuedMessages setting, see agy_queue_mode.
 #   cw        (hard, soft): text width = pane width - hard; a word may end at pane width - soft
 BOX_PROFILES = {
-    "claude": {"mark": "❯", "only": _PLACEHOLDERS_ONLY, "clear": CLEAR_KEYS, "submit": "Enter"},
+    "claude": {"mark": "❯", "opaque": _PLACEHOLDER, "only": _PLACEHOLDERS_ONLY, "clear": CLEAR_KEYS,
+               "submit": "Enter", "cw": (2, 2)},
     # Codex: no hint colour of its own, the hint is dim (it rotates the text). Two looks: a
     # shaded block (background colour, blank padding lines) when Codex knows the terminal's
     # background, else rules above and below. Large pastes show as [Pasted Content N chars].
@@ -3358,13 +3665,37 @@ BOX_PROFILES = {
 }
 
 
-def cli_box(lines, cli, width=None):
-    """input_box for Codex / agy, from a coloured (-e) capture: their empty box shows a grey hint
-    that only its colour tells apart from typed text. width: the pane's (None: the rule's)."""
+def _rejoin_box(body, hard, soft, check_spaces):
+    """Box lines (mark / indent removed) -> text. The CLIs wrap at spaces and break a word only if
+    it doesn't fit on a line of its own, so a mid-word break follows a full line (hard = text
+    width; check_spaces: Codex / agy also need that line to hold no space); a line was wrapped at
+    a space if its first word wouldn't have fitted after the previous one (soft = the width a word
+    may end at: agy keeps one cell free after it). A real newline right after an almost full line
+    is joined too."""
+    text, prev = "", None
+    for l in body:
+        if prev is None:
+            text = l
+        elif l and not l.startswith(" ") and not (check_spaces and " " in prev) and dwidth(prev) >= hard:
+            text += l                 # a long word wrapped mid-way
+        elif l and not l.startswith(" ") and dwidth(prev) + 1 + dwidth(l.split(" ")[0]) > soft:
+            text += " " + l           # wrapped at a space
+        else:
+            text += "\n" + l
+        prev = l
+    return text.rstrip()
+
+
+def _read_box(lines, cli, width=None):
+    """Pending text in a CLI's input box from a pane capture (see BOX_PROFILES). Claude and agy:
+    the lines between the rule above the mark line and the closing rule below it (searching from
+    the bottom); Codex: its composer above the footer. Returns {"text", "lines", "opaque",
+    "width", "cli"} or None if no input box is visible. width: the pane's (None: the rule's)."""
     prof = BOX_PROFILES[cli]
-    lines = carry_sgr([l.rstrip() for l in lines])
+    if cli != "claude":                       # Codex / agy: coloured capture, the hint is a colour
+        lines = carry_sgr([l.rstrip() for l in lines])
     plain = [strip_ansi(l).rstrip() for l in lines]
-    if cli == "agy":                          # like Claude's: rule, > line, closing rule (an open
+    if cli != "codex":                        # rule, mark line, closing rule (an open agy
         i = next((k for k in range(len(plain) - 1, 0, -1)   # slash-command menu has none: None)
                   if plain[k].lstrip().startswith(prof["mark"]) and is_rule(plain[k - 1])), None)
         j = i and next((k for k in range(i + 1, len(plain)) if is_rule(plain[k])), None)
@@ -3393,15 +3724,30 @@ def cli_box(lines, cli, width=None):
         else:
             l = l[2:] if l.startswith("  ") else l.lstrip(" ")
         body.append(l)
-    while len(body) > 1 and not body[-1]:      # Codex's bottom padding line
-        body.pop()
-    if len(body) == 1 and body[0].strip():
-        col = len(plain[i]) - len(body[0])     # the first typed cell
-        if prof["hint"](sgr_at(lines[i], col)):
-            body = [""]
-    text = cli_rejoin(body, max(1, width - prof["cw"][0]), max(1, width - prof["cw"][1]))
+    if "hint" in prof:
+        while len(body) > 1 and not body[-1]:      # Codex's bottom padding line
+            body.pop()
+        if len(body) == 1 and body[0].strip():
+            col = len(plain[i]) - len(body[0])     # the first typed cell
+            if prof["hint"](sgr_at(lines[i], col)):
+                body = [""]
+    hard, soft = prof["cw"]
+    text = _rejoin_box(body, max(1, width - hard), max(1, width - soft), check_spaces=cli != "claude")
     return {"text": text, "lines": tuple(body), "opaque": bool(prof["opaque"].search(text)), "width": width,
             "cli": cli}
+
+
+def input_box(lines):
+    """Claude's input box from a plain capture (see _read_box). Limits: wrapped lines are re-joined
+    by a width rule; pasted text Claude shows as "[Pasted text #n …]" (and images) can't be read
+    back ("opaque")."""
+    return _read_box(lines, "claude")
+
+
+def cli_box(lines, cli, width=None):
+    """input_box for Codex / agy, from a coloured (-e) capture: their empty box shows a grey hint
+    that only its colour tells apart from typed text."""
+    return _read_box(lines, cli, width)
 
 
 AGY_NO_QUEUE = ("agy's queuedMessages setting can't be read, so aipanel doesn't know which key queues; "
@@ -3413,17 +3759,6 @@ def submit_key(t):
     (agy with an unreadable queuedMessages setting)."""
     k = BOX_PROFILES[getattr(t, "cli", "claude")]["submit"]
     return k.get(getattr(t, "queue_mode", None)) if isinstance(k, dict) else k
-
-
-def proc_fields(pid, root="/proc"):
-    """Fields after the command name of /proc/<pid>/stat (index 0 = state, 1 = ppid, 2 = pgrp,
-    5 = tpgid), or None."""
-    try:
-        with open(os.path.join(root, str(pid), "stat"), "rb") as f:
-            data = f.read().decode("ascii", "replace")
-        return data[data.rindex(")") + 2:].split()
-    except (OSError, ValueError):
-        return None
 
 
 def ancestors(pid, root="/proc", limit=64):
@@ -3555,28 +3890,17 @@ def paste_landed(box, prompt):
                           bool(BOX_PROFILES[box.get("cli", "claude")]["only"].match(box["text"] or "")))
 
 
-def build_template(pending, target, ctx_tile=None, note=""):
-    """The editor file: the prompt on top, a scissors line, then context that is ignored."""
-    src = ctx_tile or target
+def _template_context(src, target, include_prev=False):
+    """The context lines at the end of an editor file: src's last text, (include_prev) its
+    previous prompt, and what it is doing now."""
     tx = src.tx or []
     last = next((e[1] for e in reversed(tx) if e[0] == "text"), "")
-    prev = next((e[1] for e in reversed(tx) if e[0] == "user"), None) or src.prompt or ""
     tool = next((e for e in reversed(tx) if e[0] == "tool"), None)
-    busy = target.status == "busy"
-    out = [pending or "", "", SCISSORS,
-           "# Everything below this line is ignored.",
-           "# Save + quit = choose send/stash · Quit without saving = cancel"
-           " (the session's input stays as it was)",
-           f"# Target: {target.project} · {target.label} ({target.status}"
-           + (" → it will be queued)" if busy else ")")]
-    if ctx_tile is not None and ctx_tile is not target:
-        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its session gets the prompt")
-    if note:
-        out.append("# Note: " + note)
-    out.append("")
+    out = []
     if last:
         out.append(f"Last from {CLI_NAME.get(getattr(target, 'cli', 'claude'), 'Claude')}:")
         out += ["  " + l for l in last.splitlines()[-12:]]
+    prev = include_prev and (next((e[1] for e in reversed(tx) if e[0] == "user"), None) or src.prompt)
     if prev:
         out.append("Your previous prompt:")
         out += ["  " + l for l in prev.splitlines()[:3]]
@@ -3588,6 +3912,23 @@ def build_template(pending, target, ctx_tile=None, note=""):
         now.append(f"ctx {human(src.ctx)}/{human(src.ctx_max)}")
     if now:
         out.append("Now: " + " · ".join(now))
+    return out
+
+
+def build_template(pending, target, ctx_tile=None, note=""):
+    """The editor file: the prompt on top, a scissors line, then context that is ignored."""
+    busy = target.status == "busy"
+    out = [pending or "", "", SCISSORS,
+           "# Everything below this line is ignored.",
+           "# Save + quit = choose send/stash · Quit without saving = cancel"
+           " (the session's input stays as it was)",
+           f"# Target: {target.project} · {target.label} ({target.status}"
+           + (" → it will be queued)" if busy else ")")]
+    if ctx_tile is not None and ctx_tile is not target:
+        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its session gets the prompt")
+    if note:
+        out.append("# Note: " + note)
+    out += [""] + _template_context(ctx_tile or target, target, include_prev=True)
     return "\n".join(out) + "\n"
 
 
@@ -3604,6 +3945,7 @@ def parse_template(text):
 
 def runtime_dir():
     d = os.environ.get("XDG_RUNTIME_DIR")
+    import tempfile  # lazy: not needed at startup
     return d if d and os.path.isdir(d) and os.access(d, os.W_OK) else tempfile.gettempdir()
 
 
@@ -3645,21 +3987,8 @@ class Stash:
         return out
 
     def save(self, entries):
-        d = os.path.dirname(self.path)
-        os.makedirs(d, mode=0o700, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=d, prefix=".stash-", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w") as f:
-                for e in entries:
-                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, self.path)
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        atomic_write(self.path, lambda f: f.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in entries),
+                     ".stash-", 0o600)
 
     def locked(self):
         """Exclusive lock around a read-modify-write (other aipanels share the file)."""
@@ -3675,6 +4004,7 @@ class Stash:
 
     def entry(self, text, target, eid=None):
         now = self.clock()
+        import uuid  # lazy: not needed at startup
         return {"id": eid or uuid.uuid4().hex[:12], "text": text, "sid": target.sid, "pane": target.pane,
                 "project": target.project, "session": target.label, "created": now, "updated": now}
 
@@ -3720,28 +4050,26 @@ def stash_view(entries, alive, W, H, sel, now):
 
     def row(e, iw):
         ended = e.get("sid") not in alive
-        age = ago_short(now - _num(e.get("updated"))) if now - _num(e.get("updated")) >= 60 else "now"
+        age = ago_short(now - _num(e.get("updated")), now_under=60)
         line = (f" {acolor('talking')}✉{RESET} {GRAY}{age:>4}{RESET}  → {BOLD}{_str(e.get('session')) or '?'}{RESET}"
                 + (f" {GRAY}(ended){RESET}" if ended else "") + "  ")
         line += DIM + ellip(first_line(e["text"]), iw - dwidth(line) - 1) + RESET
         return GRAY + strip_ansi(line) + RESET if ended else line
     cards = [(card_title(p, False), [(e["id"], functools.partial(row, e)) for e in es]) for p, es in groups.items()]
-    lines, pos = pack_cards(cards, W, H, sel, f"{len(entries)} stashed prompt{'s' if len(entries) != 1 else ''} · kept until sent or deleted")
-    if not entries and len(lines) > 2:
-        msg = "nothing stashed"
-        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - len(msg)) // 2) + GRAY + msg, W)
-    return lines, pos
+    return pack_cards(cards, W, H, sel, f"{len(entries)} stashed prompt{'s' if len(entries) != 1 else ''} · "
+                      "kept until sent or deleted", empty="nothing stashed")
+
+
+def stash_pos_key(entries, W, H):
+    """What stash_view's positions depend on: grouping by project, order by update time."""
+    return (W, H, tuple((e.get("id"), e.get("project"), e.get("updated")) for e in entries))
 
 # ---------------------------------------------------------------- side questions (a / A)
 
 
 def is_ask_process(pid, root="/proc"):
     """True for a `claude -p` that aipanel started for an ask (marked in its environment)."""
-    try:
-        with open(os.path.join(root, str(pid), "environ"), "rb") as f:
-            return (ASK_ENV + "=1").encode() in f.read().split(b"\0")
-    except OSError:
-        return False
+    return (ASK_ENV + "=1").encode() in _read_environ(pid, root)
 
 
 def model_family(model):
@@ -3751,10 +4079,6 @@ def model_family(model):
 
 def build_ask_template(target, ctx_tile=None, model="opus"):
     """The editor file for `a`: the question on top; below the scissors only the model line counts."""
-    src = ctx_tile or target
-    tx = src.tx or []
-    last = next((e[1] for e in reversed(tx) if e[0] == "text"), "")
-    tool = next((e for e in reversed(tx) if e[0] == "tool"), None)
     ctx = f"~{human(target.ctx)} tokens" if target.ctx else "its"
     out = ["", "", SCISSORS,
            "# Everything below this line is ignored, except the model line.",
@@ -3764,18 +4088,7 @@ def build_ask_template(target, ctx_tile=None, model="opus"):
            "# The original session is not touched; the answer shows up under A."]
     if ctx_tile is not None and ctx_tile is not target:
         out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its parent session is forked")
-    out += ["", f"model: {model}", ""]
-    if last:
-        out.append("Last from Claude:")
-        out += ["  " + l for l in last.splitlines()[-12:]]
-    now = []
-    if tool:
-        glyph = ACTIVITY_STYLE[tool[4]][0] + " " if len(tool) > 4 and tool[4] in ACTIVITY_STYLE else ""
-        now.append(f"{glyph}{tool[1]} {tool[2]}"[:120])
-    if src.ctx:
-        now.append(f"ctx {human(src.ctx)}/{human(src.ctx_max)}")
-    if now:
-        out.append("Now: " + " · ".join(now))
+    out += ["", f"model: {model}", ""] + _template_context(ctx_tile or target, target)
     return "\n".join(out) + "\n"
 
 
@@ -3823,6 +4136,7 @@ class Ask:
 
     def __init__(self, **kw):
         self.lock = threading.Lock()
+        import uuid  # lazy: not needed at startup
         self.id = kw.get("id") or uuid.uuid4().hex[:12]
         self.question, self.target_id = kw.get("question", ""), kw.get("target_id")
         self.target = kw.get("target") or {}
@@ -3910,18 +4224,8 @@ class AskStore:
         self.path = path
 
     def save(self, ask):
-        os.makedirs(self.path, mode=0o700, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=self.path, prefix=".ask-", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w") as f:
-                json.dump(ask.to_json(), f, ensure_ascii=False)
-            os.replace(tmp, os.path.join(self.path, ask.id + ".json"))
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        atomic_write(os.path.join(self.path, ask.id + ".json"),
+                     lambda f: json.dump(ask.to_json(), f, ensure_ascii=False), ".ask-")
 
     def load(self):
         out = []
@@ -4041,7 +4345,7 @@ def asks_view(asks, W, H, sel, now):
     def row(a, iw):
         acts = [x[1] for x in a.tools if x[1]]
         cost = f"${a.cost:.3f}" if isinstance(a.cost, (int, float)) else ""
-        age = ago_short(now - _num(a.started)) if now - _num(a.started) >= 60 else "now"
+        age = ago_short(now - _num(a.started), now_under=60)
         head = (f" {ask_status_glyph(a, now)} {GRAY}{age:>6}{RESET}  "
                 f"{BOLD}{ellip(_str(a.target.get('label')) or '?', 24)}{RESET}  ")
         tail = "  " + trail_str(acts) + "  " + GRAY + f"{cost:>7}" + RESET
@@ -4050,12 +4354,8 @@ def asks_view(asks, W, H, sel, now):
     cards = [(card_title(p, any(a.status == "running" for a in as_)), [(a.id, functools.partial(row, a))
                                                                        for a in as_])
              for p, as_ in groups.items()]
-    lines, pos = pack_cards(cards, W, H, sel, f"{len(asks)} ask{'s' if len(asks) != 1 else ''} · ⏎ read · "
-                                              "answers kept until deleted")
-    if not asks and len(lines) > 2:
-        msg = "no questions asked yet — a on an agent asks one"
-        lines[len(lines) // 2 - 1] = fit(" " * max(0, (W - dwidth(msg)) // 2) + GRAY + msg, W)
-    return lines, pos
+    return pack_cards(cards, W, H, sel, f"{len(asks)} ask{'s' if len(asks) != 1 else ''} · ⏎ read · "
+                      "answers kept until deleted", empty="no questions asked yet — a on an agent asks one")
 
 
 def ask_output(a, W, H, top, now):
@@ -4145,6 +4445,18 @@ def parse_keys(buf):
 
 
 ALL = {"name": "All", "match": {}, "names": []}
+ARROWS = ("up", "down", "left", "right")
+_CURRENT = object()                           # collect_refresh(): "read it from the UI state"
+
+
+def takes_kw(fn, name):
+    """True if fn accepts keyword `name` (test fakes and older Sources / Metrics don't)."""
+    try:
+        import inspect  # lazy: ~20 ms, first needed by the first refresh
+        ps = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in ps or any(p.kind == p.VAR_KEYWORD for p in ps.values())
 
 
 class App:
@@ -4180,20 +4492,90 @@ class App:
         self.ask_out = None                   # output view: {"id", "top" (None = follow)}
         self.wake = lambda: None              # run_tty: redraw now (from reader threads)
         self.done_queue = []                  # asks finished since the last refresh
+        self.trigger_refresh = None           # run_tty: refresh soon in the background (non-blocking)
+        self.collect_lock = threading.Lock()  # one collect_refresh at a time (sync refresh vs worker)
+        self.captured = None                  # params of the applied snapshot: what got screen captures
+        self.card_key = None                  # tree view: what self.card_pos was computed for
+        self.pending_filters = None           # filter names to tick once the first refresh knows them
+        self.loading = False                  # no refresh applied yet (main's progressive start)
 
     def refresh(self):
-        if self.view == "tree":
-            self.all = self.src.tiles(capture=False)
-        else:
-            self.all = self.src.tiles()
+        """Synchronous refresh (startup, --once, tests); run_tty splits it across its worker."""
+        self.apply_refresh(self.collect_refresh())
+
+    def refresh_params(self):
+        """What a refresh must capture, read from the UI state (main thread)."""
+        return {"view": self.view, "filter_match": self.filter["match"], "zoom_id": self.zoom,
+                "capture_needed": self.files is None and self.asks_open is None and self.ask_out is None
+                and self.stash_open is None}
+
+    def collect_refresh(self, view=_CURRENT, filter_match=_CURRENT, zoom_id=_CURRENT, capture_needed=_CURRENT):
+        """The slow half of a refresh: tiles + screen captures, load numbers, the filters file and
+        the stash, as a snapshot for apply_refresh. Safe on a worker thread: it changes no UI
+        state. Params left out are read from the current UI state; only the main tiles a grid
+        with that view / filter / zoom / overlays shows get their screens captured."""
+        p = self.refresh_params()
+        for k, v in (("view", view), ("filter_match", filter_match), ("zoom_id", zoom_id),
+                     ("capture_needed", capture_needed)):
+            if v is not _CURRENT:
+                p[k] = v
+        p["capture"] = p["view"] != "tree" and bool(p["capture_needed"])
+        with self.collect_lock:
+            tiles_of, m, kw = self.src.tiles, self.metrics, {}
+            p["selective"] = p["capture"] and takes_kw(tiles_of, "capture_filter")
+            pending, planned = self.pending_filters, {}
+            if p["selective"] and pending is not None and takes_kw(tiles_of, "capture_plan"):
+                zid = p["zoom_id"]
+
+                def plan(ts):                 # the saved filters resolved before any capture
+                    planned["filters"] = all_filters(self._projects(ts), self.filters_path)
+                    fm = merge_filters(self._resolve(planned["filters"][0], pending))["match"]
+                    p["filter_match"] = fm
+                    return lambda t: matches(fm, t) and (zid is None or t.id == zid)
+                kw["capture_plan"] = plan
+            elif p["selective"]:
+                fm, zid = p["filter_match"], p["zoom_id"]
+                kw["capture_filter"] = lambda t: matches(fm, t) and (zid is None or t.id == zid)
+            presample = bool(m) and takes_kw(m.update, "sample") and takes_kw(tiles_of, "proc_snapshot")
+            if presample:                     # one /proc sample per tick, shared with Source
+                try:
+                    m.proc.sample()
+                except Exception:
+                    pass
+                kw["proc_snapshot"] = m.proc
+            tiles = tiles_of(**kw) if p["capture"] else tiles_of(capture=False, **kw)
+            if m:
+                try:
+                    m.update(tiles, sample=False) if presample else m.update(tiles)
+                except Exception:             # load numbers are optional; never kill the loop
+                    pass
+            filters, filter_err = planned.get("filters") or all_filters(self._projects(tiles), self.filters_path)
+            stash = collections.Counter(e.get("sid") for e in self.stash.load()) if self.stash is not None else None
+        return {"tiles": tiles, "filters": filters, "filter_err": filter_err, "stash": stash, "params": p,
+                "pending": pending}
+
+    @staticmethod
+    def _projects(tiles):
+        return list(dict.fromkeys(t.project for t in tiles if t.kind == "main" and t.project))
+
+    @staticmethod
+    def _resolve(filters, names):
+        """The filters these names tick (find_filter's matching; unknown names dropped, All too)."""
+        out = []
+        for n in names:
+            f = next((f for f in filters if f["name"].lower() == n.strip().lower()), None)
+            if f and f.get("match"):
+                out.append(f)
+        return out
+
+    def apply_refresh(self, snap):
+        """The fast half of a refresh, main thread only: swap in a collect_refresh() snapshot."""
+        self.all, self.captured = snap["tiles"], snap["params"]
         self.io.clis = {t.pane: t.cli for t in self.all if t.kind == "main" and t.pane and t.cli != "claude"}
-        if self.metrics:
-            try:
-                self.metrics.update(self.all)
-            except Exception:                 # load numbers are optional; never kill the loop
-                pass
-        projects = list(dict.fromkeys(t.project for t in self.all if t.kind == "main" and t.project))
-        self.filters, self.filter_err = all_filters(projects, self.filters_path)
+        self.filters, self.filter_err = snap["filters"], snap["filter_err"]
+        if snap.get("pending") is not None and snap["pending"] is self.pending_filters:
+            self.active = self._resolve(self.filters, self.pending_filters)   # the saved / --filter ticks
+            self.pending_filters = None
         by_name = {f["name"]: f for f in self.filters}   # pick up edits of the active filters
         self.active = [by_name.get(f["name"], f) for f in self.active]
         self.filter = merge_filters(self.active)
@@ -4206,13 +4588,41 @@ class App:
             a = self.done_queue.pop(0)
             if not (self.ask_out and self.ask_out["id"] == a.id):
                 self.say(f"ask {a.status}: {ellip(first_line(a.question), 40)} — A to read", a.status == "error")
-        if self.stash is not None:
-            counts = collections.Counter(e.get("sid") for e in self.stash.load())
+        if snap["stash"] is not None:
+            counts = snap["stash"]
             for t in self.all:
                 t.stash_n = counts.get(t.sid, 0) if t.kind == "main" and t.sid else 0
         self.apply_filter()
+        if self.loading:                      # first data: overlays opened at startup get their agent
+            self.loading = False
+            if self.stash_open is not None and self.stash_open.get("agent") is None:
+                self.stash_open["agent"] = self._selected_tile()
         if self.files is not None:
             self.files_model()
+        if self.trigger_refresh and self.capture_missing():   # collected for another view / filter / zoom
+            self.trigger_refresh()
+
+    def capture_missing(self):
+        """True if a main tile the grid shows now got no screen capture in the applied snapshot
+        (it was collected for another view, filter, zoom or with an overlay open)."""
+        done, cur = self.captured, self.refresh_params()
+        if done is None or (done["capture"] and not done["selective"]):
+            return False                      # nothing applied yet / everything was captured
+        if cur["view"] == "tree" or not cur["capture_needed"]:
+            return False
+
+        def covered(t):
+            return done["capture"] and matches(done["filter_match"], t) and \
+                (done["zoom_id"] is None or t.id == done["zoom_id"])
+        return any(t.kind == "main" and t.pane and (cur["zoom_id"] is None or t.id == cur["zoom_id"])
+                   and not covered(t) for t in self.tiles)
+
+    def request_refresh(self):
+        """Fresh tiles soon: run_tty's background worker when it runs (non-blocking), else now."""
+        if self.trigger_refresh:
+            self.trigger_refresh()
+        else:
+            self.refresh()
 
     def apply_filter(self):
         old = {t.id: t for t in self.tiles}
@@ -4238,6 +4648,7 @@ class App:
     def set_filters(self, fs, save=False):
         """Apply several filters at once (merged); optionally remember them for the next run."""
         self.active = [f for f in fs if f and f.get("match")]
+        self.pending_filters = None           # a choice made now wins over the saved one
         self.filter = merge_filters(self.active)
         self.apply_filter()
         if save and self.state_path:
@@ -4256,13 +4667,22 @@ class App:
                 return f
         return None
 
+    @staticmethod
+    def _key_hints(pairs):
+        return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in pairs)
+
+    def _active_msg(self):
+        """The status message, coloured, while it is shown; else ""."""
+        if self.msg and time.time() < self.msg_until:
+            return (DEL if self.msg_err else ADD) + self.msg + RESET
+        return ""
+
+    def _selected_tile(self):
+        return self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None
+
     def special_bar(self, W):
         """The y/n confirm or the send/stash action bar in the bottom rule, else None."""
-        def ks(pairs):
-            return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in pairs)
-        msg = ""
-        if self.msg and time.time() < self.msg_until:
-            msg = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
+        ks, msg = self._key_hints, self._active_msg()
         if self.confirm:
             return fit_rule([[MODE_C + self.confirm[0] + RESET, ks([("y", "yes"), ("n", "no")])]], W, msg)
         if self.action and self.job:
@@ -4312,22 +4732,16 @@ class App:
                 keys.append(("tab", "zoom"))
             keys += [("p", "prompt"), ("a", "ask"), ("A", "asks"), ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"),
                     ("m", "files"), ("S", "stash"), ("q", "quit")]
-        if self.msg and time.time() < self.msg_until:
-            right = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
-        elif self.filter_err:
-            right = "\x1b[38;5;203m" + self.filter_err + RESET
-        else:
-            right = SECOND_C + time.strftime("%H:%M:%S") + RESET
+        right = self._active_msg()
+        clock_only = not right and not self.filter_err
+        if not right:
+            right = (DEL + self.filter_err if self.filter_err else SECOND_C + time.strftime("%H:%M:%S")) + RESET
         if dwidth(right) > W // 2:            # a long message keeps at most half the bar
             right = fit(right, W // 2, pad=False)[0]
         head = [MODE_C + mode + RESET, STATUS_COLOR["busy"] + filter_label(self.filter.get("names") or [],
                                                                            max(12, W // 4)) + RESET,
                 LABEL_C + counts + RESET]
-
-        def keyseg(ks):
-            return "  ".join(SEL_COLOR.replace("1;", "") + a + RESET + " " + SECOND_C + w + RESET for a, w in ks)
-        clock_only = not (self.msg and time.time() < self.msg_until) and not self.filter_err
-        variants = [head + [keyseg(keys[:n])] for n in range(len(keys), 0, -1)] + [head]
+        variants = [head + [self._key_hints(keys[:n])] for n in range(len(keys), 0, -1)] + [head]
         for v in variants:
             got = rule(v, W, right)
             if got is not None:
@@ -4391,15 +4805,17 @@ class App:
         if self.files is not None:
             return self.files_frame(W, H, strip)
         self.size = (W, th)
-        empty = "no live Claude Code / Codex / agy sessions" if not self.all else f"no agents match {self.filter['name']}"
+        empty = ("loading sessions…" if self.loading else "no live Claude Code / Codex / agy sessions") \
+            if not self.all else f"no agents match {self.filter['name']}"
         if self.view == "tree":
             self.rects = []
             shown = {t.id for t in self.tiles}
             footer = hidden_footer([t for t in self.all if t.id not in shown])
             detail = []
             if self.metrics and self.tiles and th >= 4:   # exact numbers of the selected row
-                detail = [detail_line(self.tiles[min(self.sel, len(self.tiles) - 1)], W)]
+                detail = [detail_line(self._selected_tile(), W)]
             rows, self.card_pos = cards_view(self.tiles, W, th - len(detail), self.sel, footer)
+            self.card_key = self.cards_key(W, th - len(detail))
             if not self.tiles and th > 0:
                 rows[th // 2] = fit(" " * max(0, (W - dwidth(empty)) // 2) + GRAY + empty, W)
             rows += detail
@@ -4420,6 +4836,11 @@ class App:
                     rows[y + k] = cells(r, 0, x) + l + cells(r, x + dwidth(l), W)
         rows.append(fit(self.status_bar(W), W))
         return rows
+
+    def cards_key(self, W, H):
+        """Everything the tree view's row positions depend on (not the selection, not the height:
+        positions are virtual rows), so a move reuses the positions the last frame computed."""
+        return (W, H > 0, tuple((t.id, t.project, t.status, t.mtime) for t in self.tiles))
 
     def claude_only(self, t, what):
         """True (with a status message) if t is a codex / agy agent, for which `what` doesn't work."""
@@ -4446,14 +4867,37 @@ class App:
         except Exception as e:
             fv["model"] = {"files": [], "reads": [], "root": None, "error": str(e)}
 
+    @staticmethod
+    def card_layout(st, view, pos_key):
+        """Render a card view (view(sel) -> (lines, positions)) into the view state st; a selection
+        that isn't there (first open, toggles, the row went away) moves to the first row. pos_key
+        (what the positions depend on) lets arrow keys reuse them, see card_nav."""
+        lines, st["pos"] = view(st["sel"])
+        keys = [p[0] for p in st["pos"]]
+        if st["sel"] not in keys:
+            st["sel"] = keys[0] if keys else None
+            lines, st["pos"] = view(st["sel"])
+        st["pos_key"] = pos_key
+        return lines
+
+    @staticmethod
+    def card_nav(st, k, size, pos_key, layout):
+        """An arrow key in a card view: moves on the last frame's positions unless pos_key(*size)
+        says they are stale (then layout(*size) recomputes them first)."""
+        if st.get("pos_key") != pos_key(*size):
+            layout(*size)
+        if st["pos"]:
+            st["sel"] = card_move(st["pos"], st["sel"], k)
+
     def files_layout(self, W, H):
         fv = self.files
-        lines, fv["pos"] = files_view(fv["model"], W, H, fv["sel"], fv["mode"], fv["reads"], fv["tile"])
-        keys = [p[0] for p in fv["pos"]]
-        if fv["sel"] not in keys:             # first open, toggles, or the file went away
-            fv["sel"] = keys[0] if keys else None
-            lines, fv["pos"] = files_view(fv["model"], W, H, fv["sel"], fv["mode"], fv["reads"], fv["tile"])
-        return lines
+        return self.card_layout(fv, lambda sel: files_view(fv["model"], W, H, sel, fv["mode"], fv["reads"], fv["tile"]),
+                                self.files_pos_key(W, H))
+
+    def files_pos_key(self, W, H):
+        """What the files view's positions depend on (the model compares by identity first)."""
+        fv = self.files
+        return (fv["model"], fv["mode"], fv["reads"], W, H)
 
     def files_frame(self, W, H, strip):
         th = H - 1 - len(strip)
@@ -4473,10 +4917,8 @@ class App:
         fv = self.files
         if k in ("files", "esc", "quit"):
             self.files = None
-        elif k in ("up", "down", "left", "right"):
-            self.files_layout(*getattr(self, "fsize", self.size))   # positions for the current model
-            if fv["pos"]:
-                fv["sel"] = card_move(fv["pos"], fv["sel"], k)
+        elif k in ARROWS:
+            self.card_nav(fv, k, getattr(self, "fsize", self.size), self.files_pos_key, self.files_layout)
         elif k == "tree":
             fv["mode"] = "flat" if fv["mode"] == "tree" else "tree"
         elif k == "reads":
@@ -4522,6 +4964,7 @@ class App:
         elif not note and target.status == "busy" and submit_key(target) is None:
             note = AGY_NO_QUEUE + "; sending will stash instead"
         pending = text if text is not None else (box["text"] if box and not box["opaque"] else "")
+        import uuid  # lazy: not needed at startup
         path = os.path.join(runtime_dir(), f"aipanel-prompt-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
         try:
             write_private(path, build_template(pending, target, t if t is not target else None, note))
@@ -4544,6 +4987,7 @@ class App:
         if target is None or not target.sid:
             return self.say("can't ask: no resumable session for this agent", True)
         model = model_family(t.model if t.kind == "sub" else target.model)
+        import uuid  # lazy: not needed at startup
         path = os.path.join(runtime_dir(), f"aipanel-ask-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
         try:
             write_private(path, build_ask_template(target, t if t is not target else None, model))
@@ -4735,14 +5179,13 @@ class App:
         return list(self.asks.values())
 
     def asks_layout(self, W, H):
-        av = self.asks_open
-        lines, av["pos"] = asks_view(self.asks_list(), W, H, av["sel"], time.time())
-        ids = [p[0] for p in av["pos"]]
-        if av["sel"] not in ids:
-            av["sel"] = ids[0] if ids else None
-            lines, av["pos"] = asks_view(self.asks_list(), W, H, av["sel"], time.time())
         self.asize = (W, H)
-        return lines
+        return self.card_layout(self.asks_open, lambda sel: asks_view(self.asks_list(), W, H, sel, time.time()),
+                                self.asks_pos_key(W, H))
+
+    def asks_pos_key(self, W, H):
+        """What the asks view's positions depend on: grouping by project, order by start."""
+        return (W, H, tuple((a.id, a.target.get("project"), a.started) for a in self.asks_list()))
 
     def ask_out_layout(self, W, H):
         ao = self.ask_out
@@ -4772,15 +5215,19 @@ class App:
         a = self.asks.get(av["sel"]) if av["sel"] else None
         if k in ("asks", "esc", "quit"):
             self.asks_open = None
-        elif k in ("up", "down", "left", "right"):
-            self.asks_layout(*getattr(self, "asize", self.size))
-            if av["pos"]:
-                av["sel"] = card_move(av["pos"], av["sel"], k)
+        elif k in ARROWS:
+            self.card_nav(av, k, getattr(self, "asize", self.size), self.asks_pos_key, self.asks_layout)
         elif k == "enter" and a:
             self.ask_out = {"id": a.id, "top": None, "n": 0, "h": 20}
-        elif k == "x" and a and self.runner:
+        elif a:
+            self.ask_action(k, a)
+        return None
+
+    def ask_action(self, k, a):
+        """x stops, d deletes the ask a (the asks list and the answer view)."""
+        if k == "x" and self.runner:
             self.runner.stop(a)
-        elif k == "d" and a:
+        elif k == "d":
             if a.status == "running":
                 return self.say("stop it first (x)", True)
             self.delete_ask(a)
@@ -4808,36 +5255,27 @@ class App:
         elif k == "y" and a:
             ok, msg = copy_to_clipboard(a.text or "")
             self.say(msg, not ok)
-        elif k == "x" and a and self.runner:
-            self.runner.stop(a)
-        elif k == "d" and a:
-            if a.status == "running":
-                return self.say("stop it first (x)", True)
-            self.delete_ask(a)
+        elif a:
+            self.ask_action(k, a)
         return None
 
     def stash_layout(self, W, H):
-        sv = self.stash_open
         entries = self.stash.load() if self.stash else []
         alive = {t.sid for t in self.all if t.kind == "main" and t.sid}
-        lines, sv["pos"] = stash_view(entries, alive, W, H, sv["sel"], time.time())
-        ids = [p[0] for p in sv["pos"]]
-        if sv["sel"] not in ids:
-            sv["sel"] = ids[0] if ids else None
-            lines, sv["pos"] = stash_view(entries, alive, W, H, sv["sel"], time.time())
         self.ssize = (W, H)
-        return lines
+        return self.card_layout(self.stash_open, lambda sel: stash_view(entries, alive, W, H, sel, time.time()),
+                                stash_pos_key(entries, W, H))
 
     def stash_key(self, k):
         sv = self.stash_open
-        entries = {e["id"]: e for e in (self.stash.load() if self.stash else [])}
+        loaded = self.stash.load() if self.stash else []
+        entries = {e["id"]: e for e in loaded}
         e = entries.get(sv["sel"])
         if k in ("stash", "esc", "quit"):
             self.stash_open = None
-        elif k in ("up", "down", "left", "right"):
-            self.stash_layout(*getattr(self, "ssize", self.size))
-            if sv["pos"]:
-                sv["sel"] = card_move(sv["pos"], sv["sel"], k)
+        elif k in ARROWS:
+            self.card_nav(sv, k, getattr(self, "ssize", self.size), functools.partial(stash_pos_key, loaded),
+                          self.stash_layout)
         elif k == "enter" and e:
             target = next((t for t in self.all if t.kind == "main" and t.sid == e.get("sid")), None)
             if target is None:
@@ -4878,18 +5316,12 @@ class App:
             return "quit"
         if self.picker is not None:
             return self.picker_key(k)
-        if k == "prompt":
-            t = self.files["tile"] if self.files is not None else (
-                self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None)
-            return self.start_prompt(t) if t else None
+        if k in ("prompt", "a"):
+            t = self.files["tile"] if self.files is not None else self._selected_tile()
+            return (self.start_prompt if k == "prompt" else self.start_ask)(t) if t else None
         if k == "stash":
-            self.stash_open = {"sel": None, "pos": [], "agent": self.tiles[min(self.sel, len(self.tiles) - 1)]
-                               if self.tiles else None}
+            self.stash_open = {"sel": None, "pos": [], "agent": self._selected_tile()}
             return None
-        if k == "a":
-            t = self.files["tile"] if self.files is not None else (
-                self.tiles[min(self.sel, len(self.tiles) - 1)] if self.tiles else None)
-            return self.start_ask(t) if t else None
         if k == "asks":
             self.asks_open = {"sel": None, "pos": []}
             return None
@@ -4901,7 +5333,7 @@ class App:
         if k in ("quit", "esc"):
             return "quit"
         if k == "files" and self.tiles:
-            self.open_files(self.tiles[min(self.sel, len(self.tiles) - 1)])
+            self.open_files(self._selected_tile())
             return None
         if k == "filter":
             names = [f["name"] for f in self.filters]
@@ -4915,18 +5347,20 @@ class App:
         elif k == "tree":
             self.view = "tree" if self.view == "grid" else "grid"
             self.zoom = None
-            self.refresh()                    # the grid needs fresh screen captures
+            self.request_refresh()            # the grid needs fresh screen captures
         elif k == "tab" and self.view == "grid":
             self.zoom = None if self.zoom is not None else (self.tiles[self.sel].id if self.tiles else None)
-        elif k in ("up", "down", "left", "right") and self.zoom is not None and self.tiles:
+        elif k in ARROWS and self.zoom is not None and self.tiles:
             self.sel = (min(self.sel, len(self.tiles) - 1) + (-1 if k in ("left", "up") else 1)) % len(self.tiles)
             self.sel_id = self.zoom = self.tiles[self.sel].id
-        elif k in ("up", "down", "left", "right") and self.view == "tree":
+        elif k in ARROWS and self.view == "tree":
             if self.tiles:                    # positions of the current tiles (keys may precede a redraw)
-                _, self.card_pos = cards_view(self.tiles, self.size[0], self.size[1], self.sel)
+                if self.card_key != self.cards_key(*self.size):
+                    _, self.card_pos = cards_view(self.tiles, self.size[0], self.size[1], self.sel)
+                    self.card_key = self.cards_key(*self.size)
                 self.sel = min(card_move(self.card_pos, self.sel, k), len(self.tiles) - 1)
                 self.sel_id = self.tiles[self.sel].id
-        elif k in ("up", "down", "left", "right"):
+        elif k in ARROWS:
             W, H = self.size
             self.rects = tile_rects(len(self.tiles), W, H, *choose_layout(len(self.tiles), W, H))
             self.sel = move(self.rects, self.sel, k)
@@ -4934,7 +5368,7 @@ class App:
                 self.sel = min(self.sel, len(self.tiles) - 1)
                 self.sel_id = self.tiles[self.sel].id
         elif k == "enter" and self.tiles:
-            return self.jump(self.tiles[min(self.sel, len(self.tiles) - 1)])
+            return self.jump(self._selected_tile())
         return None
 
     def picker_key(self, k):
@@ -4987,7 +5421,13 @@ class App:
         return "quit" if self.quit_on_jump else None
 
 
-def run_tty(app, interval):
+SCREEN_ON = b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J"   # alternate screen, no cursor, no autowrap, cleared
+SCREEN_OFF = b"\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l"  # ... and back to the normal screen
+
+
+def run_tty(app, interval, initial_refresh=False):
+    """The interactive loop. initial_refresh: nothing was collected yet (main's progressive start):
+    the screen opens at once and the worker's first refresh starts immediately."""
     fd_in, out = sys.stdin.fileno(), sys.stdout.buffer
     old = termios.tcgetattr(fd_in)
     rpipe, wpipe = os.pipe()
@@ -5006,6 +5446,8 @@ def run_tty(app, interval):
     old_wake = signal.set_wakeup_fd(wpipe)
 
     def wake():                             # reader threads: redraw soon
+        if stop.is_set():                   # shutting down: wpipe is (about to be) closed
+            return
         try:
             os.write(wpipe, b"w")
         except OSError:
@@ -5022,20 +5464,58 @@ def run_tty(app, interval):
         out.write("".join(buf).encode("utf-8", "replace"))
         out.flush()
 
+    # The slow half of every refresh (collect_refresh: /proc, transcripts, tmux captures) runs on
+    # one worker thread, so keys never wait for it; its snapshot is applied here between keys.
+    stop, poke, hold = threading.Event(), threading.Event(), threading.Event()
+    slot_lock, slot, params = threading.Lock(), [], [app.refresh_params()]
+
+    def worker():                           # one refresh in flight; the next `interval` s after it
+        while not stop.is_set():
+            poke.wait(interval)
+            poke.clear()
+            if stop.is_set():
+                return
+            if hold.is_set():               # editor / pager / a send running: resume() pokes
+                poke.wait()
+                continue
+            with slot_lock:
+                p = params[0]
+            try:
+                snap = app.collect_refresh(**p)
+            except Exception as e:          # never kill the worker; the main loop says it
+                snap = {"error": e}
+            with slot_lock:
+                slot[:] = [snap]
+            wake()
+
+    def trigger():                          # refresh now (coalesced), without waiting for it
+        with slot_lock:                     # main thread: what that refresh must capture
+            params[0] = app.refresh_params()
+        poke.set()
+    app.trigger_refresh = trigger
+
+    def held(fn):                           # no refresh while fn runs; a fresh one right after
+        hold.set()
+        try:
+            return fn()
+        finally:
+            hold.clear()
+            trigger()
+
+    th = threading.Thread(target=worker, name="aipanel-refresh", daemon=True)
     try:
         tty.setcbreak(fd_in)
-        out.write(b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J")
+        out.write(SCREEN_ON)
         out.flush()
-        next_tick = 0.0
+        draw()                              # main() refreshed already (or: "loading sessions…") at once
+        if initial_refresh:
+            poke.set()                      # the first refresh now, not `interval` from now
+        th.start()
         pending = b""
         while True:
-            now = time.monotonic()
-            if now >= next_tick:
-                app.refresh()
-                next_tick = now + interval
-                draw()
-            r, _, _ = select.select([fd_in, rpipe], [], [], max(0.0, next_tick - time.monotonic()))
-            redraw = False
+            # the timeout only keeps the clock and expiring messages current
+            r, _, _ = select.select([fd_in, rpipe], [], [], interval)
+            redraw = not r
             if rpipe in r:
                 try:
                     os.read(rpipe, 4096)
@@ -5045,6 +5525,12 @@ def run_tty(app, interval):
                 if ctrl_c:                  # Ctrl+C while the action bar / a confirm was showing
                     ctrl_c.clear()
                     app.key("ctrl-c")
+                with slot_lock:
+                    snap = slot.pop() if slot else None
+                if snap is not None and "error" in snap:
+                    app.say(f"refresh failed: {type(snap['error']).__name__}: {snap['error']}", True)
+                elif snap is not None:
+                    app.apply_refresh(snap)
             if fd_in in r:
                 try:
                     data = os.read(fd_in, 1024)
@@ -5058,27 +5544,41 @@ def run_tty(app, interval):
                         keys.append("esc")  # bare Esc: nothing followed it
                     pending = b""           # else a broken sequence: drop it
                 for k in keys:
-                    res = app.key(k)
+                    # the send bar's ⏎ runs send_job: no refresh starts meanwhile
+                    res = held(lambda: app.key(k)) if app.action else app.key(k)
                     while isinstance(res, tuple) and res[0] == "edit":
-                        rc, err = suspended(fd_in, old, out, lambda: run_editor(res[1]))
-                        res = app.after_edit(rc or 0, err)
+                        rc, err = held(lambda: suspended(fd_in, old, out, lambda: run_editor(res[1])))
+                        res = held(lambda: app.after_edit(rc or 0, err))   # may launch an ask
                         redraw = True
                     if res == "quit":
                         return
                     if isinstance(res, tuple) and res[0] == "pager":
-                        suspended(fd_in, old, out, lambda: run_pager(res[1]))
+                        held(lambda: suspended(fd_in, old, out, lambda: run_pager(res[1])))
                         redraw = True
                     if isinstance(res, tuple) and res[0] == "pager_text":
-                        suspended(fd_in, old, out, lambda: subprocess.run(
+                        held(lambda: suspended(fd_in, old, out, lambda: subprocess.run(
                             os.environ.get("PAGER") or "less -R", shell=True,
-                            input=res[1].encode("utf-8", "replace"), env=pager_env()))
+                            input=res[1].encode("utf-8", "replace"), env=pager_env())))
                         redraw = True
                 redraw = redraw or bool(keys)
+            cur = app.refresh_params()
+            if cur != params[0]:            # the next refresh follows the UI as it is now
+                with slot_lock:
+                    params[0] = cur
+                if app.capture_missing():   # a filter / unzoom / closed overlay shows uncaptured tiles
+                    poke.set()
             if redraw:
                 draw()
     finally:
+        stop.set()
+        poke.set()
+        if th.is_alive():
+            th.join(0.5)                    # a refresh in flight is abandoned (daemon thread)
+        app.trigger_refresh = None
         signal.set_wakeup_fd(old_wake)
-        out.write(b"\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+        for fd in (rpipe, wpipe):
+            os.close(fd)
+        out.write(SCREEN_OFF)
         out.flush()
         try:
             termios.tcsetattr(fd_in, termios.TCSADRAIN, old)
@@ -5115,7 +5615,7 @@ def run_pager(text):
 def suspended(fd_in, cooked, out, fn):
     """Run fn (less, the editor) on the normal screen with the terminal as it was, then come back.
     Ctrl+C meanwhile belongs to the child, not to aipanel."""
-    out.write(b"\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+    out.write(SCREEN_OFF)
     out.flush()
     termios.tcsetattr(fd_in, termios.TCSADRAIN, cooked)
     old_int = signal.signal(signal.SIGINT, lambda *a: None)   # a handler (not SIG_IGN): reset on exec
@@ -5126,13 +5626,14 @@ def suspended(fd_in, cooked, out, fn):
     finally:
         signal.signal(signal.SIGINT, old_int)
         tty.setcbreak(fd_in)
-        out.write(b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J")
+        out.write(SCREEN_ON)
         out.flush()
 
 
 def run_editor(path):
     """Run $VISUAL / $EDITOR / vi on path; returns its exit status (raises if it can't start)."""
     cmd = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
+    import shlex  # lazy: not needed at startup
     return subprocess.run(shlex.split(cmd) + [path]).returncode
 
 
@@ -5178,24 +5679,43 @@ def main(argv=None):
     app.stash = Stash(a.stash_file)
     app.ask_store, app.claude_bin = AskStore(a.asks_dir), a.claude_bin
     app.asks = {x.id: x for x in app.ask_store.load()}
-    if a.once:
-        gpu.poll()                            # one synchronous GPU sample
-        metrics.proc.sample()                 # CPU needs two samples
-        time.sleep(0.3)
+    app.state_path = a.state_file
+    if not a.once and not a.filter and not a.files and sys.stdin.isatty() and sys.stdout.isatty():
+        # Progressive start: the screen opens at once ("loading sessions…"); the worker's first
+        # refresh ticks the saved filters before it captures, so filtered-out panes never are.
+        app.pending_filters = load_state(a.state_file)
+        if a.stash:
+            app.key("stash")
+        if a.asks:
+            app.key("asks")
+        app.loading = True
+        gpu.start()
+        try:
+            run_tty(app, a.interval, initial_refresh=True)
+        except KeyboardInterrupt:
+            pass
+        return 0
+    # --once / --filter / --files (or no terminal): one synchronous refresh first. It ticks the
+    # filters before capturing, and captures nothing for an overlay (stash, asks, files) or tree.
+    names = [n.strip() for n in a.filter.split("+") if n.strip()] if a.filter else None
+    app.pending_filters = names if names is not None else load_state(a.state_file)
+    gth = None
+    if a.once:                                # GPU poll and the CPU sample window overlap the refresh
+        t0 = time.monotonic()                 # (the refresh's first act is the window's first /proc sample)
+        gth = threading.Thread(target=gpu.poll, name="aipanel-gpu", daemon=True)
+        gth.start()
     else:
         gpu.start()
-    app.refresh()
-    if a.filter:                              # overrides the remembered ticks; "A+B" ticks both
-        chosen = []
-        for name in [n.strip() for n in a.filter.split("+") if n.strip()]:
-            f = app.find_filter(name)
-            if not f:
+    if a.stash:
+        app.key("stash")
+    if a.asks:
+        app.key("asks")
+    overlay = bool(a.files) or app.stash_open is not None or app.asks_open is not None
+    app.apply_refresh(app.collect_refresh(capture_needed=False) if overlay else app.collect_refresh())
+    if names is not None:                     # overrides the remembered ticks; "A+B" ticks both
+        for name in names:
+            if not app.find_filter(name):
                 ap.error(f"unknown filter {name!r}; available: " + ", ".join(x["name"] for x in app.filters))
-            chosen.append(f)
-        app.set_filters(chosen)
-    else:
-        app.restore_filters(load_state(a.state_file))
-    app.state_path = a.state_file
     if a.files:
         want = a.files.lower()
         hit = next((t for t in app.tiles if want in strip_ansi(" ".join(
@@ -5204,10 +5724,15 @@ def main(argv=None):
             ap.error(f"no agent matches {a.files!r}")
         app.sel, app.sel_id = app.tiles.index(hit), hit.id
         app.open_files(hit)
-    if a.stash:
-        app.key("stash")
-    if a.asks:
-        app.key("asks")
+    if app.stash_open is not None and app.stash_open.get("agent") is None:
+        app.stash_open["agent"] = app._selected_tile()   # opened before the tiles were known
+    if gth is not None:
+        gth.join(GPU_TIMEOUT + 1)
+        time.sleep(max(0.0, 0.3 - (time.monotonic() - t0)))   # CPU % needs a 0.3 s window
+        try:
+            metrics.update(app.all)
+        except Exception:
+            pass
     if a.once:
         if a.size:
             W, H = a.size
