@@ -50,6 +50,7 @@ Flags:
 | key | action |
 | --- | --- |
 | arrows / `h` `j` `k` `l` | move the selection |
+| Tab | zoom the highlighted tile to fill the whole tile area; Tab or Esc puts it back. While zoomed the arrows show the previous / next tile (wrapping), Enter, `p`, `a`, `m`, `S`, `f` act on the zoomed tile; if it ends or is filtered out, the grid returns. No effect in the tree view |
 | Enter | `tmux switch-client -t <pane>` to the tile's pane (a subagent jumps to its parent session); the dashboard keeps running |
 | `m` | files the highlighted agent touched (see *Files view*) |
 | `p` | write a prompt for the highlighted agent's session in your editor (see *Prompting*) |

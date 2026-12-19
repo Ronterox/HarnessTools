@@ -3022,7 +3022,7 @@ def parse_keys(buf):
               b"q": "quit", b"Q": "quit", b"\x03": "ctrl-c", b"f": "filter", b"t": "tree",
               b"m": "files", b"r": "reads", b"p": "prompt", b"S": "stash", b"s": "s", b"e": "e",
               b"a": "a", b"d": "d", b"y": "y", b"n": "n", b" ": "space", b"c": "c", b"A": "asks",
-              b"g": "g", b"G": "G", b"o": "o", b"x": "x"}
+              b"g": "g", b"G": "G", b"o": "o", b"x": "x", b"\t": "tab"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -3061,6 +3061,7 @@ class App:
         self.metrics = metrics
         self.usage = Usage(src.dir) if isinstance(getattr(src, "dir", None), str) else None
         self.all, self.tiles, self.rects, self.sel_id, self.sel = [], [], [], None, 0
+        self.zoom = None                      # id of the tile shown full-size (Tab), grid view only
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
         self.picker = None                    # cursor index while the filter picker is open
@@ -3133,6 +3134,8 @@ class App:
             self.sel = alive[-1] if alive else 0
         self.sel = min(self.sel, max(0, len(self.tiles) - 1))
         self.sel_id = self.tiles[self.sel].id if self.tiles else None
+        if self.zoom not in ids:              # the zoomed tile is gone: back to the grid
+            self.zoom = None
 
     def set_filter(self, f):
         self.set_filters([f])
@@ -3189,6 +3192,11 @@ class App:
             mode = "answer"
             keys = [("↑↓", "scroll"), ("g/G", "top/end"), ("o", "pager"), ("y", "copy"), ("x", "stop"),
                     ("d", "delete"), ("esc", "back")]
+        elif self.zoom is not None and self.view == "grid" and self.files is None and self.picker is None \
+                and self.asks_open is None and self.stash_open is None:
+            mode = "zoom"
+            keys = [("tab", "grid"), ("←→", "prev/next"), ("⏎", "jump"), ("p", "prompt"), ("a", "ask"),
+                    ("A", "asks"), ("f", "filter"), ("m", "files"), ("S", "stash"), ("q", "quit")]
         elif self.asks_open is not None:
             mode = "asks"
             keys = [("↑↓", "move"), ("⏎", "read"), ("x", "stop"), ("d", "delete"), ("A", "back")]
@@ -3204,8 +3212,10 @@ class App:
             keys = [("space", "tick"), ("⏎", "apply"), ("c", "clear"), ("esc", "close")]
         else:
             mode = self.view
-            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump"), ("p", "prompt"),
-                    ("a", "ask"), ("A", "asks"), ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"),
+            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump")]
+            if self.view == "grid":
+                keys.append(("tab", "zoom"))
+            keys += [("p", "prompt"), ("a", "ask"), ("A", "asks"), ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"),
                     ("m", "files"), ("S", "stash"), ("q", "quit")]
         if self.msg and time.time() < self.msg_until:
             right = ("\x1b[38;5;203m" if self.msg_err else "\x1b[38;5;114m") + self.msg + RESET
@@ -3299,7 +3309,10 @@ class App:
                 rows[th // 2] = fit(" " * max(0, (W - dwidth(empty)) // 2) + GRAY + empty, W)
             rows += detail
         else:
-            rows, self.rects = compose(self.tiles, W, th, self.sel, "", empty)
+            zoomed = [t for t in self.tiles if t.id == self.zoom]
+            if not zoomed:
+                self.zoom = None
+            rows, self.rects = compose(zoomed or self.tiles, W, th, 0 if zoomed else self.sel, "", empty)
             rows = rows[:th]
         self.size = (W, th - (len(detail) if self.view == "tree" else 0))
         rows = strip + rows
@@ -3768,6 +3781,9 @@ class App:
             return None
         if self.files is not None:
             return self.files_key(k)
+        if k == "esc" and self.zoom is not None:
+            self.zoom = None
+            return None
         if k in ("quit", "esc"):
             return "quit"
         if k == "files" and self.tiles:
@@ -3784,7 +3800,13 @@ class App:
                 self.say(self.filter_err, True)
         elif k == "tree":
             self.view = "tree" if self.view == "grid" else "grid"
+            self.zoom = None
             self.refresh()                    # the grid needs fresh screen captures
+        elif k == "tab" and self.view == "grid":
+            self.zoom = None if self.zoom is not None else (self.tiles[self.sel].id if self.tiles else None)
+        elif k in ("up", "down", "left", "right") and self.zoom is not None and self.tiles:
+            self.sel = (min(self.sel, len(self.tiles) - 1) + (-1 if k in ("left", "up") else 1)) % len(self.tiles)
+            self.sel_id = self.zoom = self.tiles[self.sel].id
         elif k in ("up", "down", "left", "right") and self.view == "tree":
             if self.tiles:                    # positions of the current tiles (keys may precede a redraw)
                 _, self.card_pos = cards_view(self.tiles, self.size[0], self.size[1], self.sel)

@@ -1420,13 +1420,13 @@ class Bars(unittest.TestCase):
         app.refresh()
         bar = app.status_bar(160)
         p = g.strip_ansi(bar)
-        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  p prompt  a ask  A asks  f filter  t tree  m files  S stash  q quit ──"), p)
+        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  tab zoom  p prompt  a ask  A asks  f filter  t tree  m files  S stash  q quit ──"), p)
         self.assertRegex(p, r"─ \d\d:\d\d:\d\d$")
         self.assertIn(g.MODE_C + "grid", bar)
         self.assertIn("\x1b[38;5;214mAll", bar)                           # filter in busy orange
         self.assertIn("\x1b[38;5;51mf" + g.RESET + " " + g.SECOND_C + "filter", bar)
         self.assertNotIn("\x1b[48", bar)
-        narrow = g.strip_ansi(app.status_bar(126))
+        narrow = g.strip_ansi(app.status_bar(136))
         self.assertNotRegex(narrow, r"\d\d:\d\d")                         # the clock goes first
         self.assertIn("q quit", narrow)
         app.say("jump to %3 failed: no server", True)
@@ -2570,6 +2570,74 @@ class AskApp(unittest.TestCase):
                 self.assertEqual([t.id for t in g.Source(d, NO_TMUX).tiles(capture=False)], ["s:ME"])
             finally:
                 p.kill(); p.wait()
+
+class ZoomTab(unittest.TestCase):
+    def app(self, view="grid", n=3):
+        app = g.App(FakeSource([T(f"s:{i}") for i in range(n)]), NO_TMUX, None, view)
+        app.refresh(); app.frame(120, 30)
+        return app
+
+    def test_tab_key(self):
+        self.assertEqual(g.parse_keys(b"\t"), (["tab"], b""))
+
+    def test_tab_zooms_and_fills_area(self):
+        app = self.app()
+        self.assertEqual(len(app.rects), 3)
+        app.key("right"); app.key("tab")
+        self.assertEqual(app.zoom, "s:1")
+        rows = app.frame(120, 30)
+        self.assertEqual(app.rects, [(0, 0, 120, 29)])
+        self.assertEqual(sum("s:1" in g.strip_ansi(r) for r in rows[:29]), 1)
+        self.assertNotIn("s:0", g.strip_ansi("".join(rows[:29])))
+        self.assertIn("zoom", g.strip_ansi(rows[-1]))
+        app.key("tab")
+        self.assertIsNone(app.zoom)
+        app.frame(120, 30)
+        self.assertEqual(len(app.rects), 3)
+        self.assertIn("tab zoom", g.strip_ansi(app.frame(120, 30)[-1]))
+
+    def test_arrows_cycle_while_zoomed(self):
+        app = self.app()
+        app.key("tab")
+        for k, want in [("right", "s:1"), ("down", "s:2"), ("right", "s:0"), ("left", "s:2"), ("up", "s:1")]:
+            app.key(k)
+            self.assertEqual((app.zoom, app.sel_id, app.tiles[app.sel].id), (want, want, want))
+        app.frame(120, 30)
+        self.assertEqual(len(app.rects), 1)
+
+    def test_esc_unzooms_instead_of_quitting(self):
+        app = self.app()
+        app.key("tab")
+        self.assertIsNone(app.key("esc"))
+        self.assertIsNone(app.zoom)
+        self.assertEqual(app.key("esc"), "quit")
+        app.key("tab")
+        self.assertEqual(app.key("quit"), "quit")
+
+    def test_vanished_tile_drops_zoom(self):
+        app = self.app()
+        app.key("right"); app.key("tab")
+        app.src._tiles = [t for t in app.src._tiles if t.id != "s:1"]
+        app.refresh()
+        self.assertIsNone(app.zoom)
+        app.frame(120, 30)
+        self.assertEqual(len(app.rects), 2)
+        app.key("tab")                        # zoom the survivor, then make everything vanish
+        app.src._tiles = []
+        app.refresh()
+        self.assertIsNone(app.zoom)
+        app.frame(120, 30)
+        app.key("tab")
+        self.assertIsNone(app.zoom)
+
+    def test_tab_in_tree_is_a_noop_and_t_clears_zoom(self):
+        app = self.app("tree")
+        app.key("tab")
+        self.assertIsNone(app.zoom)
+        app = self.app()
+        app.key("tab"); app.key("tree")
+        self.assertIsNone(app.zoom)
+        self.assertEqual(app.view, "tree")
 
 
 if __name__ == "__main__":
