@@ -13,6 +13,7 @@ notes_app
         create_user
         start_session
     log_in
+        debug_mode_skip // If debug on dev user auto log
         limit_failures // 5 per username in 10 min, then 429
         check_password
         record_failure >
