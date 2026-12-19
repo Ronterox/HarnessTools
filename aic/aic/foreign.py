@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 
-from . import graph
+from . import graph, style
 
 EXTS = {"js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx", "c", "h", "go", "sh", "bash"}
 SHELLS = {"sh", "bash", "dash", "zsh", "ksh"}
@@ -50,7 +50,9 @@ def say():
     """Print `notice` on stderr, once per command (process)."""
     if notice and notice not in _said:
         _said.add(notice)
-        sys.stderr.write(notice + "\n")
+        st = style.Style(sys.stderr)
+        head, sep, rest = notice.partition(": ")
+        sys.stderr.write(st("warning", head) + sep + st.auto(style.printable(rest)) + "\n")
 
 
 def wanted(rel, text):

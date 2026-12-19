@@ -30,7 +30,7 @@ local SGR = {
   ['31'] = 'AicExploreBad', ['35'] = 'AicExploreData', ['1;35'] = 'AicExploreMethod', ['34'] = 'AicExploreUrl',
   ['2;3;34'] = 'AicExploreParam', ['1;38;5;9'] = 'AicExploreBad', ['1;38;5;11'] = 'AicExploreWarn',
   ['1;38;5;10'] = 'AicExploreOk', ['1;38;5;14'] = 'AicExploreRef', ['1;38;5;12'] = 'AicExploreName',
-  ['38;5;9'] = 'AicExploreBad', ['38;5;10'] = 'AicExploreOk',
+  ['38;5;9'] = 'AicExploreBad', ['38;5;10'] = 'AicExploreOk', ['38;5;173'] = 'AicExploreFile',
 }
 M.highlights = {
   AicExploreHead = 'Title', -- section names: code:, tests:, calls:
@@ -44,6 +44,7 @@ M.highlights = {
   AicExploreMethod = 'Keyword', -- GET, POST
   AicExploreUrl = 'String', -- /auth/login
   AicExploreParam = 'Special', -- <int:note_id>
+  AicExploreFile = 'Directory', -- auth.py, templates/login.html
   AicHoverKey = 'Title',
   AicHoverCode = 'Special',
   AicHoverBold = '@markup.strong',

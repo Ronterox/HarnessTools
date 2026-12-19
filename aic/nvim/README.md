@@ -608,7 +608,7 @@ Explore float and hover (aic's terminal colours by meaning): `AicExploreHead` (T
 `AicExploreRef` (Number: `:135-155`, `L12`, `->`) `AicExploreOk` (DiagnosticOk: ok, 2xx)
 `AicExploreWarn` (DiagnosticWarn: to-build, 4xx) `AicExploreBad` (DiagnosticError: mismatch, 5xx)
 `AicExploreData` (Constant: `table:notes`) `AicExploreMethod` (Keyword: GET) `AicExploreUrl` (String)
-`AicExploreParam` (Special: `<int:id>`); hover markdown `AicHoverKey` (Title) `AicHoverCode` (Special)
+`AicExploreParam` (Special: `<int:id>`) `AicExploreFile` (Directory: file paths); hover markdown `AicHoverKey` (Title) `AicHoverCode` (Special)
 `AicHoverBold` (@markup.strong) `AicHoverEmph` (@markup.italic) `AicHoverLink` (Underlined) `AicHoverUrl` (Comment)
 `AicHoverRule` (FloatBorder).
 `AicTurn1`…`AicTurn8` are colours (aigource's blame palette), also `default = true`.

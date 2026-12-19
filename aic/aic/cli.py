@@ -1,5 +1,4 @@
 """aic command line. See PROTOCOL.md for the contract editors rely on."""
-import argparse
 import json
 import os
 import signal
@@ -91,14 +90,15 @@ def _counts(doc, d, so):
 
 
 def _dry(r, so):
-    return "%s\n%s" % (so("dim", "(model %s)" % r["model"]), r["prompt"])
+    return "%s\n%s" % (so("dim", "(model %s)" % r["model"]), so.md(r["prompt"], True))
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["run"]:  # (its own parser: everything after NAME goes to the command untouched)
         return run.main(argv[1:])
-    ap = argparse.ArgumentParser(prog="aic", description="AI compiler: review a coding AI while it works")
+    ap = style.Parser(prog="aic", description="AI compiler: review a coding AI while it works",
+                      epilog="New here? `aic help` shows how to work with aic (in Neovim: :help aic).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("help", help="how to work with aic: setup, the two ways in, the daily loop")
     sub.add_parser("init", help="create .aic/ and install worker hooks")
@@ -229,12 +229,16 @@ def main(argv=None):
     p.add_argument("--json", action="store_true")
     sub.add_parser("run", help="list the start file's commands, or run one: run [--tmux] NAME [ARGS...]")
     sub.add_parser("hook", help="(internal) Claude Code hook entry point")
+    for name, p in sub.choices.items():  # (every command's output is coloured on a terminal, `hook`'s never)
+        if name not in ("hook", "run") and not any(x.dest == "color" for x in p._actions):
+            p.add_argument("--color", choices=["auto", "always", "never"], default="auto",
+                           help="colour the output (default: auto, on a terminal)")
     a = ap.parse_args(argv)
 
     if a.cmd == "hook":  # (Claude Code parses its output: never coloured)
         return hook.main()
     live.QUIET = getattr(a, "quiet", False)
-    when = live.COLOR = getattr(a, "color", "auto")
+    when = live.COLOR = style.WHEN = getattr(a, "color", "auto")
     so = style.Style(False if getattr(a, "json", False) else sys.stdout, when)  # stdout: plain for --json
     se = style.Style(sys.stderr, when)
     if a.cmd in ("compile", "fix"):
@@ -243,8 +247,6 @@ def main(argv=None):
         doc_only = ["line_from", "line_to", "content_file", "json"] if a.cmd == "fix" else []
         file_only = ["apply_all", "warnings", "verbose"] if a.cmd == "fix" else ["reset", "verbose", "focus"]
         wrong = [f for f in (doc_only if a.file else file_only) if getattr(a, f)]
-        if a.cmd == "compile" and not a.file and a.color != "auto":
-            wrong.append("color")
         if wrong:
             flag = {"line_from": "from", "line_to": "to", "apply_all": "all"}.get(wrong[0], wrong[0].replace("_", "-"))
             ap.error("%s: --%s %s" % (a.cmd, flag, "is for --doc" if a.file else "needs FILE"))
@@ -274,12 +276,13 @@ def main(argv=None):
                     state = s["state"] or "-"
                     print("%s %s %s %s" % (so("ok", "*") if s["attached"] else " ", so("dim", s["session_id"]),
                                            so.pad({"busy": "yellow", "idle": "green", "held": "red", "asking": "red"}
-                                                  .get(state, "dim"), state, 5), so("bold", s["title"])))
+                                                  .get(state, "dim"), state, 5), so("bold", _shown(s["title"]))))
         elif a.cmd == "attach":
             print(so.say("attached: %s" % worker.attach(root, None if a.auto else a.sid)))
         elif a.cmd == "status":
             st = worker.status(root)
-            print(json.dumps(st) if a.json else "\n".join("%s: %s" % (so("cyan", k), so.value(v)) for k, v in st.items()))
+            print(json.dumps(st) if a.json else "\n".join(
+                "%s: %s" % (so("cyan", k), so.value(_shown(v))) for k, v in st.items()))
         elif a.cmd == "usage":
             rep = usage.report(root, paths.attached(root))  # (concept and file calls need no worker)
             print(json.dumps(rep) if a.json else usage.text(rep, so))
@@ -373,7 +376,7 @@ def main(argv=None):
                 print("%s: %s runs again, as saved, when the current compile finishes" % (
                     so("warning", "compile queued"), so("bold", a.doc)))
                 return 0
-            print("%s — %s" % (_counts(a.doc, d, so), d["summary"]))
+            print("%s — %s" % (_counts(a.doc, d, so), so.prose(d["summary"])))
         elif a.cmd == "ask":
             sid = _sid(root)
             ctx = paths.read_json(a.context_file) if a.context_file else None
@@ -456,7 +459,7 @@ def main(argv=None):
                         so("dim", ".aic"),
                         so("good", "active") if g["active"] else so("yellow", "waiting for its prompt"),
                         so("dim", "until"), so("bold", concepts._clock(g["expires"])), so("dim", "backup"),
-                        so("dim", style.printable(str(g["backup"]))))
+                        so.path(style.printable(str(g["backup"]))))
                     for g in gs) or so("dim", "no write grant"))
         elif a.cmd == "hold":
             print(so.say(worker.hold(root, _sid(root))))
@@ -482,7 +485,8 @@ def _concepts_compile(root, a, so):
     ix = d["index"]
     head, counts = _counts(a.doc, d, so).split(": ", 1)
     print("%s: %s — %s — %s" % (head, so.auto("asked about %d concepts and %d code units in %d model call(s), %.1fs" % (
-        len(ix["asked"]["concepts"]), len(ix["asked"]["code"]), ix["calls"], ix["seconds"])), counts, d["summary"]))
+        len(ix["asked"]["concepts"]), len(ix["asked"]["code"]), ix["calls"], ix["seconds"])), counts,
+        so.prose(d["summary"])))
     return 0
 
 

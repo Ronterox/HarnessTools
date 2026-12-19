@@ -1298,7 +1298,8 @@ def hover_text(h, st=style.PLAIN):
     """hover() as text: the concept (its line, status, note, diagnostics), then hover_parts."""
     c = h["concept"]
     out = ["%s %s" % (_ref(c["line"], c["key"], st), st.state(c["status"]))]
-    out += [l for l in (c.get("pending") and st("warning", c["pending"]), c["comment"], *c["messages"]) if l]
+    out += [l for l in (c.get("pending") and st("warning", c["pending"]), st.prose(c["comment"]),
+                        *(st.prose(m) for m in c["messages"])) if l]
     for part in hover_parts(h, st):
         if part:
             out += ["", part]
@@ -1306,8 +1307,8 @@ def hover_text(h, st=style.PLAIN):
 
 
 def _span(s, st):
-    """`file:start-end  symbol`: the lines cyan, the symbol bold."""
-    return ("  %s%s  %s" % (s["file"], st("cyan", ":%d-%d" % (s["start"], s["end"])), st("bold", s["symbol"] or "")))
+    """`file:start-end  symbol`: the file orange, the lines cyan, the symbol bold."""
+    return ("  %s%s  %s" % (st.path(s["file"]), st("cyan", ":%d-%d" % (s["start"], s["end"])), st("bold", s["symbol"] or "")))
 
 
 def _ref(line, key, st):
@@ -1421,7 +1422,7 @@ def find(root, doc, question, dry=False):
 def find_text(r, st=style.PLAIN):
     lines = []
     for k, m in enumerate(r["matches"], 1):
-        lines.append("%s %s — %s" % (st("head", "%d." % k), _ref(m["line"], m["key"], st), m["why"]))
+        lines.append("%s %s — %s" % (st("head", "%d." % k), _ref(m["line"], m["key"], st), st.prose(m["why"])))
         lines.append(("     " + (", ".join(_span(s, st)[2:].replace("  ", " ").rstrip() for s in m["code"])
                                  or st.aside("(no code yet)"))).rstrip())
     return "\n".join(lines) or st("dim", "no matching concept")

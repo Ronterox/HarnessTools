@@ -1194,7 +1194,11 @@ stream: on when that stream is a terminal; off with `NO_COLOR`; forced with
 (`CLAUDECODE=1`, `AIC_ROLE` set), whatever else says. Model-written text
 printed to a terminal loses its control characters. Never coloured: `--json`
 output, `aic hook`, files aic writes, and what is sent to the worker
-(`render --json`, `submit`). `aic compile --color` overrides it.
+(`render --json`, `submit`). `--color auto|always|never` on every command but `hook`
+overrides it. File paths are orange (SGR `38;5;173`, `AicExploreFile` in Neovim), `` `code` `` cyan, session ids
+dim, `'quoted names'` bold between dim quotes, numbered code's `78|` gutter cyan; `-h` and usage errors
+are coloured too. What a person or a model wrote is only touched for its paths, `file:lines`, `` `code` ``
+and @anchors.
 
 ## human.jsonl (editor appends)
 

@@ -424,10 +424,11 @@ def main(argv):
             i += 1
             break
         if argv[i] in ("-h", "--help"):
-            print(USAGE)
+            print(style.help_text(USAGE, style.Style(sys.stdout)))
             return 0
         if argv[i] not in opts:
-            sys.stderr.write("%s\naic run: unknown option %s\n" % (USAGE, argv[i]))
+            sys.stderr.write("%s\n%s run: unknown option %s\n" % (style.help_text(USAGE, se), se("bold", "aic"),
+                                                                  se("cyan", argv[i])))
             return 2
         opts[argv[i]] = True
         i += 1
@@ -462,5 +463,5 @@ def main(argv):
             os.execvp(argv[0], argv)
         os.execvp("bash", ["bash", "-ic", shell_line(lst, words)])  # (its exit code is ours; Ctrl-C reaches it)
     except (RunError, OSError, subprocess.SubprocessError) as e:
-        sys.stderr.write("%s: %s\n" % (se("error", "aic"), e))
+        sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1

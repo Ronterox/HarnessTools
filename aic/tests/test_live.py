@@ -94,10 +94,10 @@ class TokenTest(unittest.TestCase):
         self.assertEqual([self.tags(on.code(c)) for c in (200, 302, 404, 500)],
                          ["<32>200<0>", "<36>302<0>", "<33>404<0>", "<31>500<0>"])
         self.assertEqual(self.tags(on.data("table:notes")), "<2>table:<0><35>notes<0>")
-        self.assertEqual(self.tags(on.unit("auth.py:login")), "auth.py<2>:<0><1>login<0>")
-        self.assertEqual(on.unit("templates/a.html"), "templates/a.html")
+        self.assertEqual(self.tags(on.unit("auth.py:login")), "<38;5;173>auth.py<0><2>:<0><1>login<0>")
+        self.assertEqual(self.tags(on.unit("templates/a.html")), "<38;5;173>templates/a.html<0>")
         self.assertEqual(self.tags(on.key("app/notes/share")), "<2>app/notes/<0><1>share<0>")
-        self.assertEqual(self.tags(on.span("auth.py", 3, 9)), "auth.py<36>:3-9<0>")
+        self.assertEqual(self.tags(on.span("auth.py", 3, 9)), "<38;5;173>auth.py<0><36>:3-9<0>")
         self.assertEqual(self.tags(on.line(12)), "<36>L12<0>")
         self.assertEqual([self.tags(on.state(x)) for x in ("ok", "to-build", "mismatch", "unspecified", "guessed")],
                          ["<32>ok<0>", "<33>to-build<0>", "<31>mismatch<0>", "<33>unspecified<0>", "<2>guessed<0>"])
@@ -108,10 +108,10 @@ class TokenTest(unittest.TestCase):
         t = self.tags(on.auto("reached from GET,POST /auth/login (1 hop); codes 302, 404; data table:attempts, "
                               "store.py:LIMIT at auth.py:10-12 L5 -> %9 @auth.py:3"))
         for want in ("<1;35>GET,POST<0> <34>/auth/login<0>", "<2>(1 hop)<0>", "codes <36>302<0>, <33>404<0>",
-                     "<2>table:<0><35>attempts<0>", "store.py<2>:<0><1>LIMIT<0>", "auth.py<36>:10-12<0>",
+                     "<2>table:<0><35>attempts<0>", "<38;5;173>store.py<0><2>:<0><1>LIMIT<0>", "<38;5;173>auth.py<0><36>:10-12<0>",
                      "<36>L5<0>", "<36>-><0>", "<36>%9<0>", "<36>@auth.py:3<0>"):
             self.assertIn(want, t)
-        self.assertNotIn("\x1b", on.auto("/tmp/claude-1000/s/17656"))  # (digits in a path are the path)
+        self.assertEqual(on.auto("/tmp/claude-1000/s/17656"), on.path("/tmp/claude-1000/s/17656"))  # (digits in a path are the path)
         samples = ["submitted to %9: queued", "error handler 404,429 (+2 more)", "12.4k in / 380 out",
                    "no doc 'x' (try `aic docs`)", "GET /a/<id> -> b.py:f"]
         for x in samples:  # colour only: the words never change
@@ -157,11 +157,11 @@ class ConceptTextColourTest(unittest.TestCase):
         plain, on = concepts.touch_text(r), concepts.touch_text(r, style.Style(True))
         self.assertEqual(style.strip(on), plain)
         t = self.tags(on)
-        for want in ("<2>app/<0><1>session<0>", "<31>mismatch<0>", "auth.py<36>:82-85<0>  <1>load_user<0>",
+        for want in ("<2>app/<0><1>session<0>", "<31>mismatch<0>", "<38;5;173>auth.py<0><36>:82-85<0>  <1>load_user<0>",
                      "<2>hook<0><36> before_app_request<0>", "<1;35>GET<0> <34>/notes/<0><2;3;34><int:note_id><0>",
                      "<2>error handler<0> <33>404<0>,<31>500<0>", "<2>(1 hop)<0>", "<36>-><0>", "<2> (guessed)<0>",
                      "<36>L32<0> <2>app/notes/<0><1>view_note<0>", "<2>(no concept)<0>", "<36>302<0>",
-                     "<33>404<0>  <2>abort in <0>notes.py<2>:<0><1>view<0>", "<2>table:<0><35>users<0>",
+                     "<33>404<0>  <2>abort in <0><38;5;173>notes.py<0><2>:<0><1>view<0>", "<2>table:<0><35>users<0>",
                      "<2> (+1 under it)<0>", "<1;36>status codes:<0>", "<1;36>templates:<0>"):
             self.assertIn(want, t)
         f = {"matches": [{"line": 3, "key": "app/log_in", "why": "it logs in", "code": [

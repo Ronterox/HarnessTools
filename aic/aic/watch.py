@@ -326,7 +326,7 @@ class Watcher:
             try:
                 got = self.parser.feed(rec)
             except Exception as e:  # one odd record must not stop the trace
-                log("skipped a transcript record: %r" % e)
+                log("skipped a transcript record: %r" % e, warn=True)
                 continue
             for ev in got:
                 ev["ts"] = to_ts(ev.get("ts"))
@@ -385,7 +385,7 @@ class Watcher:
                 try:
                     got = a["parser"].feed(rec)
                 except Exception as e:
-                    log("skipped a subagent record: %r" % e)
+                    log("skipped a subagent record: %r" % e, warn=True)
                     continue
                 for ev in got:
                     ev["ts"] = to_ts(ev.get("ts"))
@@ -481,7 +481,7 @@ class Watcher:
                             apply_hunks(rs, ev["hunks"], ev["id"],
                                         "human" if ev["kind"] == "human" else "worker")
                         except (TypeError, ValueError, KeyError) as e:
-                            log("bad hunk in %s: %r" % (ev["id"], e))
+                            log("bad hunk in %s: %r" % (ev["id"], e), warn=True)
         if evs or force:
             paths.write_json(os.path.join(self.dir, "touched.json"), self.touched)
         self.save_state()
@@ -507,7 +507,7 @@ class Watcher:
             try:
                 usage.record_worker(self.dir, self.parser.model, self.parser.last_usage, self.parser.turn)
             except Exception as e:  # display only
-                log("usage: %r" % e)
+                log("usage: %r" % e, warn=True)
 
 
 AIC_BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
@@ -608,7 +608,8 @@ def main(root, auto=True):
     pidfile = os.path.join(paths.aic_dir(root), "watch.pid")
     old = paths.read_text(pidfile).strip()
     if old and old != str(os.getpid()) and paths.pid_alive(old):
-        sys.stderr.write("%s already running (pid %s)\n" % (style.Style(sys.stderr)("warning", "aic watch:"), old))
+        se = style.Style(sys.stderr)
+        sys.stderr.write("%s already running (pid %s)\n" % (se("warning", "aic watch:"), se("bold", str(old))))
         return 1
     paths.write_text(pidfile, str(os.getpid()))
     parent = os.getppid()
@@ -621,7 +622,7 @@ def main(root, auto=True):
             try:
                 w.tick()
             except Exception as e:  # keep watching; the next tick may succeed
-                log("tick failed: %r" % e)
+                log("tick failed: %r" % e, warn=True)
                 w.sid = None  # resume cleanly from persisted state next time
             try:
                 turns = turns or TurnEnds(root, auto)
