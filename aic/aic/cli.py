@@ -64,6 +64,14 @@ def _note(r, a, se):
         sys.stderr.write("%s: %s\n" % (se("note", "note"), se.auto(style.printable(r["note"]))))
 
 
+def _tests(p):
+    """--tests / --no-tests: {{tests}} asks for tests or not (remembered for the project; default: tests)."""
+    p.add_argument("--tests", dest="tests", action="store_const", const=True, default=None,
+                   help="{{tests}}: ask for tests (the default; remembered)")
+    p.add_argument("--no-tests", dest="tests", action="store_const", const=False,
+                   help="{{tests}}: no tests, unless absolutely necessary (remembered)")
+
+
 def _color(p):
     p.add_argument("--color", choices=["auto", "always", "never"], default="auto",
                    help="colour the text (with --json: add it as `text`, coloured with always)")
@@ -183,6 +191,7 @@ def main(argv=None):
     p.add_argument("--from", dest="line_from", type=int)
     p.add_argument("--to", dest="line_to", type=int)
     p.add_argument("--input", dest="input_text")
+    _tests(p)
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("submit", help="send a doc (through a prompt template) to the worker")
     p.add_argument("--doc", default=docs.DEFAULT)
@@ -193,6 +202,7 @@ def main(argv=None):
     p.add_argument("--from", dest="line_from", type=int)
     p.add_argument("--to", dest="line_to", type=int)
     p.add_argument("--now", action="store_true", help="interrupt the running tool (Claude Code send-now)")
+    _tests(p)
     sub.add_parser("hold", help="stop the worker at its next tool call")
     p = sub.add_parser("continue", help="release a hold and resume the worker")
     p.add_argument("message", nargs="*")
@@ -379,7 +389,8 @@ def main(argv=None):
                                                   a.now)))
             else:
                 docs.resolve(root, a.doc)
-                print(so.say(worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text)))
+                print(so.say(worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text,
+                                             a.tests)))
         elif a.cmd == "prompts":
             ps = compiler_prompts.listing(root) if a.compiler else prompts.listing(root)
             if a.json:
@@ -395,7 +406,9 @@ def main(argv=None):
             docs.check_name(a.doc)
             if prompts.needs_doc(root, a.prompt):  # (`start` renders in a project without docs)
                 docs.resolve(root, a.doc)
-            r = prompts.render(root, sid, a.prompt, a.doc, a.line_from, a.line_to, a.input_text)
+            r = prompts.render(root, sid, a.prompt, a.doc, a.line_from, a.line_to, a.input_text, tests=a.tests)
+            for w in r.get("warnings") or []:
+                sys.stderr.write("%s: %s\n" % (se("warning", "warning"), se.auto(style.printable(str(w)))))
             # (a preview for a person: coloured only on a terminal; what is sent is the JSON's plain text)
             print(json.dumps(r) if a.json else "%s\n%s\n%s" % (so("bold", r["header"]), so("dim", "----"), so.md(r["body"])))
         elif a.cmd == "skill":

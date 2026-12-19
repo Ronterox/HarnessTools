@@ -825,6 +825,10 @@ function M.hover_lines(h, comment)
   if status ~= '' then
     table.insert(marks, { 0, #c.key + 2, #head, STATUS[c.status] or 'AicExploreDim' })
   end
+  if type(c.pending) == 'string' and c.pending ~= '' then -- ("pending build[, sent HH:MM]": the CLI's words)
+    table.insert(lines, c.pending)
+    table.insert(marks, { #lines - 1, 0, #c.pending, 'AicExploreWarn' })
+  end
   local md = vim.list_extend({}, comment or {})
   if h.touch or (c.status ~= 'to-build' and not h.unknown) then -- (no code yet: its status says it all)
     vim.list_extend(md, c.messages or {})

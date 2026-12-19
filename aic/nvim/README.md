@@ -72,6 +72,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>D` | `:Aic doc-new [name]`: new doc | `(aic-doc-new)` |
 | `<prefix>s` (n, x) | `:Aic submit`: submit the current doc through a prompt template, with a preview (see [Submit](#submit)); with a visual range (in a doc), just those lines | `(aic-submit)` |
 | `<prefix>S` (n, x) | `:Aic submit-now`: same, sent with `--now` (interrupts the running tool) | `(aic-submit-now)` |
+| `<prefix>B` (n, x) | pick `build`, `plan`, `grill`, `optimize` (or yours), then the same preview: what the concept doc says and the code doesn't do yet; visual: the concepts on those lines (see [Build](#build)). `:Aic build[!] [TEMPLATE]` does it without the picker; `!` sends with `--now` | `(aic-build)` |
 | `<prefix>p` | `:Aic prompts`: edit a prompt template or a compiler template (`compiler/NAME`; a built-in is copied to the project or user dir first) or make one | `(aic-prompts)` |
 | `<prefix>h` | `:Aic hold` | `(aic-hold)` |
 | `<prefix>c` | `:Aic continue [msg]` | `(aic-continue)` |
@@ -296,8 +297,37 @@ pick which ones aic applies to your buffer. The compiler sees your unsaved text.
 4. `:w` sends exactly what you see (`aic submit --rendered`) and returns to the
    buffer you were in; on an error the preview stays. A second `:w` while
    sending is ignored. Leaving the preview
-   (`<C-^>`, `:b`, `<prefix>z`) closes it and sends nothing. No normal-mode
-   keys are mapped there.
+   (`<C-^>`, `:b`, `<prefix>z`) closes it and sends nothing. The only key
+   mapped there is `<C-t>`, when the template has `{{tests}}` (see [Build](#build)).
+
+### Build
+
+`:Aic build [TEMPLATE]` is a submit with a template that takes concepts
+(`{{concept}}`): `build` (the default), `plan`, `grill`, `optimize`, or a
+project/user one; `<Tab>` completes them. `<prefix>B` opens a picker of them
+instead: the one last used first (else `build`). In a concept doc with no
+range it sends every **pending** concept (PROTOCOL.md "Concepts", Build): to
+build, mismatched, or changed since the code last matched it; with a range
+(visual), the concepts those lines belong to, pending or not (`optimize` needs
+one; a `{ fields }` or `//` line is its concept's, blank lines select nothing),
+also when the doc changed since its last compile, which a notice says.
+From a code file or another buffer it uses the project's concept doc: the
+only one, or the one whose index maps that file, else it asks. `!` sends with
+`--now`, as `<prefix>S`. Picking one of them in the `<prefix>s` picker does
+the same. Before rendering it refuses, in one line: with no worker (run `aic
+init` once, then `claude` in the project inside tmux), and with unsaved
+changes in the doc (`:w` first: the build is made from the compile of the
+saved doc). The CLI refuses when the doc changed since its last compile (with
+no range), while it compiles, and when nothing is pending. A template of yours
+that sends several concepts without `{{several}}` in it is named in a notice
+(its words may say "this concept").
+
+
+In the preview of a template with `{{tests}}`, the line under the header says
+`tests on` or `tests off`, and `<C-t>` swaps the sentence (`Add tests for each
+change.` / `No tests, unless absolutely necessary.`) where it still reads as
+rendered, keeping every other edit; edited away, it says so and changes
+nothing. The choice that is sent becomes the project's default.
 
 Templates: PROTOCOL.md "Prompt templates". `:Aic prompts` lists them (+ new
 template from a skeleton); built-ins are read-only, so picking one copies it
@@ -492,8 +522,9 @@ concept's path and status, its `// comment` and its diagnostics' messages as
 markdown (inline code, emphasis, lists, links with their target dimmed after
 them; markers concealed), then touch
 and the graph without the line that repeats the concept, ruled apart. One
-`aic hover` call, async; a result for a line the cursor left is dropped. No
-code yet: its status and comment only. A new line: its comment and "not
+`aic hover` call, async; a result for a line the cursor left is dropped. A
+pending concept (see [Build](#build)) has the CLI's `pending build[, sent
+HH:MM]` under its status. No code yet: its status, that line and its comment only. A new line: its comment and "not
 indexed yet, :w".
 
 ## Highlight groups
@@ -665,7 +696,9 @@ timers), quickfix and diagnostics, AI blame against a fake aigource
 refetches only the files it names), human-edit hunks, the
 statusline, hold/continue, submit (picker order, broken templates, input,
 preview header flag, `:w` sends the edited text with its receipt, leaving
-cancels, render errors, `:Aic prompts` copy/new), docs (new doc with/without the compile
+cancels, render errors, `:Aic prompts` copy/new), `:Aic build` (no range, a range, `!`, no
+worker, an unsaved doc, from a code file with one or several concept docs, `:Aic build plan`, completion,
+the `<prefix>B` picker and its order, `<C-t>` keeping edits), docs (new doc with/without the compile
 marker, a new `.aic` doc, per-doc diagnostics and statusline, picker, `--doc` on submit/ask),
 concept docs (filetype, syntax groups, ftplugin options, `gd` to code, `:w`
 compiles, diagnostics, a name in both kinds refused),

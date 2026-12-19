@@ -253,8 +253,9 @@ class ReadTest(Base):
         self.assertIn("What it will touch (it has no code yet, so its parent's):", b)
         self.assertIn("- tests: test_login", b)
         self.assertTrue(r["header"].startswith("[aic] Please build this concept"))
-        self.assertIn("update its command in my start file; else leave start alone", r["header"])
-        self.assertIn("If there is no `start` file yet and this adds something runnable, create one.", b)
+        self.assertTrue(r["header"].endswith("my notes below. Keep the rest working. Add tests for each change."))
+        self.assertIn("update its command in my start file; else leave start alone. If there is no `start` file yet "
+                      "and it adds something runnable, create one.", b)
         self.assertNotIn("leave `start` alone", b)  # (the header says when; the body doesn't repeat it)
         self.assertIn(prompts.START_RULES, b)
         self.put(".aic/docs/plain.md", "<!-- aic: compile -->\nexport_notes\n")
@@ -404,7 +405,7 @@ class ReviewTest(Base):
 
     def test_brief_keeps_trailing_note_lines(self):
         self.compile(FIRST)
-        b = concepts.brief(self.root, "app", 2)
+        b = concepts.build(self.root, "app", 2)["text"]
         self.assertIn("    log_in // lock after 5 failures\n        count_failures\n            // per user\n", b)
 
     def test_new_doc_never_replaces_one_made_meanwhile(self):
@@ -535,7 +536,7 @@ class TargetTest(Base):
         self.assertTrue(g.startswith("server.py:failures\n"))
         h = concepts.hover(self.root, None, "export_notes")  # no code yet
         self.assertEqual((h["concept"]["status"], h["concept"]["comment"], h["touch"]), ("to-build", "to come", None))
-        self.assertEqual(concepts.hover_text(h), "L6 server_app/export_notes to-build\nto come\n"
+        self.assertEqual(concepts.hover_text(h), "L6 server_app/export_notes to-build\npending build\nto come\n"
                                                  "to build: nothing exports notes")
 
 
@@ -559,6 +560,18 @@ class CliTest(Base):
         self.assertEqual(json.loads(out)["concept"]["line"], 2)
         rc, out = self.run_cli("render", "--prompt", "build", "--doc", "app", "--from", "6", "--json")
         self.assertIn("export_notes", json.loads(out)["body"])
+        rc, out = self.run_cli("render", "--prompt", "build", "--doc", "app", "--json")  # no lines: what is pending
+        self.assertEqual([b["key"] for b in json.loads(out)["receipt"]["built"]], ["server_app/export_notes"])
+        rc, out = self.run_cli("hover", "export_notes", "--json")
+        self.assertEqual((json.loads(out)["concept"]["pending"], json.loads(out)["text"].split("\n")[1]),
+                         ("pending build", "pending build"))
+        err = io.StringIO()
+        self.put(".aic/docs/app.aic", DOC + "    log_out\n")
+        with mock.patch("sys.stderr", err):
+            rc, out = self.run_cli("render", "--prompt", "build", "--doc", "app")
+        self.assertEqual((rc, err.getvalue()), (1, "aic: app changed since its last compile: save it (or `aic compile "
+                                                   "--doc app`) and build when that is done (or select the concepts "
+                                                   "to build)\n"))
 
     def test_shown_text_has_no_control_characters(self):
         self.compile(FIRST)
@@ -725,6 +738,316 @@ class ReviewFixesTest(Base):
             concepts.compile(self.root, "app")
         self.assertIn("compiling.app.pid", seen[0])
         self.assertIn("compiling.app.lock", seen[0])
+
+
+ALL_OK = {"summary": "", "concepts": [
+    {"line": 1, "code": [], "status": "ok"},
+    {"line": 2, "code": ["server.py:login", "server.py:LIMIT"], "status": "ok"},
+    {"line": 3, "code": ["server.py:failures"], "status": "ok"},
+    {"line": 5, "code": ["server.py:login"], "status": "ok"},
+    {"line": 6, "code": ["server.py:health"], "status": "ok"},
+    {"line": 7, "code": ["server.py:health"], "status": "ok"}], "symbols": FIRST["symbols"]}
+NONE = {"summary": "", "concepts": [], "symbols": []}
+
+
+class BuildTest(Base):
+    """`build` with no lines: every concept the code does not implement as written (pending)."""
+
+    def pending(self):
+        nodes, by_key, _, _ = concepts._current(self.root, "app")
+        text = docs.read(self.root, "app")
+        return [n["key"] for n in nodes if concepts._shape(nodes, n) is n and concepts._pending(text, nodes, by_key, n)]
+
+    def edit(self, old, new, answer):
+        self.put(".aic/docs/app.aic", docs.read(self.root, "app").replace(old, new))
+        return self.compile(answer)
+
+    def build(self, *lines):
+        return prompts.render(self.root, None, "build", "app", *lines)
+
+    def test_pending_after_compiles(self):
+        self.compile(ALL_OK)
+        self.assertEqual(self.pending(), [])  # an unchanged ok concept is not pending
+        idx = concepts.load_index(self.root, "app")
+        c6 = next(c for c in idx["concepts"] if c["line"] == 6)
+        self.assertEqual(c6["ok_text"], "export_notes // to come\n    { title, body }")  # its line and its fields
+        # a new line: to build
+        self.edit("    lock_screen\n", "    lock_screen\n    log_out\n", {"summary": "", "concepts": [
+            {"line": 6, "code": [], "status": "to-build", "message": "no logout"}], "symbols": []})
+        self.assertEqual(self.pending(), ["server_app/log_out"])
+        # an edited note the compile leaves unanswered: pending by its text alone, and the diff shows the change
+        self.edit("lock after 5 failures", "lock after 3 failures", NONE)
+        self.assertEqual(self.pending(), ["server_app/log_in", "server_app/log_out"])
+        b = self.build()["body"]
+        self.assertIn("2 concepts, in this order", b)
+        self.assertIn("Changed since the code last matched it:\n    - log_in // lock after 5 failures\n"
+                      "    + log_in // lock after 3 failures\nLast compile: not checked against this text yet", b)
+        # it compiles ok: off the list by itself
+        self.compile({"summary": "", "concepts": [{"line": 2, "code": ["server.py:login", "server.py:LIMIT"],
+                                                   "status": "ok"}], "symbols": []})
+        self.assertEqual(self.pending(), ["server_app/log_out"])
+
+    def test_edited_fields_child_is_its_owners_change(self):
+        self.compile(ALL_OK)
+        self.edit("{ title, body }", "{ title, body, tags }", {"summary": "", "concepts": [
+            {"line": 6, "code": ["server.py:health"], "status": "mismatch", "message": "no tags"},
+            {"line": 7, "code": [], "status": "to-build", "message": "tags"}], "symbols": []})
+        self.assertEqual(self.pending(), ["server_app/export_notes"])  # (the fields line is part of it)
+        b = self.build()["body"]
+        self.assertIn("Concept: server_app > export_notes   (concept doc `app`, line 6)", b)  # one concept: brief
+        self.assertIn("Changed since the code last matched it:\n    -     { title, body }\n"
+                      "    +     { title, body, tags }\n", b)
+        self.assertIn("Last compile: mismatch — no tags\nLast compile of { title, body, tags }: to-build — tags", b)
+
+    def test_mismatch_untouched_by_the_human(self):
+        self.compile(ALL_OK)
+        self.put("server.py", SERVER.replace("LIMIT = 5", "LIMIT = 3"))
+        self.compile({"summary": "", "concepts": [
+            {"line": 2, "code": ["server.py:login", "server.py:LIMIT"], "status": "mismatch", "message": "3, not 5"}],
+            "symbols": [{"id": "server.py:LIMIT", "what": "the limit", "concepts": [2]}]})
+        self.assertEqual(self.pending(), ["server_app/log_in"])
+        r = self.build()
+        self.assertNotIn("Changed since", r["body"])  # the doc says what the code matched; the code moved
+        self.assertIn("Last compile: mismatch — 3, not 5", r["body"])
+        self.assertTrue(r["header"].startswith("[aic] Please build this concept of my app where it fits"))
+
+    def test_removed_with_code_still_there(self):
+        self.compile(ALL_OK)
+        self.edit("        count_failures\n            // per user\n", "", {"summary": "", "concepts": [
+            {"line": 2, "code": ["server.py:login", "server.py:LIMIT"], "status": "ok"}], "symbols": []})
+        idx = concepts.load_index(self.root, "app")
+        self.assertEqual([(r["key"], r["code"]) for r in idx["removed"]],
+                         [("server_app/log_in/count_failures", ["server.py:failures"])])
+        with self.assertRaises(prompts.PromptError) as cm:  # nothing pending: only removed ones is no build
+            self.build()
+        self.assertEqual(str(cm.exception), "nothing to build: the doc and the code match")
+        self.put(".aic/docs/app.aic", docs.read(self.root, "app") + "    log_out\n")
+        self.compile({"summary": "", "concepts": [{"line": 6, "code": [], "status": "to-build"}], "symbols": []})
+        b = self.build()["body"]
+        self.assertIn("Removed from my doc, their code still there:\n- server_app/log_in/count_failures (was line 3: "
+                      "count_failures // per user): server.py:11-12 (failures)\nI deleted these lines from the doc. "
+                      "Do NOT delete their code unless I say so in this message.", b)
+        self.assertNotIn("Removed", self.build(2, 2)["body"])  # (a selection sends what is selected)
+        # covered again: gone from the list
+        self.compile(NONE)  # (another compile: kept)
+        self.assertEqual(len(concepts.load_index(self.root, "app")["removed"]), 1)
+        self.put("server.py", SERVER.replace("    return 0\n", "    return 1\n"))
+        self.compile({"summary": "", "concepts": [
+            {"line": 2, "code": ["server.py:login", "server.py:LIMIT", "server.py:failures"], "status": "ok"}],
+            "symbols": [{"id": "server.py:failures", "what": "counts", "concepts": [2]}]})
+        self.assertEqual(concepts.load_index(self.root, "app")["removed"], [])
+
+    def test_removed_until_its_code_is_gone(self):
+        self.compile(ALL_OK)
+        self.edit("        count_failures\n            // per user\n", "", {"summary": "", "concepts": [
+            {"line": 2, "code": ["server.py:login", "server.py:LIMIT"], "status": "ok"}], "symbols": []})
+        self.put("server.py", SERVER.replace("def failures(user):\n    return 0\n", ""))
+        self.compile(NONE)
+        self.assertEqual(concepts.load_index(self.root, "app")["removed"], [])
+
+    def test_rename_is_removed_plus_new(self):
+        self.compile(ALL_OK)
+        self.edit("count_failures", "tally_failures", {"summary": "", "concepts": [
+            {"line": 3, "code": [], "status": "to-build", "message": "nothing tallies"}], "symbols": []})
+        self.assertEqual(self.pending(), ["server_app/log_in/tally_failures"])
+        b = self.build()["body"]
+        self.assertIn("- server_app/log_in/count_failures (was line 3:", b)
+        self.assertIn("If one of the new concepts above is one of these renamed or moved, treat it as that", b)
+        self.put("server.py", SERVER + "\n\ndef helper():\n    pass\n")
+        self.compile({"summary": "", "concepts": [{"line": 3, "code": ["server.py:failures"], "status": "ok"}],
+                      "symbols": [{"id": "server.py:helper", "what": "h", "concepts": []}]})
+        self.assertEqual((self.pending(), concepts.load_index(self.root, "app")["removed"]), ([], []))
+
+    def test_an_old_index_needs_no_new_call(self):
+        self.compile(FIRST)
+        p = concepts.index_path(self.root, "app")
+        idx = paths.read_json(p)
+        for c in idx["concepts"]:
+            del c["ok_text"]
+        for k in ("removed", "doc_sha"):
+            del idx[k]
+        paths.write_json(p, idx)
+        self.assertEqual(self.pending(), ["server_app/export_notes"])  # from the statuses
+        self.assertIn("Concept: server_app > export_notes", self.build()["body"])
+        os.utime(docs.path(self.root, "app"), (idx["built_at"] + 5, idx["built_at"] + 5))  # (saved after it)
+        with self.assertRaises(prompts.PromptError):
+            self.build()
+        d = self.compile()
+        self.assertEqual(d["index"]["calls"], 0)  # nothing asked because of the new fields
+        c2 = next(c for c in concepts.load_index(self.root, "app")["concepts"] if c["line"] == 2)
+        self.assertEqual(c2["ok_text"], "log_in // lock after 5 failures")
+
+    def test_one_and_several(self):
+        self.compile(FIRST)
+        r = self.build()
+        self.assertEqual(r["receipt"]["built"], [{"key": "server_app/export_notes",
+                                                   "text": "export_notes // to come\n    { title, body }"}])
+        self.assertIn("Concept: server_app > export_notes   (concept doc `app`, line 6)", r["body"])
+        self.assertIn("If this adds, renames or removes something I run", r["body"])
+        self.put(".aic/docs/app.aic", DOC + "    log_out\n    reset_password\n")
+        self.compile({"summary": "", "concepts": [{"line": 8, "code": [], "status": "to-build", "message": "a"},
+                                                  {"line": 9, "code": [], "status": "to-build", "message": "b"}],
+                      "symbols": []})
+        r = self.build()
+        b = r["body"]
+        self.assertTrue(r["header"].startswith("[aic] Please build these concepts of my app, one change each"))
+        self.assertLessEqual(len(r["header"]), prompts.MAX_HEADER)
+        self.assertIn("3 concepts, in this order (concept doc `app`). Each is a separate change", b)
+        self.assertIn("If one of them adds, renames or removes something I run", b)
+        self.assertEqual(b.count("- parent server_app (line 1)"), 1)  # what they share: once
+        self.assertEqual(b.count("What the ones with no code yet will touch (their parent's code):"), 1)
+        self.assertIn("\n1. export_notes (line 6)\n    export_notes // to come\n        { title, body }\n"
+                      "Last compile: to-build — nothing exports notes\n\n2. log_out (line 8)\n    log_out\n"
+                      "Last compile: to-build — a\n\n3. reset_password (line 9)", b)
+        self.assertNotIn("sibling export_notes", b)  # (they are listed, not their own siblings)
+        self.assertIn("- sibling log_in // lock after 5 failures (line 2)", b)
+        sel = self.build(2, 3)  # a selection: what is on those lines, pending or not
+        self.assertEqual([x["key"] for x in sel["receipt"]["built"]], ["server_app/log_in",
+                                                                       "server_app/log_in/count_failures"])
+        self.assertIn("== Under server_app > log_in (line 2) ==", sel["body"])
+        self.assertEqual([x["key"] for x in self.build(6, 7)["receipt"]["built"]], ["server_app/export_notes"])
+
+    def test_refusals(self):
+        with self.assertRaises(prompts.PromptError) as cm:
+            self.build()
+        self.assertIn("app has no index yet", str(cm.exception))
+        self.compile(ALL_OK)
+        with self.assertRaises(prompts.PromptError) as cm:
+            self.build()
+        self.assertEqual(str(cm.exception), "nothing to build: the doc and the code match")
+        self.put(".aic/docs/app.aic", DOC + "    log_out\n")  # saved, not compiled yet
+        with self.assertRaises(prompts.PromptError) as cm:
+            self.build()
+        self.assertIn("app changed since its last compile", str(cm.exception))
+        r = self.build(2, 2)  # selected concepts: built from the stale index, which it says
+        self.assertIn("(Note: My concept doc changed since aic last compiled it, so where things are in the code "
+                      "may be out of date.)", r["body"])
+        self.assertEqual(r["warnings"], ["app: " + concepts.STALE])
+        with self.assertRaisesRegex(prompts.PromptError, "nothing to build on lines 9-9: no concept there"):
+            self.build(9, 9)  # (past the end)
+        self.compile({"summary": "", "concepts": [{"line": 8, "code": [], "status": "to-build"}], "symbols": []})
+        paths.write_text(os.path.join(concepts.cdir(self.root), "compiling.app.pid"), str(os.getpid()))
+        with self.assertRaises(prompts.PromptError) as cm:
+            self.build()
+        self.assertEqual(str(cm.exception), "app is compiling: wait for it to finish, then build")
+        # a marker left by a dead compile whose pid now runs something else: not compiling
+        paths.write_text(os.path.join(concepts.cdir(self.root), "compiling.app.pid"), "%d 1" % os.getpid())
+        self.assertIn("log_out", self.build()["body"])
+        paths.write_text(os.path.join(concepts.cdir(self.root), "compiling.app.pid"),
+                         "%d %s" % (os.getpid(), concepts._started(os.getpid())))
+        with self.assertRaises(prompts.PromptError):
+            self.build()
+        paths.write_text(os.path.join(concepts.cdir(self.root), "compiling.app.pid"), "")
+        self.assertIn("log_out", self.build()["body"])
+
+    def test_sent_is_recorded_only_when_sent(self):
+        from aic import worker
+        self.compile(FIRST)
+        r = self.build()
+        self.assertFalse(os.path.exists(concepts.sent_path(self.root, "app")))  # rendering is not sending
+        with mock.patch.object(worker, "deliver", side_effect=worker.WorkerError("pane gone")):
+            with self.assertRaises(worker.WorkerError):
+                worker.send_rendered(self.root, "S1", r["header"], r["body"], r["receipt"])
+        self.assertFalse(os.path.exists(concepts.sent_path(self.root, "app")))
+        with mock.patch.object(worker, "deliver", lambda *a, **k: "%9"), \
+                mock.patch.object(paths, "now", lambda: 1700000000.0):
+            worker.send_rendered(self.root, "S1", r["header"], r["body"], r["receipt"])
+        sent = paths.read_json(concepts.sent_path(self.root, "app"))
+        self.assertEqual(sent["concepts"]["server_app/export_notes"]["at"], 1700000000.0)
+        when = concepts._clock(1700000000.0)
+        self.assertIn("(sent before, at %s, still not built)" % when, self.build()["body"])
+        h = concepts.hover(self.root, None, "export_notes")
+        self.assertEqual(h["concept"]["pending"], "pending build, sent " + when)
+        self.assertEqual(concepts.hover(self.root, None, "{ title, body }")["concept"]["pending"],
+                         "pending build, sent " + when)  # (a fields line: its owner's)
+        self.assertEqual(concepts.hover(self.root, None, "log_in")["concept"]["pending"], "")
+        # an edited text is a new request, not a retry
+        self.edit("// to come", "// to come soon", {"summary": "", "concepts": [
+            {"line": 6, "code": [], "status": "to-build"}], "symbols": []})
+        self.assertNotIn("sent before", self.build()["body"])
+        bad = dict(r["receipt"], built=[{"key": 1}])
+        with self.assertRaises(worker.WorkerError):
+            worker.send_rendered(self.root, "S1", r["header"], r["body"], bad)
+
+
+class BuildFamilyTest(Base):
+    """build, plan, grill, optimize: one {{concept}}, one {{tests}} switch."""
+    FAMILY = ("build", "plan", "grill", "optimize")
+
+    def setUp(self):
+        super().setUp()
+        self.compile(FIRST)
+
+    def render(self, name, *lines, **kw):
+        return prompts.render(self.root, None, name, "app", *lines, **kw)
+
+    def test_each_renders_pending_and_a_selection(self):
+        for name in self.FAMILY:
+            sel = self.render(name, 2, 3)
+            self.assertIn("2 concepts, in this order", sel["body"], name)
+            self.assertIn("these concepts", sel["header"], name)
+            self.assertLessEqual(len(sel["header"]), prompts.MAX_HEADER)
+            if name == "optimize":
+                continue
+            r = self.render(name)
+            self.assertIn("Concept: server_app > export_notes", r["body"], name)
+            self.assertIn("this concept", r["header"], name)
+        for name in self.FAMILY:  # (said once, in the shared {{concept}})
+            body = self.render(name, 2)["body"]
+            self.assertEqual(body.count("take a screenshot of each changed one before and after"), 1, name)
+            self.assertIn("If you can't (no browser tool, the app won't start), say so instead of skipping it. Leave "
+                          "no server running afterwards, and take no screenshots for changes with nothing to see.", body)
+        self.assertIn("Look for: speed, repeated queries, needless work, memory.", self.render("optimize", 3)["body"])
+        self.assertIn("If you are not allowed to write the doc, don't work around that: put the doc text you "
+                      "propose in your answer", self.render("plan")["body"])
+        self.assertIn("ask me about the implementation details and edge cases", self.render("grill")["header"])
+
+    def test_optimize_needs_a_selection(self):
+        with self.assertRaises(prompts.PromptError) as cm:
+            self.render("optimize")
+        self.assertEqual(str(cm.exception), "optimize: select the concepts first (V in the concept doc, or --from N "
+                                            "--to M)")
+
+    def test_the_tests_switch(self):
+        on, off = "Add tests for each change.", "No tests, unless absolutely necessary."
+        self.assertEqual(prompts.TESTS, {True: on, False: off})
+        for name in self.FAMILY:
+            r = self.render(name, 2, 2)
+            self.assertTrue(r["header"].endswith(on) and r["receipt"]["tests"], name)
+            self.assertEqual(r["tests_forms"], {"on": on, "off": off})
+            r = self.render(name, 2, 2, tests=False)
+            self.assertTrue(r["header"].endswith(off) and r["receipt"]["tests"] is False, name)
+            self.assertTrue(self.render(name, 2, 2)["header"].endswith(off), name)  # remembered
+            self.render(name, 2, 2, tests=True)
+        self.assertIn("Existing tests must keep passing. " + off, self.render("optimize", 2, tests=False)["header"])
+        self.assertNotIn("tests_forms", prompts.render(self.root, None, "start", "app"))  # (no {{tests}} in it)
+        from aic import worker
+        r = self.render("build", tests=True)
+        self.assertTrue(r["receipt"]["tests"])
+        receipt = dict(r["receipt"], tests=False)  # (the editor's preview toggled it)
+        with mock.patch.object(worker, "deliver", lambda *a, **k: "%9"):
+            worker.send_rendered(self.root, "S1", r["header"].replace(on, off), r["body"], receipt)
+        self.assertTrue(self.render("build")["header"].endswith(off))  # what was sent is the last choice
+        with self.assertRaises(worker.WorkerError):
+            worker.send_rendered(self.root, "S1", r["header"], r["body"], dict(r["receipt"], tests="no"))
+
+    def test_cli_flag_is_remembered(self):
+        out = io.StringIO()
+        with mock.patch.object(paths, "find_root", lambda *a: self.root), mock.patch("sys.stdout", out):
+            self.assertEqual(cli.main(["render", "--prompt", "build", "--doc", "app", "--no-tests", "--json"]), 0)
+        self.assertTrue(json.loads(out.getvalue())["header"].endswith("No tests, unless absolutely necessary."))
+        self.assertEqual(paths.read_json(prompts.settings_path(self.root)), {"tests": False})
+        self.assertFalse(prompts.tests_choice(self.root))
+
+    def test_listing_and_overrides(self):
+        ls = {t["name"]: t for t in prompts.listing(self.root)}
+        self.assertEqual({n for n, t in ls.items() if t.get("uses_concept")}, set(self.FAMILY))
+        self.put(".aic/prompts/build.md", '---\nheader: "Build {{^several}}it{{/several}}{{#several}}them'
+                                          '{{/several}}. {{tests}}"\n---\n{{concept}}\n')
+        r = self.render("build", 2, 3, tests=False)
+        self.assertEqual((r["header"], r["receipt"]["source"]), ("[aic] Build them. No tests, unless absolutely "
+                                                                 "necessary.", "project"))
+        self.assertIn("2 concepts, in this order", r["body"])
 
 
 class RunClaudeTest(unittest.TestCase):

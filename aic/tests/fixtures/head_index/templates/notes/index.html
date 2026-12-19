@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Your notes</h1>
+{% if notes %}
+  <ul>
+  {% for note in notes %}
+    <li><a href="{{ url_for('notes.view', note_id=note.id) }}">{{ note.title }}</a>{% if note.share_token %} (shared){% endif %}</li>
+  {% endfor %}
+  </ul>
+{% else %}
+  <p>No notes yet. <a href="{{ url_for('notes.create') }}">Write one</a>.</p>
+{% endif %}
+{% endblock %}

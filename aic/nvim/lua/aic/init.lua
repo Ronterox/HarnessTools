@@ -157,6 +157,7 @@ local function setup_keymaps(prefix)
   map({ 'n', 'x' }, 'f', '<Plug>(aic-fix)', 'ask the compiler to fix the doc (pick fixes)')
   map({ 'n', 'x' }, 's', '<Plug>(aic-submit)', 'submit')
   map({ 'n', 'x' }, 'S', '<Plug>(aic-submit-now)', 'submit now')
+  map({ 'n', 'x' }, 'B', '<Plug>(aic-build)', 'build (pick build/plan/grill/optimize): pending concepts, visual: the selected ones')
   map('n', 'h', '<Plug>(aic-hold)', 'hold')
   map('n', 'c', '<Plug>(aic-continue)', 'continue')
   map('n', '?', '<Plug>(aic-ask)', 'ask at cursor')
@@ -287,6 +288,14 @@ function M.submit(o)
   o = o or {}
   ensure(function()
     mod('submit').start(o)
+  end)
+end
+
+-- :Aic build[!] [TEMPLATE], <prefix>B (pick = true): a template that takes concepts, through the preview.
+-- o = { prompt, pick, range, line1, line2, bang }
+function M.build(o)
+  ensure(function()
+    mod('submit').build(o or {})
   end)
 end
 

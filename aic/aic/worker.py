@@ -10,9 +10,10 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 
-from . import docs, paths, prompts
+from . import docs, paths, prompts, style
 
 SKILLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
 HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
@@ -301,6 +302,17 @@ def send_rendered(root, sid, header, body, receipt, now=False):
             paths.update_json(os.path.join(sdir, "state.json"), submit_seq=max(cur, receipt["seq"]))
         paths.control(root, sid, "submit", text=header + "\n" + body, now=bool(now),
                 prompt=receipt.get("prompt"), doc=receipt.get("doc"))
+        # bookkeeping for later renders: never in the way of recording what was delivered (above)
+        try:
+            if isinstance(receipt.get("tests"), bool):  # (the {{tests}} choice that went out is the project's last)
+                prompts.tests_choice(root, receipt["tests"])
+            if receipt.get("built"):  # (a build: which concept texts went out, for the next build and hover)
+                from . import concepts
+                concepts.record_sent(root, receipt["doc"], receipt["built"])
+        except (OSError, ValueError, TypeError, AttributeError) as e:
+            se = style.Style(sys.stderr)
+            sys.stderr.write("%s: delivered, but not remembered for the next build: %s\n" % (
+                se("warning", "aic"), se.auto(style.printable(str(e)))))
     if not busy:
         state = "sent"
     elif now:
@@ -310,13 +322,14 @@ def send_rendered(root, sid, header, body, receipt, now=False):
     return "submitted to %s: %s" % (pane, state)
 
 
-def submit(root, sid, line_from=None, line_to=None, now=False, doc=docs.DEFAULT, prompt=None, input_text=None):
+def submit(root, sid, line_from=None, line_to=None, now=False, doc=docs.DEFAULT, prompt=None, input_text=None,
+           tests=None):
     """Render prompt template `prompt` (default: `selection` for a line range,
     else `spec`) and send it without a preview: built-in templates only (a
     project or user template, possibly written by the worker, must be seen
     first: render it and send with send_rendered)."""
     r = prompts.render(root, sid, prompt or ("selection" if line_from else "spec"), doc, line_from, line_to,
-                       input_text, builtin_only=True)
+                       input_text, builtin_only=True, tests=tests)
     return send_rendered(root, sid, r["header"], r["body"], r["receipt"], now)
 
 

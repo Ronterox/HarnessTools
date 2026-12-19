@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# @describe The notes app (Flask): serve it, run its tests, list its routes
+# @meta require-tools uv
+
+set -euo pipefail
+
+# Flask and pytest from requirements.txt, in uv's cache: nothing installed globally
+py() { PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with-requirements requirements.txt "$@"; }
+
+main() {
+    send serve
+}
+
+# @cmd Serve the app on 127.0.0.1 (Flask's dev server; it creates instance/notes.sqlite on start)
+# @option -p --port=5000 The port
+# @flag --debug Reload on code changes, show the debugger
+serve() {
+    py flask --app app run --port "$argc_port" ${argc_debug:+--debug}
+}
+
+# @cmd Run the tests (pytest)
+# @arg args~ pytest arguments, e.g. -k share -x
+test() {
+    py pytest -p no:cacheprovider tests "$@"
+}
+
+# @cmd List the app's routes
+routes() {
+    py flask --app app routes
+}
+
+eval "$(start-tool extend)"
+eval "$(argc --argc-eval "$0" "$@")"

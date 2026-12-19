@@ -303,13 +303,35 @@ and have the AI build what you add. The code stays the truth.
   of `aic fix --doc`, checked by the same rules, and the human applies it. To
   collapse, the human deletes lines. The parent's children then changed, so
   the next compile asks about the parent again and gives the code back to it.
-- **Build is a submit template.** `build` places `{{concept}}`: the concept's
-  path in the tree, its lines and note, its parent and siblings with their
-  code, and what it will touch. A concept with no code touches its parent's
-  code. Picking a concept line and the `build` template is the normal submit
-  path (`aic render --prompt build --from N`, or a visual submit in Neovim),
-  so it gets the same preview and checks as any other submit. `render` also
+- **Build is a submit template.** `build` places `{{concept}}`: with no
+  selection, everything the doc says that the code does not do yet; with
+  one, the selected concepts. "Not done yet" is measured against what the
+  code matched, not against what was sent: the index keeps, per concept, the
+  text it last compiled ok with (its line, `//` notes and `{ fields }`), so a
+  concept is pending when it is to-build or mismatched, or its text moved on
+  from that. A half-finished build stays pending and goes out again; a
+  concept that compiles ok drops off by itself, with no bookkeeping by the
+  worker. Edits since the last ok go out as a small -/+ diff of just that
+  concept, so "5 per username" -> "3 per username" is visible. Several
+  concepts are grouped under their parent and what they share (where they
+  fit, the parent's code they will touch) is said once. A concept with no
+  code touches its parent's code. Concepts the human deleted whose code is
+  still there and uncovered are listed apart, with the worker told not to
+  delete that code unless the human says so in the message; a rename or a
+  move reads as removed plus new, and the message says so. Building from a
+  stale index is refused (the index records the sha of the doc text it
+  compiled; an older one falls back on mtimes), as is a build while the doc
+  compiles. Which concept texts a build sent is recorded project-wide when it
+  is delivered (not on render), so a retry says "sent before, at HH:MM, still
+  not built", and `K` says "pending build". The same `{{concept}}` serves
+  `plan` (write the doc out in full first, then the code), `grill` (ask first)
+  and `optimize` (selected concepts' code, behaviour unchanged): only the ask
+  differs, and `{{tests}}` switches tests on or off for all of them. It is
+  the normal submit path, with the same preview and checks; `render` also
   works with no worker attached, because there is nothing to diff yet.
+  Measured on a copy of the Flask demo (header + body): one pending concept
+  3.8 kB, three 6.5 kB, five 8.1 kB, of which 1.7 kB each time is the
+  start-file paragraph and rules.
 - **Neovim, what falls out:** `gd` on a concept line jumps to its first code
   span, from the index. It matches by the line's text, so it still works while
   lines move between compiles. The quickfix and signs come from the existing

@@ -32,8 +32,11 @@ from . import anchors, docs, paths
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts")
 KEYS = {"description", "header", "requires", "marks_sent", "input"}
 VARS = ["doc", "doc.name", "selection", "selection.lines", "content", "previous", "changed", "diff",
-        "anchors", "hand_edits", "diagnostics", "input", "concept", "start_rules"]
-DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept"}
+        "anchors", "hand_edits", "diagnostics", "input", "concept", "several", "tests", "start_rules"]
+DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept", "several"}
+# {{tests}}: whether the worker adds tests (`--tests`/`--no-tests`; the last choice is the project's, in
+# .aic/settings.json; default: add them)
+TESTS = {True: "Add tests for each change.", False: "No tests, unless absolutely necessary."}
 # {{start_rules}}: how the human's `start` file is written (`aic run` lists it; build and start send it)
 START_RULES = """How my `start` file works (`start NAME` in my shell runs a command, a bare `start` runs main):
 - It is an executable bash file named `start` at the project root, read by argc (https://github.com/sigoden/argc).
@@ -65,7 +68,8 @@ HIDDEN = {"Cc", "Cf", "Cs", "Zl", "Zp", "Zs"}  # (Zs: every space but " ")
 HIDDEN_EXTRA = {"\u034f", "\u115f", "\u1160", "\u3164", "\uffa0"}  # blank-looking letters
 MAX_HEADER = 300
 # in the pasted body: hidden text (Unicode tags) and bidi overrides
-BODY_BAD = re.compile("[\U000E0000-\U000E007F\u202A-\u202E\u2066-\u2069]")
+# (and C0 controls but tab and newline: ESC could end tmux's bracketed paste early, a CR acts as Enter)
+BODY_BAD = re.compile("[\U000E0000-\U000E007F\u202A-\u202E\u2066-\u2069\x00-\x08\x0b-\x1f\x7f]")
 PREFIX = "[aic] "
 ANCHOR_INTRO = "\n\nReferenced context (resolved from my @anchors):\n\n"
 EDITS_INTRO = "\n\nMy hand edits since my last message: "
@@ -207,7 +211,8 @@ def listing(root):
             meta, body = parse(paths.read_text(item["path"]), item["name"])
             item.update(description=meta.get("description") or "", header=meta["header"],
                         requires=meta["requires"], input=meta.get("input"),
-                        marks_sent=meta["marks_sent"], uses_input=_uses(meta["header"] + body, "input"))
+                        marks_sent=meta["marks_sent"], uses_input=_uses(meta["header"] + body, "input"),
+                        uses_concept=_uses(meta["header"] + body, "concept"))
         except PromptError as e:
             item["error"] = str(e)
     return out
@@ -336,21 +341,35 @@ def check_header(header):
     return h
 
 
+CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def visible(text):
+    """Text that comes from files (the doc, anchors' content, diffs): its control characters (but tab and
+    newline) shown as their visible symbols (U+2400 + code, DEL U+2421), so it can be sent: the human can't
+    take them out of a file the prompt quotes. Template text and typed input are refused instead (check_body)."""
+    return CONTROLS.sub(lambda m: chr(0x2421 if m.group() == "\x7f" else 0x2400 + ord(m.group())), text or "")
+
+
 def check_body(body):
-    """Hidden text (Unicode tags) or bidi overrides in the pasted body would
-    show the human something other than what the worker reads."""
+    """Hidden text (Unicode tags), bidi overrides or control characters in the
+    pasted body would show the human something other than what the worker
+    reads (or end the paste early)."""
     bad = sorted({"U+%04X" % ord(c) for c in BODY_BAD.findall(body or "")})
     if bad:
-        raise PromptError("the body contains invisible or direction-changing characters (%s): remove them"
+        raise PromptError("the body contains invisible, control or direction-changing characters (%s): remove them"
                           % " ".join(bad))
 
 
 # -- rendering ----------------------------------------------------------------
 def _diagnostics_text(sdir, doc):
-    d = paths.read_json(docs.diag_path(sdir, doc), {}) or {}
+    d = paths.read_json(docs.diag_path(sdir, doc), {})
     lines = []
-    for it in d.get("items") or []:
-        lines.append("- [%s] %s:%s %s" % (it.get("kind"), it.get("file"), it.get("line"), it.get("message")))
+    for it in (d.get("items") or []) if isinstance(d, dict) else []:
+        if not isinstance(it, dict):
+            continue
+        lines.append("- [%s] %s:%s %s" % (it.get("kind"), it.get("file"), it.get("line"),
+                                          " ".join(str(it.get("message")).split())))
     return "\n".join(lines)
 
 
@@ -358,12 +377,31 @@ def _hash(text):
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
+def settings_path(root):
+    return os.path.join(paths.aic_dir(root), "settings.json")
+
+
+def tests_choice(root, tests=None):
+    """{{tests}}: add tests (True) or not. A choice given (True/False) becomes the project's last one;
+    None: the last one, default True."""
+    if tests is None:
+        s = paths.read_json(settings_path(root), {})
+        return not (isinstance(s, dict) and s.get("tests") is False)
+    paths.update_json(settings_path(root), tests=bool(tests))
+    return bool(tests)
+
+
 def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, input_text=None,
-           builtin_only=False):
-    """-> {"header", "body", "receipt"}. Raises PromptError (or DocError)."""
+           builtin_only=False, tests=None):
+    """-> {"header", "body", "receipt"} (+ "tests_forms": {{tests}}'s two sentences, when the template
+    places it). tests: True/False for {{tests}} (remembered), None: the project's last choice. Raises
+    PromptError (or DocError)."""
     from . import worker  # (worker imports this module)
     t = find(root, prompt, builtin_only)
     meta = t["meta"]
+    uses = meta["header"] + t["body"]
+    if "selection" in meta["requires"] and not line_from and _uses(uses, "concept"):
+        raise PromptError("%s: select the concepts first (V in the concept doc, or --from N --to M)" % prompt)
     # no worker yet (sid None): nothing was sent and nothing edited since, so render from the doc alone
     sdir = paths.session_dir(root, sid) if sid else None
     raw = docs.read(root, doc)
@@ -384,20 +422,28 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         diff = "".join(difflib.unified_diff(previous.splitlines(True), text.splitlines(True),
                                             "spec (last submit)", "spec (now)"))
     edits = worker._human_edits_since(sdir, st.get("submit_seq", 0)) if sdir else []
-    concept = ""
+    concept, built = {"text": "", "several": ""}, None
     # a concept doc's diagnostics are the project's (.aic/concepts/), not a worker's
     is_concept = docs.is_concept(root, doc)
     ddir = docs.diag_dir(root, sdir, doc)
-    if line_from and _uses(meta["header"] + t["body"], "concept") and is_concept:
+    if is_concept and any(_uses(meta["header"] + t["body"], v) for v in ("concept", "several")):
         from . import concepts  # (concepts imports this module)
-        concept = concepts.brief(root, doc, line_from)
+        concept = concepts.build(root, doc, line_from, line_to, keep=prompt == "optimize")
+        built = concept["built"]
     values = {
         "doc": text.strip(), "doc.name": doc, "selection": selection, "selection.lines": sel_lines,
         "content": selection if line_from else text.strip(), "previous": previous,
         "changed": "yes" if text != previous else "", "diff": diff, "anchors": "",
         "hand_edits": ", ".join(edits), "diagnostics": _diagnostics_text(ddir, doc) if ddir else "",
-        "input": input_text or "", "concept": concept, "start_rules": START_RULES,
+        "input": input_text or "", "concept": concept["text"], "several": concept["several"],
+        "start_rules": START_RULES,
     }
+    for k in ("doc", "selection", "content", "previous", "diff", "diagnostics", "concept"):  # (files' text)
+        values[k] = visible(values[k])
+    with_tests = _uses(uses, "tests")
+    if with_tests:
+        tests = tests_choice(root, tests)
+        values["tests"] = TESTS[tests]
     if meta.get("input") is not None or _uses(meta["header"] + t["body"], "input"):
         if _empty(input_text):
             raise PromptError("template %s asks for input (%s)" % (prompt, meta.get("input") or "Message"))
@@ -405,7 +451,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         if _empty(values.get(r)):
             why = {"changed": "the doc is unchanged since it was last sent",
                    "selection": "select lines in the doc first", "diff": "nothing changed since the last send",
-                   "concept": "pick a concept line (--from N) in a concept doc"}
+                   "concept": "build from a concept doc (.aic/docs/<name>.aic)"}
             raise PromptError("%s: nothing to send: {{%s}} is empty%s" % (
                 prompt, r, (" (%s)" % why[r]) if r in why else ""))
 
@@ -424,7 +470,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         elif kind in ("doc", "content") and not ((diff and any(k == "diff" for k, _ in emitted))):
             src.append(v)
     ref = anchors.blocks("\n".join(src), root, sid, for_worker=True)
-    values["anchors"] = ref
+    values["anchors"] = ref = visible(ref)
     final = []
     body = _render(body_tree, values, final).strip("\n")
     placed = {k for k, _ in final}  # what the body really emitted, not just mentions
@@ -439,7 +485,22 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
                # a diff/previous in the body goes stale like a marks_sent send does
                "uses_previous": bool(placed & {"diff", "previous", "changed"}),
                "edits_sent": bool(edits), "seq": paths.last_seq(sdir) if sdir else 0}
-    return {"header": header, "body": body, "receipt": receipt}
+    if built and "concept" in placed:  # (a send records them: .aic/concepts/<doc>.sent.json)
+        receipt["built"] = built
+    out = {"header": header, "body": body, "receipt": receipt}
+    warnings = []  # (one line each: `aic render` prints them on stderr, an editor shows them)
+    if concept.get("several") and "concept" in placed and not _uses(uses, "several"):
+        warnings.append("template %s does not use {{several}}: its words may speak of one concept while it sends "
+                        "%d" % (prompt, len(built or [])))
+    if concept.get("stale") and "concept" in placed:
+        from . import concepts
+        warnings.append("%s: %s" % (doc, concepts.STALE))
+    if warnings:
+        out["warnings"] = warnings
+    if with_tests:  # (a send remembers the choice; the editor swaps the sentence in its preview)
+        receipt["tests"] = tests
+        out["tests_forms"] = {"on": TESTS[True], "off": TESTS[False]}
+    return out
 
 
 def check_receipt(root, sid, receipt):
@@ -454,9 +515,14 @@ def check_receipt(root, sid, receipt):
         raise PromptError("bad receipt: seq %r" % (seq,))
     if not isinstance(receipt.get("marks_sent"), bool) or not isinstance(receipt.get("prompt"), str) \
             or not isinstance(receipt.get("sent"), (str, type(None))) \
-            or not isinstance(receipt.get("edits_sent", False), bool):
+            or not isinstance(receipt.get("edits_sent", False), bool) \
+            or not isinstance(receipt.get("tests", False), bool):
         raise PromptError("bad receipt: render the prompt again")
     if receipt["marks_sent"] or receipt.get("uses_previous"):
         cur = paths.read_text(docs.sent_path(sdir, doc))
         if _hash(cur) != receipt.get("previous_hash"):
             raise PromptError("%s was sent to the worker after this prompt was rendered; render it again" % doc)
+    built = receipt.get("built", [])
+    if not (isinstance(built, list) and all(isinstance(b, dict) and isinstance(b.get("key"), str)
+                                            and isinstance(b.get("text"), str) for b in built)):
+        raise PromptError("bad receipt: built")

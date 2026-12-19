@@ -48,6 +48,17 @@ local subs = {
     range = true,
     desc = 'submit now (interrupts the running tool)',
   },
+  build = {
+    fn = function(o)
+      aic().build({ prompt = o.args, range = o.range, line1 = o.line1, line2 = o.line2, bang = o.bang })
+    end,
+    nargs = '?',
+    range = true,
+    bang = true,
+    complete = function(lead) return require('aic.submit').complete_build(lead) end,
+    desc = 'build what the concept doc says and the code does not do yet (or the range) with a template that '
+      .. 'takes concepts (build, plan, grill, optimize), with preview; ! sends now',
+  },
   hold = { fn = function() aic().hold() end, desc = 'hold the worker' },
   continue = { fn = function(o) aic().continue(o.args) end, nargs = '*', desc = 'release hold [with message]' },
   skill = { fn = function() aic().skill() end, desc = 'install the aic-prompts skill (run /aic-prompts in the worker)' },
@@ -217,6 +228,12 @@ plug('submit', '<Cmd>Aic submit<CR>')
 plug('submit', ':Aic submit<CR>', 'x')
 plug('submit-now', '<Cmd>Aic submit-now<CR>')
 plug('submit-now', ':Aic submit-now<CR>', 'x')
+plug('build', function() aic().build({ pick = true }) end)
+plug('build', function() -- (the visual lines, then out of visual mode)
+  local a, b = vim.fn.line('v'), vim.fn.line('.')
+  vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'nx', false)
+  aic().build({ pick = true, range = 2, line1 = math.min(a, b), line2 = math.max(a, b) })
+end, 'x')
 plug('hold', '<Cmd>Aic hold<CR>')
 plug('continue', '<Cmd>Aic continue<CR>')
 plug('compile', '<Cmd>Aic compile<CR>')

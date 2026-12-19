@@ -8,6 +8,7 @@ local util = require('aic.util')
 local api = vim.api
 local M = {
   last_prompt = {}, -- doc -> template last sent for it (this nvim session)
+  last_build = nil, -- the build template last used (this nvim session)
   buf = nil, -- the preview buffer
 }
 
@@ -86,14 +87,16 @@ local function header_problems(h)
   return out
 end
 
-local function mark(buf, now)
+local function mark(buf, ctx)
   if not api.nvim_buf_is_valid(buf) then
     return
   end
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   local h = api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ''
+  local tests = ctx.forms and (' · tests %s (<C-t>)'):format(ctx.receipt.tests and 'on' or 'off') or ''
   api.nvim_buf_set_extmark(buf, ns, 0, 0, {
-    virt_lines = { { { ('── pasted below (%s) · :w sends · leave to cancel ──'):format(now and 'send now' or 'queued'), 'Comment' } } },
+    virt_lines = { { { ('── pasted below (%s)%s · :w sends · leave to cancel ──'):format(ctx.now and 'send now' or 'queued',
+      tests), 'Comment' } } },
   })
   local problems = header_problems(h)
   for _, p in ipairs(problems) do
@@ -152,13 +155,33 @@ local function send(buf, ctx)
   end)
 end
 
--- Show rendered prompt `r` ({header, body, receipt}) for editing in the
+-- <C-t> in the preview: swap {{tests}}'s sentence for the other one where it still reads as rendered (the
+-- rest of the preview, edited or not, stays); the receipt then says which went out.
+local function toggle_tests(buf, ctx)
+  local from, to = ctx.forms.on, ctx.forms.off
+  if not ctx.receipt.tests then
+    from, to = to, from
+  end
+  for i, l in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    local a, b = l:find(from, 1, true)
+    if a then
+      api.nvim_buf_set_lines(buf, i - 1, i, false, { l:sub(1, a - 1) .. to .. l:sub(b + 1) })
+      ctx.receipt.tests = not ctx.receipt.tests
+      return mark(buf, ctx)
+    end
+  end
+  util.notify(('aic: "%s" is not in the preview any more (edited?): nothing toggled'):format(from),
+    vim.log.levels.WARN)
+end
+
+-- Show rendered prompt `r` ({header, body, receipt[, tests_forms]}) for editing in the
 -- current window. ctx = { now = bool }.
 function M.preview(r, ctx)
   if M.buf and api.nvim_buf_is_valid(M.buf) then
     pcall(api.nvim_buf_delete, M.buf, { force = true })
   end
-  ctx = vim.tbl_extend('force', ctx or {}, { receipt = r.receipt })
+  ctx = vim.tbl_extend('force', ctx or {}, { receipt = r.receipt,
+    forms = type(r.tests_forms) == 'table' and type(r.receipt.tests) == 'boolean' and r.tests_forms or nil })
   local view = require('aic.view')
   local b = api.nvim_create_buf(false, true)
   M.buf = b
@@ -184,7 +207,7 @@ function M.preview(r, ctx)
       vim.schedule(function()
         if api.nvim_buf_is_valid(b) then
           vim.bo[b].modified = false -- never blocks leaving ('nohidden'): leaving = cancel
-          mark(b, ctx.now)
+          mark(b, ctx)
         end
       end)
     end,
@@ -209,7 +232,11 @@ function M.preview(r, ctx)
     return nil
   end
   ctx.back = vim.fn.bufnr('#') > 0 and vim.fn.bufnr('#') or ctx.back
-  mark(b, ctx.now)
+  if ctx.forms then
+    vim.keymap.set('n', '<C-t>', function() toggle_tests(b, ctx) end,
+      { buffer = b, desc = 'aic: tests on/off in this prompt' })
+  end
+  mark(b, ctx)
   api.nvim_win_set_cursor(win, { 1, 0 })
   return b
 end
@@ -218,8 +245,22 @@ end
 -- render
 
 -- Render template `o.prompt` for doc `o.doc` and open the preview.
--- o = { prompt, doc, line1, line2, input, now }
+-- o = { prompt, doc, line1, line2, input, now, concepts (a template that takes concepts, as build) }
 function M.render(o)
+  if o.prompt == 'build' or o.concepts then -- (built from the saved doc's index, and only a worker can take it)
+    local w = state.status and state.status.worker
+    if not (state.sid and type(w) == 'table' and type(w.pane) == 'string') then
+      util.notify('aic: no worker to build with: run `aic init` in the project once, then start `claude` there '
+        .. 'inside tmux', vim.log.levels.ERROR)
+      return
+    end
+    local db = doc_mod().bufnr(o.doc)
+    if db and vim.bo[db].modified then
+      util.notify(('aic: %s has unsaved changes: :w first (it compiles), then build'):format(o.doc),
+        vim.log.levels.WARN)
+      return
+    end
+  end
   local args = { 'render', '--json', '--prompt', o.prompt, '--doc', o.doc }
   if o.line1 then
     vim.list_extend(args, { '--from', tostring(o.line1), '--to', tostring(o.line2 or o.line1) })
@@ -233,6 +274,9 @@ function M.render(o)
       util.notify(util.oneline(('aic render failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out))),
         vim.log.levels.ERROR)
       return
+    end
+    for _, w in ipairs(type(r.warnings) == 'table' and r.warnings or {}) do
+      util.notify('aic: ' .. util.oneline(tostring(w)), vim.log.levels.WARN)
     end
     M.preview(r, { now = o.now })
   end)
@@ -295,9 +339,103 @@ function M.start(o)
         return
       end
       req.prompt = t.name
+      req.concepts = t.uses_concept
       with_input(t, req)
     end)
   end)
+end
+
+-- The templates that take concepts (`{{concept}}`: build, plan, grill, optimize, yours), in picker order:
+-- the one last used, else `build`, first; then by name.
+function M.build_templates(list)
+  local out = vim.tbl_filter(function(t) return t.uses_concept and not t.error end, list)
+  local first = M.last_build or 'build'
+  table.sort(out, function(a, b)
+    if (a.name == first) ~= (b.name == first) then
+      return a.name == first
+    end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- :Aic build[!] [TEMPLATE] / <prefix>B (o.pick: a picker of build_templates): a template that takes concepts
+-- (default `build`), through the preview (! = it sends now). In a concept doc: every pending concept, or the
+-- concepts on the range. Elsewhere: the project's concept doc (the only one, else the one whose index maps
+-- this file, else asked). o = { prompt, pick, range, line1, line2, bang }
+function M.build(o)
+  o = o or {}
+  local d = doc_mod()
+  local function render(doc, ranged, name)
+    M.last_build = name
+    M.render({ prompt = name, doc = doc, line1 = ranged and o.line1 or nil, line2 = ranged and o.line2 or nil,
+      now = o.bang, concepts = true })
+  end
+  local function go(doc, ranged)
+    if not o.pick then
+      return render(doc, ranged, (o.prompt and o.prompt ~= '') and o.prompt or 'build')
+    end
+    backend.run({ 'prompts', '--json' }, state.root, function(ok, out, err)
+      local list = ok and util.decode(out)
+      if type(list) ~= 'table' then
+        return util.notify(util.oneline('aic prompts failed: ' .. vim.trim(err ~= '' and err or out)),
+          vim.log.levels.ERROR)
+      end
+      vim.ui.select(M.build_templates(list), {
+        prompt = ('aic: build %s%s with'):format(doc, ranged and (' lines ' .. o.line1 .. '-' .. o.line2) or ''),
+        format_item = function(t)
+          return ('%s — %s'):format(t.name, vim.fn.strcharpart(util.oneline(t.description or ''), 0, 80))
+        end,
+      }, function(t)
+        if t then
+          render(doc, ranged, t.name)
+        end
+      end)
+    end)
+  end
+  local name = d.name_of(api.nvim_get_current_buf())
+  if name and d.is_concept(name) then
+    return go(name, (o.range or 0) > 0)
+  end
+  local all = vim.tbl_filter(d.is_concept, d.names())
+  if #all <= 1 then
+    if #all == 0 then
+      return util.notify('aic: no concept doc (.aic/docs/<name>.aic): `aic concepts` writes the first one',
+        vim.log.levels.WARN)
+    end
+    return go(all[1])
+  end
+  local file = vim.fs.normalize(api.nvim_buf_get_name(0))
+  local rel = file:sub(1, #state.root + 1) == state.root .. '/' and file:sub(#state.root + 2) or nil
+  local hits = {}
+  for _, n in ipairs(all) do
+    local idx = rel and util.decode(util.read_file(state.root .. '/.aic/concepts/' .. n .. '.index.json') or '')
+    for _, c in ipairs(type(idx) == 'table' and type(idx.concepts) == 'table' and idx.concepts or {}) do
+      if vim.tbl_contains(vim.tbl_map(function(s) return s.file end, c.spans or {}), rel) then
+        table.insert(hits, n)
+        break
+      end
+    end
+  end
+  if #hits == 1 then
+    return go(hits[1])
+  end
+  vim.ui.select(#hits > 1 and hits or all, { prompt = 'aic: build from which concept doc' }, function(n)
+    if n then
+      go(n)
+    end
+  end)
+end
+
+-- :Aic build <Tab>: the templates that take concepts (`aic prompts --json`, waited for at most 3 s).
+function M.complete_build(lead)
+  local root = state.root or state.find_root()
+  local ok, r = pcall(function()
+    return vim.system({ require('aic.config').options.bin, 'prompts', '--json' }, { cwd = root, text = true }):wait(3000)
+  end)
+  local list = ok and r and r.code == 0 and util.decode(r.stdout) or {}
+  return vim.tbl_filter(function(n) return n:sub(1, #lead) == lead end,
+    vim.tbl_map(function(t) return t.name end, M.build_templates(type(list) == 'table' and list or {})))
 end
 
 ---------------------------------------------------------------------------

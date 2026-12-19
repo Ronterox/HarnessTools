@@ -144,7 +144,8 @@ Ranges are in **current** file coordinates (later edits shift earlier ranges).
 What a submit sends. Lookup, first match wins: `.aic/prompts/<name>.md`
 (project), `$XDG_CONFIG_HOME/aic/prompts/<name>.md` (user, default
 `~/.config/aic/prompts`), `aic/prompts/<name>.md` (built-in: `spec`,
-`selection`, `message`, `review`, `build`, `start`). A template that uses none
+`selection`, `message`, `review`, `start`, and the ones that take concepts: `build`, `plan`, `grill`,
+`optimize`, see Concepts, Build). A template that uses none
 of the doc's text (`start`) renders without a doc.
 
 ```markdown
@@ -167,7 +168,9 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   `@` (opens Claude Code's file picker), `\`, or anything invisible: Unicode
   categories Cc Cf Cs Co Cn Zl Zp (controls, zero-width, bidi, Unicode tags,
   private use), which would type words nobody saw in the preview. The body is
-  refused if it holds Unicode tag characters or bidi overrides. A trailing `;`
+  refused if it holds Unicode tag characters, bidi overrides or control
+  characters other than tab and newline (an ESC could end tmux's bracketed
+  paste early). A trailing `;`
   is escaped for tmux.
 - **Front matter values**: `"double"` (with `\"`) or `'single'` quotes,
   optionally followed by `# comment`; unquoted, ` #` starts a comment, so
@@ -192,7 +195,9 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
 | `hand_edits` | the human's code saves since the last submit (`file:N-M, …`) |
 | `diagnostics` | the doc's last compile items, one per line |
 | `input` | text asked for at submit (`--input`) |
-| `concept` | in a concept doc with a range: the concept on (or above) `--from`, its place in the tree and what it touches (see Concepts); else empty |
+| `concept` | in a concept doc: with no range, every pending concept; with a range, the concepts on those lines (none: the one above `--from`); their place in the tree and what they touch, then the screenshot rule (see Concepts, Build); else empty. Rendering it refuses while the doc's index is stale or compiling, and when nothing is pending. A template with `requires: [selection]` that uses it refuses with no range: `NAME: select the concepts first (…)` |
+| `several` | `yes` when `concept` holds more than one concept (so a header can say "these concepts"); else empty |
+| `tests` | `Add tests for each change.`, or with `--no-tests` `No tests, unless absolutely necessary.` (`prompts.TESTS`). The choice given is remembered in `.aic/settings.json` (also the one a send's receipt carries); none given: the last one, default tests |
 | `start_rules` | how the human's `start` file is written (argc format, `main`/`send`, naming, no secrets; `prompts.START_RULES`): `build` and `start` send it |
 
 - **Anchors** are resolved from: the body's own text, `input`, the selection,
@@ -208,7 +213,9 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   back from a file, so sending checks it first (types; `seq` an int within
   the trace; the doc name). Sending applies it: `sent.<doc>.md` := `sent`
   only when `marks_sent`; `submit_seq` := max(current, `seq`) only when
-  `edits_sent`. A send whose template is `marks_sent` or placed `diff`,
+  `edits_sent`; each `built` concept's text and the time into
+  `concepts/<doc>.sent.json` (Concepts, Build), and `tests` into
+  `settings.json`, only once it was delivered. A send whose template is `marks_sent` or placed `diff`,
   `previous` or `changed` is refused when `sent.<doc>.md` changed since
   rendering (a stale diff): render again. Sends to one worker are serialized
   (check, type, record under one lock). Editing the body in a preview does not
@@ -513,7 +520,9 @@ model call; the file is created `O_EXCL`).
   - A concept that was not answered but whose code changed through the
     units' answers is also stored with `hash: null`.
   - One compile per doc runs at a time (kernel lock
-    `concepts/compiling.D.lock`, pid in `concepts/compiling.D.pid`). A compile
+    `concepts/compiling.D.lock`; `concepts/compiling.D.pid` holds `PID
+    STARTTIME`, the process's start time from /proc, so a marker left behind
+    whose pid now runs something else is not taken for a compile). A compile
     started meanwhile writes `concepts/again.D` and prints `compile queued: …`;
     the running one then does one more pass. `aic status` reports
     `compiling` while either runs. A doc in `compile.again` that is now a
@@ -527,26 +536,50 @@ model call; the file is created `O_EXCL`).
   `index: {calls, seconds, asked}`) are always written to `.aic/concepts/`;
   editors load them from there whether or not a worker is attached. Items: status `mismatch` → kind
   mismatch, error; `incoherent` → incoherent, warning; `to-build` → kind
-  mismatch, severity info, message `to build: …`; each non-test unit no
-  concept covers → unspecified, warning, at the unit's file and line.
+  mismatch, severity info, message `to build: …`; status `ok` but never
+  judged ok as it is (`judged` false, below) → kind mismatch, severity info,
+  message `not checked: …` (Neovim shows `[not checked]`, and `aic hover`
+  status `not checked`); each non-test unit no concept covers →
+  unspecified, warning, at the unit's file and line. After a worker's turn
+  (After a turn, below) the diagnostics also have `turn: {session_id, at,
+  built, pending}`.
 
 `concepts/D.index.json` (written by aic only):
 
 ```json
-{"doc": "flask", "built_at": 1760000000.0, "summary": "...", "calls": 1, "seconds": 8.9, "cost_usd": 0.05,
- "graph_version": "<graph signature>",
+{"doc": "flask", "doc_sha": "<sha1 of the doc text it compiled>", "built_at": 1760000000.0, "summary": "...",
+ "calls": 1, "seconds": 8.9, "cost_usd": 0.05, "graph_version": "<graph signature>",
  "asked": {"concepts": ["notes_app/notes/export_notes"], "code": ["notes.py:count"]},
  "concepts": [{"key": "notes_app/log_in", "line": 16, "depth": 1, "text": "log_in", "note": "", "parent": 2,
                "parent_key": "notes_app", "children": ["notes_app/log_in/limit_failures"],
                "hash": "<sha1 of its and its ancestors' text+note>|null", "tries": 0,
                "code": ["auth.py:login"], "tests": ["tests/test_app.py:test_login_logout"],
-               "status": "ok|mismatch|to-build|incoherent", "message": "",
+               "status": "ok|mismatch|to-build|incoherent", "message": "", "ok_text": "log_in|null",
+               "ok_hash": "<sha1 of its own text>|null", "judged": true,
                "spans": [{"id": "auth.py:login", "file": "auth.py", "symbol": "login", "start": 135, "end": 155}]}],
  "symbols": [{"id": "auth.py:login", "file": "auth.py", "symbol": "login", "start": 135, "end": 155,
               "kind": "def|class|name|main|module|file", "test": false, "what": "one line",
-              "hash": "<sha1>|null", "graph": "<hash of its graph facts>", "tries": 0}]}
+              "hash": "<sha1>|null", "graph": "<hash of its graph facts>", "tries": 0}],
+ "removed": [{"key": "notes_app/log_in/old_check", "parent_key": "notes_app/log_in", "text": "old_check",
+              "note": "", "line": 19, "code": ["auth.py:old_check"]}]}
 ```
-`line` is the doc line at the last compile. Readers match entries to the
+`ok_text`: the concept's own text (its line, its `//` lines and its
+`{ fields }` children, indented from its line) when it last compiled ok:
+set when it and its fields are ok and that judgement is current (answered
+now, or not asked and `judged`); else kept from its matched entry; `null`
+when it never was. `ok_hash`: a hash of the own text (spacing aside) the
+model last answered `ok` for; kept while it is not answered again. `judged`:
+`ok_hash` is the hash of its own text now. A hash given back after `tries`
+unanswered asks is no judgement: such a concept stays pending and `not
+checked` until the model answers for it. An index from before `ok_hash`
+counts an entry with a hash and no unanswered asks as judged. An index from
+before `ok_text` has no `ok_text`, `doc_sha` or `removed`: nothing is asked
+again for them, and the next compile fills them in. `removed`: concepts of the last index, with code, that match no concept
+now, whose code is still there and covered by no concept now; each compile
+keeps those that still are (not back in the doc, code not gone or covered),
+so a rename or a move is a removed one plus a new one until the new one
+gets the code. One is back (no longer removed) when a concept now has its key,
+or its parent key and text. `line` is the doc line at the last compile. Readers match entries to the
 doc as it is now (identity above); an editor matches a concept by its `text`
 (preferring the same line), since lines move between compiles.
 
@@ -595,12 +628,14 @@ doc as it is now (identity above); an editor matches a concept by its `text`
   reach instead (`X reaches:`). `--json`: `{label, tests | reaches: [unit +
   hops]}` (+ `concept`, `doc`, `note`).
 - `aic hover C [--doc D] [--json]` (no model): one concept at a glance, one
-  call: its line, status, comment (its line's `// text` and its `//` lines)
+  call: its line, status, `pending build` when it is pending (Build; a `{ fields }`
+  line: its owner's), with `, sent HH:MM` when a build sent its text as it is
+  now, comment (its line's `// text` and its `//` lines)
   and the messages of its diagnostics (`diagnostics.<doc>.json` items on its
   index line), then touch's and the graph's text without their first line
   (the concept again); none when it has no code yet. `--json`: `{doc,
-  concept: {line, key, text, note, status, comment, messages}, touch, graph,
-  text}` (touch, graph: text or null).
+  concept: {line, key, text, note, status, comment, messages, pending}, touch,
+  graph, text}` (touch, graph: text or null; pending: "" when not).
 - `aic find Q`: one model call (template `find`) over the index; no code is
   sent; each unit's line has its entry's `[label]`. `--json`: `{question,
   matches: [{line, key, text, why, code: [unit]}], cost_usd}`, best first.
@@ -615,6 +650,72 @@ doc as it is now (identity above); an editor matches a concept by its `text`
 - **Build:** `aic render --prompt build --doc D --from N` (or a submit of the
   concept line with template `build`) renders `{{concept}}` for the concept
   on line N.
+- **Build:** `aic render --prompt build --doc D` (or `aic submit --prompt
+  build`, or `:Aic build`) renders `{{concept}}`: every **pending** concept, in
+  doc order. A concept is pending when the code does not implement its own
+  text (`ok_text` above) as written: it or one of its `{ fields }` is
+  `to-build` or `mismatch`, or its text is not its `ok_text`, or it never
+  compiled ok and the compile asked about it without an answer (`tries`). A
+  `{ fields }` concept is part of its owner's text, never listed on its own.
+  The baseline is what the code matched, not what was sent: a half-finished
+  build stays pending, a concept that compiles ok drops off. With
+  `--from N [--to M]`: the concepts those lines belong to, pending or not, in
+  doc order, each once (a `{ fields }` line: its owner; a `//` line: its
+  concept; blank lines: none, and no concept at all is a refusal: `nothing to
+  build on lines N-M: no concept there`). One
+  concept: its path and line, its text with all its children, the -/+ lines
+  of its own text since `ok_text` (`Changed since the code last matched it`),
+  `Last compile:` (status and message; of its fields when they say more; `not
+  checked against this text yet` for an ok one), where it fits (parent,
+  siblings, their code) and what it will touch (its code, else its parent's:
+  files and lines, concepts sharing it, tests). Several: `N concepts, in this
+  order`, each a separate change, grouped under their parent; each group's
+  place in the tree and its parent's touch (for its concepts with no code yet)
+  said once, then each concept numbered, with its text and all its children,
+  -/+ lines, `Last compile:` and its own touch when it has code (concepts
+  built in the same message left out of its `shared with`; a touch the same
+  as an earlier one in the group says `the same as N. above`). Compile
+  messages are one line each. A concept a build sent
+  before, still pending with the same text, gets `(sent before, at HH:MM,
+  still not built)` (the day too when not today). With no range, the index's
+  `removed` follow, in a section that says they were deleted from the doc,
+  asks the worker not to delete their code unless the human says so in that
+  message (edit the preview), and to treat one as a renamed or moved concept
+  above when it is one. Last, once, the screenshot rule
+  (`concepts.SCREENSHOTS`): for a change to what a page looks like, run the
+  app as the `start` file does, screenshot each changed page before and after
+  outside the tracked source and say where; say so when it can't; no server
+  left running; none when there is nothing to see. Refusals, one line each
+  (exit 1): `D is compiling: wait for it to finish, then build` (its
+  `compiling.D.pid` names a live compile); `D changed since its last compile:
+  …` (the doc's sha is not the index's `doc_sha`; an older index: the doc's
+  mtime is after `built_at`), without a range; `D has no index yet: …` (no
+  range); `nothing to build: the doc and the code match`. With a range, a
+  stale index is used: the message starts with `(Note: My concept doc changed
+  since aic last compiled it, …)` and the render has that warning. The doc is
+  read once per render.
+  `concepts/D.sent.json` (written when a build is delivered, never on render):
+  `{"concepts": {"<key>": {"text": "<own text as sent>", "at": 1760000000.0}}}`.
+- **The build templates** all place the same `{{concept}}` and `{{tests}}`;
+  only the ask differs. `build`: build it now. `plan` (`writes_doc`): rewrite
+  the affected part of the concept doc into the full structure (child
+  concepts, `// notes` with the rules and limits, `{ field }` shapes, in the
+  doc's style, unrelated lines untouched), then make the code match it and
+  say what changed in the doc; refused a write to the doc, put the proposed
+  text in the answer. `grill` (`writes_doc`): ask about details and edge
+  cases first, a few questions at a time, nothing changed before the answers,
+  then as `plan`. `optimize` (`requires: [concept, selection]`): look for
+  optimizations in the selected concepts' code, measure where it can, build
+  those that keep behaviour identical, ask before the others; the doc's
+  meaning stays; existing tests keep passing. For `optimize` (by name), a
+  pending selected concept gets no -/+ lines and no `Last compile:`, but one
+  line instead: `My doc and the code differ here (last compile: …); this
+  change must not fix that: keep its behaviour exactly as it is.` A
+  template that renders several concepts without placing `{{several}}` (one
+  written for the old variables) gets a warning (see Prompt templates,
+  Receipt). A project or user template of
+  the same name overrides one as usual and gets the same variables; any
+  template that places `{{concept}}` is offered by `:Aic build`.
 - `render` works for any doc with no worker attached. Nothing was sent yet,
   so `previous`, `diff` and `hand_edits` are empty and the receipt's `seq` is
   0; sending it then needs a worker (`submit` fails without one).
@@ -881,8 +982,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic expand [--doc D] [--json] [--print] CONCEPT` | propose the concept's children from its code, as data; never edits the doc | readable proposal / fixes JSON |
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, marks_sent}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
-| `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one) | `{header, body, receipt}` |
-| `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
+| `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
+| `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
 | `aic submit --rendered FILE [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited); applies its receipt | message |
 | `aic hold` | set hold | message |
 | `aic continue [message...]` | clear hold; type `message` (default "continue") into worker pane | message |

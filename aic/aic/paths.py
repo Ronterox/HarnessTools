@@ -66,7 +66,8 @@ def update_json(path, **changes):
     """Re-read under a lock and set only `changes`, so concurrent compile/ask/
     submit processes never revert each other's keys."""
     with locked(path):
-        data = read_json(path, {}) or {}
+        data = read_json(path, {})
+        data = data if isinstance(data, dict) else {}  # (a broken or hostile file is started over)
         data.update(changes)
         write_json(path, data)
         return data

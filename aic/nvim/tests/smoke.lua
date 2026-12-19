@@ -140,10 +140,11 @@ write(
   ([[#!/bin/sh
 echo "$*" >> '%s'
 case "$1" in
-  status) printf '{"root":"%s","session_id":"%s","dir":".aic/sessions/%s","worker":{"session_id":"%s","state":"busy"},"hold":false,"compiling":false,"watching":true}\n' ;;
+  status) printf '{"root":"%s","session_id":"%s","dir":".aic/sessions/%s","worker":{"session_id":"%s","state":"busy","pane":"%%%%9"},"hold":false,"compiling":false,"watching":true}\n' ;;
   sessions) printf '[{"session_id":"%s","updated":%d,"state":"busy","title":"greeting","pane":null,"attached":true}]\n' ;;
   watch) cat >/dev/null ;;
-  prompts) if [ "$2" = --compiler ]; then cat <<EOT
+  prompts) if [ -f build-prompts.json ] && [ "$2" != --compiler ]; then cat build-prompts.json
+  elif [ "$2" = --compiler ]; then cat <<EOT
 [{"name":"ask","source":"built-in","path":"$PWD/builtin-ask.md","overrides":[],"description":"Answer a question","task":"ask","model":null},
  {"name":"compile","source":"built-in","path":"/x/compile.md","overrides":[],"description":"Compile","task":"compile","model":null},
  {"name":"explain","source":"user","path":"/x/explain.md","overrides":[],"description":"Explain simply","task":"ask","model":"sonnet"}]
@@ -158,6 +159,7 @@ EOT
   render) case "$*" in
     *refuse*) echo "aic: nothing to send" >&2; exit 1 ;;
   esac
+  if [ -f render.json ]; then cat render.json; exit 0; fi
   printf '{"header":"[aic] Rendered by %%s","body":"body one\\nbody two","receipt":{"prompt":"%%s","doc":"%%s","marks_sent":false}}\n' "$4" "$4" "$6" ;;
   submit) if [ "$2" = --rendered ]; then cp "$3" rendered.json; fi; echo "submitted to %%9: sent" ;;
   fix) prev=; for a in "$@"; do if [ "$prev" = --content-file ]; then cp "$a" fixcontent.md; fi; prev=$a; done
@@ -520,6 +522,135 @@ ok(wait(3000, function()
   return notes[#notes]:find('aic render failed', 1, true) ~= nil
 end) and vim.fn.bufexists('aic://preview') == 0, 'render error notified, no preview')
 pick_name = 'review'
+-- :Aic build / <prefix>B: the build template through the same preview. In a concept doc with no range: every
+-- pending concept (no --from); a range: those lines; !: :w sends now; elsewhere: the project's concept doc
+do
+  local state = require('aic.state')
+  local back = vim.api.nvim_get_current_buf()
+  local bdoc = root .. '/.aic/docs/bdoc.aic'
+  write(bdoc, 'app\n    log_in\n    log_out\n')
+  local function renders()
+    return count(read(log), 'render %-%-json %-%-prompt build')
+  end
+  local function preview_open()
+    return wait(3000, function() return vim.api.nvim_buf_get_name(0) == 'aic://preview' end)
+  end
+  ok(vim.fn.maparg('<leader>zB', 'n') == '<Plug>(aic-build)' and vim.fn.maparg('<leader>zB', 'x') == '<Plug>(aic-build)',
+    '<prefix>B: build, in normal and visual mode')
+  vim.cmd.edit(vim.fn.fnameescape(bdoc))
+  local bbuf = vim.api.nvim_get_current_buf()
+  vim.cmd('Aic build')
+  ok(preview_open() and (read(log) or ''):find('render --json --prompt build --doc bdoc\n', 1, true) ~= nil,
+    ':Aic build in a concept doc: every pending concept (no lines)')
+  single('build preview')
+  vim.cmd('write')
+  ok(wait(3000, function() return vim.api.nvim_get_current_buf() == bbuf end)
+    and vim.json.decode(read(root .. '/rendered.json')).receipt.prompt == 'build', 'build: :w sends it, back in the doc')
+  local n_now = count(read(log), 'submit %-%-rendered %S+ %-%-now')
+  vim.cmd('2,3Aic build!')
+  ok(preview_open() and (read(log) or ''):find('render --json --prompt build --doc bdoc --from 2 --to 3', 1, true) ~= nil,
+    ':2,3Aic build!: the concepts on those lines')
+  vim.cmd('write')
+  ok(wait(3000, function() return count(read(log), 'submit %-%-rendered %S+ %-%-now') == n_now + 1 end),
+    ':Aic build!: :w sends it now (--now)')
+  wait(3000, function() return vim.api.nvim_get_current_buf() == bbuf end)
+  -- an unsaved doc: :w first; no worker: says so, and how to start one; neither renders or opens anything
+  vim.api.nvim_buf_set_lines(bbuf, 3, 3, false, { '    reset_password' })
+  local r0 = renders()
+  vim.cmd('Aic build')
+  ok(notes[#notes] == 'aic: bdoc has unsaved changes: :w first (it compiles), then build' and renders() == r0
+    and vim.fn.bufexists('aic://preview') == 0, 'build with the doc unsaved: :w first, nothing rendered')
+  vim.api.nvim_buf_set_lines(bbuf, 3, 4, false, {})
+  vim.bo[bbuf].modified = false
+  local sid0 = state.sid
+  state.sid = nil
+  vim.cmd('Aic build')
+  state.sid = sid0
+  ok(notes[#notes] == 'aic: no worker to build with: run `aic init` in the project once, then start `claude` there '
+    .. 'inside tmux' and renders() == r0 and vim.fn.bufexists('aic://preview') == 0,
+    'build with no worker: says so and how to start one, no preview: ' .. notes[#notes])
+  -- from a code file: the only concept doc; with several, the one whose index maps the file
+  vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
+  vim.cmd('Aic build')
+  ok(preview_open() and count(read(log), 'render %-%-json %-%-prompt build %-%-doc bdoc\n') == 2,
+    ':Aic build from a code file: the project\'s concept doc')
+  vim.cmd([[execute "normal! \<C-^>"]])
+  write(root .. '/.aic/docs/zdoc.aic', 'web\n')
+  write(root .. '/.aic/concepts/zdoc.index.json', vim.json.encode({ concepts = { { key = 'web', text = 'web', line = 1,
+    code = { 'src/app.js' }, spans = { { id = 'src/app.js', file = 'src/app.js', start = 1, ['end'] = 30 } } } } }))
+  vim.cmd('Aic build')
+  ok(preview_open() and (read(log) or ''):find('render --json --prompt build --doc zdoc\n', 1, true) ~= nil,
+    'several concept docs: the one whose index maps the file')
+  vim.cmd([[execute "normal! \<C-^>"]])
+  os.remove(root .. '/.aic/docs/zdoc.aic')
+  os.remove(root .. '/.aic/concepts/zdoc.index.json')
+  -- :Aic build TEMPLATE; <prefix>B: a picker of the templates that take concepts, the last used (else build) first
+  vim.api.nvim_set_current_buf(bbuf)
+  vim.cmd('Aic build plan')
+  ok(preview_open() and (read(log) or ''):find('render --json --prompt plan --doc bdoc\n', 1, true) ~= nil,
+    ':Aic build plan: that template')
+  vim.cmd([[execute "normal! \<C-^>"]])
+  local list = { { name = 'build', uses_concept = true, description = 'Build' },
+    { name = 'plan', uses_concept = true, description = 'Plan' }, { name = 'grill', uses_concept = true },
+    { name = 'review', uses_concept = false }, { name = 'mine', uses_concept = true, error = 'broken' } }
+  submit.last_build = nil
+  ok(vim.deep_equal(vim.tbl_map(function(t) return t.name end, submit.build_templates(vim.deepcopy(list))),
+    { 'build', 'grill', 'plan' }), 'build templates: those that take concepts, build first when none was used')
+  submit.last_build = 'plan'
+  ok(vim.deep_equal(vim.tbl_map(function(t) return t.name end, submit.build_templates(vim.deepcopy(list))),
+    { 'plan', 'build', 'grill' }), 'build templates: the last used first')
+  write(root .. '/build-prompts.json', vim.json.encode(list))
+  ok(vim.deep_equal(vim.fn.getcompletion('Aic build ', 'cmdline'), { 'plan', 'build', 'grill' })
+    and vim.deep_equal(vim.fn.getcompletion('Aic build g', 'cmdline'), { 'grill' }),
+    ':Aic build completes the templates that take concepts: ' .. vim.inspect(vim.fn.getcompletion('Aic build ', 'cmdline')))
+  pick_name = 'grill'
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.api.nvim_feedkeys(vim.keycode('Vj<Plug>(aic-build)'), 'x', false)
+  ok(preview_open() and (read(log) or ''):find('render --json --prompt grill --doc bdoc --from 2 --to 3', 1, true) ~= nil
+    and picker_items[1]:find('^plan') ~= nil, 'visual <Plug>(aic-build): the picker (last used first), the lines: '
+    .. vim.inspect(picker_items))
+  vim.cmd([[execute "normal! \<C-^>"]])
+  vim.api.nvim_feedkeys(vim.keycode('<Plug>(aic-build)'), 'x', false)
+  ok(preview_open() and picker_items[1]:find('^grill') ~= nil
+    and (read(log) or ''):find('render --json --prompt grill --doc bdoc\n', 1, true) ~= nil,
+    '<Plug>(aic-build): grill is now first; no range: every pending concept')
+  vim.cmd([[execute "normal! \<C-^>"]])
+  os.remove(root .. '/build-prompts.json')
+  pick_name = 'review'
+  -- the tests switch: <C-t> swaps the sentence in place, edits kept; the receipt says which went out
+  local on, off = 'Add tests for each change.', 'No tests, unless absolutely necessary.'
+  write(root .. '/render.json', vim.json.encode({ header = '[aic] Please build this. ' .. on, body = 'the concept',
+    receipt = { prompt = 'build', doc = 'bdoc', marks_sent = false, tests = true }, tests_forms = { on = on, off = off } }))
+  vim.cmd('Aic build')
+  ok(preview_open(), 'build preview with the tests switch')
+  local function virt()
+    local m = vim.api.nvim_buf_get_extmarks(0, -1, 0, 0, { details = true })
+    return m[1] and m[1][4].virt_lines and m[1][4].virt_lines[1][1][1] or ''
+  end
+  ok(virt():find('tests on (<C-t>)', 1, true) ~= nil, 'the preview says tests are on: ' .. virt())
+  vim.api.nvim_buf_set_lines(0, 1, 2, false, { 'the concept, edited' })
+  vim.api.nvim_feedkeys(vim.keycode('<C-t>'), 'x', false)
+  ok(vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { '[aic] Please build this. ' .. off, 'the concept, edited' })
+    and wait(1000, function() return virt():find('tests off', 1, true) ~= nil end), '<C-t>: the other sentence, edits kept')
+  vim.cmd('write')
+  ok(wait(3000, function() return vim.api.nvim_get_current_buf() == bbuf end)
+    and vim.json.decode(read(root .. '/rendered.json')).receipt.tests == false, 'the receipt sent says tests off')
+  vim.cmd('Aic build')
+  ok(preview_open(), 'build preview again')
+  vim.api.nvim_buf_set_lines(0, 0, 1, false, { '[aic] Please build this, my way.' })
+  vim.api.nvim_feedkeys(vim.keycode('<C-t>'), 'x', false)
+  ok(notes[#notes]:find('is not in the preview any more (edited?): nothing toggled', 1, true) ~= nil
+    and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == '[aic] Please build this, my way.',
+    '<C-t> with the sentence edited away: says so, changes nothing')
+  wait(1000, function() return not vim.bo.modified end)
+  vim.cmd([[execute "normal! \<C-^>"]])
+  os.remove(root .. '/render.json')
+  vim.cmd('bwipeout! ' .. bbuf)
+  os.remove(bdoc)
+  if vim.api.nvim_buf_is_valid(back) then
+    vim.api.nvim_set_current_buf(back)
+  end
+end
 -- :Aic prompts: a built-in is copied (project or user) before editing; new ones from a skeleton
 do
   local real_select = vim.ui.select
@@ -3107,7 +3238,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   local hov = hw and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hw), 0, -1, false) or {}
   local ht = table.concat(hov, '\n')
   ok(vim.api.nvim_get_current_buf() == docbuf, 'the cursor stays in the doc')
-  ok(hov[1] == 'server_app/log_in/count_failures  mismatch' and hov[2] == 'per `user`'
+  ok(hov[1] == 'server_app/log_in/count_failures  mismatch' and hov[2] == 'pending build' and hov[3] == 'per `user`'
     and ht:find('counts **all** users, see `failures`', 1, true), 'hover: the concept, status, comment and message: ' .. vim.inspect(vim.list_slice(hov, 1, 3)))
   ok(ht:find('\ncode:\n  server.py:11-12  failures', 1, true) and not ht:find('count_failures (line 3)', 1, true)
     and ht:find('\nserver.py:failures\n', 1, true), 'then touch and graph, without their header lines')
@@ -3135,7 +3266,8 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   feed('K')
   ok(wait(5000, function() return #other_wins() == 1 end), 'K on a concept with no code')
   hov = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, -1, false)
-  ok(vim.deep_equal(hov, { 'server_app/export_notes  to build', 'to come' }), 'no code yet: status and comment only: ' .. vim.inspect(hov))
+  ok(vim.deep_equal(hov, { 'server_app/export_notes  to build', 'pending build', 'to come' }),
+    'no code yet: status, pending build (the CLI\'s words) and comment only: ' .. vim.inspect(hov))
   vim.api.nvim_exec_autocmds('BufEnter', {})
   wait(500, function() return #other_wins() == 0 end)
   -- a new, unsaved line: its comment, and "not indexed yet"

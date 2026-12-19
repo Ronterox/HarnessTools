@@ -111,7 +111,10 @@ cd your-project
   and `K` on a concept line shows it at a glance. Python is read with `ast`; C, JS/TS, Go and shell through
   [aiblob](../aiblob/README.md)'s analyzer when it is there (`AIC_AIBLOB`, else
   `aiblob/` beside aic), else they stay one unit per file;
-  submit a new concept's line with the `build` template to have it built.
+  `<leader>zB` (`:Aic build`) sends what the doc says and the code doesn't do
+  yet (new lines, mismatches, edits since the code last matched, as a diff),
+  or the selected concepts, with the `build`, `plan`, `grill` or `optimize`
+  template; `<C-t>` in its preview switches tests on or off.
   Design: DESIGN.md "Concept programming".
 - **Mark finished sections `## [done] …`.** The compiler keeps checking they
   still hold but stops treating them as pending.
@@ -174,7 +177,8 @@ aic ask [--doc D] [--whatif] [--template T] [--print] [--context-file F] QUESTIO
 aic prompts [--compiler] [--json]   # prompt templates (--compiler: the compiler's)
 aic skill                    # install the aic-prompts skill (/aic-prompts in the worker)
 aic history [--json]         # what you asked here: worker prompts, compiler questions
-aic render --prompt P [--doc D] [--from N --to M] [--input T] [--json]
+aic render --prompt P [--doc D] [--from N --to M] [--input T] [--tests|--no-tests] [--json]
+                             # build/plan/grill with no lines: every pending concept of a concept doc
 aic concepts [--doc D]       # write the app's first concept doc from the code (then it is yours)
 aic find [--doc D] QUESTION  # concepts that answer a plain-language question, with their code
 aic touch [--doc D] CONCEPT  # what changing a concept touches: code, concepts sharing it, tests, callers, routes
@@ -183,7 +187,7 @@ aic graph [WHAT | --unit U | --concept C]  # the code graph, no model: entry poi
 aic tests TARGET             # the tests reaching a concept or code, nearest first (a test: what it reaches)
 aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
 aic expand [--doc D] CONCEPT # propose a concept's children from its code (you apply them)
-aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--now] | --rendered F
+aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] | --rendered F|-
 aic hold | continue [MESSAGE]
 aic run [--json]             # what the nearest `start` file can run (needs no .aic/)
 aic run [--tmux [--goto]] NAME [ARGS...]   # run it here (exit code passed on), or in a new tmux window

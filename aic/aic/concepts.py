@@ -9,6 +9,7 @@ compile of the doc. See DESIGN.md "Concept programming" and PROTOCOL.md
 """
 import ast
 import contextlib
+import difflib
 import hashlib
 import os
 import re
@@ -23,6 +24,7 @@ SKIP_DIRS = {"__pycache__", "node_modules", "venv", "env", "instance", "build", 
 MAX_FILE_BYTES = 200000
 MAX_CODE_CHARS = 150000
 TIMEOUT = 1200
+JUDGED_FORMAT = 2  # (an index whose ok_hash/judged are trusted as written: see _merge)
 MAX_TRIES = 2  # asks for a concept or unit the model leaves unanswered
 NAME = re.compile(r"[-*+#>\s]*(\{.*\}|[^\s/]+)")
 
@@ -101,7 +103,7 @@ def default_doc(root):
 # -- the concept tree ---------------------------------------------------------
 def tree(text):
     """The doc's concepts in order: [{line, depth, indent, text, note, name,
-    parent, parent_key, path, key, hash, children}]. Indentation is the only
+    parent, parent_key, path, key, hash, children, note_lines}]. Indentation is the only
     grammar: a line's parent is the nearest line above it that is less
     indented. A line starting with `//` is a note of that parent, not a
     concept. Blank lines are skipped. `hash` covers the line,
@@ -116,6 +118,7 @@ def tree(text):
             owner = next((n for d, n in reversed(stack) if d < indent), None)
             if owner:
                 owner["note"] = (owner["note"] + " " + s[2:].strip()).strip()
+                owner["note_lines"].append(i)
             continue
         while stack and stack[-1][0] >= indent:
             stack.pop()
@@ -123,7 +126,7 @@ def tree(text):
         m = NAME.match(s)
         name = m.group(1) if m else s
         name = name if name.startswith("{") else (name.rstrip(":,;.") or name)
-        node = {"line": i, "depth": len(stack), "indent": indent, "text": s, "note": "", "name": name,
+        node = {"line": i, "depth": len(stack), "indent": indent, "text": s, "note": "", "note_lines": [], "name": name,
                 "parent": parent["line"] if parent else None, "path": (parent["path"] if parent else []) + [name]}
         nodes.append(node)
         stack.append((indent, node))
@@ -243,6 +246,36 @@ def last_line(text, nodes, node):
         elif s:
             break
     return end
+
+
+def fields(nodes, node):
+    """node's `{ fields }` children, and theirs: the shape that is part of its text, not concepts of their own."""
+    out, lines = [], {node["line"]}
+    for n in nodes:
+        if n["parent"] in lines and n["name"].startswith("{"):
+            out.append(n)
+            lines.add(n["line"])
+    return out
+
+
+def own_block(text, nodes, node):
+    """A concept's own text as written, indented from its line: its line, its `//` lines and its
+    `{ fields }` children (fields()), not its other children (concepts of their own)."""
+    raw = text.replace("\r\n", "\n").split("\n")
+    nums = sorted(sum(([n["line"]] + n["note_lines"] for n in [node] + fields(nodes, node)), []))
+    return [raw[i - 1][node["indent"]:] if raw[i - 1][:node["indent"]].strip() == "" else raw[i - 1].strip()
+            for i in nums]
+
+
+def _own_hash(text, nodes, node):
+    """A hash of the concept's own text (own_block), spacing aside: what a judgement of it was about."""
+    return _hash("\n".join(_norm(x) for x in own_block(text, nodes, node)))
+
+
+def _same(a, b):
+    """Two blocks (lists of lines, or text) read the same, spacing aside."""
+    lines = (lambda x: x.split("\n") if isinstance(x, str) else x)
+    return [_norm(x) for x in lines(a)] == [_norm(x) for x in lines(b)]
 
 
 # -- the code -----------------------------------------------------------------
@@ -508,7 +541,7 @@ def _plan(root, doc):
     ask_nodes = [n for n in nodes if dirty(n)]
     ask_units = [units[i] for i in sorted(app)]
     plan = {"text": text, "nodes": nodes, "units": units, "old": old, "ps": ps, "ask_nodes": ask_nodes,
-            "ask_units": ask_units, "gone": set(ps) - set(units), "prompt": None,
+            "ask_units": ask_units, "gone": set(ps) - set(units), "prompt": None, "prev": prev,
             "t": _template(root, "concepts"), "graph": g, "ghash": gh, "graph_version": graph.signature()}
     if not ask_nodes and not ask_units:
         return plan
@@ -570,7 +603,7 @@ def compile(root, doc):
         try:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(again)
-            paths.write_text(marker, str(os.getpid()))
+            paths.write_text(marker, "%d %s" % (os.getpid(), _started(os.getpid())))
             last = _compile_once(root, doc)
         finally:
             with contextlib.suppress(FileNotFoundError):
@@ -578,6 +611,21 @@ def compile(root, doc):
             os.close(fd)
         if not os.path.exists(again):
             return last
+
+
+def _started(pid):
+    """A process's start time (/proc stat field 22), so a pid reused by another process is not taken for it."""
+    st = paths.proc_stat(pid)
+    return st[19] if st and len(st) > 19 else ""
+
+
+def marker_alive(path):
+    """Does compile marker `path` ("PID STARTTIME") name a live compile? Never takes the compile lock (a probe
+    holding it for a moment could make a compile starting then leave its queued pass to nobody)."""
+    parts = paths.read_text(path).split()
+    if not parts or not paths.pid_alive(parts[0]):
+        return False
+    return len(parts) < 2 or not parts[1] or _started(int(parts[0])) == parts[1]
 
 
 def compiling(root):
@@ -608,7 +656,7 @@ def _compile_once(root, doc):
         root, p["t"], p["prompt"], CONCEPTS_SCHEMA, "concept map", doc,
         usage_extra={"concepts": len(p["ask_nodes"]), "units": len(p["ask_units"]), "files": files})
     idx = _merge(p, res)
-    idx.update(doc=doc, built_at=paths.now(), calls=0 if p["prompt"] is None else 1,
+    idx.update(doc=doc, doc_sha=_hash(p["text"]), built_at=paths.now(), calls=0 if p["prompt"] is None else 1,
                seconds=round(time.time() - t0, 1), cost_usd=out.get("total_cost_usd"),
                asked={"concepts": [n["key"] for n in p["ask_nodes"]], "code": [u["id"] for u in p["ask_units"]]})
     if p["prompt"] is None:
@@ -667,6 +715,40 @@ def _merge(p, res):
                          "text": n["text"], "note": n["note"], "parent": n["parent"],
                          "children": n["children"], "hash": h, "tries": tries, "code": code, "tests": tests,
                          "status": status, "message": message, "spans": [span(units[i]) for i in code]})
+    # what the code matched: a concept judged ok now (answered), or not asked and last judged ok with the own
+    # text it has now (`ok_hash`), its `{ fields }` too, remembers its text; else it keeps the text it last
+    # compiled ok with. A hash given back after MAX_TRIES unanswered asks is no judgement. An index from before
+    # `ok_hash`: with `ok_text`, judged at that text; without (the committed format), an ok entry with no
+    # unanswered asks whose concept is unchanged since (its hash is the one computed now) was judged as it is.
+    # An index written by the version that had no JUDGED_FORMAT stamp lost exactly those (ok_hash None, no
+    # ok_text): they are healed by the same rule, with no call. A concept the committed format had given up on
+    # (asked MAX_TRIES times unanswered: it kept its hash, tries back to 0) can't be told from a judged one there,
+    # so after the upgrade it counts as checked too.
+    stamped = (p.get("prev") or {}).get("judged_format") == JUDGED_FORMAT
+
+    def head_judged(old, n):
+        return old.get("status", "ok") == "ok" and not old.get("tries") and old.get("hash") is not None \
+            and old.get("hash") == n["hash"]
+    for n, c in zip(nodes, concepts):
+        old, own = old_of.get(n["key"]) or {}, _own_hash(p["text"], nodes, n)
+        if n["key"] in got_c:
+            c["ok_hash"] = own if c["status"] == "ok" else None
+        elif "ok_hash" in old and not (not stamped and old["ok_hash"] is None and old.get("ok_text") is None
+                                       and head_judged(old, n)):
+            c["ok_hash"] = old["ok_hash"]
+        elif isinstance(old.get("ok_text"), str) and old.get("hash") and old.get("status", "ok") == "ok" \
+                and not old.get("tries"):  # (an index from before ok_hash: what its ok_text says was judged)
+            c["ok_hash"] = _hash("\n".join(_norm(x) for x in old["ok_text"].split("\n")))
+        elif old.get("ok_text") is None and head_judged(old, n):  # (the committed format, or the repair above)
+            c["ok_hash"] = own
+        else:
+            c["ok_hash"] = None
+        c["judged"] = c["ok_hash"] is not None and c["ok_hash"] == own
+    sure = {c["key"] for n, c in zip(nodes, concepts) if c["status"] == "ok" and c["hash"] is not None
+            and (n["key"] in got_c or (n["key"] not in asked_c and c["judged"]))}
+    for n, c in zip(nodes, concepts):
+        ok = all(x["key"] in sure for x in [n] + fields(nodes, n))
+        c["ok_text"] = "\n".join(own_block(p["text"], nodes, n)) if ok else (old_of.get(n["key"]) or {}).get("ok_text")
     symbols = []
     for i in sorted(units):
         u, s, old = units[i], got_s.get(i), ps.get(i) or {}
@@ -676,7 +758,30 @@ def _merge(p, res):
                  hash=None if 0 < tries < MAX_TRIES else u["hash"], graph=(p.get("ghash") or {}).get(i))
         symbols.append(e)
     return {"summary": _oneline(res.get("summary")), "concepts": concepts, "symbols": symbols,
-            "graph_version": p.get("graph_version")}
+            "removed": _removed(p, concepts), "graph_version": p.get("graph_version"),
+            "judged_format": JUDGED_FORMAT}
+
+
+def _removed(p, concepts):
+    """Concepts the human deleted from the doc whose code is still there: in the last index with code,
+    matched by no concept now (a rename or a move too), and code no concept covers now. Kept from compile
+    to compile until their code is gone or covered again, or they are back in the doc."""
+    units, prev = p["units"], p.get("prev") or {}
+    covered = {i for c in concepts for i in c["code"]}
+    matched = {e["key"] for e in p["old"].values()}
+    was = [e for e in prev.get("removed") or [] if isinstance(e, dict) and isinstance(e.get("key"), str)]
+    # back in the doc: a concept now has its key, or its parent and text
+    keys, texts = {n["key"] for n in p["nodes"]}, {(n["parent_key"], _norm(n["text"])) for n in p["nodes"]}
+    back = {e["key"] for e in was if e["key"] in keys or (e.get("parent_key"), _norm(e.get("text"))) in texts}
+    gone = [e for e in prev.get("concepts") or [] if isinstance(e, dict) and isinstance(e.get("key"), str)
+            and e["key"] not in matched]
+    out = {}
+    for e in [e for e in was if e["key"] not in back] + gone:
+        code = [i for i in e.get("code") or [] if i in units and not units[i]["test"] and i not in covered]
+        if code:
+            out[e["key"]] = {k: e.get(k) for k in ("key", "parent_key", "text", "note", "line")}
+            out[e["key"]]["code"] = code
+    return list(out.values())
 
 
 def _uniq(xs):
@@ -704,12 +809,21 @@ def items(idx):
             out.append(_item("incoherent", "warning", c, msg))
         elif st == "to-build":
             out.append(_item("mismatch", "info", c, "to build: " + msg))
+        elif not judged(c):
+            out.append(_item("mismatch", "info", c, "not checked: the model has not judged this line as it is "
+                                                    "(asked again when it or its code changes)"))
     covered = {i for c in idx["concepts"] for i in c["code"]}
     for s in idx["symbols"]:
         if not s["test"] and s["id"] not in covered:
             out.append({"kind": "unspecified", "severity": "warning", "file": s["file"], "line": s["start"],
                         "spec_line": None, "message": "no concept covers %s: %s" % (s["id"], s["what"] or "?")})
     return out
+
+
+def judged(c):
+    """Was index entry `c` (status ok) judged ok as it is? Not when the model never answered for its text and
+    place (`judged`: its `ok_hash` is its hash; an entry from before them counts as judged)."""
+    return c.get("judged", True) is not False
 
 
 def _item(kind, sev, c, msg):
@@ -791,13 +905,13 @@ def _reach(g, units, nodes, by_key, code, skip):
         "data": data, "templates": templates}
 
 
-def touch(root, doc, query, units=None, g=None):
+def touch(root, doc, query, units=None, g=None, current=None):
     """What changing one concept touches: its code (with its children's), the
     other concepts that share that code, and the tests that reach it (from the
     code graph, nearest first, each with its `hops`); then, from the code graph
     (_reach), who calls it, what reaches it and what it shares as data.
-    units, g: scan() and its graph, when the caller has them already."""
-    nodes, by_key, syms, _ = _current(root, doc)
+    units, g: scan() and its graph, when the caller has them already; current: _current()'s, likewise."""
+    nodes, by_key, syms, _ = current or _current(root, doc)
     node = find_node(nodes, query)
     sub = subtree(nodes, node)
     keys = {n["key"] for n in sub}
@@ -1049,7 +1163,17 @@ def hover(root, doc, query):
             and it.get("line") == e.get("line") and it.get("message")]
     c = r["concept"]
     comment = " ".join(x for x in (c["text"].partition("//")[2].strip(), c["note"]) if x)
-    out = {"doc": doc, "concept": dict(c, comment=comment, messages=msgs), "touch": None, "graph": None}
+    # pending build (and when a build sent it as it is now): its own, or its owner's for a `{ fields }` line
+    text = docs.read(root, doc)
+    n = _shape(nodes, find_node(nodes, c["key"]))
+    pending = ""
+    if _pending(text, nodes, by_key, n):
+        at = _sent_at(_sent(root, doc), n["key"], own_block(text, nodes, n))
+        pending = "pending build" + (", sent %s" % _clock(at) if at else "")
+    if e and c.get("status") == "ok" and not judged(e):
+        c = dict(c, status="not checked")
+    out = {"doc": doc, "concept": dict(c, comment=comment, messages=msgs, pending=pending), "touch": None,
+           "graph": None}
     if r["code"]:
         out["touch"] = r
         out["graph"] = {"concept": r["concept"], "doc": doc, "entries": g["entries"], "graph": g,
@@ -1067,7 +1191,7 @@ def hover_text(h, st=style.PLAIN):
     """hover() as text: the concept (its line, status, note, diagnostics), then hover_parts."""
     c = h["concept"]
     out = ["%s %s" % (_ref(c["line"], c["key"], st), st.state(c["status"]))]
-    out += [l for l in (c["comment"], *c["messages"]) if l]
+    out += [l for l in (c.get("pending") and st("warning", c["pending"]), c["comment"], *c["messages"]) if l]
     for part in hover_parts(h, st):
         if part:
             out += ["", part]
@@ -1244,56 +1368,318 @@ def expand(root, doc, query, dry=False):
             "skipped": [], "cost_usd": out.get("total_cost_usd")}
 
 
-def brief(root, doc, line):
-    """The `{{concept}}` of a build prompt: the concept on (or above) doc line
-    `line`, where it sits in the tree, and what building it will touch."""
-    text = docs.read(root, doc)
-    nodes = tree(text)
-    node = find_node(nodes, line)
-    try:
-        idx = load_index(root, doc)
-    except docs.DocError:
-        idx = {"concepts": [], "symbols": []}
-    by_key = match(nodes, idx["concepts"])
-    syms = {s["id"]: s for s in idx["symbols"]}
-    up = ancestors(nodes, node)
-    raw = text.replace("\r\n", "\n").split("\n")
-    block = [l[node["indent"]:] if l[:node["indent"]].strip() == "" else l.strip()
-             for l in raw[node["line"] - 1:last_line(text, nodes, node)] if l.strip()]
+# -- build: what the doc says and the code does not do yet ----------------------
+# said once, in every build-type prompt ({{concept}}): what a change people can see needs
+SCREENSHOTS = ("If a change alters what a page, screen or game scene looks like (templates, styles, front-end code, "
+               "layouts, scenes, assets), run the app the way my `start` file does and take a screenshot of each "
+               "changed one before and after; save "
+               "them outside the tracked source and tell me where they are. If you can't (no browser tool, the app "
+               "won't start), say so instead of skipping it. Leave no server running afterwards, and take no "
+               "screenshots for changes with nothing to see.")
+
+
+def sent_path(root, doc):
+    """`.aic/concepts/<doc>.sent.json`: which concept texts a build sent, and when (the project's, not a worker's)."""
+    return os.path.join(cdir(root), "%s.sent.json" % docs.check_name(doc))
+
+
+def record_sent(root, doc, built):
+    """A build was really sent: remember each concept's text ({key, text}) with the time."""
+    p = sent_path(root, doc)
+    with paths.locked(p):
+        cs = _sent(root, doc)
+        for b in built:
+            cs[b["key"]] = {"text": b["text"], "at": paths.now()}
+        paths.write_json(p, {"concepts": cs})
+
+
+def _sent(root, doc):
+    d = paths.read_json(sent_path(root, doc), {})
+    cs = d.get("concepts") if isinstance(d, dict) else None
+    return cs if isinstance(cs, dict) else {}
+
+
+def _sent_at(sent, key, block):
+    """When `block` (the concept's text now) was sent by a build; None: never this text."""
+    e = sent.get(key)
+    ok = isinstance(e, dict) and isinstance(e.get("text"), str) and isinstance(e.get("at"), (int, float)) \
+        and 1e9 < e["at"] < 1e11  # (a finite time this century: a hostile file never breaks a render)
+    return e["at"] if ok and _same(e["text"], block) else None
+
+
+def _clock(at):
+    """HH:MM, with the day when it is not today."""
+    t = time.localtime(at)
+    return time.strftime("%H:%M" if t[:3] == time.localtime()[:3] else "%b %d %H:%M", t)
+
+
+STALE = "my concept doc changed since aic last compiled it, so where things are in the code may be out of date"
+
+
+def ready(root, doc, text, ranged=False):
+    """Refuse (PromptError) to build from an index that is not the doc's as saved (`text`): a compile of it is
+    running, or the doc was saved after its last compile; ranged: a stale index is used, and said. -> (the
+    index or None when there is none yet, stale)."""
+    if marker_alive(os.path.join(cdir(root), "compiling.%s.pid" % doc)):
+        raise prompts.PromptError("%s is compiling: wait for it to finish, then build" % doc)
+    idx = paths.read_json(index_path(root, doc))
+    if not isinstance(idx, dict):
+        return None, False
+    stale = idx.get("doc_sha") != _hash(text) if "doc_sha" in idx else \
+        os.path.getmtime(docs.path(root, doc)) > (idx.get("built_at") or 0)  # (an index from before doc_sha)
+    if stale and not ranged:
+        raise prompts.PromptError("%s changed since its last compile: save it (or `aic compile --doc %s`) and "
+                                  "build when that is done (or select the concepts to build)" % (doc, doc))
+    return idx, stale
+
+
+def _pending(text, nodes, by_key, node):
+    """Is the concept still to build? Its line, `//` lines and `{ fields }` (own_block) are not what the code
+    implements: to-build or mismatch (it or its fields), or _unchecked."""
+    c = by_key.get(node["key"])
+    if c is None:
+        return False
+    if any((by_key.get(x["key"]) or {}).get("status") in ("to-build", "mismatch")
+           for x in [node] + fields(nodes, node)):
+        return True
+    return _unchecked(text, nodes, c, node)
+
+
+def _unchecked(text, nodes, c, node):
+    """Its text is not the one it last compiled ok with, or it never compiled ok and the compile asked about it
+    without an answer (its `ok` is only the default then)."""
+    if c.get("ok_text") is not None and not _same(c["ok_text"], own_block(text, nodes, node)):
+        return True
+    if "ok_hash" in c:  # (never judged ok as it is: a new line, or asks the model left unanswered)
+        return c.get("status") == "ok" and c["ok_hash"] != _own_hash(text, nodes, node)
+    return c.get("ok_text") is None and c.get("status") == "ok" and bool(c.get("tries"))
+
+
+def _shape(nodes, node):
+    """A `{ fields }` concept's owner (the concept whose text it is part of); else the concept itself."""
+    by_line = {n["line"]: n for n in nodes}
+    while node["name"].startswith("{") and node["parent"]:
+        node = by_line[node["parent"]]
+    return node
+
+
+def _changed(c, block):
+    """The concept's text from when the code last matched it to now, as -/+ lines; [] when the same."""
+    if c.get("ok_text") is None or _same(c["ok_text"], block):
+        return []
+    return ["    %s %s" % (l[0], l[1:]) for l in difflib.unified_diff(c["ok_text"].split("\n"), block, lineterm="", n=0)
+            if l[:1] in "-+" and not l.startswith(("---", "+++"))]
+
+
+def _last(text, nodes, by_key, node):
+    """`Last compile:` lines of a concept (none when ok), and of its `{ fields }` when they say more."""
     c = by_key.get(node["key"]) or {}
-    out = ["Concept: %s   (concept doc `%s`, line %d)" % (" > ".join(n["name"] for n in up + [node]), doc, node["line"])]
+    out = []
+    if c.get("status") and c["status"] != "ok":
+        out.append("Last compile: %s%s" % (c["status"], (" — " + _oneline(c["message"])) if c.get("message") else ""))
+    elif c.get("status") == "ok" and _unchecked(text, nodes, c, node):
+        out.append("Last compile: not checked against this text yet")
+    for f in fields(nodes, node):
+        e = by_key.get(f["key"]) or {}
+        if e.get("status") not in (None, "ok", c.get("status")):
+            out.append("Last compile of %s: %s%s" % (f["text"], e["status"], (" — " + _oneline(e["message"]))
+                                                       if e.get("message") else ""))
+    return out
+
+
+def _fit(nodes, by_key, syms, parent, skip):
+    """Where concepts fit: their parent and its other children (not the keys in `skip`), with their code."""
+    def code(n):
+        return _spans_text((by_key.get(n["key"]) or {}).get("code") or [], syms)
+    return ["- parent %s (line %d): %s" % (parent["text"], parent["line"], code(parent))] + [
+        "- sibling %s (line %d): %s" % (s["text"], s["line"], code(s))
+        for s in nodes if s["parent"] == parent["line"] and s["key"] not in skip]
+
+
+def _touches(ctx, target, skip=()):
+    """What building on `target`'s code touches: that code (its own and its children's) by file, the
+    concepts sharing it (but those in `skip`: built in the same message), and the tests reaching it."""
+    if ctx.get("units") is None:
+        ctx["units"] = scan(ctx["root"])
+        _say_foreign()
+        ctx["g"] = graph.build(ctx["root"], ctx["units"])
+    r = touch(ctx["root"], ctx["doc"], target["line"], ctx["units"], ctx["g"],
+              (ctx["nodes"], ctx["by_key"], ctx["syms"], ctx["idx"]))
+    files = {}
+    for s in r["code"]:
+        files.setdefault(s["file"], []).append((s["start"], s["end"]))
+    out = ["- %s: %s" % (f, ", ".join("%d-%d" % x for x in sorted(spans))) for f, spans in files.items()] \
+        or ["- code: (none)"]
+    shared = [s for s in r["shared"] if s["key"] not in skip]
+    if shared:
+        out.append("- shared with: " + ", ".join("%s (line %d)" % (s["key"], s["line"]) for s in shared))
+    names = [s["symbol"] or s["file"] for s in r["tests"]]
+    out.append("- tests: " + (", ".join(names[:8]) + (" +%d more" % (len(names) - 8) if len(names) > 8 else "")
+                               or "(none)"))
+    return out
+
+
+def _context(root, doc, idx, text, keep=False):
+    """keep: the change must keep behaviour (optimize): differences between doc and code are not to be fixed."""
+    nodes = tree(text)
+    idx = idx or {"concepts": [], "symbols": []}
+    return {"root": root, "doc": doc, "text": text, "nodes": nodes, "idx": idx, "sent": _sent(root, doc), "keep": keep,
+            "by_key": match(nodes, idx.get("concepts") or []), "syms": {s["id"]: s for s in idx.get("symbols") or []}}
+
+
+def _retry(ctx, node):
+    """`(sent before, at HH:MM, still not built)` for a pending concept a build already sent as it is now."""
+    at = _sent_at(ctx["sent"], node["key"], own_block(ctx["text"], ctx["nodes"], node)) \
+        if _pending(ctx["text"], ctx["nodes"], ctx["by_key"], node) else None
+    return "(sent before, at %s, still not built)" % _clock(at) if at else ""
+
+
+KEEP = ("My doc and the code differ here (last compile: %s); this change must not fix that: keep its behaviour "
+        "exactly as it is.")
+
+
+def _judged(ctx, node, block):
+    """A concept's -/+ lines since the code last matched it and its `Last compile:` lines; for a change that
+    must keep behaviour (ctx keep: optimize), one line saying the difference stays instead."""
+    c = ctx["by_key"].get(node["key"]) or {}
+    if ctx["keep"]:
+        if not _pending(ctx["text"], ctx["nodes"], ctx["by_key"], node):
+            return []
+        return [KEEP % (c.get("status") if c.get("status") not in (None, "ok") else "not checked against this text")]
+    diff = _changed(c, block)
+    return (["Changed since the code last matched it:"] + diff if diff else []) + \
+        _last(ctx["text"], ctx["nodes"], ctx["by_key"], node)
+
+
+def _with_children(text, nodes, node):
+    """The concept's lines as written, with all its children, indented from its line."""
+    raw = text.replace("\r\n", "\n").split("\n")
+    return [l[node["indent"]:] if l[:node["indent"]].strip() == "" else l.strip()
+            for l in raw[node["line"] - 1:last_line(text, nodes, node)] if l.strip()]
+
+
+def _one(ctx, node):
+    """One concept to build: where it sits in the tree, as written with all its children, and what building
+    it will touch."""
+    text, nodes, by_key = ctx["text"], ctx["nodes"], ctx["by_key"]
+    up = ancestors(nodes, node)
+    block = _with_children(text, nodes, node)
+    c = by_key.get(node["key"]) or {}
+    out = ["Concept: %s   (concept doc `%s`, line %d)" % (" > ".join(n["name"] for n in up + [node]), ctx["doc"],
+                                                         node["line"])]
+    out += [x for x in [_retry(ctx, node)] if x]
     if node["note"]:
         out.append("Note: " + node["note"])
     out += ["", "As I wrote it, with its children:", "", "    " + "\n    ".join(block), ""]
-    if c.get("status") and c["status"] != "ok":
-        out.append("Last compile: %s%s" % (c["status"], (" — " + c["message"]) if c.get("message") else ""))
-    if not idx["concepts"]:
+    out += _judged(ctx, node, own_block(text, nodes, node))
+    if not ctx["idx"]["concepts"]:
         out.append("(the concept doc has no index yet: compile it to see where this fits in the code)")
         return "\n".join(out)
     out += ["", "Where it fits (code from aic's index):"]
     if up:
-        p = up[-1]
-        out.append("- parent %s (line %d): %s" % (p["text"], p["line"], _spans_text(
-            (by_key.get(p["key"]) or {}).get("code") or [], syms)))
-        for s in [n for n in nodes if n["parent"] == p["line"] and n["key"] != node["key"]]:
-            out.append("- sibling %s (line %d): %s" % (s["text"], s["line"], _spans_text(
-                (by_key.get(s["key"]) or {}).get("code") or [], syms)))
+        out += _fit(nodes, by_key, ctx["syms"], up[-1], {node["key"]})
     target = node if c.get("code") else (up[-1] if up else None)
     if target:
-        r = touch(root, doc, target["line"])
         out += ["", "What it will touch (%s):" % ("its own code" if target is node else
                                                    "it has no code yet, so its parent's")]
-        files = {}
-        for s in r["code"]:
-            files.setdefault(s["file"], []).append((s["start"], s["end"]))
-        out += ["- %s: %s" % (f, ", ".join("%d-%d" % x for x in sorted(spans))) for f, spans in files.items()] \
-            or ["- code: (none)"]
-        if r["shared"]:
-            out.append("- shared with: " + ", ".join("%s (line %d)" % (s["key"], s["line"]) for s in r["shared"]))
-        names = [s["symbol"] or s["file"] for s in r["tests"]]
-        out.append("- tests: " + (", ".join(names[:8]) + (" +%d more" % (len(names) - 8)
-                                                                      if len(names) > 8 else "") or "(none)"))
+        out += _touches(ctx, target)
     return "\n".join(out)
+
+
+def _several(ctx, picked):
+    """Several concepts to build, in order, grouped under their parent: what a group shares (where it fits,
+    what its concepts with no code yet touch) is said once."""
+    nodes, by_key = ctx["nodes"], ctx["by_key"]
+    by_line = {n["line"]: n for n in nodes}
+    groups = {}
+    for n in picked:
+        groups.setdefault(n["parent"], []).append(n)
+    out = ["%d concepts, in this order (concept doc `%s`). Each is a separate change: make it where it fits, "
+           "following the code around it, and finish it before the next one." % (len(picked), ctx["doc"])]
+    if not ctx["idx"]["concepts"]:
+        out.append("(the concept doc has no index yet: compile it to see where these fit in the code)")
+    k = 0
+    for parent, members in groups.items():
+        said = {}  # a touch block -> the concept it was first said for (each said once per group)
+        p = by_line.get(parent)
+        out += ["", "== Under %s (line %d) ==" % (" > ".join(n["name"] for n in ancestors(nodes, p) + [p]), p["line"])
+                if p else "== At the top of the doc =="]
+        if p and ctx["idx"]["concepts"]:
+            out += ["Where they fit (code from aic's index):"] + _fit(nodes, by_key, ctx["syms"], p,
+                                                                      {n["key"] for n in members})
+            if any(not (by_key.get(n["key"]) or {}).get("code") for n in members):
+                out += ["What the ones with no code yet will touch (their parent's code):"] + _touches(ctx, p)
+        for n in members:
+            k += 1
+            c = by_key.get(n["key"]) or {}
+            retry = _retry(ctx, n)
+            out += ["", "%d. %s (line %d)%s" % (k, n["name"], n["line"], (" " + retry) if retry else ""),
+                    "    " + "\n    ".join(_with_children(ctx["text"], nodes, n))]
+            out += _judged(ctx, n, own_block(ctx["text"], nodes, n))
+            if c.get("code") and ctx["idx"]["concepts"]:
+                t = tuple(_touches(ctx, n, {x["key"] for x in picked}))
+                if t in said:
+                    out.append("What it will touch (its own code): the same as %d. above" % said[t])
+                else:
+                    said[t] = k
+                    out += ["What it will touch (its own code):"] + list(t)
+    return out
+
+
+def _removed_lines(ctx):
+    rs = [r for r in ctx["idx"].get("removed") or [] if isinstance(r, dict) and r.get("code")]
+    if not rs:
+        return []
+    out = ["", "Removed from my doc, their code still there:"]
+    for r in rs:
+        what = _oneline(r.get("text")) + ((" // " + _oneline(r["note"])) if r.get("note") and _oneline(r["note"])
+                                          not in _oneline(r.get("text")) else "")
+        out.append("- %s (was line %s: %s): %s" % (r.get("key"), r.get("line"), what,
+                                                   _spans_text(r["code"], ctx["syms"])))
+    return out + ["I deleted these lines from the doc. Do NOT delete their code unless I say so in this message. If "
+                  "one of the new concepts above is one of these renamed or moved, treat it as that: build it on "
+                  "this code."]
+
+
+def build(root, doc, line_from=None, line_to=None, keep=False):
+    """The `{{concept}}` of a build prompt. No lines: every pending concept (_pending) in doc order, then the
+    concepts removed from the doc whose code is still there. Lines: the concepts they belong to (a `{ fields }`
+    line or a `//` line: its concept; blank lines: none), pending or not. One concept: _one(); several:
+    grouped (_several). Never from a stale index (ready()), except for lines, which says so. keep: the change
+    must keep behaviour (optimize). -> {text, built: [{key, text}] (what a send records), several: "yes"|"",
+    stale: bool}; PromptError when nothing is pending or the lines hold no concept."""
+    text0 = docs.read(root, doc)
+    idx, stale = ready(root, doc, text0, ranged=line_from is not None)
+    if idx is None and line_from is None:
+        raise prompts.PromptError("%s has no index yet: save it (or `aic compile --doc %s`), then build" % (doc, doc))
+    ctx = _context(root, doc, idx, text0, keep)
+    nodes = ctx["nodes"]
+    if line_from is None:
+        picked = [n for n in nodes if _shape(nodes, n) is n and _pending(ctx["text"], nodes, ctx["by_key"], n)]
+        if not picked:
+            raise prompts.PromptError("nothing to build: the doc and the code match")
+    else:
+        a, b = line_from, line_to or line_from
+        picked = []
+        for n in nodes:
+            if a <= n["line"] <= b or any(a <= x <= b for x in n["note_lines"]):
+                owner = _shape(nodes, n)
+                if owner not in picked:
+                    picked.append(owner)
+        if not picked:
+            raise prompts.PromptError("nothing to build on lines %d-%d: no concept there" % (a, b))
+    built = [{"key": n["key"], "text": "\n".join(own_block(ctx["text"], nodes, n))} for n in picked]
+    if len(picked) == 1:
+        text = _one(ctx, picked[0])
+    else:
+        text = "\n".join(_several(ctx, picked))
+    gone = _removed_lines(ctx) if line_from is None else []
+    if gone:
+        text += "\n" + "\n".join(gone)
+    if stale:
+        text = "(Note: %s.)\n\n%s" % (STALE[0].upper() + STALE[1:], text)
+    text += "\n\n" + SCREENSHOTS
+    return {"text": text, "built": built, "several": "yes" if len(picked) > 1 else "", "stale": stale}
 
 
 def new_doc(root, doc, dry=False):
