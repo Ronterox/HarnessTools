@@ -476,7 +476,8 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
         return (f"No accessibility tree for {win.app!r} window {win.title!r} ({win.hex}). Use "
                 f"read_screen() (OCR) or screenshot(). Electron/Chromium apps expose a tree only if started "
                 f"with --force-renderer-accessibility (or env ACCESSIBILITY_ENABLED=1).")
-    roots = [frame] + a11y.modal_dialogs(frame, win.id)
+    modals = a11y.modal_dialogs(frame, win.id)
+    roots = [frame] + modals + [p for p in a11y.popups(frame) if p not in modals]
     parts = []
     for i, r in enumerate(roots):
         if query:
@@ -486,7 +487,8 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
         else:
             body = a11y.snapshot(r, win.id, max_lines=max_lines, depth=depth,
                                  interactive_only=interactive_only, coords=coords, text_limit=text_limit)
-        parts.append(("--- modal dialog (blocks the window) ---\n" if i else "") + body)
+        head = ("--- modal dialog (blocks the window) ---\n" if r in modals else "--- popup/menu window ---\n")
+        parts.append((head if i else "") + body)
     if query and len(parts) > 1 and parts[0].startswith("no showing element"):
         parts = parts[1:]
     s = "\n".join(parts)
@@ -497,25 +499,189 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
 
 
 @tool
-def act(ref: str, action: str = "click", text: str | None = None) -> str:
-    """Act on an element from ui(). action:
-    click (a11y action, falls back to mouse) | double_click | right_click | mouse_click | hover | focus |
-    set_text (replace field contents; needs text) | type (append text) | toggle | check | uncheck |
-    expand | collapse | select | scroll_into_view | read (full text of the subtree, untruncated) |
-    actions (list the element's native actions) | <any native action name>."""
+def act(ref: str | None = None, action: str = "click", text: str | None = None, value: str | None = None,
+        role: str | None = None, window: str | None = None, mark: int | None = None, verify: bool = True) -> str:
+    """Do something to ONE element, found by text= (its name/label), by mark= (a number from
+    screenshot(marks=True)) or by ref= (from ui()). act(text='Login') clicks the control named Login:
+    accessibility tree first (exact name, else a unique partial match; role='button'/'link'/'entry'/
+    'menuitem'… narrows it), then OCR'd text; several matches = refused with the candidates, nothing done.
+    window= the app window (default active); the search covers its menus, popups and dialogs too.
+    action: click (default) | double_click | right_click | hover | focus | set_text (replace a field's
+    contents with value=) | type (append value=) | toggle | check | uncheck | expand | collapse | select
+    | scroll_into_view | read (full text) | actions | <native action name>. With ref=, text= is still
+    taken as the value (old form act(ref, 'set_text', text)).
+    It then waits for the window to settle (<= 3 s) and returns AFTER: the title, the focused element and
+    the elements that appeared/disappeared, with refs. Check the result there instead of screenshotting.
+    verify=False: return at once, no AFTER."""
     with _A11Y_LOCK:
-        return _act(ref, action, text)
+        return _act_any(ref, action, text, value, role, window, mark, verify)
+
+
+_LOOKS = ("read", "text", "actions")
+_TYPES = ("set_text", "fill", "type")
 
 
 def _act(ref: str, action: str, text: str | None) -> str:
-    if action.lower() in ("read", "text", "actions"):
+    if action.lower() in _LOOKS:
         return a11y.act(ref, action, text)
     what, cx, cy = a11y.describe(ref)
     verb = {"set_text": "filling", "type": "typing into", "click": "clicking"}.get(action.lower(), action)
     osd.show(f"{verb} {what}", cx, cy)
-    res = a11y.act(ref, action, text)
-    time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
-    return f"{res}; {_status()}"
+    return a11y.act(ref, action, text)
+
+
+def _elements(win: xutil.Win) -> list:
+    """The window app's showing elements (frame, dialogs, popups); [] without a tree."""
+    frame = a11y.find_frame(win)
+    return a11y.elements(a11y.roots_of(frame, win.id), win.id) if frame is not None else []
+
+
+def _win_of(wid: int) -> xutil.Win:
+    try:
+        return xutil.resolve_window(f"0x{wid:08x}")
+    except RuntimeError:
+        x, y, w, h = xutil.geometry(wid)
+        return xutil.Win(wid, 0, 0, "", xutil.window_name(wid), x, y, w, h)
+
+
+def _point_act(win: xutil.Win, x: int, y: int, a: str, value: str | None, what: str) -> str:
+    """A mouse (and keyboard) action at screen x,y on win: for OCR'd text and marks without a tree."""
+    if a in _TYPES and value is None:
+        raise RuntimeError(f"{a} needs value=")
+    if a not in ("click", "mouse_click", "left_click", "double_click", "right_click", "hover", "focus") + _TYPES:
+        raise RuntimeError(f"{a} needs an accessibility element (ref= or a tree match); on OCR text and "
+                           "marks: click, double_click, right_click, hover, focus, set_text, type")
+    if xutil.is_own_terminal(win.id):
+        raise RuntimeError("refusing: that window is the terminal running Claude itself")
+    xutil.focus_window(win)
+    under = xutil.window_at(x, y)  # None: an unmanaged popup (menus, extension panels) is there
+    if under is not None and under.id != win.id:
+        raise RuntimeError(f"point {x},{y} is covered by {under.title!r}; nothing sent")
+    _clear_stuck_modifiers()
+    osd.show(f"{'typing into' if a in _TYPES else a.replace('_', ' ')} {what}", x, y)
+    if a == "hover":
+        xutil.move(x, y)
+        return f"mouse at {x},{y}"
+    btn, n = ("right", 1) if a == "right_click" else ("left", 2 if a == "double_click" else 1)
+    xutil.click(x, y, btn, n)
+    if a in _TYPES:
+        time.sleep(0.1)
+        if xutil.is_own_terminal(xutil.active_window_id()):
+            raise RuntimeError("refusing to type: focus moved to Claude's own terminal")
+        if a != "type":
+            xutil.key("ctrl+a")
+            xutil.key("BackSpace")
+        xutil.type_text(value)
+        return f"clicked {x},{y} and typed {len(value)} chars"
+    return f"mouse {btn}x{n} at {x},{y}"
+
+
+def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float = 3.0) -> str:
+    a = action.lower().replace("-", "_")
+    if sum(v is not None for v in (ref, mark)) > 1 or (ref is None and mark is None and not text):
+        raise RuntimeError("act needs one of text= (a name), mark= (screenshot(marks=True)) or ref= (ui())")
+    content = value if value is not None else (text if ref is not None else None)
+    before: list | None = None
+    if ref is not None:
+        if a in _LOOKS:
+            return _act(ref, a, content)
+        _, wid = a11y.REFS.get(ref)
+        win = _win_of(wid)
+        if verify:
+            before = _elements(win)
+        title0 = xutil.window_name(win.id)
+        res = _act(ref, a, content)
+    elif mark is not None:
+        win, m = _mark(mark, window)
+        if verify:
+            before = _elements(win)
+        title0 = xutil.window_name(win.id)
+        live = m.get("ref") and _ref_alive(m["ref"])
+        what = f"mark {mark} {m['role']} {m['name']!r}"
+        if live:
+            res = f"{what}: " + _act(m["ref"], a, content)
+        elif a in _LOOKS:
+            raise RuntimeError(f"mark {mark} has no accessibility element to {a}")
+        else:
+            x, y, w, h = m["box"]
+            res = f"{what}: " + _point_act(win, x + w // 2, y + h // 2, a, content, what)
+    else:
+        win = xutil.resolve_window(window)
+        _touch(win)
+        before = _elements(win)
+        title0 = xutil.window_name(win.id)
+        el = a11y.resolve(before, text, role, editable=a in _TYPES) if before else None
+        if el is not None:
+            res = f"{el.short} {el.name[:60]!r}: " + _act(el.ref(), a, content)
+            if a in _LOOKS:
+                return res
+        elif a in _LOOKS:
+            raise RuntimeError(f"no accessibility element matches {text!r}" + (f" with role {role!r}" if role else ""))
+        else:
+            if role:
+                raise RuntimeError(f"no {role!r} named {text!r} in the accessibility tree (OCR can't check "
+                                   "roles: drop role= to click the text)")
+            x, y, txt = _find_on(win, text, tree=False)
+            res = f"OCR text {txt!r}: " + _point_act(win, x, y, a, content, repr(txt))
+    if not verify:
+        time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
+        return f"{res}; {_status()}"
+    return f"{res}\n{_after(win, before, title0, cap_s)}"
+
+
+def _ref_alive(ref: str) -> bool:
+    try:
+        acc, _ = a11y.REFS.get(ref)
+        st = acc.getState()
+        return not st.contains(a11y.pyatspi.STATE_DEFUNCT)
+    except Exception:
+        return False
+
+
+AFTER_LIMIT = 15
+
+
+def _after(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -> str:
+    """Wait until win settles, then: title, focused element, what appeared/disappeared in the tree."""
+    t0 = time.monotonic()
+    after: list = []
+    appeared = gone = []
+    for attempt in range(2):  # an effect that starts late (a timer, a slow page) gets one more quiet period
+        left = cap_s - (time.monotonic() - t0)
+        if left <= 0.2:
+            break
+        try:
+            _wait("stable", window=win.hex, timeout=left, quiet_ms=300)
+        except RuntimeError:
+            pass
+        try:
+            win = _win_of(win.id)
+        except Exception:
+            return f"AFTER {time.monotonic() - t0:.1f}s: window {win.hex} closed; {_status()}"
+        after = _elements(win)
+        appeared, gone = a11y.diff(before or [], after)
+        if appeared or gone or xutil.window_name(win.id) != title0 or before is None:
+            break
+    title = xutil.window_name(win.id)
+    lines = [f"AFTER {time.monotonic() - t0:.1f}s: title {title!r}" + (f" (was {title0!r})" if title != title0 else "")]
+    focus = [e for e in after if e.focused]
+    if focus:
+        lines[0] += f"; focus {focus[-1].short} {focus[-1].name[:60]!r}"
+    if xutil.active_window_id() != win.id:
+        lines[0] += f"; {_status()}"
+    if before is None:
+        return lines[0]
+    if not appeared and not gone:
+        lines.append("no change in the accessibility tree")
+    if appeared:
+        lines.append(f"appeared ({len(appeared)}):")
+        lines += ["  " + e.line(at=False) for e in appeared[:AFTER_LIMIT]]
+        if len(appeared) > AFTER_LIMIT:
+            lines.append(f"  … {len(appeared) - AFTER_LIMIT} more (ui(query=) to search them)")
+    if gone:
+        shown = ", ".join(f"{e.short} {e.name[:40]!r}" for e in gone[:10])
+        lines.append(f"gone ({len(gone)}): {shown}" + (" …" if len(gone) > 10 else ""))
+    return "\n".join(lines)
 
 
 def _point(target: xutil.Win | None, x: int | None, y: int | None, coords: str) -> tuple[int | None, int | None]:
@@ -529,12 +695,19 @@ def _point(target: xutil.Win | None, x: int | None, y: int | None, coords: str) 
     return target.x + x, target.y + y
 
 
-def _find_on(target: xutil.Win | None, find: str) -> tuple[int, int, str]:
-    """Screen point of OCR'd text in the window (or the whole sandbox screen). The window is raised
-    and focused first, so what is read is the window itself, not something covering it."""
+def _find_on(target: xutil.Win | None, find: str, tree: bool = True) -> tuple[int, int, str]:
+    """Screen point of the element or text `find` in the window: its accessibility element first
+    (exact name, else a unique partial match, as act(text=)), else OCR'd text (or the whole sandbox
+    screen without a window). The window is raised and focused first, so what is read is the window
+    itself, not something covering it."""
     if target is None and not xutil.current_display():
         raise RuntimeError("find= on the desktop needs window= (the whole screen includes Claude's own "
                            "terminal); nothing sent")
+    if target is not None and tree:
+        with _A11Y_LOCK:
+            hit = _tree_point(target, find)
+        if hit:
+            return hit
     if target is not None:
         raised = xutil.active_window_id() != target.id
         xutil.focus_window(target)
@@ -543,6 +716,33 @@ def _find_on(target: xutil.Win | None, find: str) -> tuple[int, int, str]:
     osd.hide()
     rect = (target.x, target.y, target.w, target.h) if target else _rect(None, "screen")
     return vision.locate(vision.ocr_lines(rect), find)
+
+
+def _tree_point(win: xutil.Win, find: str) -> tuple[int, int, str] | None:
+    """Where the tree puts `find` in win (None: no match or no usable position, use OCR). Of several
+    matches, the single one on screen inside the window is taken; else refused with the candidates."""
+    els = _elements(win)
+    if not els:
+        return None
+
+    def inside(e):
+        b = e.box
+        return a11y.valid_box(b) and win.x <= b[0] + b[2] // 2 < win.x + win.w and win.y <= b[1] + b[3] // 2 < win.y + win.h
+    try:
+        el = a11y.resolve(els, find)
+    except a11y.Ambiguous as e:
+        on = [c for c in e.cands if inside(c)]
+        if len(on) != 1:
+            raise
+        el = on[0]
+    if el is None:
+        return None
+    if not inside(el):
+        a11y._scroll_into_view(el.acc)
+    c = a11y.locate_point(el.acc)
+    if c is None or not (win.x <= c[0] < win.x + win.w and win.y <= c[1] < win.y + win.h):
+        return None
+    return c[0], c[1], f"{el.short} {el.name[:60]}"
 
 
 _MODIFIERS = ("Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Meta_L", "Meta_R",
@@ -584,7 +784,7 @@ def _clear_stuck_modifiers() -> None:
 
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
               count=1, direction="down", amount=3, window=None, hold_ms=xutil.HOLD_MS,
-              coords="screen", find=None, win: xutil.Win | None = None) -> str:
+              coords="screen", find=None, mark=None, win: xutil.Win | None = None) -> str:
     """One raw input action with every safety check; shared by input() and sequence().
     win: window= already resolved (sequence() resolves it once for all its steps)."""
     if a == "mouse":
@@ -607,7 +807,16 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     if target is not None:
         _watch(target)
     found = ""
-    if find:
+    if mark is not None:
+        if a not in ("click", "move"):
+            raise RuntimeError("mark= works with click and move")
+        mw, m = _mark(mark, window)
+        if target is None:
+            target = mw
+        bx, by, bw, bh = m["box"]
+        x, y = bx + bw // 2, by + bh // 2
+        found = f" on mark {mark} {m['role']} {m['name'][:40]!r}"
+    elif find:
         if a not in ("click", "move"):
             raise RuntimeError("find= works with click and move")
         x, y, txt = _find_on(target, find)
@@ -616,7 +825,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         x, y = _point(target, x, y, coords)
         x2, y2 = _point(target, x2, y2, coords)
     if a in ("click", "drag") and (x is None or y is None):
-        raise RuntimeError(f"{a} needs x and y (or find=)")
+        raise RuntimeError(f"{a} needs x and y (or find= / mark=)")
     if target is not None:
         if pointer and x is None:  # scroll/move without coords: middle of the target window
             x, y = target.x + target.w // 2, target.y + target.h // 2
@@ -624,8 +833,11 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         target = xutil.window_at(x, y)  # current workspace only; pass window= to be sure
     if target is not None and a != "move":
         xutil.focus_window(target)  # switches workspace if needed, verifies focus
-    if window and pointer and target is not None:
+    if (window or mark is not None) and pointer and target is not None:
         under = xutil.window_at(x, y)
+        if under is None and any(p[0] <= x < p[0] + p[2] and p[1] <= y < p[1] + p[3]
+                                 for p in xutil.popup_rects(target)):
+            under = target  # one of its open menus/popups (unmanaged windows)
         if under is None or under.id != target.id:
             raise RuntimeError(f"point {x},{y} is not on {target.hex} ({target.title!r}) but on "
                                f"{under.title if under else 'nothing'!r}; nothing sent")
@@ -678,7 +890,8 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
 def input(action: str, keys: str | None = None, text: str | None = None, x: int | None = None,
           y: int | None = None, x2: int | None = None, y2: int | None = None, button: str = "left",
           count: int = 1, direction: str = "down", amount: int = 3, window: str | None = None,
-          hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None) -> str:
+          hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None,
+          mark: int | None = None) -> str:
     """Raw keyboard/mouse. ALWAYS pass window= (id/'pid:N'/title): it is focused (switching workspace if
     needed) and verified before anything is sent, and pointer coords must lie on it. scroll/move without
     x,y use the window's center. Without window=, input goes to whatever is at x,y / focused now. Keys/text are refused if they would land in Claude's own terminal. action:
@@ -692,7 +905,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     find='text': click/move on that text, located by OCR in window= (or the whole screen)."""
     out = _do_input(action.lower(), keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
-                    coords=coords, find=find)
+                    coords=coords, find=find, mark=mark)
     time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
     return f"{out}; {_status()}"
 
@@ -862,7 +1075,7 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
 
 
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
-              "find", "coords"}
+              "find", "coords", "mark"}
 _WAIT_KEYS = {"ms", "until", "target", "text", "timeout", "quiet_ms"}
 
 
@@ -949,15 +1162,82 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
 
 @look_tool
 def screenshot(window: str | None = None, region: str | None = None, max_side: int = 1024,
-               gray: bool = False, grid: int = 0, quality: int = 70) -> list:
-    """Downscaled JPEG of a window/region — last resort; prefer ui() or read_screen().
+               gray: bool = False, grid: int = 0, quality: int = 70, marks: bool = False) -> list:
+    """Downscaled JPEG of a window/region: for what the tree can't show (layout, canvas, popups
+    outside it). Prefer act()'s AFTER summary or ui() to check results.
+    marks=True: numbered boxes on every clickable thing (tree controls, plus OCR'd text where the tree
+    has nothing or bogus positions: extension popups, canvas) and a legend '12 button "Login"'; then
+    act(mark=12) / input('click', mark=12), no coordinates. Marks last until the next marked
+    screenshot of that window; the shot includes the app's open popups.
     Cost ≈ w*h/750 tokens (1024x576 ≈ 790; max_side=640 ≈ 300). Crop with region='x,y,w,h' to see
-    detail cheaply. grid=100 overlays labeled lines every 100 screen px for precise clicking.
-    Returns a note with the img->screen coordinate mapping."""
+    detail cheaply. grid=100 overlays labeled lines every 100 screen px."""
     osd.hide()
+    if marks:
+        with _A11Y_LOCK:
+            data, note = _marked_shot(window, region, max_side, gray, quality)
+        return [note, Image(data=data, format="jpeg")]
     data, note = vision.screenshot(_rect(window, region), max_side=max_side, gray=gray, grid=grid,
                                    quality=quality)
     return [note, Image(data=data, format="jpeg")]
+
+
+_MARKS: dict = {}       # (display, window id) -> the marks of its last marked screenshot
+_LAST_MARKED: list = []  # [(display, window id)] of the last marked screenshot
+
+
+def _make_marks(win: xutil.Win, region: str | None):
+    """(rect, grabbed image, numbered marks) of win (plus its open popups) or region."""
+    if region:
+        rect = _rect(None, region)
+    else:
+        boxes = [(win.x, win.y, win.w, win.h)] + xutil.popup_rects(win)
+        sx, sy, sw, sh = _rect(None, "screen")
+        x1 = max(sx, min(b[0] for b in boxes)); y1 = max(sy, min(b[1] for b in boxes))
+        x2 = min(sx + sw, max(b[0] + b[2] for b in boxes)); y2 = min(sy + sh, max(b[1] + b[3] for b in boxes))
+        rect = (x1, y1, x2 - x1, y2 - y1)
+    _touch(win)
+    els = _elements(win)
+    img = vision.grab(rect)
+    labels = vision.ocr_labels(vision.ocr_lines(rect, img=img))
+    items = [{"box": e.box, "role": e.short, "name": e.name, "ref": e.ref() if e.interactive else None,
+              "interactive": e.interactive} for e in els]
+    marks = vision.number_marks(items, labels, rect)
+    key = (xutil.current_display(), win.id)
+    _MARKS[key] = marks
+    _LAST_MARKED[:] = [key]
+    return rect, img, marks
+
+
+def _legend(marks: list) -> str:
+    return "\n".join(f"{m['n']} {m['role']} {m['name'][:50]!r}" for m in marks)
+
+
+def _marked_shot(window, region, max_side, gray, quality) -> tuple[bytes, str]:
+    win = xutil.resolve_window(window)
+    rect, img, marks = _make_marks(win, region)
+    data, note = vision.screenshot(rect, max_side=max_side, gray=gray, quality=quality, marks=marks, img=img)
+    head = (f"{len(marks)} marks on {win.hex} {win.title!r} (act(mark=N) or input('click', mark=N); "
+            f"pink = tree element, orange = OCR text):")
+    return data, f"{head}\n{_legend(marks) or '(nothing clickable found)'}\n{note}"
+
+
+def _mark(n: int, window: str | None) -> tuple[xutil.Win, dict]:
+    """The window and mark n of its last marked screenshot (window=None: the last marked window)."""
+    if window:
+        win = xutil.resolve_window(window)
+        key = (xutil.current_display(), win.id)
+    else:
+        if not _LAST_MARKED:
+            raise RuntimeError("no marks yet: take screenshot(window, marks=True) first")
+        key = _LAST_MARKED[0]
+        if key[0] != xutil.current_display():
+            raise RuntimeError("the marks are from another display; take screenshot(marks=True) again")
+        win = _win_of(key[1])
+    for m in _MARKS.get(key, ()):
+        if m["n"] == int(n):
+            return win, m
+    have = len(_MARKS.get(key, ()))
+    raise RuntimeError(f"no mark {n} on {win.hex} ({have} marks); take screenshot(marks=True) again")
 
 
 @look_tool
@@ -1384,7 +1664,27 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
             if len(shapes) != 1:
                 picked = [p for p in picked if p[1].shape == picked[-1][1].shape]
             return np.stack([f for _, f, _, _ in picked]), [round(t - ref, 3) for t, _, _, _ in picked]
+        def ui_fn(query):
+            with _A11Y_LOCK:
+                return _ui(win.hex, query, None, False, False, 250, None, 120)
+
+        def act_fn(ref, text, mark, action, value, role, verify, timeout):
+            if ref is not None and a11y.REFS.get(ref)[1] != win.id:
+                raise ValueError(f"{ref} is not in run()'s window {win.hex}")
+            with _A11Y_LOCK:
+                out = _act_any(ref, action, text, value, role, None if ref else win.hex, mark, verify, timeout)
+            guard.expect_pointer(*xutil.mouse_location())  # our own click moved it, not the user
+            return out
+
+        def marks_fn():
+            import numpy as np
+            with _A11Y_LOCK:
+                rect, img, marks = _make_marks(win, None)
+            data, _ = vision.screenshot(rect, max_side=1024, marks=marks, img=img)
+            shot = np.asarray(PILImage.open(io.BytesIO(data)).convert("RGB"))[:, :, ::-1]
+            return _legend(marks) or "(nothing clickable found)", np.ascontiguousarray(shot)
         api = react.ScriptApi(guard=guard, send=send, grab=grab, put_frame=sc.put_frame, ocr=ocr, clip=clip_fn,
+                              ui=ui_fn, act=act_fn, marks=marks_fn,
                               wait_for=lambda cond, text, timeout, quiet_ms: _wait(cond, None, text, win.hex,
                                                                                     timeout, quiet_ms),
                               title=lambda: xutil.window_name(win.id), take_image=sc.take_image,
