@@ -68,14 +68,6 @@ function M.report(label, after)
   end
 end
 
-local function pid_alive(pid)
-  if not pid then
-    return false
-  end
-  local ok, r = pcall(uv.kill, pid, 0)
-  return ok and r == 0
-end
-
 -- Start `aic watch` for `root` unless we already run one there or
 -- .aic/watch.pid names a live process. One watcher per project root.
 function M.ensure_watch(root)
@@ -87,7 +79,7 @@ function M.ensure_watch(root)
     return
   end
   local pid = tonumber(vim.trim(util.read_file(root .. '/.aic/watch.pid') or ''))
-  if pid_alive(pid) then
+  if util.pid_alive(pid) then
     return
   end
   local log

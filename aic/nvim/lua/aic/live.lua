@@ -16,15 +16,7 @@ local M = {
 local STALE = 10 -- s without an update: a running call's process is gone (its pid may be reused)
 local fs_handle, ticker, scan_soon
 
-local function now()
-  local s, us = uv.gettimeofday()
-  return s + us / 1e6
-end
-
-local function alive(pid)
-  local ok, r = pcall(uv.kill, tonumber(pid) or -1, 0)
-  return ok and r == 0
-end
+local now, alive = util.now, util.pid_alive
 
 local function dir()
   return M.root and (M.root .. '/.aic/progress') or nil
@@ -76,9 +68,7 @@ local function echo(chunks, history)
   local out, used = {}, 0
   for _, ch in ipairs(chunks) do
     local t = ch[1]
-    if used + vim.fn.strdisplaywidth(t) > width then
-      t = vim.fn.strcharpart(t, 0, math.max(width - used - 1, 0)) .. '…'
-    end
+    t = util.trunc(t, math.max(width - used, 1))
     used = used + vim.fn.strdisplaywidth(t)
     table.insert(out, { t, ch[2] })
     if used >= width then
@@ -88,9 +78,7 @@ local function echo(chunks, history)
   pcall(vim.api.nvim_echo, out, history, {})
 end
 
-local function quiet_mode()
-  return vim.api.nvim_get_mode().mode ~= 'n' or vim.fn.getcmdtype() ~= ''
-end
+local quiet_mode = util.busy
 
 local function render()
   require('aic.status').update()

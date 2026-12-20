@@ -59,6 +59,7 @@ function M.define_highlights()
     api.nvim_set_hl(0, name, { link = link, default = true })
   end
 end
+M.define_highlights() -- (loaded on first use: init.lua redefines them on ColorScheme from then on)
 
 ---------------------------------------------------------------------------
 -- ANSI -> lines + highlights
@@ -251,17 +252,10 @@ local function here()
     lnum = api.nvim_win_get_cursor(0)[1] }
 end
 
-local function stat_of(file)
-  local st = uv.fs_stat(file)
-  return st and { st.mtime.sec, st.mtime.nsec, st.size } or nil
-end
+local stat_of = util.disk_sig
 
 -- What buffer `buf` last read or wrote of its file (BufReadPost, BufWritePost): its mtime and size.
-function M.remember_disk(buf)
-  if api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= '' then
-    vim.b[buf].aic_disk = stat_of(api.nvim_buf_get_name(buf))
-  end
-end
+M.remember_disk = util.remember_disk
 
 -- Line `lnum` of code buffer `buf` as the file on disk has it (the CLI reads the file): unsaved
 -- changes, or a file changed on disk since the buffer read it (the worker's edits), diffed out.
@@ -272,13 +266,11 @@ local function disk_line(buf, file, lnum)
   if why == 'disk' and vim.deep_equal(vim.b[buf].aic_disk, stat_of(file)) then
     return lnum, nil -- (the common case: as read, no diff)
   end
-  local disk = table.concat(vim.tbl_map(function(l)
-    return (l:gsub('\r$', ''))
-  end, util.read_lines(file) or {}), '\n') .. '\n'
+  local disk = table.concat(util.file_lines(file), '\n') .. '\n'
   local now = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
   local d = lnum
   -- (linematch: a changed line is paired with its old self, not with lines added next to it)
-  for _, h in ipairs((vim.text and vim.text.diff or vim.diff)(disk, now, { result_type = 'indices', linematch = 60 })) do
+  for _, h in ipairs(util.diff(disk, now, { result_type = 'indices', linematch = 60 })) do
     local sa, ca, sb, cb = h[1], h[2], h[3], h[4]
     if lnum < (cb == 0 and sb + 1 or sb) then
       break
@@ -797,8 +789,7 @@ function M.find(question, bang)
     end
     M.last_find = { title = (' aic find: %s '):format(question:gsub('%c', '?')), text = r.text or '', root = c.root,
       doc = r.doc or doc }
-    local mode = api.nvim_get_mode().mode
-    if mode:sub(1, 1) == 'i' or mode:sub(1, 1) == 'c' or mode:sub(1, 1) == 'R' then
+    if util.typing() then
       return util.notify('aic: find is done: :Aic find! shows it')
     end
     open_view(M.last_find)
@@ -1165,12 +1156,13 @@ end
 
 -- Map `gt` (tests) in a concept doc or a scanned file of an aic project, and `K` (hover) in a
 -- concept doc: buffer-local, never over the user's own mapping; `2gt` stays Neovim's.
-function M.attach(buf)
+-- (`root`: the file's project root when the caller already looked it up)
+function M.attach(buf, root)
   if not config.options.keymaps or not api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype ~= '' or vim.b[buf].aic_explore then
     return
   end
   local file = api.nvim_buf_get_name(buf)
-  local root = file ~= '' and state.find_root(vim.fs.dirname(file))
+  root = root or (file ~= '' and state.find_root(vim.fs.dirname(file)))
   if not root then
     return
   end

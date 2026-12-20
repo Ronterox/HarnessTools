@@ -8,7 +8,7 @@ local util = require('aic.util')
 
 local api = vim.api
 local uv = vim.uv or vim.loop
-local diff = (vim.text and vim.text.diff) or vim.diff
+local diff = util.diff
 local M = {}
 
 M.ns = api.nvim_create_namespace('aic_blame')
@@ -41,11 +41,9 @@ M.define_highlights()
 -- client
 
 local function sock_name(root)
-  local r = vim.system({ 'sha1sum' }, { stdin = root, text = true }):wait()
-  local hex = r.code == 0 and r.stdout:match('^(%x+)')
   local ns = vim.env.AIG_SOCK_NS
   -- the abstract namespace: a leading NUL; pipe_connect2 passes the name's length
-  return hex and ('\0' .. ((ns and ns ~= '') and ns or 'aigource') .. '/' .. hex:sub(1, 16))
+  return '\0' .. ((ns and ns ~= '') and ns or 'aigource') .. '/' .. util.sha1(root):sub(1, 16)
 end
 
 local function spawn(args, root)
@@ -418,9 +416,7 @@ end
 local function chunks(i)
   local said = type(i.change.said) == 'string' and i.change.said ~= '' and i.change.said
   local what = said or (i.turn and util.first_line(i.turn.prompt)) or (i.change.agent or i.change.tool or 'AI')
-  if vim.fn.strchars(what) > 80 then
-    what = vim.fn.strcharpart(what, 0, 79) .. '…'
-  end
+  what = util.trunc(what, 80)
   local hl = 'GitSignsCurrentLineBlame'
   return { { '◆ ', i.slot and ('AicTurn' .. (i.slot % 8 + 1)) or hl }, { what .. ' · ' .. ago(i.change.ts), hl } }
 end

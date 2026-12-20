@@ -66,7 +66,8 @@ function M.split(s)
 end
 
 local function err_of(out, err, code)
-  return util.oneline(vim.trim(err ~= '' and err or out) ~= '' and vim.trim(err ~= '' and err or out) or ('exit ' .. code))
+  local msg = util.cli_err(out, err)
+  return util.oneline(msg ~= '' and msg or ('exit ' .. code))
 end
 
 -- No start file: in an aic project, offer the `start` template (its preview; :w sends it as always).
@@ -97,7 +98,7 @@ function M.list(dir, cb)
       return offer(dir, (msg:gsub('^aic: ', '')))
     end
     -- (whole: a refused start file's message ends with how to fix it)
-    util.notify('aic run failed: ' .. vim.trim(err ~= '' and err or out), vim.log.levels.ERROR)
+    util.notify('aic run failed: ' .. util.cli_err(out, err), vim.log.levels.ERROR)
   end)
 end
 
@@ -266,9 +267,7 @@ local function render(st)
     local live = running(l, e)
     local dot = live and '●' or (e.window ~= vim.NIL and e.window) and '○' or ' '
     local sig = e.signature
-    if width(sig) > MAX_SIG then
-      sig = vim.fn.strcharpart(sig, 0, MAX_SIG - 1) .. '…'
-    end
+    sig = util.trunc(sig, MAX_SIG)
     local head = ('%s %s %s'):format(mark, dot, e.label)
     local s = head .. (' '):rep(nw - width(e.label) + 2) .. sig .. (' '):rep(sw - width(sig) + 2)
     local dcol = #s
@@ -477,16 +476,12 @@ function M.open(args)
   end)
 end
 
--- Completion of NAME (cmdline completion is synchronous: this one call waits, at most 3 s).
+-- Completion of NAME (cmdline completion is synchronous: a cold call waits, at most 3 s; util.cli_json).
 function M.complete(lead, rest)
   if rest:match('%S%s') then
     return {}
   end
-  local ok, res = pcall(function()
-    return vim.system({ config.options.bin, 'run', '--json' }, { cwd = from(), text = true, env = { NO_COLOR = '1' } })
-      :wait(3000)
-  end)
-  local l = ok and res.code == 0 and util.decode(res.stdout)
+  local l = util.cli_json({ 'run', '--json' }, from(), 3000)
   local out = {}
   for _, e in ipairs(type(l) == 'table' and l.commands or {}) do
     for _, n in ipairs(vim.list_extend({ e.path and e.path[1] or e.name }, e.aliases or {})) do

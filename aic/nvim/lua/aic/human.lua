@@ -8,9 +8,9 @@ local util = require('aic.util')
 local api = vim.api
 local M = {}
 
-M.snap = {} -- [buf] = lines at last read/write
+M.snap = {} -- [buf] = the file before a write (BufWritePre), then what it wrote
 
-local diff = (vim.text and vim.text.diff) or vim.diff
+local diff = util.diff
 
 -- Project-relative path of `buf` if it is a trackable project file.
 local function rel_path(buf, root)
@@ -24,7 +24,7 @@ local function rel_path(buf, root)
   return rel
 end
 
--- BufReadPost/BufNewFile: remember content for files inside an aic project.
+-- Remember `buf`'s content (a write while aic is inactive) for files inside an aic project.
 function M.snapshot(buf, new_file)
   local name = api.nvim_buf_get_name(buf)
   if name == '' or vim.bo[buf].buftype ~= '' then

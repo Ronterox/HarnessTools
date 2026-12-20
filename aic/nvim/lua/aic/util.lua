@@ -52,6 +52,13 @@ function M.read_lines(path)
   return M.split(s)
 end
 
+-- Lines of a file as its buffer shows them: a CRLF file's `\r`s dropped ({} when it is missing).
+function M.file_lines(path)
+  return vim.tbl_map(function(l)
+    return (l:gsub('\r$', ''))
+  end, M.read_lines(path) or {})
+end
+
 function M.first_line(s)
   if type(s) ~= 'string' then
     return ''
@@ -59,16 +66,51 @@ function M.first_line(s)
   return (s:match('^%s*([^\n]*)') or ''):gsub('%s+$', '')
 end
 
+-- `s` cut to at most `n` cells, the last one `…`, when it is wider than that.
+function M.trunc(s, n)
+  if vim.fn.strdisplaywidth(s) <= n then
+    return s
+  end
+  local out = vim.fn.strcharpart(s, 0, n - 1)
+  while out ~= '' and vim.fn.strdisplaywidth(out) > n - 1 do -- (wide characters, tabs)
+    out = vim.fn.strcharpart(out, 0, vim.fn.strchars(out) - 1)
+  end
+  return out .. '…'
+end
+
 -- `s` as one line no wider than the screen minus 30 (never a hit-enter prompt).
 function M.oneline(s)
   s = tostring(s or ''):gsub('%s*\n%s*', ' · ')
-  s = vim.trim(s)
-  local max = math.max(20, vim.o.columns - 30)
-  if vim.fn.strdisplaywidth(s) > max then
-    s = vim.fn.strcharpart(s, 0, max - 1) .. '…'
-  end
-  return s
+  return M.trunc(vim.trim(s), math.max(20, vim.o.columns - 30))
 end
+
+-- What a failed `aic` command said: its stderr, else its stdout (trimmed).
+function M.cli_err(out, err)
+  return vim.trim((err and err ~= '') and err or out or '')
+end
+
+-- The user is typing (insert, replace, the command line): no view opens under their cursor then.
+function M.typing()
+  local m = vim.api.nvim_get_mode().mode:sub(1, 1)
+  return m == 'i' or m == 'R' or m == 'c'
+end
+
+-- Not idle in normal mode (any other mode, or a command line open): progress is not echoed then.
+function M.busy()
+  return vim.api.nvim_get_mode().mode ~= 'n' or vim.fn.getcmdtype() ~= ''
+end
+
+-- Is process `pid` alive (signal 0)?
+function M.pid_alive(pid)
+  pid = tonumber(pid)
+  if not pid then
+    return false
+  end
+  local ok, r = pcall(uv.kill, pid, 0)
+  return ok and r == 0
+end
+
+M.diff = (vim.text and vim.text.diff) or vim.diff -- (vim.diff before 0.11)
 
 local function put(mode, path, data)
   local f, err = io.open(path, mode)
@@ -148,15 +190,36 @@ function M.abs(root, path)
   return root .. '/' .. path
 end
 
--- Returns a function that runs `fn` (scheduled) `ms` after the last call.
--- Safe to call from luv callbacks.
+-- What a file is on disk, to tell a later change: { mtime sec, nsec, size }, nil when it is not there.
+function M.disk_sig(path)
+  local st = path and uv.fs_stat(path)
+  return st and { st.mtime.sec, st.mtime.nsec, st.size } or nil
+end
+
+-- What buffer `buf` last read or wrote of its file (BufReadPost, BufWritePost): vim.b.aic_disk.
+function M.remember_disk(buf)
+  if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and vim.api.nvim_buf_get_name(buf) ~= '' then
+    vim.b[buf].aic_disk = M.disk_sig(vim.api.nvim_buf_get_name(buf))
+  end
+end
+
+-- Returns a function that runs `fn` (scheduled) `ms` after the last call, and a
+-- function that closes its timer (after which calls do nothing). Safe to call from luv callbacks.
 function M.debounce(ms, fn)
   local timer = uv.new_timer()
   return function()
+    if timer:is_closing() then
+      return
+    end
     timer:stop()
     timer:start(ms, 0, function()
       vim.schedule(fn)
     end)
+  end, function()
+    if not timer:is_closing() then
+      timer:stop()
+      timer:close()
+    end
   end
 end
 
@@ -171,6 +234,93 @@ function M.throttle(ms, fn)
       vim.schedule(fn)
     end)
   end
+end
+
+-- `aic <args>`'s decoded JSON stdout in `cwd` (nil when it failed), for cmdline completion, which is
+-- synchronous: an answer younger than M.cli_ttl ms is reused; one younger than M.cli_stale is reused and
+-- refreshed in the background; else (or none yet) the command is waited for, at most `wait` ms.
+-- A write (BufWritePost: a start file, a prompt template) forgets them all.
+M.cli_ttl, M.cli_stale = 8000, 120000
+local cli_cache = {} -- cwd .. '\0' .. args -> { at, value, refreshing }
+local cli_gen = 0 -- bumped by each write: an answer asked for before it is not kept
+
+function M.cli_json(args, cwd, wait)
+  cwd = cwd or vim.fn.getcwd()
+  local key = cwd .. '\0' .. table.concat(args, '\0')
+  local c = cli_cache[key]
+  local age = c and uv.now() - c.at
+  if age and age < M.cli_ttl then
+    return c.value
+  end
+  if not M.cli_augroup then
+    M.cli_augroup = vim.api.nvim_create_augroup('aic_cli_cache', { clear = true })
+    vim.api.nvim_create_autocmd('BufWritePost', { group = M.cli_augroup, callback = function()
+      cli_cache, cli_gen = {}, cli_gen + 1
+    end })
+  end
+  local cmd = vim.list_extend({ require('aic.config').options.bin }, args)
+  local opts = { cwd = cwd, text = true, env = { NO_COLOR = '1' } }
+  local gen = cli_gen
+  -- (a failure keeps the last good answer; with none, nothing is kept: the next <Tab> asks again)
+  local function store(res)
+    local v = res and res.code == 0 and M.decode(res.stdout) or nil
+    local old = cli_cache[key]
+    if gen ~= cli_gen then
+      return v
+    elseif v ~= nil then
+      cli_cache[key] = { at = uv.now(), value = v }
+    elseif old then
+      old.at, old.refreshing = uv.now(), nil
+    end
+    return v ~= nil and v or (old and old.value)
+  end
+  if age and age < M.cli_stale then
+    if not c.refreshing then
+      c.refreshing = pcall(vim.system, cmd, opts, store)
+    end
+    return c.value
+  end
+  local ok, res = pcall(function()
+    return vim.system(cmd, opts):wait(wait or 3000)
+  end)
+  return store(ok and res or nil)
+end
+
+-- SHA-1 of `s` as 40 lowercase hex digits (what `printf %s s | sha1sum` prints), in Lua: no process.
+function M.sha1(s)
+  local band, bor, bxor, bnot, rol, tobit = bit.band, bit.bor, bit.bxor, bit.bnot, bit.rol, bit.tobit
+  local h0, h1, h2, h3, h4 = 0x67452301, tobit(0xEFCDAB89), tobit(0x98BADCFE), 0x10325476, tobit(0xC3D2E1F0)
+  local n = #s
+  -- pad: 0x80, zeros to 56 mod 64, then the bit length as 64-bit big-endian
+  s = s .. '\128' .. ('\0'):rep((55 - n) % 64)
+    .. string.char(0, 0, 0, math.floor(n / 0x20000000) % 256,
+      math.floor(n / 0x200000) % 256, math.floor(n / 0x2000) % 256, math.floor(n / 0x20) % 256, n * 8 % 256)
+  local w = {}
+  for i = 1, #s, 64 do
+    for j = 0, 15 do
+      local a, b, c, d = s:byte(i + j * 4, i + j * 4 + 3)
+      w[j] = bor(bit.lshift(a, 24), bit.lshift(b, 16), bit.lshift(c, 8), d)
+    end
+    for j = 16, 79 do
+      w[j] = rol(bxor(w[j - 3], w[j - 8], w[j - 14], w[j - 16]), 1)
+    end
+    local a, b, c, d, e = h0, h1, h2, h3, h4
+    for j = 0, 79 do
+      local f, k
+      if j < 20 then
+        f, k = bor(band(b, c), band(bnot(b), d)), 0x5A827999
+      elseif j < 40 then
+        f, k = bxor(b, c, d), 0x6ED9EBA1
+      elseif j < 60 then
+        f, k = bor(band(b, c), band(b, d), band(c, d)), tobit(0x8F1BBCDC)
+      else
+        f, k = bxor(b, c, d), tobit(0xCA62C1D6)
+      end
+      a, b, c, d, e = tobit(rol(a, 5) + f + e + k + w[j]), a, rol(b, 30), c, d
+    end
+    h0, h1, h2, h3, h4 = tobit(h0 + a), tobit(h1 + b), tobit(h2 + c), tobit(h3 + d), tobit(h4 + e)
+  end
+  return bit.tohex(h0) .. bit.tohex(h1) .. bit.tohex(h2) .. bit.tohex(h3) .. bit.tohex(h4)
 end
 
 -- Remember float `win` as aic's (M.floats) until it closes.

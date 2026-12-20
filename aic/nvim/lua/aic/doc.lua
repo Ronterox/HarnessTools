@@ -55,6 +55,18 @@ function M.is_concept(name)
   return p ~= nil and p:sub(-4) == '.aic'
 end
 
+-- realpath of dir `p`, remembered while the project root stays the same (name_of runs on every
+-- BufEnter and statusline update: an .md outside the docs costs no syscall after its first).
+local real, real_root = {}, nil
+local function realpath(p)
+  if real_root ~= state.root then
+    real, real_root = {}, state.root
+  end
+  local r = real[p] or uv.fs_realpath(p)
+  real[p] = r -- (one not there yet, like .aic/docs before its first doc, is asked again)
+  return r or p
+end
+
 -- Doc name of `buf`, or nil when it is not a doc.
 function M.name_of(buf)
   local d = M.dir()
@@ -68,7 +80,7 @@ function M.name_of(buf)
   end
   -- same dir as written, or the same real dir (one of them through a symlink)
   local bdir = vim.fs.dirname(name)
-  if bdir == vim.fs.normalize(d) or (uv.fs_realpath(bdir) or bdir) == (uv.fs_realpath(d) or d) then
+  if bdir == vim.fs.normalize(d) or realpath(bdir) == realpath(d) then
     return n
   end
 end
@@ -209,7 +221,7 @@ function M.pick()
   backend.run({ 'docs', '--json' }, state.root, function(ok, out, err)
     local list = ok and util.decode(out)
     if type(list) ~= 'table' then
-      util.notify(util.oneline('aic docs failed: ' .. vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(util.oneline('aic docs failed: ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
     local items = vim.list_extend({}, list)
@@ -283,11 +295,10 @@ function M.outline(name)
     M.outlining = nil
     err = M.readers_note(err)
     if not ok then
-      local msg = vim.trim(err ~= '' and err or out):gsub('^aic: ', '')
+      local msg = util.cli_err(out, err):gsub('^aic: ', '')
       return util.notify('aic: ' .. util.oneline(msg ~= '' and msg or 'aic concepts failed'), vim.log.levels.WARN)
     end
-    local m = api.nvim_get_mode().mode:sub(1, 1)
-    if state.root ~= root or m == 'i' or m == 'R' or m == 'c' then
+    if state.root ~= root or util.typing() then
       return util.notify(('aic: wrote %s.aic: :Aic doc %s opens it; :w there indexes the code against it'):format(
         name, name))
     end
@@ -336,7 +347,7 @@ function M.compile(name)
       util.notify(err:match('[^\n]*run `aic init`[^\n]*'), vim.log.levels.WARN)
     elseif not ok then
       util.notify(
-        util.oneline(('aic compile failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out))),
+        util.oneline(('aic compile failed (%s): %s'):format(code, util.cli_err(out, err))),
         vim.log.levels.ERROR
       )
     end
@@ -544,7 +555,7 @@ end
 ---------------------------------------------------------------------------
 -- a doc changed on disk (the worker rewrote it under a write grant)
 
-local dir_watch = {} -- docs dir -> fs_event handle
+local dir_watch = {} -- docs dir -> { fs_event handle, its debounce's closer }
 
 -- Doc buffer `b` and its file: the same text, nothing to do; else an unmodified buffer reloads (its undo
 -- history kept, as 'undoreload' allows), a modified one is never touched: one warning per change on disk.
@@ -554,17 +565,14 @@ function M.check_disk(b)
     return
   end
   local file = api.nvim_buf_get_name(b)
-  local st = uv.fs_stat(file)
-  if not st then
+  local sig = util.disk_sig(file)
+  if not sig then
     return
   end
-  local sig = { st.mtime.sec, st.mtime.nsec, st.size }
   if vim.deep_equal(vim.b[b].aic_disk, sig) then
     return -- (what the buffer read or wrote)
   end
-  local disk = vim.tbl_map(function(l)
-    return (l:gsub('\r$', ''))
-  end, util.read_lines(file) or {})
+  local disk = util.file_lines(file)
   if vim.deep_equal(disk, api.nvim_buf_get_lines(b, 0, -1, false)) then
     vim.b[b].aic_disk = sig -- (the same text: no reload, so no undo step and nothing for `u` to mark modified)
     return
@@ -578,7 +586,7 @@ function M.check_disk(b)
       vim.cmd('setlocal autoread<')
     end)
     vim.o.undoreload = ur
-    require('aic.explore').remember_disk(b)
+    util.remember_disk(b)
     util.notify(('aic: %s changed on disk (the worker?): reloaded (u brings your version back)'):format(
       vim.fn.fnamemodify(file, ':t')))
     return
@@ -600,7 +608,7 @@ local function watch_dir(dir)
   if not h then
     return
   end
-  local soon = util.debounce(config.options.debounce, function()
+  local soon, stop = util.debounce(config.options.debounce, function()
     for _, b in ipairs(api.nvim_list_bufs()) do
       if api.nvim_buf_is_loaded(b) and vim.fs.dirname(api.nvim_buf_get_name(b)) == dir then
         M.check_disk(b)
@@ -612,9 +620,22 @@ local function watch_dir(dir)
       soon()
     end
   end) then
-    dir_watch[dir] = h
+    dir_watch[dir] = { h, stop }
   else
     h:close()
+    stop()
+  end
+end
+
+-- Stop watching the docs dirs (VimLeavePre); a doc attached later watches its dir again.
+function M.stop_watches()
+  for dir, w in pairs(dir_watch) do
+    if not w[1]:is_closing() then
+      w[1]:stop()
+      w[1]:close()
+    end
+    w[2]()
+    dir_watch[dir] = nil
   end
 end
 

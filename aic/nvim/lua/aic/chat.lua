@@ -110,7 +110,7 @@ function M.ask(text)
     state.asking = state.asking - 1
     set_pending(state.asking > 0)
     if not ok then
-      util.notify(('aic ask failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(('aic ask failed (%s): %s'):format(code, util.cli_err(out, err)), vim.log.levels.ERROR)
     end
     state.refresh()
     M.render()

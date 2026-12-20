@@ -25,7 +25,7 @@ function M.choose_template(name)
   backend.run({ 'prompts', '--compiler', '--json' }, state.root, function(ok, out, err)
     local list = ok and util.decode(out)
     if type(list) ~= 'table' then
-      util.notify(util.oneline('aic prompts failed: ' .. vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(util.oneline('aic prompts failed: ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
     if name ~= '' then -- named: it must be an ask template
@@ -179,7 +179,7 @@ local function run(args, ctx, q, title, actions)
       M.last = entry -- reopen with :Aic last-answer after closing the float
       M.render(buf, entry)
     else
-      util.set_lines(buf, util.split(('**aic ask failed (%s)**\n\n%s'):format(code, vim.trim(err ~= '' and err or out))))
+      util.set_lines(buf, util.split(('**aic ask failed (%s)**\n\n%s'):format(code, util.cli_err(out, err))))
     end
   end)
 end

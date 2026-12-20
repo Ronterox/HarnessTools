@@ -19,6 +19,7 @@ M.levels = {} -- [lnum] = foldexpr value
 M.folds = {}
 M.folds_dir = nil -- session M.folds belongs to (turn numbers repeat across sessions)
 local views = {} -- buf -> view
+local rewrap -- the debounced rewrap of every view on a resize (make_buf)
 local ns = api.nvim_create_namespace('aic_trace')
 
 local function view_of(buf)
@@ -952,7 +953,8 @@ local function make_buf(v, name)
       end
     end,
   })
-  local rewrap = util.debounce(80, function() -- (dragging a border sends many)
+  -- (one timer for every view: it rewraps them all; made with the first view, never again)
+  rewrap = rewrap or util.debounce(80, function() -- (dragging a border sends many)
     for vb, vv in pairs(views) do
       if api.nvim_buf_is_valid(vb) and vim.fn.bufwinid(vb) ~= -1 and vv.width ~= text_width(vv) then
         render_view(vv)

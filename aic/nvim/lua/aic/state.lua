@@ -143,7 +143,7 @@ function M.resolve(cb)
     if type(st) ~= 'table' then
       if not M.status_warned then
         M.status_warned = true
-        util.notify('aic status failed: ' .. vim.trim(err ~= '' and err or out), vim.log.levels.WARN)
+        util.notify('aic status failed: ' .. util.cli_err(out, err), vim.log.levels.WARN)
       end
       if cb then
         cb()

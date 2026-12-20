@@ -24,9 +24,8 @@ local MARKER = '^%s*<!%-%-%s*aic:.-%-%->%s*$'
 local function doc_text(name)
   local doc = require('aic.doc')
   local b = doc.bufnr(name)
-  local lines = b and api.nvim_buf_get_lines(b, 0, -1, false) or vim.tbl_map(function(l)
-    return (l:gsub('\r$', '')) -- (a CRLF file, as its buffer will show it)
-  end, util.read_lines(doc.path(name)) or {})
+  -- (a CRLF file, as its buffer will show it)
+  local lines = b and api.nvim_buf_get_lines(b, 0, -1, false) or util.file_lines(doc.path(name))
   return table.concat(lines, '\n') .. '\n', lines
 end
 
@@ -438,7 +437,7 @@ function M.start(o)
     state.refresh()
     local res = ok and util.decode(out)
     if type(res) ~= 'table' then
-      local msg = ('aic fix failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out))
+      local msg = ('aic fix failed (%s): %s'):format(code, util.cli_err(out, err))
       if api.nvim_buf_is_valid(entry.buf) then
         util.set_lines(entry.buf, util.split(msg))
       else
@@ -477,10 +476,7 @@ end
 ---------------------------------------------------------------------------
 -- :Aic expand
 
-local function typing()
-  local m = api.nvim_get_mode().mode:sub(1, 1)
-  return m == 'i' or m == 'R' or m == 'c'
-end
+local typing = util.typing
 
 -- The concept to expand: (root, doc, key) or nil + why. The named one (in the doc shown, or the only
 -- concept doc), else the one on the cursor line of a concept doc, which must be in the index and saved.
@@ -507,9 +503,7 @@ local function target(name)
   elseif not explore.indexed(c.root, c.doc, n.key) then
     return nil, ('%s is not in the index yet: :w first (it compiles), then expand'):format(n.key)
   end
-  local saved = vim.tbl_map(function(l)
-    return (l:gsub('\r$', ''))
-  end, util.read_lines(api.nvim_buf_get_name(c.buf)) or {})
+  local saved = util.file_lines(api.nvim_buf_get_name(c.buf))
   for _, m in ipairs(explore.tree(saved)) do
     if m.key == n.key and vim.trim(saved[m.line]) == vim.trim(lines[n.line]) then
       return c.root, c.doc, n.key
@@ -563,7 +557,7 @@ function M.expand(o)
     M.expanding[id] = nil
     local res = ok and util.decode(out)
     if type(res) ~= 'table' then
-      local msg = vim.trim(err ~= '' and err or out):gsub('^aic: ', ''):gsub('%s*\n%s*', ' · ')
+      local msg = util.cli_err(out, err):gsub('^aic: ', ''):gsub('%s*\n%s*', ' · ')
       return util.notify('aic: ' .. (msg ~= '' and msg or 'aic expand failed'), vim.log.levels.WARN)
     end
     key = type(res.concept) == 'string' and res.concept or key

@@ -27,6 +27,20 @@ local function resolve(p)
   return vim.fs.normalize(root() .. '/' .. p), false
 end
 
+-- fs_stat of `abs`; within one M.highlight pass each path is asked once (`@property` on many lines).
+local stats -- nil, or abs -> stat | false during a pass
+local function stat(abs)
+  if not stats then
+    return uv.fs_stat(abs)
+  end
+  local st = stats[abs]
+  if st == nil then
+    st = uv.fs_stat(abs) or false
+    stats[abs] = st
+  end
+  return st or nil
+end
+
 -- Parse the text after `@` (trailing punctuation already stripped) into an
 -- anchor table, or nil when it is not a (valid, existing) anchor.
 local function parse(tok)
@@ -71,7 +85,7 @@ local function parse(tok)
     end
   end
   a.abs, a.outside = resolve(path)
-  local st = uv.fs_stat(a.abs)
+  local st = stat(a.abs)
   if not st then
     return nil
   end
@@ -178,7 +192,7 @@ local function show_resolved(a)
     local list = ok and util.decode(out)
     local text = type(list) == 'table' and type(list[1]) == 'table' and list[1].text
     if type(text) ~= 'string' or text == '' then
-      util.notify(util.oneline('aic: cannot resolve ' .. a.anchor .. ': ' .. vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(util.oneline('aic: cannot resolve ' .. a.anchor .. ': ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
     scratch(util.split((text:gsub('\n$', ''))), 'git')
@@ -368,12 +382,19 @@ function M.highlight(buf)
     end
   end
   api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
-  for _, r in ipairs(ranges) do
-    for i, l in ipairs(api.nvim_buf_get_lines(buf, r[1] - 1, r[2], false)) do
-      for _, a in ipairs(M.all(l)) do
-        api.nvim_buf_set_extmark(buf, M.ns, r[1] + i - 2, a.s - 1, { end_col = a.e, hl_group = 'AicAnchor' })
+  stats = {}
+  local ok, err = pcall(function()
+    for _, r in ipairs(ranges) do
+      for i, l in ipairs(api.nvim_buf_get_lines(buf, r[1] - 1, r[2], false)) do
+        for _, a in ipairs(M.all(l)) do
+          api.nvim_buf_set_extmark(buf, M.ns, r[1] + i - 2, a.s - 1, { end_col = a.e, hl_group = 'AicAnchor' })
+        end
       end
     end
+  end)
+  stats = nil
+  if not ok then
+    error(err, 0)
   end
 end
 
@@ -382,12 +403,32 @@ end
 
 local SKIP = { ['.git'] = true, ['.aic'] = true, node_modules = true }
 
+-- project_paths() answers, per root, for this long (ms); a write or a :cd forgets them (M.forget_paths).
+M.paths_ttl = 8000
+M.paths_timeout = 1500 -- ms for `git ls-files`: past it, the walk below (it does not read .gitignore)
+local paths_cache = {} -- root -> { at = uv.now(), paths }
+
+function M.forget_paths()
+  paths_cache = {}
+end
+
 -- Project files and directories (relative, dirs end in `/`).
 function M.project_paths()
   local r = root()
+  local hit = paths_cache[r]
+  if hit and uv.now() - hit.at < M.paths_ttl then
+    return hit.paths
+  end
+  if not M.paths_augroup then
+    M.paths_augroup = api.nvim_create_augroup('aic_anchor_paths', { clear = true })
+    api.nvim_create_autocmd({ 'BufWritePost', 'DirChanged' }, { group = M.paths_augroup, callback = M.forget_paths })
+  end
   local files = {}
-  local res = vim.system({ 'git', '-c', 'core.fsmonitor=', '-C', r, 'ls-files', '-co', '--exclude-standard' }, { text = true }):wait()
-  if res.code == 0 then
+  local okr, res = pcall(function()
+    return vim.system({ 'git', '-c', 'core.fsmonitor=', '-C', r, 'ls-files', '-co', '--exclude-standard' },
+      { text = true, timeout = M.paths_timeout }):wait()
+  end)
+  if okr and res.code == 0 then
     for _, f in ipairs(util.split(vim.trim(res.stdout or ''))) do
       local top = f:match('^[^/]+')
       if f ~= '' and not SKIP[top] then
@@ -424,6 +465,7 @@ function M.project_paths()
     end
   end
   table.sort(out)
+  paths_cache[r] = { at = uv.now(), paths = out }
   return out
 end
 

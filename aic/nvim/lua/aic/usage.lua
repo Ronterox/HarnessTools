@@ -25,6 +25,11 @@ local HOT_TOKENS = 250000
 
 local last_fetch = 0
 local fetching = false
+local widths = {} -- view -> display width of its full winbar text (M.update)
+-- `aic usage --json` reads the quota from OMC's HUD cache: the minute poll asks it again only when this
+-- file changed since (or the quota it gave turns stale), so an idle editor runs no python every minute
+M.quota_file = vim.fs.normalize('~/.claude/plugins/oh-my-claudecode/.usage-cache-anthropic.json')
+local fetched_sig -- util.disk_sig(M.quota_file) when the last good fetch started
 local hot = {} -- session id -> true while its ctx is >= HOT_PCT
 
 ---------------------------------------------------------------------------
@@ -158,6 +163,10 @@ function M.update()
   end
   if not vim.deep_equal(c, M.cache) then
     M.cache = c
+    widths = {}
+    for name in pairs(SESSION) do
+      widths[name] = vim.fn.strdisplaywidth((c[name]:gsub('%%#[^#]*#', ''):gsub('%%%*', ''):gsub('%%%%', '%%')))
+    end
     pcall(vim.cmd, 'redrawstatus!')
   end
   M.render()
@@ -170,8 +179,7 @@ function M.winbar(name)
     return ''
   end
   local full = M.cache[name] or ''
-  local plain = full:gsub('%%#[^#]*#', ''):gsub('%%%*', ''):gsub('%%%%', '%%')
-  if not M.force_full and vim.fn.strdisplaywidth(plain) >= api.nvim_win_get_width(0) then
+  if not M.force_full and (widths[name] or 0) >= api.nvim_win_get_width(0) then
     return M.cache[name .. '_narrow'] or full
   end
   return full
@@ -205,12 +213,14 @@ function M.fetch_quota()
   end
   fetching = true
   last_fetch = os.time()
+  local sig = util.disk_sig(M.quota_file)
   backend.run({ 'usage', '--json' }, state.root, function(ok, out)
     fetching = false
     local res = ok and util.decode(out)
     if type(res) ~= 'table' then
       return
     end
+    fetched_sig = sig -- (a failed fetch is tried again by the next poll)
     state.quota = type(res.quota) == 'table' and res.quota or nil
     M.update()
   end)
@@ -223,11 +233,32 @@ function M.poll()
   end
 end
 
-local fetch_soon = util.debounce(1000, function()
-  M.fetch_quota()
-end)
+-- The minute poll's question: could a fetch now show anything new?
+local function quota_moved()
+  if not vim.deep_equal(util.disk_sig(M.quota_file), fetched_sig) then
+    return true
+  end
+  -- (the winbar dims a quota older than QUOTA_STALE: one fetch once it passes that age)
+  local age = type(state.quota) == 'table' and tonumber(state.quota.age_s)
+  return age ~= nil and age <= QUOTA_STALE and age + os.time() - last_fetch > QUOTA_STALE
+end
+
+local fetch_soon, close_soon -- (made on the first usage change)
 
 local timer
+-- Stop the quota poll and the pending fetch (VimLeavePre).
+function M.stop()
+  if timer and not timer:is_closing() then
+    timer:stop()
+    timer:close()
+  end
+  timer = nil
+  if close_soon then
+    close_soon()
+  end
+  fetch_soon, close_soon = nil, nil
+end
+
 function M.start()
   if timer then
     return
@@ -235,7 +266,7 @@ function M.start()
   timer = uv.new_timer()
   timer:start(QUOTA_EVERY * 1000, QUOTA_EVERY * 1000, function()
     vim.schedule(function()
-      if view_visible() then
+      if view_visible() and quota_moved() then
         M.poll()
       end
     end)
@@ -268,6 +299,11 @@ function M.on_usage()
     end
   end
   M.update()
+  if not fetch_soon then
+    fetch_soon, close_soon = util.debounce(1000, function()
+      M.fetch_quota()
+    end)
+  end
   fetch_soon()
 end
 

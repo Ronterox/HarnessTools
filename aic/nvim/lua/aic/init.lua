@@ -48,7 +48,9 @@ local function define_highlights()
     api.nvim_set_hl(0, name, { link = link, default = true })
   end
   mod('blame').define_highlights()
-  mod('explore').define_highlights()
+  if package.loaded['aic.explore'] then -- (else explore defines its own when first loaded)
+    mod('explore').define_highlights()
+  end
 end
 
 local function wire()
@@ -77,12 +79,15 @@ local function wire()
   end)
 end
 
--- Activate passively (no prompts, no `aic watch`) if `path` is in an aic project.
-local function passive(path)
+-- Activate passively (no prompts, no `aic watch`) if `path` is in an aic project
+-- (`root`: its project root, already looked up; false: none).
+local function passive(path, root)
   if state.root then
     return
   end
-  local root = state.find_root(path)
+  if root == nil then
+    root = state.find_root(path)
+  end
   if root then
     state.activate(root)
   end
@@ -101,11 +106,14 @@ local function setup_autocmds()
       if name:match('/%.aic/docs/[^/]+%.md$') or name:match('/%.aic/docs/[^/]+%.aic$') then
         mod('doc').attach(a.buf)
       end
-      mod('explore').attach(a.buf) -- (gt, and K in a concept doc: only in aic projects)
-      mod('explore').remember_disk(a.buf) -- (what it read: a later change on disk is diffed out)
-      mod('human').snapshot(a.buf, a.event == 'BufNewFile')
+      -- (one walk up for .aic/; human.lua needs no read-time copy: BufWritePre reads the disk)
+      local root = state.find_root(vim.fs.dirname(name)) or false
+      if root then
+        mod('explore').attach(a.buf, root) -- (gt, and K in a concept doc: only in aic projects)
+      end
+      util.remember_disk(a.buf) -- (what it read: a later change on disk is diffed out)
       if not state.active() then
-        passive(vim.fs.dirname(name))
+        passive(nil, root)
       end
     end,
   })
@@ -119,7 +127,7 @@ local function setup_autocmds()
     group = g,
     callback = function(a)
       mod('human').on_write(a.buf)
-      mod('explore').remember_disk(a.buf)
+      util.remember_disk(a.buf)
     end,
   })
   api.nvim_create_autocmd('BufWipeout', {
@@ -133,6 +141,13 @@ local function setup_autocmds()
     callback = function()
       backend.stop_runs()
       backend.stop_watch()
+      -- (timers and fs watches, of the modules loaded)
+      if package.loaded['aic.usage'] then
+        mod('usage').stop()
+      end
+      if package.loaded['aic.doc'] then
+        mod('doc').stop_watches()
+      end
     end,
   })
   api.nvim_create_autocmd('DirChanged', {
@@ -195,8 +210,10 @@ function M.setup(opts)
   if o.keymaps then
     setup_keymaps(o.prefix)
     for _, b in ipairs(api.nvim_list_bufs()) do -- (files opened before setup)
-      if api.nvim_buf_is_loaded(b) then
-        mod('explore').attach(b)
+      local name = api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == '' and api.nvim_buf_get_name(b) or ''
+      local root = name ~= '' and state.find_root(vim.fs.dirname(name))
+      if root then
+        mod('explore').attach(b, root)
       end
     end
   end
@@ -449,7 +466,7 @@ function M.attach()
     backend.run({ 'sessions', '--json' }, state.root, function(ok, out, err)
       local list = ok and util.decode(out)
       if type(list) ~= 'table' then
-        util.notify('aic sessions failed: ' .. vim.trim(err ~= '' and err or out), vim.log.levels.ERROR)
+        util.notify('aic sessions failed: ' .. util.cli_err(out, err), vim.log.levels.ERROR)
         return
       end
       local items = { { auto = true } }

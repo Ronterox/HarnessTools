@@ -286,7 +286,7 @@ function M.render(o)
   backend.run(args, state.root, function(ok, out, err, code)
     local r = ok and util.decode(out)
     if type(r) ~= 'table' or type(r.receipt) ~= 'table' then
-      util.notify(util.oneline(('aic render failed (%s): %s'):format(code, vim.trim(err ~= '' and err or out))),
+      util.notify(util.oneline(('aic render failed (%s): %s'):format(code, util.cli_err(out, err))),
         vim.log.levels.ERROR)
       return
     end
@@ -332,7 +332,7 @@ function M.start(o)
   backend.run({ 'prompts', '--json' }, state.root, function(ok, out, err)
     local list = ok and util.decode(out)
     if type(list) ~= 'table' then
-      util.notify(util.oneline('aic prompts failed: ' .. vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(util.oneline('aic prompts failed: ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
     vim.ui.select(ordered(list, name), {
@@ -393,7 +393,7 @@ function M.build(o)
     backend.run({ 'prompts', '--json' }, state.root, function(ok, out, err)
       local list = ok and util.decode(out)
       if type(list) ~= 'table' then
-        return util.notify(util.oneline('aic prompts failed: ' .. vim.trim(err ~= '' and err or out)),
+        return util.notify(util.oneline('aic prompts failed: ' .. util.cli_err(out, err)),
           vim.log.levels.ERROR)
       end
       vim.ui.select(M.build_templates(list), {
@@ -442,13 +442,9 @@ function M.build(o)
   end)
 end
 
--- :Aic build <Tab>: the templates that take concepts (`aic prompts --json`, waited for at most 3 s).
+-- :Aic build <Tab>: the templates that take concepts (`aic prompts --json`; a cold call waits at most 3 s).
 function M.complete_build(lead)
-  local root = state.root or state.find_root()
-  local ok, r = pcall(function()
-    return vim.system({ require('aic.config').options.bin, 'prompts', '--json' }, { cwd = root, text = true }):wait(3000)
-  end)
-  local list = ok and r and r.code == 0 and util.decode(r.stdout) or {}
+  local list = util.cli_json({ 'prompts', '--json' }, state.root or state.find_root(), 3000) or {}
   return vim.tbl_filter(function(n) return n:sub(1, #lead) == lead end,
     vim.tbl_map(function(t) return t.name end, M.build_templates(type(list) == 'table' and list or {})))
 end
@@ -540,7 +536,7 @@ function M.manage()
   backend.run({ 'prompts', '--json' }, state.root, function(ok, out, err)
     local list = ok and util.decode(out)
     if type(list) ~= 'table' then
-      util.notify(util.oneline('aic prompts failed: ' .. vim.trim(err ~= '' and err or out)), vim.log.levels.ERROR)
+      util.notify(util.oneline('aic prompts failed: ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
     backend.run({ 'prompts', '--compiler', '--json' }, state.root, function(ok2, out2)
