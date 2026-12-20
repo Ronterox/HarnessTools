@@ -615,6 +615,22 @@ class Api:
         rep = self._call("clip", seconds=float(seconds), frames=int(frames), after=bool(after))
         return self._read(rep), list(rep["times"])
 
+    def ui(self, query=None):
+        """The window's accessibility tree as ui() prints it (query=: matching elements only)."""
+        return self._call("ui", query=query)
+
+    def act(self, target, action="click", text=None, role=None, verify=True):
+        """act() on one element: target = a ref ('e12'), a mark number from screenshot_marks(), or the
+        element's text (its name, as act(text=)). text = what set_text/type enters. Returns act()'s
+        result, with the AFTER summary unless verify=False."""
+        return self._call("act", target=target if isinstance(target, (int, float)) else str(target),
+                          action=str(action), text=text, role=role, verify=bool(verify))
+
+    def screenshot_marks(self, show=False):
+        """Number the window's clickable things, as screenshot(marks=True): returns the legend
+        ('12 button "Login"' lines) for api.act(12). show=True attaches the marked image to the result."""
+        return self._call("screenshot_marks", show=bool(show))
+
     def show(self, img, max_side=512, labels=None):
         """Attach ONE small image (a frame, a crop, or several frames (n, h, w, 3) shown side by side,
         e.g. api.clip()'s, with optional labels) to run()'s result; shrunk to max_side px."""

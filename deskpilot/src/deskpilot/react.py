@@ -749,13 +749,17 @@ class ScriptApi:
     coordinates. Injected: grab() -> frame of the window; put_frame(frame) -> reply for the child;
     ocr(region_or_None) -> [(x, y, text)] window coords; wait_for(cond, text, timeout, quiet_ms) ->
     str (raises on timeout) for title/stable/text; title() -> str; detect(frame, t) -> objs or None;
-    take_image(shape) -> the shown image. Handlers raise policy.ApiStop to end the script."""
+    take_image(shape) -> the shown image; ui(query) -> str; act(ref, text, mark, action, value, role,
+    verify, timeout) -> str (an input: refused in a look-only run()); marks(show) -> (legend, BGR image).
+    Handlers raise policy.ApiStop to end the script."""
 
     def __init__(self, *, guard: Guard | None, send, grab, put_frame, ocr, wait_for, title, take_image,
-                 detect=None, match=None, norm=lambda c: c, clip=None, clock=time.monotonic, sleep=time.sleep):
+                 detect=None, match=None, norm=lambda c: c, clip=None, ui=None, act=None, marks=None,
+                 clock=time.monotonic, sleep=time.sleep):
         self.guard, self.send, self.grab, self.put_frame, self.ocr_fn = guard, send, grab, put_frame, ocr
         self.wait_for, self.title_fn, self.take_image, self.detect = wait_for, title, take_image, detect
         self.match, self.norm, self.clock, self.sleep, self.clip_fn = match, norm, clock, sleep, clip
+        self.ui_fn, self.act_fn, self.marks_fn = ui, act, marks
         self.down: set[str] = set()
         self.inputs = 0
         self.log = _Log()
@@ -764,7 +768,8 @@ class ScriptApi:
 
     def handlers(self) -> dict:
         return {n: getattr(self, "h_" + n) for n in ("frame", "ocr", "keys", "tap", "down", "up", "click", "wait",
-                                                     "wait_until", "title", "track_look", "show", "clip")}
+                                                     "wait_until", "title", "track_look", "show", "clip",
+                                                     "ui", "act", "screenshot_marks")}
 
     # -- plumbing
     def _check(self) -> None:
@@ -961,6 +966,51 @@ class ScriptApi:
         rep = self.put_frame(stack)
         rep["times"] = times
         return rep
+
+    # -- accessibility tree and marks (served by the server's ui()/act()/screenshot(marks=True))
+    def h_ui(self, kw, deadline):
+        self._check()
+        if self.ui_fn is None:
+            raise ValueError("no accessibility tree available")
+        q = kw.get("query")
+        return self.ui_fn(None if q is None else str(q))
+
+    def h_act(self, kw, deadline):
+        self._check()
+        if self.act_fn is None or self.guard is None:
+            raise ValueError("api.act() sends input: not available in a look-only run()")
+        target, mark = kw.get("target"), kw.get("mark")
+        ref = text = None
+        if mark is None and isinstance(target, (int, float)) and not isinstance(target, bool):
+            mark = int(target)
+        elif mark is None:
+            t = str(target or "").strip()
+            if not t:
+                raise ValueError("api.act() needs a ref ('e12'), a mark number or the element's text")
+            if t.strip("[]").startswith("e") and t.strip("[]")[1:].isdigit():
+                ref = t.strip("[]")
+            else:
+                text = t
+        action = str(kw.get("action") or "click")
+        self._ev(f"act {action} {ref or (f'mark {mark}' if mark is not None else repr(text))}"[:120])
+        out = self.act_fn(ref=ref, text=text, mark=mark, action=action,
+                          value=None if kw.get("text") is None else str(kw.get("text")),
+                          role=None if kw.get("role") is None else str(kw.get("role")),
+                          verify=bool(kw.get("verify", True)), timeout=min(3.0, max(0.0, self._left(deadline) - 0.2)))
+        self.inputs += 1
+        self._check()
+        return out
+
+    def h_screenshot_marks(self, kw, deadline):
+        self._check()
+        if self.marks_fn is None:
+            raise ValueError("marks unavailable")
+        legend, img = self.marks_fn()
+        if kw.get("show"):
+            if self.image is not None:
+                raise ValueError("api.show() works once per run()")
+            self.image = img
+        return legend
 
     def h_show(self, kw, deadline):
         if self.image is not None:
