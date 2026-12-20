@@ -22,7 +22,9 @@ MAX_EVENTS = 40
 MAX_EXPR = 500
 
 ATTRS = ("x", "y", "vx", "vy", "w", "h", "dx", "dy")
-FUNCS = {"abs": (1, 1), "min": (2, 16), "max": (2, 16), "count": (1, 1), "dist": (2, 2)}
+FUNCS = {"abs": (1, 1), "min": (2, 16), "max": (2, 16), "count": (1, 2), "any": (2, 2), "nearest": (1, 2),
+         "dist": (2, 2)}
+_OVER = ("count", "any", "nearest")  # f(kind[, cond]): over every instance, kind bound to each in cond
 _BOOL = (ast.And, ast.Or)
 _BIN = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
         ast.Div: lambda a, b: a / b}
@@ -44,21 +46,23 @@ class Scene:
             self.by.setdefault(o.name, []).append(o)
         self.player = self.by["player"][0] if self.by.get("player") else None
         self._pick: dict[str, object] = {}
+        self.bound: dict[str, object] = {}  # kind -> the instance count/any/nearest's cond is looking at
+
+    def nearest(self, lst):
+        p = self.player
+        if not lst:
+            return None
+        if p is None or lst[0].name == "player":
+            return lst[0]
+        return min(lst, key=lambda o: (o.x - p.x) ** 2 + (o.y - p.y) ** 2)
 
     def pick(self, kind: str):
         if kind not in self._pick:
-            lst, p = self.by.get(kind), self.player
-            if not lst:
-                o = None
-            elif p is None or kind == "player":
-                o = lst[0]
-            else:
-                o = min(lst, key=lambda o: (o.x - p.x) ** 2 + (o.y - p.y) ** 2)
-            self._pick[kind] = o
+            self._pick[kind] = self.nearest(self.by.get(kind))
         return self._pick[kind]
 
     def need(self, kind: str):
-        o = self.pick(kind)
+        o = self.bound[kind] if kind in self.bound else self.pick(kind)
         if o is None:
             raise _Missing(kind)
         return o
@@ -88,9 +92,13 @@ def _check(node: ast.AST) -> None:
             raise ValueError(f"name {node.id!r} not allowed")
         return None
     if isinstance(node, ast.Attribute):
-        if not isinstance(node.value, ast.Name) or node.value.id == "t" or node.attr not in ATTRS:
-            raise ValueError(f"only <kind>.{{{','.join(ATTRS)}}} attributes are allowed, not .{node.attr}")
-        return _check(node.value)
+        v = node.value
+        ok = (isinstance(v, ast.Name) and v.id != "t") or (
+            isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == "nearest")
+        if not ok or node.attr not in ATTRS:
+            raise ValueError(f"only <kind>.{{{','.join(ATTRS)}}} and nearest(...).<attr> are allowed, "
+                             f"not .{node.attr}")
+        return _check(v)
     if isinstance(node, ast.Call):
         fn = node.func.id if isinstance(node.func, ast.Name) else None
         if fn not in FUNCS:
@@ -98,8 +106,9 @@ def _check(node: ast.AST) -> None:
         lo, hi = FUNCS[fn]
         if node.keywords or not lo <= len(node.args) <= hi or any(isinstance(a, ast.Starred) for a in node.args):
             raise ValueError(f"{fn}() takes {lo}{'' if lo == hi else f'-{hi}'} plain arguments")
-        if fn in ("count", "dist") and not all(isinstance(a, ast.Name) and a.id != "t" for a in node.args):
-            raise ValueError(f"{fn}() takes kind names")
+        kinds = node.args if fn == "dist" else node.args[:1] if fn in _OVER else []
+        if not all(isinstance(a, ast.Name) and a.id != "t" for a in kinds):
+            raise ValueError(f"{fn}() takes kind names" if fn == "dist" else f"{fn}() takes a kind name first")
         for a in node.args:
             _check(a)
         return None
@@ -171,7 +180,11 @@ class Cond:
         if isinstance(n, ast.Name):
             return s.t if n.id == "t" else s.need(n.id)
         if isinstance(n, ast.Attribute):
-            o, a = s.need(n.value.id), n.attr
+            a = n.attr
+            if isinstance(n.value, ast.Name):
+                o, label = s.need(n.value.id), n.value.id
+            else:
+                o, label = ev(n.value, s, None), f"nearest({n.value.args[0].id})"
             if a in ("dx", "dy"):
                 p = s.player
                 if p is None:
@@ -180,22 +193,46 @@ class Cond:
             else:
                 v = getattr(o, a)
             if tr is not None:
-                tr.append(f"{n.value.id}.{a}={v:.0f}")
+                tr.append(f"{label}.{a}={v:.0f}")
             return v
         fn = n.func.id  # ast.Call: _check allowed only FUNCS
-        if fn == "count":
-            v = len(s.by.get(n.args[0].id, ()))
+        if fn in _OVER:
+            kind = n.args[0].id
+            lst = s.by.get(kind, [])
+            if len(n.args) == 2:
+                lst = [o for o in lst if self._holds(n.args[1], s, kind, o)]
+            if fn == "nearest":
+                o = s.nearest(lst)
+                if o is None:
+                    raise _Missing(kind)
+                return o
+            v = len(lst) if fn == "count" else bool(lst)
         elif fn == "dist":
             a, b = s.need(n.args[0].id), s.need(n.args[1].id)
             v = math.hypot(a.x - b.x, a.y - b.y)
         else:
             return {"abs": abs, "min": min, "max": max}[fn](*(ev(a, s, tr) for a in n.args))
         if tr is not None:
-            tr.append(f"{fn}({','.join(a.id for a in n.args)})={v:.0f}")
+            tr.append(f"{fn}({n.args[0].id}{', …' if len(n.args) == 2 and fn != 'dist' else ''}"
+                      f"{',' + n.args[1].id if fn == 'dist' else ''})={v:.0f}")
         return v
 
+    def _holds(self, cond, s: Scene, kind: str, o) -> bool:
+        """cond with kind bound to instance o; a missing kind or math error there = False."""
+        had, old = kind in s.bound, s.bound.get(kind)
+        s.bound[kind] = o
+        try:
+            return bool(self._ev(cond, s, None))
+        except Exception:
+            return False
+        finally:
+            if had:
+                s.bound[kind] = old
+            else:
+                del s.bound[kind]
 
-_RULE_KEYS = {"if", "tap", "hold", "click", "cooldown_ms", "tap_ms"}
+
+_RULE_KEYS = {"if", "tap", "hold", "click", "cooldown_ms", "tap_ms", "group"}
 
 
 @dataclass
@@ -205,6 +242,7 @@ class Rule:
     arg: str     # key combo (tap/hold) or kind (click)
     cooldown: float = DEFAULT_COOLDOWN_MS / 1000
     tap_s: float = DEFAULT_TAP_MS / 1000
+    group: str | None = None  # of rules sharing a group, only the first true one (in list order) acts
     last: float = -1e9  # when it last fired (tap/click)
 
 
@@ -258,7 +296,10 @@ def parse(rules, stop_if: str | None = None, duration_s: float | None = None,
             tap = float(r.get("tap_ms", DEFAULT_TAP_MS))
             if not (0 <= cd <= 60000 and 0 < tap <= 2000):
                 raise ValueError("cooldown_ms must be 0-60000, tap_ms 1-2000")
-            out.append(Rule(Cond(r["if"]), acts[0], arg.strip(), cd / 1000, tap / 1000))
+            grp = r.get("group")
+            if grp is not None and (not isinstance(grp, str) or not grp):
+                raise ValueError("group must be a non-empty string")
+            out.append(Rule(Cond(r["if"]), acts[0], arg.strip(), cd / 1000, tap / 1000, grp))
         except (ValueError, TypeError) as e:
             raise ValueError(f"rule {i}: {e}") from None
     dur = float(duration_s if duration_s is not None else DEFAULT_DURATION_S)
@@ -444,14 +485,19 @@ def run(rules: Rules, *, grab, detect, send, release_all, guard: Guard | None = 
                 break
             reacted = None  # when this frame's first reaction input went out
             want: set[str] = set()
+            taken: set[str] = set()  # groups whose first true rule has been found this frame
             for r in rules.rules:
+                if r.group is not None:
+                    if r.group in taken or not r.cond.eval(scene):
+                        continue
+                    taken.add(r.group)  # claims the group even while its own cooldown runs
                 if r.action == "hold":
-                    if r.cond.eval(scene):
+                    if r.group is not None or r.cond.eval(scene):
                         if r.arg not in holds and r.arg not in want:
                             log.add(f"{ts} hold {r.arg} ({r.cond.explain(scene)})")
                         want.add(r.arg)
                     continue
-                if scene.t - r.last < r.cooldown or not r.cond.eval(scene):
+                if scene.t - r.last < r.cooldown or (r.group is None and not r.cond.eval(scene)):
                     continue
                 if r.action == "tap":
                     if r.arg in down:

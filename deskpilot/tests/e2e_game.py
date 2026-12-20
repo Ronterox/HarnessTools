@@ -32,10 +32,12 @@ ap.add_argument("--duration", type=float, default=20)
 ARGS = ap.parse_args()
 
 RULES = {"rules": [
-    # Shield when an obstacle in our column is 45-90 px above us (it lands ~0.15-0.3 s later; shield lasts 0.3 s).
-    {"if": "abs(enemy.dx) < 38 and enemy.dy > -90 and enemy.dy < -45", "tap": "space"},
-    {"if": "coin.dx > 12 and coin.dy > -260", "hold": "Right"},
-    {"if": "coin.dx < -12 and coin.dy > -260", "hold": "Left"},
+    # Shield (0.3 s per Space) while ANY obstacle is near, above or beside us, not just the nearest one.
+    {"if": "any(enemy, abs(enemy.dx) < 60 and enemy.dy > -120 and enemy.dy < 40)", "tap": "space",
+     "cooldown_ms": 120},
+    # Chase the nearest coin still above us; "move" rules: only the first true one acts.
+    {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx > 12", "hold": "Right", "group": "move"},
+    {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx < -12", "hold": "Left", "group": "move"},
 ], "duration_s": ARGS.duration + 1, "fps": 60}
 
 
@@ -128,6 +130,23 @@ def reaction(recs, run):
         if s is not None:
             lat.append(s - d["t"])
     return lat, outcome, pre
+
+
+def hit_sides(recs, run, up):
+    """Hits by where the obstacle came from: 'top' (it fell on us) or 'side' (we, or it, came in from the
+    side: in the frame before the hit it already overlapped us vertically)."""
+    ev = [e for e in recs if e["_run"] == run]
+    reach = (up["player_size"] + up["obstacle_size"]) / 2
+    out = {"top": 0, "side": 0}
+    last = {}  # obstacle id -> (its y, player y) in the latest frame
+    for e in ev:
+        if "player" in e:
+            for i, _, y in e["obstacles"]:
+                last[i] = (y, e["player"][1])
+        elif e.get("ev") == "hit" and e["id"] in last:
+            y, py = last[e["id"]]
+            out["side" if abs(y - py) < reach else "top"] += 1
+    return out
 
 
 def summary(recs, run):
@@ -269,7 +288,8 @@ async def main():
                 print(f"{label:<10}{end['score']:>6}{end['hits']:>6}{end['got']:>6}{end['blocked']:>8}{end['fps']:>7}"
                       f"{statistics.median(dts):>11.1f}/{pct(dts, .95):.1f}/{max(dts):.1f}")
                 lat, outcome, pre = reaction(L, n)
-                print(f"   danger entries: {outcome} (already shielded: {pre}); reaction latency Space after "
+                print(f"   hits from {hit_sides(L, n, up)}; danger entries: {outcome} (already shielded: {pre}); "
+                      f"reaction latency Space after "
                       f"danger entry, n={len(lat)}: " + (f"p50 {pct(lat, .5):.0f} ms, p95 {pct(lat, .95):.0f} ms" if lat else "n/a"))
             sp = lambda L, n: [(e["id"], e["kind"], e["x"], e["v"]) for e in L if e.get("ev") == "spawn" and e["_run"] == n]  # noqa: E731
             labels = list(results)

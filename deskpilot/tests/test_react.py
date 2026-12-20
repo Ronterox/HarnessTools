@@ -68,16 +68,36 @@ def test_missing_kind_and_math_errors_are_false_never_raise():
     "player.x ** 99999", "x if t else y", "(y := 3)", "f'{player}'", "max(player.x, key=abs)",
     "max(*player)", "abs", "count(1)", "count(player.x)", "dist(player)", "t.x", "_secret.x",
     "player.score > 0", "player.id == 1", "{1: 2}", "None", "b'x'", "1 in [1]", "player is player",
-    "player.x << 3", "~player.x", "", "1 > " + "(" * 300 + "1" + ")" * 300, "1" * 600,
+    "player.x << 3", "~player.x", "any(enemy)", "any(1, t)", "any(t, t > 1)", "count(enemy, t, t)",
+    "nearest(t)", "nearest(coin).__class__", "nearest(coin).score", "abs(coin).x", "nearest", "any",
+    "nearest(coin.x)", "nearest(coin, key=1)", "", "1 > " + "(" * 300 + "1" + ")" * 300, "1" * 600,
 ])
 def test_malicious_and_unsupported_inputs_are_rejected(src):
     with pytest.raises(ValueError):
         react.Cond(src)
 
 
+def test_over_all_instances_count_any_nearest():
+    e1, e2, e3 = Obj("enemy", 140, 450), Obj("enemy", 60, 495), Obj("enemy", 300, 100)
+    objs = (PLAYER, e1, e2, e3)
+    assert ev("count(enemy, enemy.dx > 0) == 2 and count(enemy, enemy.dy < -300) == 1", *objs)
+    assert ev("any(enemy, abs(enemy.dx) < 50 and enemy.dy > -10)", *objs)  # e2, though e1 is nearest
+    assert not ev("any(enemy, enemy.dx > 1000)", *objs)
+    assert ev("not any(enemy, enemy.dx > 1000)", *objs)
+    assert ev("nearest(enemy, enemy.dx > 100).x == 300 and nearest(enemy).x == 60", *objs)
+    assert not ev("nearest(enemy, enemy.dx > 1000).x > 0", *objs)  # none matches: false
+    assert ev("any(enemy, any(coin, dist(coin, enemy) < 5))", PLAYER, e1, Obj("coin", 142, 452))
+    assert not ev("any(enemy, coin.x > 0)", *objs)  # a missing kind inside: that instance doesn't match
+    assert ev("count(coin, coin.x > 0) == 0", PLAYER)
+    # the bound instance doesn't leak: after count(enemy, ...) `enemy` is the nearest again
+    assert ev("count(enemy, enemy.x == 300) == 1 and enemy.x == 60", *objs)
+
+
 def test_explain_lists_the_values_read():
     c = react.Cond("enemy.dx < 120 and count(enemy) > 0")
     assert c.explain(scene(PLAYER, Obj("enemy", 196, 500))) == "enemy.dx=96 count(enemy)=1"
+    c = react.Cond("nearest(enemy, enemy.dy < 0).dx > 0 and any(enemy, enemy.dx > 0)")
+    assert c.explain(scene(PLAYER, Obj("enemy", 196, 400))) == "nearest(enemy).dx=96 any(enemy, …)=1"
 
 
 # ---------------------------------------------------------------- rules
@@ -183,6 +203,22 @@ def test_stop_if_duration_and_latency_bookkeeping():
     assert 0.29 <= res.elapsed <= 0.33 and 14 <= res.frames <= 17 and 45 <= res.fps <= 55
     assert res.latencies_ms and all(abs(x - 5.5) < 1e-6 for x in res.latencies_ms)  # 2 grab + 3 detect + .5 send
     assert res.p50 == pytest.approx(5.5) and res.p95 == pytest.approx(5.5)
+
+
+def test_group_first_true_rule_wins():
+    # a dodge listed first overrides the coin chase while it is true, also while it is a tap on cooldown
+    rig = Rig(lambda t: [PLAYER, Obj("coin", 300, 500)] + ([Obj("enemy", 130, 470)] if 0.2 <= t < 0.6 else []))
+    res = rig.run([{"if": "any(enemy, enemy.dx > 0 and enemy.dx < 60)", "hold": "Left", "group": "move"},
+                   {"if": "coin.dx > 10", "hold": "Right", "group": "move"},
+                   {"if": "coin.dx > 10", "hold": "x"}], duration_s=1, fps=50)
+    assert acts(rig) == [("keydown", "Right"), ("keydown", "x"), ("keyup", "Right"), ("keydown", "Left"),
+                         ("keyup", "Left"), ("keydown", "Right")]
+    rig = Rig(lambda t: [PLAYER, Obj("coin", 300, 500)])
+    rig.run([{"if": "t >= 0", "tap": "space", "cooldown_ms": 10000, "group": "g"},
+             {"if": "coin.dx > 10", "hold": "Right", "group": "g"}], duration_s=0.5)
+    assert ("keydown", "Right") not in acts(rig) and acts(rig).count(("keydown", "space")) == 1
+    with pytest.raises(ValueError):
+        react.parse([{"if": "t > 1", "tap": "a", "group": ""}])
 
 
 def test_percentile_and_event_log_cap():

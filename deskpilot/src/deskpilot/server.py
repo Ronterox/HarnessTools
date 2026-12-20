@@ -793,13 +793,20 @@ def _modifier_codes() -> set[int]:
 def play(window: str, rules: list[dict] | dict | str, stop_if: str | None = None,
          duration_s: float | None = None, fps: float | None = None) -> str:
     """Game mode, step 2: react to what track() learned, every frame, for duration_s (default 20, max 120).
-    rules: [{"if": "enemy.dx < 120 and enemy.dx > 0", "tap": "space"},
-            {"if": "coin.x > player.x + 10", "hold": "Right"}, {"if": "count(coin) > 0", "click": "coin"}]
+    rules, e.g. shield while any obstacle is close, chase the nearest coin still above:
+      [{"if": "any(enemy, abs(enemy.dx) < 60 and enemy.dy > -120 and enemy.dy < 40)", "tap": "space",
+        "cooldown_ms": 120},
+       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx > 12", "hold": "Right", "group": "move"},
+       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx < -12", "hold": "Left", "group": "move"}]
       (or {"rules": [...], "stop_if": ..., "duration_s": ..., "fps": ...}). tap = press+release (tap_ms,
       default 50) at most once per cooldown_ms (default 150); hold = key down while true, up when false;
-      click = click that object. Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx
-      X.dy (X minus player), numbers, comparisons, and/or/not, + - * /, abs min max count(X) dist(A, B), t
-      (seconds). X = the instance nearest to `player`. A kind that isn't there makes the condition false.
+      click = click that object. group: of the rules sharing one, only the first true (in list order)
+      acts, so list a dodge before a chase to override it.
+    Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx X.dy (X minus player),
+      numbers, comparisons, and/or/not, + - * /, abs min max dist(A, B), t (seconds). X = the instance
+      nearest to `player`; over all instances: count(X), count(X, cond), any(X, cond) and
+      nearest(X, cond).<attr>, where X inside cond is each instance in turn. A kind that isn't there
+      makes the condition false.
     Stops at once on stop_if, if the window loses focus or closes, or if anyone else moves the mouse or
     presses a key; every key is released at the end. Returns the stop reason, frames, fps, frame-to-input
     latency, an event log and the last frame's objects."""
