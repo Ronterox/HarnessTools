@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import subprocess
 import threading
@@ -29,7 +30,9 @@ Prefer until= waits to fixed ms waits: after Enter in a browser, wait until="tit
 until="stable"; key/type already wait for focus. Testing your own GUI app? Launch it with
 window(launch, display='sandbox'): a private X display, nothing touches the user's desktop.
 Real-time games: track(learn, window, name=, region=|color=) teaches sprites, track(look) lists them;
-play(window, rules=[{"if": "enemy.dx < 120", "tap": "space"}]) then reacts every frame (<=120 s)."""
+play(window, rules=[{"if": "enemy.dx < 120", "tap": "space"}]) then reacts every frame (<=120 s).
+Games that need decisions: play(window, policy="def step(ctx): ...") runs your Python every frame in a
+sandboxed child (ctx.frame, ctx.grid(), ctx.objs, ctx.state kept across calls); see play()."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
@@ -789,40 +792,15 @@ def _modifier_codes() -> set[int]:
     return set(xutil._x(lambda d: [d.keysym_to_keycode(XK.string_to_keysym(n)) for n in _MODIFIERS]))
 
 
-@tool
-def play(window: str, rules: list[dict] | dict | str, stop_if: str | None = None,
-         duration_s: float | None = None, fps: float | None = None) -> str:
-    """Game mode, step 2: react to what track() learned, every frame, for duration_s (default 20, max 120).
-    rules, e.g. shield while any obstacle is close, chase the nearest coin still above:
-      [{"if": "any(enemy, abs(enemy.dx) < 60 and enemy.dy > -120 and enemy.dy < 40)", "tap": "space",
-        "cooldown_ms": 120},
-       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx > 12", "hold": "Right", "group": "move"},
-       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx < -12", "hold": "Left", "group": "move"}]
-      (or {"rules": [...], "stop_if": ..., "duration_s": ..., "fps": ...}). tap = press+release (tap_ms,
-      default 50) at most once per cooldown_ms (default 150); hold = key down while true, up when false;
-      click = click that object. group: of the rules sharing one, only the first true (in list order)
-      acts, so list a dodge before a chase to override it.
-    Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx X.dy (X minus player),
-      numbers, comparisons, and/or/not, + - * /, abs min max dist(A, B), t (seconds). X = the instance
-      nearest to `player`; over all instances: count(X), count(X, cond), any(X, cond) and
-      nearest(X, cond).<attr>, where X inside cond is each instance in turn. A kind that isn't there
-      makes the condition false.
-    Stops at once on stop_if, if the window loses focus or closes, or if anyone else moves the mouse or
-    presses a key; every key is released at the end. Returns the stop reason, frames, fps, frame-to-input
-    latency, an event log and the last frame's objects."""
-    from . import capture, track as trk
-    spec = react.parse(rules, stop_if, duration_s, fps)
-    for r in spec.rules:
-        if r.action != "click":
-            combos = xutil.normalize_keys(r.arg)
-            if len(combos) != 1:
-                raise RuntimeError(f"{r.action} takes one key combo, not {r.arg!r}")
-            r.arg = combos[0]
+def _play_target(window: str) -> xutil.Win:
     win = xutil.resolve_window(window)
     if xutil.is_own_terminal(win.id):
         raise RuntimeError("refusing: that window is the terminal running Claude itself")
-    tr = _tracker_of(win)
-    unknown = [k for k in spec.kinds if k not in tr.kinds()]
+    return win
+
+
+def _play_guard(win: xutil.Win):
+    """Focus win, start play's safety guard; (guard, send) for react.run / run_policy."""
     xutil.focus_window(win)
     osd.hide()
     guard = react.Guard(win.id, active=xutil.active_window_id, rect=lambda: xutil.geometry(win.id),
@@ -842,7 +820,147 @@ def play(window: str, rules: list[dict] | dict | str, stop_if: str | None = None
             if under is None or under.id != win.id:
                 raise RuntimeError(f"click point {x},{y} is not on {win.hex}; not sent")
             xutil.click(x, y, "left", 1, 30)
+    return guard, send
 
+
+def _one_key(combo: str) -> str:
+    combos = xutil.normalize_keys(combo)
+    if len(combos) != 1:
+        raise ValueError(f"one key combo expected, not {combo!r}")
+    return combos[0]
+
+
+def _ms(xs) -> str:
+    return (f"p50 {react.percentile(xs, .5):.2f} / p95 {react.percentile(xs, .95):.2f} / max {max(xs):.2f} ms"
+            if xs else "n/a")
+
+
+def _play_policy(window, source, duration_s, fps, budget_ms, args, reset) -> str:
+    from . import capture, policy as pol, track as trk
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except json.JSONDecodeError:
+            pass  # a plain string is a fine value too
+    duration = min(float(duration_s or react.DEFAULT_DURATION_S), react.MAX_DURATION_S)
+    rate = min(float(fps or react.DEFAULT_FPS), react.MAX_FPS)
+    if not (duration > 0 and rate > 0 and 1 <= budget_ms <= 1000):
+        raise RuntimeError("duration_s and fps must be positive, budget_ms 1-1000")
+    win = _play_target(window)
+    key = (xutil.current_display(), win.id)
+    if reset:
+        _POLICY_STATE.pop(key, None)
+    tr = _TRACKERS.get(key)
+    try:
+        p = pol.Policy(source, args=args, state=_POLICY_STATE.get(key), budget_ms=budget_ms, cpu_s=duration + 20)
+    except ValueError as e:
+        raise RuntimeError(f"policy refused: {e}") from None
+    out = []
+    try:
+        try:
+            setup_logs = p.start()
+        except pol.PolicyError as e:
+            return f"stopped: policy {e.kind} in setup: {e.msg}" + (f"\n{e.tb}" if e.tb else "")
+        guard, send = _play_guard(win)
+        grabber = capture.Grabber(guard.rect)
+        try:
+            res = react.run_policy(p, duration_s=duration, fps=rate, grab=grabber.grab,
+                                   detect=tr.detect if tr and tr.kinds() else None, send=send,
+                                   release_all=xutil.release_all, guard=guard, origin=guard.rect[:2],
+                                   move=grabber.move, norm=_one_key)
+        finally:
+            grabber.close()
+    finally:
+        state = p.finish()
+        p.close()
+    if state is not None:
+        _POLICY_STATE[key] = state
+    lat = (f"frame-to-input latency p50 {res.p50:.1f} ms, p95 {res.p95:.1f} ms ({len(res.latencies_ms)} reactions)"
+           if res.latencies_ms else "no immediate inputs")
+    out += [f"stopped: {res.reason}",
+            f"{res.frames} frames in {res.elapsed:.1f}s = {res.fps:.0f} fps (asked {rate:g}); {res.inputs} inputs; {lat}",
+            f"step {_ms(res.step_ms)}; frame->child->actions overhead {_ms(res.ipc_ms)}; "
+            f"{res.over_budget} steps over budget_ms={budget_ms:g}",
+            "ctx.state " + ("saved" if state is not None else f"NOT saved ({p.state_error or 'policy process gone'})")]
+    if res.traceback:
+        out += [res.traceback.rstrip()]
+    out += ["policy log:"] + ((["  (setup) " + s for s in setup_logs] + res.logs) or ["  (none)"])
+    out += ["events:"] + res.events
+    if tr and tr.kinds():
+        out.append("last frame: " + (trk.describe(res.objs, guard.rect[0], guard.rect[1]) or "nothing found"))
+    return "\n".join(out) + f"\n{_status()}"
+
+
+_POLICY_STATE: dict = {}  # (display, window id) -> ctx.state of the last policy run there
+
+
+@tool
+def play(window: str, rules: list[dict] | dict | str | None = None, policy: str | None = None,
+         stop_if: str | None = None, duration_s: float | None = None, fps: float | None = None,
+         budget_ms: float = 50, args: dict | list | str | int | float | None = None, reset: bool = False) -> str:
+    """Game mode: act every frame for duration_s (default 20, max 120), with rules= OR policy=.
+    POLICY (for games that need decisions): Python source, run in a sandboxed child process:
+      def setup(ctx): ...            # optional, once per call
+      def step(ctx):                 # every frame; returns a list of actions or None
+          return [("keys", "Left Left Up space", 30)]
+      ctx.frame numpy (h, w, 3) uint8 BGR of the window (window coords) | ctx.t, ctx.dt seconds |
+      ctx.objs what track() learned, if anything (.name .x .y .w .h .vx .vy, window coords) |
+      ctx.state dict kept across frames AND play() calls for this window (JSON-able; reset=True clears) |
+      ctx.args = args= (tune without rewriting) | ctx.grid(x, y, w, h, rows, cols) -> (rows, cols, 3)
+      mean BGR per cell | ctx.pending queued keys not yet sent | ctx.log(msg) / print -> policy log.
+      Actions: ("tap", key[, ms]) | ("down", key) | ("up", key) | ("keys", "a b c"[, gap_ms=25]) (queued,
+      sent one by one between frames; each held 60% of the gap, <= 50 ms) | ("click", x, y) window
+      coords | ("stop", reason). Imports: math random itertools collections functools heapq bisect
+      statistics numpy cv2 (image functions only). No files, network, processes or _private/dunder
+      attributes. A step over budget_ms counts as over budget; over 4x budget_ms the policy is killed.
+      Example: step away from red blocks falling onto a blue player (frame only, no track()):
+        import numpy as np
+        def step(ctx):
+            f = ctx.frame.astype(int); h = f.shape[0]
+            xs = np.nonzero((f[h - 120:, :, 0] > 180) & (f[h - 120:, :, 2] < 90))[1]  # blue: me
+            if len(xs) == 0:
+                return None
+            px = int(xs.mean())
+            red = ((f[:, :, 2] > 150) & (f[:, :, 1] < 90))[h - 300:].any(axis=0)  # red columns
+            if not red[max(0, px - 40):px + 40].any():
+                return [("up", "Left"), ("up", "Right")]
+            go = "Left" if red[px:].sum() > red[:px].sum() else "Right"
+            return [("up", "Right" if go == "Left" else "Left"), ("down", go)]
+    RULES (reflexes on what track() learned):
+    rules, e.g. shield while any obstacle is close, chase the nearest coin still above:
+      [{"if": "any(enemy, abs(enemy.dx) < 60 and enemy.dy > -120 and enemy.dy < 40)", "tap": "space",
+        "cooldown_ms": 120},
+       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx > 12", "hold": "Right", "group": "move"},
+       {"if": "nearest(coin, coin.dy < 20 and coin.dy > -300).dx < -12", "hold": "Left", "group": "move"}]
+      (or {"rules": [...], "stop_if": ..., "duration_s": ..., "fps": ...}). tap = press+release (tap_ms,
+      default 50) at most once per cooldown_ms (default 150); hold = key down while true, up when false;
+      click = click that object. group: of the rules sharing one, only the first true (in list order)
+      acts, so list a dodge before a chase to override it.
+    Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx X.dy (X minus player),
+      numbers, comparisons, and/or/not, + - * /, abs min max dist(A, B), t (seconds). X = the instance
+      nearest to `player`; over all instances: count(X), count(X, cond), any(X, cond) and
+      nearest(X, cond).<attr>, where X inside cond is each instance in turn. A kind that isn't there
+      makes the condition false.
+    Both stop at once on stop_if (rules), if the window loses focus or closes, or if anyone else moves the
+    mouse or presses a key; every key is released at the end. Returns the stop reason, frames, fps,
+    frame-to-input latency, an event log and the last frame's objects; with a policy also its log, step
+    time and, if it raised, its traceback."""
+    from . import capture, track as trk
+    if (rules is None) == (policy is None):
+        raise RuntimeError("play needs rules= or policy= (not both)")
+    if policy is not None:
+        return _play_policy(window, policy, duration_s, fps, budget_ms, args, reset)
+    spec = react.parse(rules, stop_if, duration_s, fps)
+    for r in spec.rules:
+        if r.action != "click":
+            combos = xutil.normalize_keys(r.arg)
+            if len(combos) != 1:
+                raise RuntimeError(f"{r.action} takes one key combo, not {r.arg!r}")
+            r.arg = combos[0]
+    win = _play_target(window)
+    tr = _tracker_of(win)
+    unknown = [k for k in spec.kinds if k not in tr.kinds()]
+    guard, send = _play_guard(win)
     grabber = capture.Grabber(guard.rect)
     try:
         res = react.run(spec, grab=grabber.grab, detect=tr.detect, send=send, release_all=xutil.release_all,

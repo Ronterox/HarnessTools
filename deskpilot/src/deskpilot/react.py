@@ -326,6 +326,12 @@ class Result:
     events: list[str] = field(default_factory=list)
     objs: list = field(default_factory=list)
     inputs: int = 0
+    # policy mode
+    logs: list[str] = field(default_factory=list)     # ctx.log lines (at most MAX_EVENTS)
+    step_ms: list[float] = field(default_factory=list)  # step(ctx) time in the child
+    ipc_ms: list[float] = field(default_factory=list)   # frame -> child -> actions back, minus step time
+    over_budget: int = 0
+    traceback: str = ""
 
     @property
     def fps(self) -> float:
@@ -547,4 +553,175 @@ def run(rules: Rules, *, grab, detect, send, release_all, guard: Guard | None = 
             res.reason += f"; releasing keys failed: {e}"
         log.add(f"t={res.elapsed:.2f} stop: {res.reason}")
         res.events = log.lines()
+    return res
+
+
+class _Stop(Exception):
+    pass
+
+
+def run_policy(pol, *, duration_s: float, fps: float, grab, detect, send, release_all, guard: Guard | None = None,
+               origin=(0, 0), move=None, norm=lambda combo: combo, clock=time.monotonic,
+               sleep=time.sleep) -> Result:
+    """Run a policy (policy.Policy, or anything with .step(frame, t, dt, objs, pending) -> (actions,
+    logs, step_ms) and .budget_ms) until a stop. Same guards, input and release_all as run(); the
+    policy's actions: ["tap", key, ms] | ["down", key] | ["up", key] | ["keys", "a b c", gap_ms] (queued,
+    sent between frames) | ["click", x, y] (frame coords) | ["stop", reason]. norm(key) -> the combo
+    as send() holds it (raises ValueError for a bad one)."""
+    from .policy import PolicyError
+    duration_s, fps = min(float(duration_s), MAX_DURATION_S), min(float(fps), MAX_FPS)
+    log, plog, res = _Log(), _Log(), Result("?")
+    down: set[str] = set()              # combos we hold now
+    taps: dict[str, float] = {}          # combo -> when its tap/queued press releases
+    queue: deque = deque()               # (when, combo, hold_s) presses still to send
+    ox, oy = origin
+    rect = guard.rect if guard else None
+    t0 = clock()
+    last_g = None
+    frame_wh = (0, 0)
+
+    def due(now: float) -> None:
+        """Release taps whose time is up; press queued keys whose time came (guard-checked)."""
+        for c, at in list(taps.items()):
+            if now >= at:
+                del taps[c]
+                send("keyup", c)
+                down.discard(c)
+        while queue and queue[0][0] <= now:
+            _, c, hold = queue.popleft()
+            if c in down:  # held by a "down" action (or still in a tap): press it again after release
+                if c not in taps:
+                    continue
+                send("keyup", c)
+                down.discard(c)
+                del taps[c]
+            if guard:
+                why = guard.check(down)
+                if why:
+                    res.reason = why
+                    raise _Stop
+            send("keydown", c)
+            down.add(c)
+            taps[c] = clock() + hold
+            res.inputs += 1
+
+    try:
+        while True:
+            now = clock()
+            due(now)
+            if now - t0 >= duration_s:
+                res.reason = f"duration {duration_s:g}s"
+                break
+            if guard:
+                why = guard.check(down)
+                if why:
+                    res.reason = why
+                    break
+                if guard.rect != rect:
+                    rect = guard.rect
+                    ox, oy = rect[0], rect[1]
+                    if move:
+                        move(rect)
+            g0 = clock()
+            try:
+                frame = grab()
+                objs = detect(frame, g0) if detect else []
+            except Exception as e:
+                res.reason = f"capture/detect failed: {type(e).__name__}: {e}"
+                break
+            res.frames += 1
+            res.objs = objs
+            frame_wh = (frame.shape[1], frame.shape[0])
+            t = g0 - t0
+            ts = f"t={t:.2f}"
+            s0 = clock()
+            try:
+                actions, logs, ms = pol.step(frame, t, 0.0 if last_g is None else g0 - last_g, objs, len(queue))
+            except PolicyError as e:
+                res.reason = f"policy {e.kind}: {e.msg}"
+                res.traceback = e.tb
+                break
+            last_g = g0
+            res.step_ms.append(ms)
+            res.ipc_ms.append(max(0.0, (clock() - s0) * 1000 - ms))
+            if ms > pol.budget_ms:
+                res.over_budget += 1
+            for line in logs:
+                plog.add(f"{ts} {line}")
+            reacted = None
+            stop = None
+            try:
+                for a in actions:
+                    k = a[0]
+                    if k == "stop":
+                        stop = f"policy stop: {a[1][:200]}"
+                        break
+                    if k == "click":
+                        x, y = int(a[1]), int(a[2])
+                        if not (0 <= x < frame_wh[0] and 0 <= y < frame_wh[1]):
+                            raise ValueError(f"click {x},{y} is outside the window ({frame_wh[0]}x{frame_wh[1]})")
+                        send("click", (ox + x, oy + y))
+                        if guard:
+                            guard.expect_pointer(ox + x, oy + y)
+                        log.add(f"{ts} click {x},{y}")
+                    elif k == "keys":
+                        gap = a[2] / 1000
+                        at = max(clock(), queue[-1][0] + gap if queue else 0.0)
+                        toks = [norm(tok) for tok in a[1].split()]
+                        for i, c in enumerate(toks):
+                            queue.append((at + i * gap, c, max(0.005, min(DEFAULT_TAP_MS / 1000, gap * 0.6))))
+                        log.add(f"{ts} keys {a[1][:120]}")
+                        continue  # queued: not a reaction in this frame
+                    else:
+                        c = norm(a[1])
+                        if k == "tap":
+                            if c in down:
+                                continue
+                            send("keydown", c)
+                            down.add(c)
+                            taps[c] = clock() + a[2] / 1000
+                        elif k == "down":
+                            taps.pop(c, None)
+                            if c in down:
+                                continue
+                            send("keydown", c)
+                            down.add(c)
+                        else:  # up
+                            taps.pop(c, None)
+                            if c not in down:
+                                continue
+                            send("keyup", c)
+                            down.discard(c)
+                        log.add(f"{ts} {k} {c}")
+                    res.inputs += 1
+                    reacted = reacted or clock()
+            except ValueError as e:  # a bad key or click from the policy
+                res.reason = f"policy error: bad action: {e}"
+                break
+            if reacted is not None:
+                res.latencies_ms.append((reacted - g0) * 1000)
+            if stop:
+                res.reason = stop
+                break
+            nxt = now + 1 / fps
+            while True:  # until the next frame, sending queued keys on time
+                t_ = clock()
+                due(t_)
+                if t_ >= nxt:
+                    break
+                wake = min([nxt] + [q[0] for q in list(queue)[:1]] + list(taps.values()))
+                sleep(max(0.0, min(wake, nxt) - t_))
+    except _Stop:
+        pass
+    except Exception as e:  # an input that failed: stop, report it
+        res.reason = f"input failed: {type(e).__name__}: {e}"
+    finally:
+        res.elapsed = clock() - t0
+        try:
+            release_all()
+        except Exception as e:
+            res.reason += f"; releasing keys failed: {e}"
+        log.add(f"t={res.elapsed:.2f} stop: {res.reason}")
+        res.events = log.lines()
+        res.logs = plog.lines() if plog.head else []
     return res
