@@ -13,7 +13,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import ImageChops
 
-from . import a11y, osd, procs, vision, xutil
+from . import a11y, osd, procs, react, vision, xutil
 
 INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop. Cheapest first:
 1. ui(window) -> accessibility tree as text with refs like [e12]; then act(ref, 'click'|'set_text'|...).
@@ -27,7 +27,9 @@ input(click, find='text') clicks OCR'd text. sequence() runs timed steps + snaps
 wait() blocks until a window/text appears or goes, a title matches, or the window stops changing.
 Prefer until= waits to fixed ms waits: after Enter in a browser, wait until="title" (text=) or
 until="stable"; key/type already wait for focus. Testing your own GUI app? Launch it with
-window(launch, display='sandbox'): a private X display, nothing touches the user's desktop."""
+window(launch, display='sandbox'): a private X display, nothing touches the user's desktop.
+Real-time games: track(learn, window, name=, region=|color=) teaches sprites, track(look) lists them;
+play(window, rules=[{"if": "enemy.dx < 120", "tap": "space"}]) then reacts every frame (<=120 s)."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
@@ -292,7 +294,9 @@ def _held_modifiers() -> list[str]:
     except Exception:
         _XCONN.pop(name, None)  # no python-xlib, or the display went away: no check this time
         return []
-    return [n for n, c in codes.items() if c and keys[c // 8] >> (c % 8) & 1]
+    with xutil._held_lock:  # modifiers deskpilot holds itself (input keydown, play) aren't stuck
+        ours = {k for d, k in xutil._held_codes if d == xutil.current_display()}
+    return [n for n, c in codes.items() if c and c not in ours and keys[c // 8] >> (c % 8) & 1]
 
 
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
@@ -303,8 +307,14 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     if a == "mouse":
         mx, my = xutil.mouse_location()
         return f"pointer at {mx},{my}; {_status()}"
-    if a not in ("key", "type", "click", "move", "scroll", "drag"):
+    if a not in ("key", "type", "click", "move", "scroll", "drag", "keydown", "keyup"):
         raise RuntimeError(f"unknown input action {a!r}")
+    if a == "keyup":  # releasing never types anything: no focus needed, works if the window is gone
+        if not keys:
+            raise RuntimeError("keyup needs keys=")
+        for c in xutil.normalize_keys(keys):
+            xutil.key_up(c)
+        return f"keyup {keys} ok; still held: {', '.join(xutil.held_keys()) or 'nothing'}"
 
     pointer = a in ("click", "scroll", "drag", "move")
     if win is not None:
@@ -334,7 +344,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         if under is None or under.id != target.id:
             raise RuntimeError(f"point {x},{y} is not on {target.hex} ({target.title!r}) but on "
                                f"{under.title if under else 'nothing'!r}; nothing sent")
-    if a in ("key", "type"):
+    if a in ("key", "type", "keydown"):
         aid = xutil.active_window_id()
         if xutil.is_own_terminal(aid):
             raise RuntimeError("refusing: the focused window is the terminal running Claude itself"
@@ -353,6 +363,13 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
             raise RuntimeError("key needs keys=")
         osd.show(f"pressing {keys}", px, py)
         xutil.key(keys, count, hold_ms)
+    elif a == "keydown":
+        if not keys:
+            raise RuntimeError("keydown needs keys=")
+        osd.show(f"holding {keys}", px, py)
+        for c in xutil.normalize_keys(keys):
+            xutil.key_down(c)
+        return f"keydown {keys} ok; held: {', '.join(xutil.held_keys())} (input keyup releases)"
     elif a == "type":
         if text is None:
             raise RuntimeError("type needs text=")
@@ -386,6 +403,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     needed) and verified before anything is sent, and pointer coords must lie on it. scroll/move without
     x,y use the window's center. Without window=, input goes to whatever is at x,y / focused now. Keys/text are refused if they would land in Claude's own terminal. action:
     key (keys='ctrl+l', 'enter', 'alt+tab', several space-separated; count repeats) |
+    keydown / keyup (keys=; press and keep held until keyup, e.g. to walk right in a game) |
     type (text=; types literally, \\n = Enter) | click (x,y or find=; button left/right/middle; count=2
     double) | move (x,y or find=) | scroll (direction up/down/left/right, amount notches, optional x,y) |
     drag (x,y -> x2,y2) | mouse (report pointer position).
@@ -664,6 +682,176 @@ def clipboard(text: str | None = None) -> str:
         return c if len(c) < 20000 else c[:20000] + "\n… (truncated)"
     xutil.clipboard_set(text)
     return f"clipboard set ({len(text)} chars)"
+
+
+# ---------------------------------------------------------------- game mode
+
+_TRACKERS: dict = {}  # (display, window id) -> track.Tracker: what track(learn) taught for that window
+
+
+def _tracker_of(win: xutil.Win):
+    tr = _TRACKERS.get((xutil.current_display(), win.id))
+    if tr is None or not tr.kinds():
+        raise RuntimeError(f"nothing learned for {win.hex}; teach it first with track('learn', ...)")
+    return tr
+
+
+def _bgr(color: str) -> tuple[int, int, int]:
+    """'#rrggbb' or 'r,g,b' (RGB, as colours are written) -> (b, g, r) as frames are."""
+    c = color.strip()
+    try:
+        if c.startswith("#") and len(c) == 7:
+            r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+        else:
+            r, g, b = (int(v) for v in c.split(","))
+    except ValueError:
+        raise RuntimeError(f"color must be '#rrggbb' or 'r,g,b', not {color!r}") from None
+    if not all(0 <= v <= 255 for v in (r, g, b)):
+        raise RuntimeError(f"color components must be 0-255: {color!r}")
+    return b, g, r
+
+
+@tool
+def track(action: str, window: str, name: str | None = None, region: str | None = None,
+          color: str | None = None, tol: int = 30, threshold: float = 0.8) -> str:
+    """Game mode, step 1: teach what to find in window= every frame (then play() reacts to it). action:
+    learn (name=, used in rules as name.x; plus region='x,y,w,h' in screen px tightly around one sprite
+      = a template, matched at threshold=; or color='#rrggbb' or 'r,g,b' (RGB) with tol= = every blob of
+      that colour. Learning a name again replaces it) |
+    list | forget (name=, or everything) |
+    look (one frame: objects as 'name#id x,y v=vx,vy' in screen px, and how long a frame takes)."""
+    from . import capture, track as trk
+    win = xutil.resolve_window(window)
+    key = (xutil.current_display(), win.id)
+    a = action.lower()
+    if a == "learn":
+        if not name or not name.isidentifier() or name.startswith("_") or name == "t" or name in react.FUNCS:
+            raise RuntimeError("learn needs name= that is a plain identifier (rules say name.x), not t or a function")
+        if (region is None) == (color is None):
+            raise RuntimeError("learn needs region='x,y,w,h' (a template) or color='#rrggbb' (a colour), not both")
+        tr = _TRACKERS.get(key) or _TRACKERS.setdefault(key, trk.Tracker())
+        if region:
+            rect = _rect(None, region)
+            osd.hide()
+            with capture.Grabber(rect) as g:
+                crop = g.grab().copy()
+            tr.learn(name, crop, threshold)
+            what = f"template {rect[2]}x{rect[3]} from {rect[0]},{rect[1]}"
+        else:
+            b, g_, r = _bgr(color)
+            tr.add_color(name, (b, g_, r), tol)
+            what = f"colour #{r:02x}{g_:02x}{b:02x} tol {tol}"
+        return f"learned {name}: {what}; {win.hex} knows {', '.join(tr.kinds())}"
+    if a == "list":
+        tr = _TRACKERS.get(key)
+        return f"{win.hex} knows: {', '.join(tr.kinds()) if tr and tr.kinds() else 'nothing'}"
+    if a == "forget":
+        tr = _TRACKERS.get(key)
+        if tr is None:
+            return f"{win.hex} knows nothing"
+        if name:
+            tr.forget(name)
+        else:
+            _TRACKERS.pop(key)
+        return f"forgot {name or 'everything'}; {win.hex} knows: {', '.join(tr.kinds()) if name and tr.kinds() else 'nothing'}"
+    if a != "look":
+        raise RuntimeError(f"unknown track action {action!r}")
+    tr = _tracker_of(win)
+    osd.hide()
+    with capture.Grabber((win.x, win.y, win.w, win.h)) as g:
+        t0 = time.perf_counter()
+        frame = g.grab()
+        t1 = time.perf_counter()
+        objs = tr.detect(frame, time.monotonic())
+        t2 = time.perf_counter()
+    return (f"{trk.describe(objs, win.x, win.y) or 'nothing found'}\n(grab {(t1 - t0) * 1000:.1f} ms + detect "
+            f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps)")
+
+
+def _input_probe():
+    """Pointer position, buttons down and the keymap of the current display: play() stops when they
+    change in a way deskpilot didn't cause (the user taking over)."""
+    def q(d):
+        p = d.screen().root.query_pointer()
+        return p.root_x, p.root_y, p.mask & 0x1F00, bytes(d.query_keymap())
+    return xutil._x(q)
+
+
+def _keycodes(combo: str) -> set[int]:
+    """The keycodes xutil.key_down(combo) holds (shift included for a level-2 keysym)."""
+    from Xlib import XK
+    syms = [XK.string_to_keysym(xutil._XTEST_NAMES.get(p, p)) for p in combo.split("+")]
+    return set(xutil._x(lambda d: xutil._xcodes(d, syms) or [d.keysym_to_keycode(s) for s in syms if s]))
+
+
+def _modifier_codes() -> set[int]:
+    from Xlib import XK
+    return set(xutil._x(lambda d: [d.keysym_to_keycode(XK.string_to_keysym(n)) for n in _MODIFIERS]))
+
+
+@tool
+def play(window: str, rules: list[dict] | dict | str, stop_if: str | None = None,
+         duration_s: float | None = None, fps: float | None = None) -> str:
+    """Game mode, step 2: react to what track() learned, every frame, for duration_s (default 20, max 120).
+    rules: [{"if": "enemy.dx < 120 and enemy.dx > 0", "tap": "space"},
+            {"if": "coin.x > player.x + 10", "hold": "Right"}, {"if": "count(coin) > 0", "click": "coin"}]
+      (or {"rules": [...], "stop_if": ..., "duration_s": ..., "fps": ...}). tap = press+release (tap_ms,
+      default 50) at most once per cooldown_ms (default 150); hold = key down while true, up when false;
+      click = click that object. Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx
+      X.dy (X minus player), numbers, comparisons, and/or/not, + - * /, abs min max count(X) dist(A, B), t
+      (seconds). X = the instance nearest to `player`. A kind that isn't there makes the condition false.
+    Stops at once on stop_if, if the window loses focus or closes, or if anyone else moves the mouse or
+    presses a key; every key is released at the end. Returns the stop reason, frames, fps, frame-to-input
+    latency, an event log and the last frame's objects."""
+    from . import capture, track as trk
+    spec = react.parse(rules, stop_if, duration_s, fps)
+    for r in spec.rules:
+        if r.action != "click":
+            combos = xutil.normalize_keys(r.arg)
+            if len(combos) != 1:
+                raise RuntimeError(f"{r.action} takes one key combo, not {r.arg!r}")
+            r.arg = combos[0]
+    win = xutil.resolve_window(window)
+    if xutil.is_own_terminal(win.id):
+        raise RuntimeError("refusing: that window is the terminal running Claude itself")
+    tr = _tracker_of(win)
+    unknown = [k for k in spec.kinds if k not in tr.kinds()]
+    xutil.focus_window(win)
+    osd.hide()
+    guard = react.Guard(win.id, active=xutil.active_window_id, rect=lambda: xutil.geometry(win.id),
+                        probe=_input_probe, own_terminal=xutil.is_own_terminal, codes_of=_keycodes,
+                        # Xephyr can pick up modifiers from the host: not someone playing the sandbox
+                        ignore=_modifier_codes() if xutil.current_display() else ())
+    guard.start()
+
+    def send(action, arg):
+        if action == "keydown":
+            xutil.key_down(arg)
+        elif action == "keyup":
+            xutil.key_up(arg)
+        else:
+            x, y = arg
+            under = xutil.window_at(x, y)
+            if under is None or under.id != win.id:
+                raise RuntimeError(f"click point {x},{y} is not on {win.hex}; not sent")
+            xutil.click(x, y, "left", 1, 30)
+
+    grabber = capture.Grabber(guard.rect)
+    try:
+        res = react.run(spec, grab=grabber.grab, detect=tr.detect, send=send, release_all=xutil.release_all,
+                        guard=guard, origin=guard.rect[:2], move=grabber.move)
+    finally:
+        grabber.close()
+    lat = (f"frame-to-input latency p50 {res.p50:.1f} ms, p95 {res.p95:.1f} ms ({len(res.latencies_ms)} reactions)"
+           if res.latencies_ms else "no reactions")
+    out = [f"stopped: {res.reason}",
+           f"{res.frames} frames in {res.elapsed:.1f}s = {res.fps:.0f} fps (asked {spec.fps:g}); "
+           f"{res.inputs} inputs; {lat}"]
+    if unknown:
+        out.append(f"warning: never learned {', '.join(unknown)}: conditions on them stayed false")
+    out += ["events:"] + res.events
+    out.append("last frame: " + (trk.describe(res.objs, guard.rect[0], guard.rect[1]) or "nothing found"))
+    return "\n".join(out) + f"\n{_status()}"
 
 
 def _bootstrap_env() -> None:

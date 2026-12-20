@@ -1,0 +1,504 @@
+"""Game mode: run the model's rules once per frame (grab -> detect -> evaluate -> input).
+
+An LLM round trip takes seconds, so the model sets rules and this loop reacts in milliseconds.
+Rule conditions go through a whitelist ast evaluator (never eval/exec). Everything that touches X
+is injected (grab, detect, send, release_all, Guard probes), so the loop runs in tests without X."""
+from __future__ import annotations
+
+import ast
+import json
+import math
+import time
+from collections import deque
+from dataclasses import dataclass, field
+
+MAX_DURATION_S = 120.0
+DEFAULT_DURATION_S = 20.0
+DEFAULT_FPS = 60.0
+MAX_FPS = 240.0
+DEFAULT_COOLDOWN_MS = 150.0
+DEFAULT_TAP_MS = 50.0  # a tap's key stays down this long (several frames, so polling games see it)
+MAX_EVENTS = 40
+MAX_EXPR = 500
+
+ATTRS = ("x", "y", "vx", "vy", "w", "h", "dx", "dy")
+FUNCS = {"abs": (1, 1), "min": (2, 16), "max": (2, 16), "count": (1, 1), "dist": (2, 2)}
+_BOOL = (ast.And, ast.Or)
+_BIN = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
+        ast.Div: lambda a, b: a / b}
+_CMP = {ast.Lt: lambda a, b: a < b, ast.LtE: lambda a, b: a <= b, ast.Gt: lambda a, b: a > b,
+        ast.GtE: lambda a, b: a >= b, ast.Eq: lambda a, b: a == b, ast.NotEq: lambda a, b: a != b}
+
+
+class _Missing(Exception):
+    """A kind the scene doesn't hold (or no player for dx/dy): the condition is false."""
+
+
+class Scene:
+    """One frame's objects, by kind. X = the instance of kind X nearest the player (else the first)."""
+
+    def __init__(self, objs, t: float):
+        self.t = t
+        self.by: dict[str, list] = {}
+        for o in objs:
+            self.by.setdefault(o.name, []).append(o)
+        self.player = self.by["player"][0] if self.by.get("player") else None
+        self._pick: dict[str, object] = {}
+
+    def pick(self, kind: str):
+        if kind not in self._pick:
+            lst, p = self.by.get(kind), self.player
+            if not lst:
+                o = None
+            elif p is None or kind == "player":
+                o = lst[0]
+            else:
+                o = min(lst, key=lambda o: (o.x - p.x) ** 2 + (o.y - p.y) ** 2)
+            self._pick[kind] = o
+        return self._pick[kind]
+
+    def need(self, kind: str):
+        o = self.pick(kind)
+        if o is None:
+            raise _Missing(kind)
+        return o
+
+
+def _check(node: ast.AST) -> None:
+    """Raise ValueError unless every node is on the whitelist."""
+    if isinstance(node, ast.Expression):
+        return _check(node.body)
+    if isinstance(node, ast.BoolOp) and type(node.op) in _BOOL:
+        for v in node.values:
+            _check(v)
+        return None
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.Not, ast.USub, ast.UAdd)):
+        return _check(node.operand)
+    if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
+        _check(node.left)
+        return _check(node.right)
+    if isinstance(node, ast.Compare) and all(type(o) in _CMP for o in node.ops):
+        for c in [node.left, *node.comparators]:
+            _check(c)
+        return None
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float, bool):
+        return None
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        if node.id.startswith("_") or node.id in FUNCS:
+            raise ValueError(f"name {node.id!r} not allowed")
+        return None
+    if isinstance(node, ast.Attribute):
+        if not isinstance(node.value, ast.Name) or node.value.id == "t" or node.attr not in ATTRS:
+            raise ValueError(f"only <kind>.{{{','.join(ATTRS)}}} attributes are allowed, not .{node.attr}")
+        return _check(node.value)
+    if isinstance(node, ast.Call):
+        fn = node.func.id if isinstance(node.func, ast.Name) else None
+        if fn not in FUNCS:
+            raise ValueError(f"only calls to {', '.join(FUNCS)} are allowed")
+        lo, hi = FUNCS[fn]
+        if node.keywords or not lo <= len(node.args) <= hi or any(isinstance(a, ast.Starred) for a in node.args):
+            raise ValueError(f"{fn}() takes {lo}{'' if lo == hi else f'-{hi}'} plain arguments")
+        if fn in ("count", "dist") and not all(isinstance(a, ast.Name) and a.id != "t" for a in node.args):
+            raise ValueError(f"{fn}() takes kind names")
+        for a in node.args:
+            _check(a)
+        return None
+    raise ValueError(f"{type(node).__name__} not allowed")
+
+
+class Cond:
+    """A compiled condition. eval() never raises: missing kinds and math errors are False."""
+
+    def __init__(self, src: str):
+        src = str(src).strip()
+        if not src or len(src) > MAX_EXPR:
+            raise ValueError(f"expression empty or longer than {MAX_EXPR} chars")
+        try:
+            tree = ast.parse(src, mode="eval")
+        except (SyntaxError, ValueError, RecursionError, MemoryError) as e:
+            raise ValueError(f"bad expression {src!r}: {e}") from None
+        try:
+            _check(tree)
+        except RecursionError:
+            raise ValueError("expression nested too deeply") from None
+        self.src, self._tree = src, tree.body
+        self.kinds = sorted({n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - {"t"} - set(FUNCS))
+
+    def eval(self, scene: Scene, trace: list | None = None) -> bool:
+        try:
+            return bool(self._ev(self._tree, scene, trace))
+        except Exception:  # _Missing, ZeroDivisionError, TypeError (an object compared to a number)…
+            return False
+
+    def explain(self, scene: Scene) -> str:
+        """The values the condition read, for the event log: 'enemy.dx=96 count(enemy)=2'."""
+        trace: list[str] = []
+        self.eval(scene, trace)
+        return " ".join(dict.fromkeys(trace))  # dedup, keep order
+
+    def _ev(self, n, s: Scene, tr):
+        ev = self._ev
+        if isinstance(n, ast.BoolOp):
+            vals = (ev(v, s, tr) for v in n.values)
+            if isinstance(n.op, ast.And):
+                out = True
+                for v in vals:
+                    out = v
+                    if not v:
+                        break
+                return out
+            out = False
+            for v in vals:
+                out = v
+                if v:
+                    break
+            return out
+        if isinstance(n, ast.UnaryOp):
+            v = ev(n.operand, s, tr)
+            return (not v) if isinstance(n.op, ast.Not) else -v if isinstance(n.op, ast.USub) else +v
+        if isinstance(n, ast.BinOp):
+            return _BIN[type(n.op)](ev(n.left, s, tr), ev(n.right, s, tr))
+        if isinstance(n, ast.Compare):
+            left = ev(n.left, s, tr)
+            for op, c in zip(n.ops, n.comparators):
+                right = ev(c, s, tr)
+                if not _CMP[type(op)](left, right):
+                    return False
+                left = right
+            return True
+        if isinstance(n, ast.Constant):
+            return n.value
+        if isinstance(n, ast.Name):
+            return s.t if n.id == "t" else s.need(n.id)
+        if isinstance(n, ast.Attribute):
+            o, a = s.need(n.value.id), n.attr
+            if a in ("dx", "dy"):
+                p = s.player
+                if p is None:
+                    raise _Missing("player")
+                v = o.x - p.x if a == "dx" else o.y - p.y
+            else:
+                v = getattr(o, a)
+            if tr is not None:
+                tr.append(f"{n.value.id}.{a}={v:.0f}")
+            return v
+        fn = n.func.id  # ast.Call: _check allowed only FUNCS
+        if fn == "count":
+            v = len(s.by.get(n.args[0].id, ()))
+        elif fn == "dist":
+            a, b = s.need(n.args[0].id), s.need(n.args[1].id)
+            v = math.hypot(a.x - b.x, a.y - b.y)
+        else:
+            return {"abs": abs, "min": min, "max": max}[fn](*(ev(a, s, tr) for a in n.args))
+        if tr is not None:
+            tr.append(f"{fn}({','.join(a.id for a in n.args)})={v:.0f}")
+        return v
+
+
+_RULE_KEYS = {"if", "tap", "hold", "click", "cooldown_ms", "tap_ms"}
+
+
+@dataclass
+class Rule:
+    cond: Cond
+    action: str  # tap | hold | click
+    arg: str     # key combo (tap/hold) or kind (click)
+    cooldown: float = DEFAULT_COOLDOWN_MS / 1000
+    tap_s: float = DEFAULT_TAP_MS / 1000
+    last: float = -1e9  # when it last fired (tap/click)
+
+
+@dataclass
+class Rules:
+    rules: list[Rule]
+    stop_if: Cond | None = None
+    duration_s: float = DEFAULT_DURATION_S
+    fps: float = DEFAULT_FPS
+
+    @property
+    def kinds(self) -> list[str]:
+        ks = {k for r in self.rules for k in r.cond.kinds} | {r.arg for r in self.rules if r.action == "click"}
+        return sorted(ks | set(self.stop_if.kinds if self.stop_if else ()))
+
+
+def parse(rules, stop_if: str | None = None, duration_s: float | None = None,
+          fps: float | None = None) -> Rules:
+    """Rules from the model: a JSON string, a list of rule dicts, or {"rules": [...], "stop_if": ...,
+    "duration_s": ..., "fps": ...} (explicit arguments win). ValueError says what is wrong."""
+    if isinstance(rules, str):
+        try:
+            rules = json.loads(rules)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"rules is not valid JSON: {e}") from None
+    if isinstance(rules, dict):
+        extra = set(rules) - {"rules", "stop_if", "duration_s", "fps"}
+        if extra:
+            raise ValueError(f"unknown keys {sorted(extra)}")
+        stop_if = stop_if if stop_if is not None else rules.get("stop_if")
+        duration_s = duration_s if duration_s is not None else rules.get("duration_s")
+        fps = fps if fps is not None else rules.get("fps")
+        rules = rules.get("rules", [])
+    if not isinstance(rules, list) or not rules:
+        raise ValueError("rules must be a non-empty list of {\"if\": ..., \"tap\"|\"hold\"|\"click\": ...}")
+    out = []
+    for i, r in enumerate(rules):
+        try:
+            if not isinstance(r, dict):
+                raise ValueError("not an object")
+            extra = set(r) - _RULE_KEYS
+            if extra:
+                raise ValueError(f"unknown keys {sorted(extra)}")
+            acts = [a for a in ("tap", "hold", "click") if a in r]
+            if "if" not in r or len(acts) != 1:
+                raise ValueError("needs \"if\" and exactly one of tap, hold, click")
+            arg = r[acts[0]]
+            if not isinstance(arg, str) or not arg.strip() or (acts[0] == "click" and not arg.isidentifier()):
+                raise ValueError(f"{acts[0]} needs a {'kind name' if acts[0] == 'click' else 'key'} string")
+            cd = float(r.get("cooldown_ms", DEFAULT_COOLDOWN_MS))
+            tap = float(r.get("tap_ms", DEFAULT_TAP_MS))
+            if not (0 <= cd <= 60000 and 0 < tap <= 2000):
+                raise ValueError("cooldown_ms must be 0-60000, tap_ms 1-2000")
+            out.append(Rule(Cond(r["if"]), acts[0], arg.strip(), cd / 1000, tap / 1000))
+        except (ValueError, TypeError) as e:
+            raise ValueError(f"rule {i}: {e}") from None
+    dur = float(duration_s if duration_s is not None else DEFAULT_DURATION_S)
+    f = float(fps if fps is not None else DEFAULT_FPS)
+    if not (dur > 0 and math.isfinite(dur)) or not (f > 0 and math.isfinite(f)):
+        raise ValueError("duration_s and fps must be positive")
+    return Rules(out, Cond(stop_if) if stop_if else None, min(dur, MAX_DURATION_S), min(f, MAX_FPS))
+
+
+def percentile(xs: list[float], q: float) -> float | None:
+    """Nearest-rank percentile (q in 0..1); None for no samples."""
+    if not xs:
+        return None
+    s = sorted(xs)
+    return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))]
+
+
+@dataclass
+class Result:
+    reason: str
+    frames: int = 0
+    elapsed: float = 0.0
+    latencies_ms: list[float] = field(default_factory=list)
+    events: list[str] = field(default_factory=list)
+    objs: list = field(default_factory=list)
+    inputs: int = 0
+
+    @property
+    def fps(self) -> float:
+        return self.frames / self.elapsed if self.elapsed > 0 else 0.0
+
+    @property
+    def p50(self) -> float | None:
+        return percentile(self.latencies_ms, 0.5)
+
+    @property
+    def p95(self) -> float | None:
+        return percentile(self.latencies_ms, 0.95)
+
+
+class _Log:
+    """Event log of at most MAX_EVENTS lines: the first ones, a skipped-count line, the last ones."""
+
+    def __init__(self, cap: int = MAX_EVENTS):
+        self.head_cap, self.head, self.tail, self.skipped = cap * 3 // 4, [], deque(maxlen=cap - cap * 3 // 4 - 1), 0
+
+    def add(self, line: str) -> None:
+        if len(self.head) < self.head_cap:
+            self.head.append(line)
+            return
+        if len(self.tail) == self.tail.maxlen:
+            self.skipped += 1
+        self.tail.append(line)
+
+    def lines(self) -> list[str]:
+        mid = [f"… {self.skipped} events skipped"] if self.skipped else []
+        return self.head + mid + list(self.tail)
+
+
+class Guard:
+    """Mandatory safety stops, checked every frame. Probes are injected:
+    active() -> focused window id; rect() -> (x, y, w, h) of the target, raises once it is gone;
+    probe() -> (pointer x, pointer y, button mask, keymap bytes) or raises; own_terminal(wid) -> bool;
+    codes_of(combo) -> keycodes our own key_down(combo) holds; ignore: keycodes never counted as the
+    user's (say, modifiers a sandbox picks up from the host)."""
+
+    def __init__(self, target: int, *, active, rect, probe, own_terminal=lambda wid: False,
+                 codes_of=lambda combo: set(), ignore=()):
+        self.target, self._active, self._rect, self._probe = target, active, rect, probe
+        self._own, self._codes_of, self._ignore = own_terminal, codes_of, set(ignore)
+        self._codes: dict[str, set[int]] = {}
+        self.rect = None
+        self._ptr = None
+        self._base: set[int] = set()
+
+    @staticmethod
+    def _down(keymap) -> set[int]:
+        return {i * 8 + b for i, byte in enumerate(keymap) for b in range(8) if byte >> b & 1}
+
+    def _ours(self, combos) -> set[int]:
+        out: set[int] = set()
+        for c in combos:
+            if c not in self._codes:
+                try:
+                    self._codes[c] = set(self._codes_of(c))
+                except Exception:  # unknown codes: our own key then reads as the user's (fail closed)
+                    self._codes[c] = set()
+            out |= self._codes[c]
+        return out
+
+    def start(self) -> None:
+        """Raise RuntimeError (nothing sent yet) unless the target is focused and safe to drive."""
+        aid = self._active()
+        if self._own(aid):
+            raise RuntimeError("refusing: the focused window is the terminal running Claude itself")
+        if aid != self.target:
+            raise RuntimeError("the target window is not focused; nothing sent")
+        self.rect = tuple(self._rect())
+        try:
+            px, py, _, keymap = self._probe()
+        except Exception as e:
+            raise RuntimeError(f"refusing: can't watch the pointer and keyboard for user input ({e})") from None
+        self._ptr, self._base = (px, py), self._down(keymap)
+
+    def expect_pointer(self, x: int, y: int) -> None:
+        """We moved the pointer there ourselves (a click action)."""
+        self._ptr = (x, y)
+
+    def check(self, held=()) -> str | None:
+        """A stop reason, or None. held: combos deskpilot holds down right now."""
+        try:
+            self.rect = tuple(self._rect())
+        except Exception:
+            return "window vanished"
+        aid = self._active()
+        if aid != self.target:
+            return "own terminal focused" if self._own(aid) else "lost focus"
+        try:
+            px, py, buttons, keymap = self._probe()
+        except Exception as e:
+            return f"input probe failed ({e})"
+        if (px, py) != self._ptr:
+            return f"user input: pointer moved to {px},{py}"
+        if buttons:
+            return "user input: mouse button"
+        down = self._down(keymap)
+        self._base &= down  # a key held at the start and since released counts if pressed again
+        new = down - self._base - self._ours(held) - self._ignore
+        if new:
+            return f"user input: key (keycode {min(new)})"
+        return None
+
+
+def run(rules: Rules, *, grab, detect, send, release_all, guard: Guard | None = None, origin=(0, 0),
+        move=None, clock=time.monotonic, sleep=time.sleep) -> Result:
+    """Run rules until a stop. grab() -> frame; detect(frame, t) -> objects (.name .x .y .w .h .vx
+    .vy, frame coords); send(action, arg): ('keydown'|'keyup', combo) or ('click', (x, y)) in screen
+    coords; release_all() runs whatever happens. guard: safety stops (its start() must have passed).
+    move(rect): the target moved/resized (follow it with the grabber). origin: frame (0,0) on screen."""
+    log, res = _Log(), Result("?")
+    down: set[str] = set()           # combos we hold now
+    holds: set[str] = set()          # ... because a hold rule is true
+    taps: dict[str, float] = {}      # combo -> when its tap releases
+    ox, oy = origin
+    rect = guard.rect if guard else None
+    t0 = clock()
+    try:
+        while True:
+            now = clock()
+            el = now - t0
+            for c, at in list(taps.items()):  # finish taps whose time is up
+                if now >= at:
+                    del taps[c]
+                    if c not in holds:
+                        send("keyup", c)
+                        down.discard(c)
+            if el >= rules.duration_s:
+                res.reason = f"duration {rules.duration_s:g}s"
+                break
+            if guard:
+                why = guard.check(down)
+                if why:
+                    res.reason = why
+                    break
+                if guard.rect != rect:
+                    rect = guard.rect
+                    ox, oy = rect[0], rect[1]
+                    if move:
+                        move(rect)
+            g0 = clock()
+            try:
+                frame = grab()
+                objs = detect(frame, g0)
+            except Exception as e:
+                res.reason = f"capture/detect failed: {type(e).__name__}: {e}"
+                break
+            res.frames += 1
+            res.objs = objs
+            scene = Scene(objs, g0 - t0)
+            ts = f"t={scene.t:.2f}"
+            if rules.stop_if and rules.stop_if.eval(scene):
+                res.reason = f"stop_if ({rules.stop_if.src}; {rules.stop_if.explain(scene)})"
+                break
+            reacted = None  # when this frame's first reaction input went out
+            want: set[str] = set()
+            for r in rules.rules:
+                if r.action == "hold":
+                    if r.cond.eval(scene):
+                        if r.arg not in holds and r.arg not in want:
+                            log.add(f"{ts} hold {r.arg} ({r.cond.explain(scene)})")
+                        want.add(r.arg)
+                    continue
+                if scene.t - r.last < r.cooldown or not r.cond.eval(scene):
+                    continue
+                if r.action == "tap":
+                    if r.arg in down:
+                        continue
+                    send("keydown", r.arg)
+                    down.add(r.arg)
+                    taps[r.arg] = clock() + r.tap_s
+                    log.add(f"{ts} tap {r.arg} ({r.cond.explain(scene)})")
+                else:  # click on the chosen instance of that kind
+                    o = scene.pick(r.arg)
+                    if o is None:
+                        continue
+                    x, y = int(ox + o.x), int(oy + o.y)
+                    send("click", (x, y))
+                    if guard:
+                        guard.expect_pointer(x, y)
+                    log.add(f"{ts} click {r.arg} at {x},{y} ({r.cond.explain(scene)})")
+                r.last = scene.t
+                res.inputs += 1
+                reacted = reacted or clock()
+            for c in sorted(holds - want):
+                holds.discard(c)
+                if c not in taps:
+                    send("keyup", c)
+                    down.discard(c)
+                log.add(f"{ts} release {c}")
+            for c in sorted(want - holds):
+                holds.add(c)
+                taps.pop(c, None)  # a hold takes over a tap's key
+                if c not in down:
+                    send("keydown", c)
+                    down.add(c)
+                    res.inputs += 1
+                    reacted = reacted or clock()
+            if reacted is not None:
+                res.latencies_ms.append((reacted - g0) * 1000)
+            left = now + 1 / rules.fps - clock()
+            if left > 0:
+                sleep(left)
+    except Exception as e:  # an input that failed: stop, report it
+        res.reason = f"input failed: {type(e).__name__}: {e}"
+    finally:
+        res.elapsed = clock() - t0
+        try:
+            release_all()
+        except Exception as e:
+            res.reason += f"; releasing keys failed: {e}"
+        log.add(f"t={res.elapsed:.2f} stop: {res.reason}")
+        res.events = log.lines()
+    return res
