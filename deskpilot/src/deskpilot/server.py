@@ -202,10 +202,13 @@ def window(action: str, target: str | None = None, x: int | None = None, y: int 
         where = (f" on sandbox {p.display}" if p.display else "") + (f" (warning: {p.warning})" if p.warning else "")
         deadline = time.time() + timeout
         while time.time() < deadline:
-            time.sleep(0.3)
+            time.sleep(0.05)
             try:
                 win = xutil.resolve_window(f"pid:{p.pid}")
-                time.sleep(0.4)  # let it finish mapping/painting
+                try:  # let it finish mapping/painting
+                    _wait("stable", window=win.hex, timeout=1, quiet_ms=100)
+                except RuntimeError:
+                    pass
                 return (f"launched pid {p.pid}{where}; window {win.hex} {win.app} {win.title!r} "
                         f"{win.w}x{win.h}+{win.x}+{win.y}; log {p.log}")
             except RuntimeError:
@@ -1307,6 +1310,7 @@ def main():
     procs.install_exit_cleanup()  # main thread: signal handlers can't be set from tool threads
     _bootstrap_env()
     a11y.ensure_enabled()
+    vision.warm()  # OCR engines start in the background: the first OCR call does not wait for them
     mcp.run()
 
 
