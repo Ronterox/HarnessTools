@@ -135,7 +135,8 @@ Full uncommitted diff of the edited files: $diff
 Read those first. Open project files only if a snippet is unclear.
 
 - Script id: $id, written to stories/scripts/$id.json.
-- Run each bun command on its own from this directory (no cd, no pipes); give \`bun video\` a 600000 ms timeout.
+- Bash runs only bun commands here: anything else, cat/heredocs and mkdir included, is denied. Write the script and any object.json with the Write tool (Edit to append scenes), never through Bash, even where the skill shows a heredoc.
+- Run each bun command on its own from this directory (no cd, no pipes, no &&); give \`bun video\` a 600000 ms timeout.
 - Do NOT run xdg-open or open the video, and skip the hand-over report.
 - When the video is rendered and checked, print only the absolute path of the final mp4, nothing else."
 
