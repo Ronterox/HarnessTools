@@ -4,7 +4,8 @@ A short narrated video of what each Claude Code turn changed. After a turn
 that edited files, a Stop hook writes a brief of the turn and a detached
 worker has a headless Claude make an explainer video of it in the
 VideoMaking repo, with its `explainer-video` skill. It's off by default;
-`vidhook run` makes one for a turn you pick, on or off.
+`vidhook run` makes one for a turn you pick, on or off, of a Claude Code,
+Codex or agy session.
 
 - `vidhook-hook.sh`: the Stop hook. It returns at once unless vidhook is on,
   it isn't running inside vidhook's own child (`CLAUDE_VIDHOOK_CHILD`),
@@ -86,27 +87,36 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default;
   is alive and still has the recorded `procStart` (field 22 of
   `/proc/<pid>/stat`), with a transcript under `~/.claude/projects/`.
   vidhook's own renders (`CLAUDE_VIDHOOK_CHILD=1` in their environment) are
-  left out. Each row has the project (the cwd's name), the session name, its
-  status (busy, idle, shell), how long ago it last updated, and its latest
-  prompt that isn't a slash command, on one line, most recently updated first. `SESSION` (a
-  session id prefix, a pid, or part of the project name, case ignored) skips
-  the picker when it matches one session, and narrows it when it matches
-  several. A second picker lists the session's last 30 turns, newest first:
-  the time, how many edits the turn made (main and subagents) and the prompt.
-  Slash-command turns aren't listed. Enter on the first row takes the latest
-  turn that isn't one; `--last` takes it without the picker. A turn with 0
-  edits can be picked; its brief says no files were edited. Without
-  `--prompt`, a third picker then offers the prompts (see Prompts): `default`,
-  the custom ones with their first line, and `+ new prompt…`, which asks for a
-  name and makes it as `vidhook prompt add` does. `--last` without `--prompt`
-  uses `default`. Then it writes the
-  brief with `vidhook-brief`, starts the worker with `setsid -f` (with `HUP`
-  ignored, so a terminal that closes at once doesn't take it along) and prints
-  the brief's path. The rest is the hook's: the same pending slot, card,
-  cancel key and auto-open. Esc in a picker exits 0 and does nothing. A
-  picker needs `fzf` and a terminal; without them it stops with an error, so
-  give `SESSION` and `--last`. An unknown `--prompt` name is an error before
-  any brief is written.
+  left out. It also lists the live Codex and agy sessions that
+  `vidhook-foreign sessions` prints; if that script is missing or fails, only
+  the Claude sessions are listed. Each row has the agent (claude, codex, agy),
+  the project (the cwd's name), the session name, its status (busy, idle,
+  shell), how long ago it last updated, and its latest prompt that isn't a
+  slash command, on one line, most recently updated first. `SESSION` (a
+  session id prefix, a pid, part of the project name, case ignored, or
+  `claude`, `codex` or `agy`) skips the picker when it matches one session,
+  and narrows it when it matches several. A second picker lists the session's
+  last 30 turns, newest first: the time (blank when the turn has none), how
+  many edits the turn made (main and subagents) and the prompt. Slash-command
+  turns aren't listed. Enter on the first row takes the latest turn that isn't
+  one; `--last` takes it without the picker. A turn with 0 edits can be
+  picked; its brief says no files were edited. Without `--prompt`, a third
+  picker then offers the prompts (see Prompts): `default`, the custom ones
+  with their first line, and `+ new prompt…`, which asks for a name and makes
+  it as `vidhook prompt add` does. `--last` without `--prompt` uses `default`.
+  Then it writes the brief with `vidhook-brief` (or `vidhook-foreign brief`,
+  with the session's cwd, for Codex and agy), starts the worker with
+  `setsid -f` (with `HUP` ignored, so a terminal that closes at once doesn't
+  take it along) and prints the brief's path. The rest is the hook's: the same
+  pending slot, card, cancel key and auto-open. The render is always Claude's,
+  whichever agent made the turn; Codex and agy have no hook, so their turns
+  get a video only through `vidhook run`. Esc in a picker exits 0 and does
+  nothing. A picker needs `fzf` and a terminal; without them it stops with an
+  error, so give `SESSION` and `--last`. An unknown `--prompt` name is an
+  error before any brief is written.
+- `vidhook-foreign`: lists live Codex and agy sessions and their turns, and
+  writes a turn brief in `vidhook-brief`'s layout with an `Agent: Codex|agy`
+  line. It reuses aipanel's session and transcript parsers from `../aipanel`.
 - `vidhook prompts`, `vidhook prompt add|edit|rm|show NAME`: the prompts a
   render can use (see Prompts). `prompts` lists `default` and then the custom
   ones, each with its first line. `add` starts from `prompts/default.md` and
@@ -190,9 +200,10 @@ and add a Stop entry to `~/.claude/settings.json`:
 It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
 the VideoMaking repo, and `fzf` for `vidhook run`'s pickers; the card needs
 what speak's popup does (see `notify/`). The hook and `vidhook` find
-`vidhook-brief` and the worker next to their own real path, the worker finds
-`prompts/default.md` next to its own, and the hook finds `bg-pending` in
-`~/.claude/hooks/`.
+`vidhook-brief` and the worker next to their own real path, `vidhook` finds
+`vidhook-foreign` there too, the worker finds `prompts/default.md` next to
+its own, and the hook finds `bg-pending` in `~/.claude/hooks/`.
+`vidhook-foreign` needs Python 3 and `../aipanel`.
 
 ## Caveats
 
@@ -215,6 +226,9 @@ what speak's popup does (see `notify/`). The hook and `vidhook` find
   doesn't record aren't seen, and a turn with only those makes no video. A file
   created and deleted by two different transcripts (the main one and a
   subagent) still counts.
+- A Codex or agy turn's edits made through shell commands can't be put down
+  to files: unlike Claude Code's Bash, those CLIs record no list of changed
+  files.
 - The generated `stories/scripts/auto-*.json` scripts and `out/auto-*/`
   folders pile up in VideoMaking, and the briefs, their `.prompt` copies and
   the logs in `~/.cache/vidhook/`. Nothing cleans them up.

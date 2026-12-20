@@ -1,0 +1,504 @@
+#!/usr/bin/env python3
+"""vidhook-foreign: live Codex and agy sessions, their turns, and turn briefs for vidhook-worker.
+
+  vidhook-foreign sessions
+    One line per live main Codex / agy session, most recently updated first:
+    cli <TAB> path <TAB> pid <TAB> cwd <TAB> name <TAB> status <TAB> updated_ms <TAB> latest prompt
+
+  vidhook-foreign list [-n N] CLI PATH
+    The last N turns (default 30), newest first:
+    turn id <TAB> prompt timestamp <TAB> edits <TAB> prompt on one line
+
+  vidhook-foreign brief [--turn ID] [--cwd DIR] CLI PATH
+    Writes ~/.cache/vidhook/briefs/<id>.md (and <id>.diff) and prints its path.
+    Default turn: the latest. Unknown turn or unreadable transcript: exit 1, nothing printed.
+
+CLI is codex or agy; PATH is the codex rollout jsonl or the agy conversations/<id>.db.
+A turn runs from a real user prompt to the next one, or to the end for the latest turn.
+Sessions are found, and transcripts decoded, by aipanel (imported read-only from ../aipanel).
+Subagents (spawned codex threads, agy invoke_subagent conversations) are not read.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+import urllib.parse
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "aipanel"))
+import aipanel as ap  # noqa: E402
+
+AGENT = {"codex": "Codex", "agy": "agy"}
+EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "write_file", "edit_file", "create_file"}
+MAX_BRIEF = 80000
+MAX_DIFF = 200000
+MAX_CMDS = 60
+
+
+def one_line(s, n=None):
+    s = " ".join(str(s or "").split())
+    return s[:n] if n else s
+
+
+def cut(s, n):
+    s = s or ""
+    return s[:n] + f"\n[... {len(s) - n} more chars]" if len(s) > n else s
+
+
+def fence(s):
+    return f"````\n{s}\n````"
+
+
+def iso_from(sec, nanos=0):
+    t = datetime.datetime.fromtimestamp(sec + (nanos or 0) / 1e9, datetime.timezone.utc)
+    return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def resolve(path, cwd):
+    path = re.sub(r"^file://", "", path or "")
+    path = urllib.parse.unquote(path) if path.startswith("/") and "%" in path else path
+    if path and not os.path.isabs(path) and cwd:
+        path = os.path.normpath(os.path.join(cwd, path))
+    return path or "?"
+
+
+# ---------------------------------------------------------------- transcripts -> items
+# Every transcript becomes a list of items in order, dicts with "k":
+#   prompt {text, ts, id} | text {text} | final {text} | cwd {cwd} | cmd {cmd, note}
+#   edit {file, tool, snip}
+# turns() then splits them at the prompts.
+
+def patch_sections(patch):
+    """[(op, path, section text)] of an apply_patch body, one per *** Add/Update/Delete File."""
+    out, cur = [], None
+    for line in (patch or "").split("\n"):
+        m = re.match(r"^\*\*\* (Add|Update|Delete) File: (.+)$", line)
+        if m:
+            cur = [m.group(1).lower(), m.group(2).strip(), [line]]
+            out.append(cur)
+        elif line.startswith("*** End Patch") or line.startswith("*** Begin Patch"):
+            cur = None
+        elif cur is not None:
+            cur[2].append(line)
+    return [(op, p, "\n".join(body)) for op, p, body in out]
+
+
+def codex_patch_edits(patch, cwd, tool="apply_patch"):
+    return [{"k": "edit", "file": resolve(p, cwd), "tool": tool,
+             "snip": f"{op}:\n{fence(cut(body, 1200))}"} for op, p, body in patch_sections(patch)]
+
+
+def codex_output_failed(out):
+    """True if a codex tool output says the call failed (JSON metadata exit code, or aipanel's test)."""
+    if isinstance(out, str) and out.lstrip().startswith("{"):
+        try:
+            d = json.loads(out)
+            code = d.get("metadata", {}).get("exit_code") if isinstance(d, dict) else None
+            if isinstance(code, int):
+                return code != 0
+        except (ValueError, AttributeError):
+            pass
+    txt, err = ap._codex_output(out)
+    return err or bool(re.match(r"\s*(error|apply_patch verification failed)", txt, re.I))
+
+
+def codex_items(path):
+    with open(path, "rb") as f:
+        lines = f.read().decode("utf-8", "replace").split("\n")
+    items, pending, cwd = [], {}, ""
+    last_prompt = None                       # (index in items, text): a duplicate record of it is dropped
+    for no, raw in enumerate(lines, 1):
+        try:
+            e = json.loads(raw)
+        except ValueError:
+            continue
+        p = e.get("payload") if isinstance(e, dict) else None
+        if not isinstance(p, dict):
+            continue
+        typ, pt, ts = e.get("type"), p.get("type"), ap._str(e.get("timestamp"))
+        if typ in ("session_meta", "turn_context") and ap._str(p.get("cwd")):
+            cwd = p["cwd"]
+            items.append({"k": "cwd", "cwd": cwd})
+            continue
+        prompt = None
+        if typ == "event_msg" and pt == "user_message":
+            prompt = ap._str(p.get("message")).strip()
+        elif typ == "event_msg" and pt == "item_completed" and isinstance(p.get("item"), dict) \
+                and p["item"].get("type") == "UserMessage":
+            prompt = ap._codex_text(p["item"].get("content")).strip()
+        if prompt is not None:
+            if prompt and not (last_prompt and last_prompt[1] == prompt and last_prompt[0] == len(items) - 1):
+                items.append({"k": "prompt", "text": prompt, "ts": ts, "id": f"line-{no}"})
+                last_prompt = (len(items) - 1, prompt)
+            continue
+        if typ == "response_item":
+            if pt == "message" and p.get("role") == "assistant":
+                txt = ap._codex_text(p.get("content")).strip()
+                if txt:
+                    items.append({"k": "text", "text": txt})
+            elif pt == "local_shell_call":
+                act = p.get("action") if isinstance(p.get("action"), dict) else {}
+                items.append({"k": "cmd", "cmd": ap._codex_cmd(act.get("command")), "note": ""})
+            elif pt in ("function_call", "custom_tool_call"):
+                name, cid = ap._str(p.get("name")), ap._str(p.get("call_id"))
+                if pt == "custom_tool_call" and name == "exec":
+                    continue                 # code mode: its commands and edits come as item_completed
+                args = p.get("arguments") if pt == "function_call" else p.get("input")
+                if pt == "function_call" and isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        pass
+                inp = args if isinstance(args, dict) else {}
+                new = []
+                if name == "apply_patch":
+                    new = codex_patch_edits(args if isinstance(args, str) else ap._str(inp.get("input")), cwd)
+                elif name in ap.CODEX_SHELL_TOOLS:
+                    cmd = ap._codex_cmd(inp.get("cmd", inp.get("command")))
+                    argv = inp.get("command") if isinstance(inp.get("command"), list) else []
+                    if argv[:1] == ["apply_patch"] or "*** Begin Patch" in cmd:
+                        new = codex_patch_edits(argv[1] if len(argv) > 1 and argv[0] == "apply_patch" else cmd,
+                                                ap._str(inp.get("workdir")) or cwd)
+                    else:
+                        new = [{"k": "cmd", "cmd": cmd, "note": ""}]
+                elif name in EDIT_TOOLS:
+                    f = inp.get("file_path") or inp.get("path") or inp.get("filePath")
+                    if "old_string" in inp:
+                        snip = (f"replace:\n{fence(cut(ap._str(inp.get('old_string')), 600))}\n"
+                                f"with:\n{fence(cut(ap._str(inp.get('new_string')), 600))}")
+                    else:
+                        c = ap._str(inp.get("content"))
+                        snip = f"write ({len(c)} chars):\n{fence(cut(c, 1200))}"
+                    new = [{"k": "edit", "file": resolve(ap._str(f), cwd), "tool": name, "snip": snip}]
+                items += new
+                if cid and new:
+                    pending[cid] = new
+            elif pt in ("function_call_output", "custom_tool_call_output"):
+                for it in pending.pop(ap._str(p.get("call_id")), []):
+                    if codex_output_failed(p.get("output")):
+                        it["failed"] = True
+        elif typ == "event_msg":
+            if pt == "patch_apply_end" and p.get("success") is False:
+                for it in pending.get(ap._str(p.get("call_id")), []):
+                    it["failed"] = True
+            elif pt == "task_complete" and ap._str(p.get("last_agent_message")).strip():
+                items.append({"k": "final", "text": p["last_agent_message"].strip()})
+            elif pt == "item_completed" and isinstance(p.get("item"), dict):
+                it = p["item"]
+                kind = it.get("type")
+                if kind == "CommandExecution":
+                    code = it.get("exit_code")
+                    note = f"exit {code}" if isinstance(code, int) and code != 0 else (
+                        "failed" if it.get("status") == "failed" else "")
+                    items.append({"k": "cmd", "cmd": ap._codex_cmd(it.get("command")), "note": note})
+                elif kind == "FileChange" and isinstance(it.get("changes"), dict) \
+                        and it.get("status") in (None, "completed"):
+                    for f, ch in it["changes"].items():
+                        ch = ch if isinstance(ch, dict) else {}
+                        op = ap._str(ch.get("type"), "update")
+                        move = f" -> {ch['move_path']}" if ap._str(ch.get("move_path")) else ""
+                        if ap._str(ch.get("unified_diff")):
+                            snip = f"{op}{move}:\n{fence(cut(ch['unified_diff'], 1200))}"
+                        else:
+                            c = ap._str(ch.get("content"))
+                            snip = f"{op}{move} ({len(c)} chars):\n{fence(cut(c, 1200))}"
+                        items.append({"k": "edit", "file": resolve(f, cwd), "tool": "apply_patch", "snip": snip})
+    return [i for i in items if not i.get("failed")]
+
+
+def agy_cwd(db):
+    """The conversation's workspace folder (trajectory_metadata_blob: field 1.1, else 7), or ''."""
+    rows = ap.ro_query(db, "select data from trajectory_metadata_blob")
+    for r in rows:
+        d = r.get("data")
+        for path in ((1, 1), (7,)):
+            v = ap.pb_str(d, *path)
+            if v.startswith("file://"):
+                return resolve(v, "")
+    return ""
+
+
+def _agy_list(v):
+    if isinstance(v, str) and v.lstrip().startswith("["):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            return []
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def agy_edit_snip(claude, inp):
+    def pair(d):
+        old = ap._str(d.get("Target", d.get("TargetContent")))
+        new = ap._str(d.get("Replacement", d.get("ReplacementContent")))
+        return f"replace:\n{fence(cut(old, 600))}\nwith:\n{fence(cut(new, 600))}"
+    if claude == "Write":
+        c = ap._str(inp.get("CodeContent", inp.get("Content")))
+        return f"write ({len(c)} chars):\n{fence(cut(c, 1200))}"
+    many = _agy_list(inp.get("Edits")) or _agy_list(inp.get("ReplacementChunks"))
+    if many:
+        return "\n".join(pair(d) for d in many)
+    return pair(inp)
+
+
+def agy_items(db):
+    types = ",".join(str(t) for t in (14, 15, 132))
+    rows = ap.ro_query_or_none(db, f"select idx, step_type, status, step_payload from steps"
+                                   f" where step_type in ({types}) order by idx")
+    if rows is None:
+        raise OSError(f"unreadable agy conversation: {db}")
+    cwd = agy_cwd(db)
+    items = [{"k": "cwd", "cwd": cwd}] if cwd else []
+    for r in rows:
+        idx, typ, status, p = r.get("idx"), r.get("step_type"), r.get("status"), r.get("step_payload")
+        if not isinstance(p, bytes):
+            continue
+        try:
+            ev, _ = ap.agy_step(idx, typ, status, p)
+        except Exception:
+            continue
+        sec = ap.pb_int(p, 5, 1, 1)
+        ts = iso_from(sec, ap.pb_int(p, 5, 1, 2)) if sec else ""
+        if typ == 14:
+            if ev:
+                items.append({"k": "prompt", "text": ev[0][1], "ts": ts, "id": f"step-{idx}"})
+            continue
+        if typ == 15:
+            items += [{"k": "text", "text": e[1]} for e in ev if e[0] == "text"]
+            continue
+        call = (ap.pb_get(p, *ap.AGY_FIELDS["call"]) or [b""])[-1]
+        name = ap.pb_str(call, 2)
+        claude, keys = ap.AGY_TOOLS.get(name, (name, ()))
+        failed = status in ap.AGY_STEP_FAILED or any(e[0] == "result" and e[3] for e in ev)
+        inp = ap._agy_inp(call, p)
+        if claude == "Bash":
+            items.append({"k": "cmd", "cmd": ap._str(inp.get("CommandLine")), "note": "failed" if failed else ""})
+        elif claude in ("Edit", "Write") and not failed:
+            f = next((ap._str(inp.get(k)) for k in keys if ap._str(inp.get(k)).strip()), "")
+            items.append({"k": "edit", "file": resolve(f, cwd), "tool": name, "snip": agy_edit_snip(claude, inp)})
+    return items
+
+
+def read_items(cli, path):
+    return codex_items(path) if cli == "codex" else agy_items(path)
+
+
+def turns(items):
+    """[{id, ts, stop, prompt, final, cwd, edits, cmds, latest}] oldest first. Items before the
+    first prompt only set the cwd."""
+    out, cwd = [], ""
+    for it in items:
+        k = it["k"]
+        if k == "cwd":
+            cwd = it["cwd"]
+            if out:
+                out[-1]["cwd"] = cwd
+        elif k == "prompt":
+            if out:
+                out[-1]["stop"] = it["ts"]
+            out.append({"id": it["id"], "ts": it["ts"], "stop": "", "prompt": it["text"], "text": "",
+                        "final": "", "cwd": cwd, "edits": [], "cmds": []})
+        elif out:
+            t = out[-1]
+            if k == "text":
+                t["text"] = it["text"]
+            elif k == "final":
+                t["final"] = it["text"]
+            elif k == "edit":
+                t["edits"].append(it)
+            elif k == "cmd":
+                t["cmds"].append(it)
+    for i, t in enumerate(out):
+        t["final"] = t.pop("text") or t["final"]
+        t["latest"] = i == len(out) - 1
+    return out
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_sessions(_args):
+    src = ap.Source(os.path.join(os.path.expanduser("~"), ".claude"), ["tmux"],
+                    codex_dir=ap.CODEX_DIR, agy_dir=ap.AGY_DIR)
+    src.seen_ids = set()                     # per-tick state that Source.tiles() would set up
+    now, rows = time.time(), []
+    for pid, cli in src.cli_procs():
+        try:
+            tiles = (src.codex_tiles if cli == "codex" else src.agy_tiles)(pid, now, capture=False)
+        except Exception:
+            continue
+        for t in tiles:
+            if t.kind != "main" or not t.path or not os.path.exists(t.path):
+                continue
+            try:
+                ts = turns(read_items(cli, t.path))
+            except Exception:
+                ts = []
+            prompt = ts[-1]["prompt"] if ts else (t.prompt or "")
+            rows.append((int((t.mtime or 0) * 1000), [cli, os.path.abspath(t.path), str(pid), t.cwd or "",
+                                                       t.text or "", t.status, None, prompt]))
+    for ms, r in sorted(rows, key=lambda x: -x[0]):
+        r[6] = str(ms)
+        print("\t".join(one_line(v) for v in r[:7]) + "\t" + one_line(r[7], 300))
+    return 0
+
+
+def load_turns(cli, path):
+    try:
+        return turns(read_items(cli, path))
+    except Exception as e:
+        print(f"vidhook-foreign: cannot read {path}: {e}", file=sys.stderr)
+        return None
+
+
+def cmd_list(args):
+    ts = load_turns(args.cli, args.path)
+    if ts is None:
+        return 1
+    for t in reversed(ts[-args.n:] if args.n > 0 else []):
+        print("\t".join([t["id"], t["ts"], str(len(t["edits"])), one_line(t["prompt"], 300)]))
+    return 0
+
+
+def git(top, *a):
+    try:
+        return subprocess.run(["git", "-C", top, *a], capture_output=True, text=True,
+                              errors="replace", timeout=30).stdout.rstrip("\n")
+    except Exception:
+        return ""
+
+
+def brief_text(cli, t, cwd, diff_path):
+    """(brief markdown, uncommitted diff of the edited files or '')."""
+    project = os.path.basename(cwd.rstrip("/")) or cwd
+    edits = t["edits"]
+    files = sorted({e["file"] for e in edits})
+    L = [f"# Turn brief: {project} ({AGENT[cli]} session)", "",
+         f"Project dir: {cwd}", f"Agent: {AGENT[cli]}", f"Turn started: {t['ts']}"]
+    if t["stop"]:
+        L.append(f"Turn ended: {t['stop']} (the next prompt)")
+    L.append(f"Edits: {len(edits)} to {len(files)} files")
+    prompt = t["prompt"] if len(t["prompt"]) <= 2000 else t["prompt"][:2000] + "\n[... truncated]"
+    final = t["final"] if len(t["final"]) <= 4000 else t["final"][:4000] + "\n[... truncated]"
+    L += ["", "## User prompt", "", prompt, "", "## Final assistant message", "", final, "", "## Files edited", ""]
+    if not edits:
+        L.append("No files were edited in this turn.")
+    for f in files:
+        mine = [e for e in edits if e["file"] == f]
+        L.append(f"- {f}: {len(mine)} edit(s) ({', '.join(sorted({e['tool'] for e in mine}))}) by main")
+
+    L += ["", "## Commands run", ""]
+    if not t["cmds"]:
+        L.append("No shell commands were run in this turn.")
+    for c in t["cmds"][:MAX_CMDS]:
+        L.append("- " + one_line(c["cmd"], 300) + (f" ({c['note']})" if c["note"] else ""))
+    if len(t["cmds"]) > MAX_CMDS:
+        L.append(f"[... {len(t['cmds']) - MAX_CMDS} more commands]")
+
+    past = ("This is not the session's latest turn: the diff and status below are of the working tree now,"
+            " not at the end of this turn, so they can include later changes to these files.")
+    diff = ""
+    top = git(cwd, "rev-parse", "--show-toplevel") if os.path.isdir(cwd) else ""
+    if top:
+        inrepo = [r for r in (os.path.realpath(f) for f in files) if r.startswith(top.rstrip("/") + "/")]
+
+        def section(title, body):
+            if body:
+                L.extend([title, "````", body, "````"])
+        if inrepo:
+            L += ["", f"## git ({top})", ""]
+            if not t["latest"]:
+                L += [past, ""]
+            section("Uncommitted changes to those files vs HEAD (git diff --stat HEAD):",
+                    git(top, "diff", "--stat", "HEAD", "--", *inrepo))
+            section("git status --short (?? = new, untracked):", git(top, "status", "--short", "--", *inrepo))
+            if t["ts"]:
+                section("Commits made during the turn:",
+                        git(top, "log", f"--since={t['ts']}", *([f"--until={t['stop']}"] if t["stop"] else []),
+                            "--format=%h %s", "--stat", "--", *inrepo))
+            diff = git(top, "diff", "HEAD", "--", *inrepo)
+            diff = diff.encode()[:MAX_DIFF].decode("utf-8", "ignore") if diff else ""
+            if diff:
+                L.append(f"Full uncommitted diff of those files: {diff_path}")
+        L += ["", f"## git status --short of the whole repo ({top})", "",
+              "Shell commands can change files without the transcript saying which, so this is every"
+              " uncommitted change in the repo, which can include other sessions' work.", ""]
+        if not t["latest"]:
+            L += [past, ""]
+        L.append(fence(git(top, "status", "--short") or "(clean)"))
+
+    if edits:
+        L += ["", "## Edit snippets (in order; long strings truncated)"]
+        for f in files:
+            mine = [e for e in edits if e["file"] == f]
+            L += ["", f"### {f}", ""]
+            for e in mine[:8]:
+                L += [f"#### {e['tool']} (main)", e["snip"], ""]
+            if len(mine) > 8:
+                L += [f"[... {len(mine) - 8} more edits to this file]", ""]
+    text = "\n".join(L) + "\n"
+    return text.encode()[:MAX_BRIEF].decode("utf-8", "ignore"), diff
+
+
+def cmd_brief(args):
+    ts = load_turns(args.cli, args.path)
+    if not ts:
+        if ts is not None:
+            print(f"vidhook-foreign: no turns in {args.path}", file=sys.stderr)
+        return 1
+    if args.turn:
+        t = next((x for x in ts if x["id"] == args.turn), None)
+        if t is None:
+            print(f"vidhook-foreign: no turn {args.turn} in {args.path}", file=sys.stderr)
+            return 1
+    else:
+        t = ts[-1]
+    cwd = os.path.abspath(args.cwd or t["cwd"] or os.getcwd())
+    slug = re.sub(r"[^a-z0-9]+", "-", os.path.basename(cwd.rstrip("/")).lower()).strip("-") or "project"
+    briefs = os.path.join(os.path.expanduser("~"), ".cache", "vidhook", "briefs")
+    os.makedirs(briefs, exist_ok=True)
+    for _ in range(20):                      # random suffix + exclusive create: ids never collide
+        bid = f"auto-{slug}-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.randbelow(65536):04x}"
+        md = os.path.join(briefs, bid + ".md")
+        try:
+            fd = os.open(md, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            break
+        except FileExistsError:
+            continue
+    else:
+        return 1
+    diff_path = os.path.join(briefs, bid + ".diff")
+    text, diff = brief_text(args.cli, t, cwd, diff_path)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    if diff:
+        with open(diff_path, "w") as f:
+            f.write(diff)
+    print(md)
+    return 0
+
+
+def main(argv=None):
+    ap_ = argparse.ArgumentParser(prog="vidhook-foreign", description=__doc__.split("\n")[0])
+    sub = ap_.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("sessions", help="live main Codex / agy sessions")
+    p = sub.add_parser("list", help="the last turns of a transcript")
+    p.add_argument("-n", type=int, default=30)
+    p.add_argument("cli", choices=["codex", "agy"])
+    p.add_argument("path")
+    p = sub.add_parser("brief", help="write a turn brief")
+    p.add_argument("--turn")
+    p.add_argument("--cwd")
+    p.add_argument("cli", choices=["codex", "agy"])
+    p.add_argument("path")
+    args = ap_.parse_args(argv)
+    if getattr(args, "n", 0) < 0:
+        ap_.error("-n wants a number >= 0")
+    return {"sessions": cmd_sessions, "list": cmd_list, "brief": cmd_brief}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

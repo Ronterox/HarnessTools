@@ -2,17 +2,18 @@
 # vidhook on|off|status: toggle the explainer-video Stop hook (vidhook-hook.sh).
 # Takes effect at the next Stop; no restart needed.
 # vidhook run [--last] [--prompt NAME] [SESSION]: make a video of one turn of
-# a running session now, on or off.
+# a running Claude Code, Codex or agy session now, on or off.
 # vidhook prompts / vidhook prompt add|edit|rm|show NAME: the style prompts a
 # render can use; `default` is prompts/default.md next to this script.
 
 flag=$HOME/.claude/vidhook.on
 cache=$HOME/.cache/vidhook
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+foreign=$here/vidhook-foreign
 pdir=${XDG_CONFIG_HOME:-$HOME/.config}/vidhook/prompts
 usage="usage: vidhook on|off|status
        vidhook run [--last] [--prompt NAME] [SESSION]
-         SESSION: session id prefix, pid or project name
+         SESSION: session id prefix, pid, project name, or claude|codex|agy
        vidhook prompts
        vidhook prompt add|edit|rm|show NAME"
 
@@ -116,7 +117,7 @@ run() {
   # Live sessions, as aipanel finds them: a session file whose pid still runs
   # the same process (field 22 of /proc/<pid>/stat is its procStart). vidhook's
   # own renders (CLAUDE_VIDHOOK_CHILD in their environment) are left out.
-  local f pid ps sid cwd name status upd stat rest tr now rows=() sel=()
+  local f pid ps sid cwd name status upd stat rest tr now rows=() sel=() cli latest out
   local -a fld
   now=$(date +%s%3N)
   for f in "$HOME"/.claude/sessions/*.json; do
@@ -131,17 +132,28 @@ run() {
     tr=$(compgen -G "$HOME/.claude/projects/*/$sid.jsonl" | head -1)
     [[ -n $tr ]] || continue
     [[ $upd =~ ^[0-9]+$ ]] || upd=0
-    rows+=("$upd"$'\x1f'"$pid"$'\x1f'"$sid"$'\x1f'"$cwd"$'\x1f'"$name"$'\x1f'"$status"$'\x1f'"$tr")
+    rows+=("$upd"$'\x1f'claude$'\x1f'"$pid"$'\x1f'"$sid"$'\x1f'"$cwd"$'\x1f'"$name"$'\x1f'"$status"$'\x1f'"$tr"$'\x1f')
   done
-  ((${#rows[@]})) || die "no running Claude Code session"
+  # Codex and agy sessions, from vidhook-foreign (if it's there and works),
+  # with their latest prompt. Tabs become \x1f so empty columns survive read.
+  if [[ -x $foreign ]] && out=$("$foreign" sessions 2>/dev/null); then
+    while IFS=$'\x1f' read -r cli tr pid cwd name status upd latest; do
+      [[ -n $cli && -n $tr ]] || continue
+      [[ $upd =~ ^[0-9]+$ ]] || upd=0
+      rows+=("$upd"$'\x1f'"$cli"$'\x1f'"$pid"$'\x1f'$'\x1f'"$cwd"$'\x1f'"$name"$'\x1f'"$status"$'\x1f'"$tr"$'\x1f'"$latest")
+    done < <(tr '\t' '\037' <<<"$out")
+  fi
+  ((${#rows[@]})) || die "no running Claude Code, Codex or agy session"
   mapfile -t rows < <(printf '%s\n' "${rows[@]}" | sort -t $'\x1f' -k1,1nr)
 
-  # SESSION: a session id prefix, a pid, or part of the project name.
+  # SESSION: a session id prefix, a pid, part of the project name, or the CLI.
   local i r q=${query,,}
   for i in "${!rows[@]}"; do
-    IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[i]}"
+    IFS=$'\x1f' read -r upd cli pid sid cwd name status tr latest <<<"${rows[i]}"
     r=$(basename "$cwd")
-    if [[ -z $query || $sid == "$query"* || $pid == "$query" || ${r,,} == *"$q"* ]]; then sel+=("$i"); fi
+    if [[ -z $query || $cli == "$q" || (-n $sid && $sid == "$query"*) || $pid == "$query" || ${r,,} == *"$q"* ]]; then
+      sel+=("$i")
+    fi
   done
   ((${#sel[@]})) || die "no running session matches '$query'"
 
@@ -149,30 +161,48 @@ run() {
   if [[ -z $query ]] || ((${#sel[@]} > 1)); then
     need_picker
     pick_i=$(for i in "${sel[@]}"; do
-      IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[i]}"
-      a=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" 2>/dev/null | cut -f4)
-      printf '%s\t%-18.18s  %-28.28s  %-5.5s %4s ago  %s\n' "$i" "$(basename "$cwd")" "${name:-$sid}" \
-        "$status" "$(ago $(((now - upd) / 1000)))" "$(line "$a")"
-    done | pick session "project · name · status · last update · latest prompt") || exit 1
+      IFS=$'\x1f' read -r upd cli pid sid cwd name status tr latest <<<"${rows[i]}"
+      if [[ $cli == claude ]]; then
+        a=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" 2>/dev/null | cut -f4)
+      else
+        a=$latest
+      fi
+      printf '%s\t%-6.6s  %-18.18s  %-28.28s  %-5.5s %4s ago  %s\n' "$i" "$cli" "$(basename "$cwd")" \
+        "${name:-${sid:-$(basename "$tr")}}" "$status" "$(ago $(((now - upd) / 1000)))" "$(line "$a")"
+    done | pick session "agent · project · name · status · last update · latest prompt") || exit 1
     [[ -n $pick_i ]] || exit 0
   fi
-  IFS=$'\x1f' read -r upd pid sid cwd name status tr <<<"${rows[pick_i]}"
+  IFS=$'\x1f' read -r upd cli pid sid cwd name status tr latest <<<"${rows[pick_i]}"
+  # The turn list and brief: vidhook-brief for Claude, vidhook-foreign for the rest.
+  local lister=("$here/vidhook-brief" --list) briefer=("$here/vidhook-brief")
+  if [[ $cli != claude ]]; then
+    lister=("$foreign" list) briefer=("$foreign" brief --cwd "$cwd")
+  fi
 
   # The turn: the latest, or one of the last 30 picked newest first.
   # Slash-command turns (/model, /compact, ...) are not offered.
-  local turn='' turns
+  local turn='' turns cliarg=() t e
+  [[ $cli == claude ]] || cliarg=("$cli")
   if [[ -n $last ]]; then
-    turn=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" | cut -f1)
+    if [[ $cli == claude ]]; then
+      turn=$("${lister[@]}" -n 1 --no-count "$tr" | cut -f1)
+    else
+      turn=$("${lister[@]}" -n 1 "${cliarg[@]}" "$tr" | cut -f1)
+    fi
     [[ -n $turn ]] || die "no turns in $tr"
   else
     need_picker
     echo "vidhook: reading the turns of $(basename "$cwd")${name:+ · $name}…" >&2
-    turns=$("$here/vidhook-brief" --list -n 30 "$tr") || die "could not read $tr"
+    turns=$("${lister[@]}" -n 30 "${cliarg[@]}" "$tr") || die "could not read $tr"
     [[ -n $turns ]] || die "no turns in $tr"
-    turn=$(while IFS=$'\t' read -r a ts n f; do
-      printf '%s\t%s  %8s  %s\n' "$a" "$(date -d "$ts" '+%m-%d %H:%M' 2>/dev/null || echo "$ts")" \
-        "$n edit$( ((n == 1)) || echo s)" "$f"
-    done <<<"$turns" | pick turn "$(basename "$cwd")${name:+ · $name}: time · files edited · prompt") || exit 1
+    # Tabs become \x1f so an empty timestamp stays a column of its own.
+    turn=$(while IFS=$'\x1f' read -r a ts n f; do
+      t=''
+      [[ -n $ts ]] && { t=$(date -d "$ts" '+%m-%d %H:%M' 2>/dev/null) || t=$ts; }
+      e=''
+      [[ -n $n ]] && e="$n edit$( ((n == 1)) || echo s)"
+      printf '%s\t%-11.11s  %8s  %s\n' "$a" "$t" "$e" "$f"
+    done < <(tr '\t' '\037' <<<"$turns") | pick turn "$(basename "$cwd")${name:+ · $name}: time · files edited · prompt") || exit 1
     [[ -n $turn ]] || exit 0
 
     # The style prompt: default, a custom one, or a new one made here.
@@ -195,7 +225,7 @@ run() {
   pname=${pname:-default}
 
   local brief running=''
-  brief=$("$here/vidhook-brief" ${turn:+--turn "$turn"} "$tr") && [[ -n $brief ]] || die "could not write the brief"
+  brief=$("${briefer[@]}" ${turn:+--turn "$turn"} "${cliarg[@]}" "$tr") && [[ -n $brief ]] || die "could not write the brief"
   # A copy, so editing or removing the prompt later doesn't change this render.
   if [[ $pname == default ]]; then
     rm -f "${brief%.md}.prompt"
