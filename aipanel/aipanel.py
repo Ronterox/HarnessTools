@@ -786,7 +786,7 @@ class Tile:
                  label="", model="", mtime=0, pid=None, worktree=None, ctx=None, ctx_max=None,
                  path=None, cwd=None, sid=None, cli="claude"):
         self.id, self.kind, self.title, self.status, self.pane = tid, kind, title, status, pane
-        self.cli = cli                        # claude | codex | agy (a / m / asks are Claude-only)
+        self.cli = cli                        # claude | codex | agy (m is Claude-only; a asks via claude -p)
         self.parent, self.lines, self.events = parent, lines, events
         self.project, self.activity, self.text = project, activity, text
         self.prompt = prompt                  # first real user prompt (tree view)
@@ -2092,6 +2092,76 @@ def _try(fn, default, path, *args):
 def codex_transcript(path):
     """(events, info) of a codex rollout jsonl."""
     return transcript_events(path, parse_codex), _tx_cache[path][2]
+
+
+ASK_CTX_CHARS = 400_000                       # budget for a foreign (codex / agy) transcript sent to claude -p
+
+
+def foreign_ask_context(tile, src, max_chars=ASK_CTX_CHARS):
+    """The whole conversation of a codex / agy tile as plain text for a model (tile.path: the rollout
+    jsonl / conversation db): a header, then user and assistant turns in full, tool calls one line,
+    results cut. Over max_chars: the first prompt plus the newest turns. "" when unreadable; never raises."""
+    try:
+        cli = getattr(tile, "cli", "")
+        path = getattr(tile, "path", None)
+        if cli not in ("codex", "agy") or not path or not os.path.exists(path):
+            return ""
+        info = {}
+        if cli == "codex":
+            with open(path, "rb") as f:
+                lines = f.read().decode("utf-8", "replace").split("\n")
+            ev = parse_codex(lines, info)
+        else:
+            types = ",".join(str(t) for t in AGY_STEP_TYPES)
+            rows = ro_query(path, f"select idx, step_type, status, step_payload from steps"
+                                  f" where step_type in ({types}) order by idx")
+            ev = parse_agy([(r.get("idx"), r.get("step_type"), r.get("status"), r.get("step_payload"))
+                            for r in rows], info)
+        if not ev:
+            return ""
+        names = {e[3]: e[1] for e in ev if e[0] == "tool" and e[3] is not None}
+
+        def cut(s, n):
+            s = _str(s)
+            return s if len(s) <= n else f"{s[:n]}[… {len(s) - n} chars cut]"
+
+        turns, first = [], None
+        for e in ev:
+            if e[0] == "user" and e[1].strip():
+                turns.append(f"## user\n{e[1].strip()}")
+                first = first if first is not None else len(turns) - 1
+            elif e[0] == "text" and e[1].strip():
+                turns.append(f"## assistant\n{e[1].strip()}")
+            elif e[0] == "tool":
+                turns.append(f"→ tool({e[1]}): {cut(e[2], 300)}")
+            elif e[0] == "result":
+                turns.append(f"← result({names.get(e[1], '?')}){' ERROR' if e[3] else ''}: {cut(e[2].strip(), 1500)}")
+        label = _str(getattr(tile, "label", ""))
+        head = [f"# transcript of {'a Codex' if cli == 'codex' else 'an agy'} session",
+                f"cli: {cli}", f"project: {_str(getattr(tile, 'project', ''))}",
+                f"cwd: {_str(getattr(tile, 'cwd', None))}",
+                f"model: {_str(getattr(tile, 'model', '')) or info.get('model', '')}", f"label: {label}"]
+        if getattr(tile, "kind", "") == "sub":
+            head.append(f"subagent of: {_str(getattr(tile, 'parent_label', '')) or '(parent session)'}"
+                        " (this is the subagent's own conversation)")
+        out = "\n".join(head) + "\n"
+        sep = "\n\n"
+        room = max_chars - len(out)
+        body = sep.join(turns)
+        if len(body) > room:
+            f = turns[first] if first is not None else ""
+            f = f[:max(0, room // 2)] if len(f) > room // 2 else f   # a huge first prompt: half the room at most
+            keep, used = [], len(f) + 80      # 80: the omission line
+            for t in reversed(turns[(first if first is not None else -1) + 1:]):
+                if used + len(sep) + len(t) > room:
+                    break
+                keep.append(t)
+                used += len(sep) + len(t)
+            skipped = len(turns) - len(keep) - (1 if f else 0)
+            body = sep.join(([f] if f else []) + [f"[… {skipped} earlier turns omitted]"] + keep[::-1])
+        return (out + "\n" + body)[:max_chars]
+    except Exception:
+        return ""
 
 
 _UNSET = object()
@@ -4080,14 +4150,18 @@ def model_family(model):
 def build_ask_template(target, ctx_tile=None, model="opus"):
     """The editor file for `a`: the question on top; below the scissors only the model line counts."""
     ctx = f"~{human(target.ctx)} tokens" if target.ctx else "its"
+    cli = getattr(target, "cli", "claude")
+    foreign = (f"# The transcript ({ctx}) is sent as input to a separate `claude -p` — billed as input."
+               if target.ctx else "# The transcript is sent as input to a separate `claude -p` — billed as input.")
     out = ["", "", SCISSORS,
            "# Everything below this line is ignored, except the model line.",
            "# Save + quit = ask now (a separate, read-only `claude -p`) · Quit without saving = cancel",
            f"# Target: {target.project} · {target.label}",
-           f"# This forks the session ({ctx} of context) — that context is billed as input.",
+           foreign if cli != "claude" else f"# This forks the session ({ctx} of context) — that context is billed as input.",
            "# The original session is not touched; the answer shows up under A."]
     if ctx_tile is not None and ctx_tile is not target:
-        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — its parent session is forked")
+        out.append(f"# Re: subagent {ctx_tile.label} ({ctx_tile.model or '?'}) — "
+                   + ("its transcript is sent" if cli != "claude" else "its parent session is forked"))
     out += ["", f"model: {model}", ""] + _template_context(ctx_tile or target, target)
     return "\n".join(out) + "\n"
 
@@ -4101,8 +4175,10 @@ def parse_ask_template(text, default_model):
     return clean_prompt_text(parse_template(text)).rstrip(), model
 
 
-def ask_note(width, sub=None):
-    note = (f"This is a side question asked from aipanel, a terminal dashboard, about this session's work. "
+def ask_note(width, sub=None, cli="claude"):
+    what = ("this session's work" if cli == "claude"
+            else f"this {CLI_NAME.get(cli, cli)} session's work; its transcript is in the prompt")
+    note = (f"This is a side question asked from aipanel, a terminal dashboard, about {what}. "
             f"Answer in plain text for a terminal panel about {width} columns wide. Draw any diagram with "
             f"ASCII or Unicode box-drawing characters inside a fenced code block — never images or mermaid. "
             f"Do not modify any files: you are read-only. You are already in the right directory: run git "
@@ -4110,22 +4186,31 @@ def ask_note(width, sub=None):
     if sub is not None:
         note += (f" The question is about the subagent '{sub.label}' ({sub.model or '?'}) of this session"
                  + (f", working in {sub.worktree}" if sub.worktree else "")
-                 + (f"; read its transcript {sub.path} if needed" if sub.path else "") + ".")
+                 + (f"; read its transcript {sub.path} if needed" if sub.path and cli == "claude" else "") + ".")
     return note
 
 
 def ask_command(question, main, sub=None, model="opus", width=100, claude="claude"):
-    """(argv, cwd) of the read-only forked `claude -p` for a side question."""
-    argv = [claude, "-p", "--restricted", "--resume", main.sid, "--fork-session", "--no-session-persistence",
-            "--model", model, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--permission-mode", "dontAsk", "--tools", ASK_TOOLS,
-            "--allowedTools", *ASK_ALLOWED, "--disallowedTools", *ASK_DENIED,
-            "--append-system-prompt", ask_note(width, sub)]
-    if sub is not None and sub.path:
+    """(argv, cwd) of the read-only forked `claude -p` for a side question. A codex / agy session
+    can't be forked: its argv has no question and no session, the prompt (transcript + question)
+    goes on stdin."""
+    cli = getattr(main, "cli", "claude")
+    argv = [claude, "-p", "--restricted"] + (["--resume", main.sid, "--fork-session"] if cli == "claude" else [])
+    argv += ["--no-session-persistence",
+             "--model", model, "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+             "--permission-mode", "dontAsk", "--tools", ASK_TOOLS,
+             "--allowedTools", *ASK_ALLOWED, "--disallowedTools", *ASK_DENIED,
+             "--append-system-prompt", ask_note(width, sub, cli)]
+    if sub is not None and sub.path and cli == "claude":
         argv += ["--add-dir", os.path.dirname(sub.path)]   # file tools are confined to working dirs
     cwd = (sub.worktree if sub is not None and sub.worktree and os.path.isdir(sub.worktree) else None) \
         or main.cwd or os.path.expanduser("~")
-    return argv + ["--", question], cwd
+    return (argv if cli != "claude" else argv + ["--", question]), cwd
+
+
+def foreign_ask_prompt(cli, context, question):
+    """The stdin of a codex / agy ask: the transcript, then the question."""
+    return f'<transcript cli="{cli}">\n{context}\n</transcript>\n\nQuestion: {question}'
 
 
 class Ask:
@@ -4254,13 +4339,24 @@ class AskRunner:
     def __init__(self, store, notify=lambda ask, done: None):
         self.store, self.notify = store, notify
 
-    def start(self, ask, argv, cwd):
+    def start(self, ask, argv, cwd, stdin_text=None):
         env = dict(os.environ, **{ASK_ENV: "1"})
-        ask.proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        ask.proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL if stdin_text is None
+                                    else subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, start_new_session=True)
+        if stdin_text is not None:            # a writer thread: a big prompt must not block on stdout
+            threading.Thread(target=self.feed_stdin, args=(ask.proc, stdin_text), daemon=True).start()
         self.store.save(ask)
         threading.Thread(target=self.read, args=(ask,), name=f"ask-{ask.id}", daemon=True).start()
         return ask
+
+    @staticmethod
+    def feed_stdin(proc, text):
+        try:
+            proc.stdin.write(text.encode("utf-8", "replace"))
+            proc.stdin.close()
+        except (OSError, ValueError):         # the child ended before reading it all
+            pass
 
     def read(self, ask):
         last = 0.0
@@ -5066,11 +5162,10 @@ class App:
     def start_ask(self, t):
         """`a`: write the question template for t and ask run_tty to open the editor."""
         target = self.main_of(t)
-        if self.claude_only(target or t, "asking (a)"):
-            return None
-        if target is None or not target.sid:
+        if target is None or (not target.sid and getattr(target, "cli", "claude") == "claude"):
             return self.say("can't ask: no resumable session for this agent", True)
-        model = model_family(t.model if t.kind == "sub" else target.model)
+        # a Codex / agy model is not one claude -p can run: those default to opus
+        model = model_family(t.model if t.kind == "sub" else target.model) if (target or t).cli == "claude" else "opus"
         import uuid  # lazy: not needed at startup
         path = os.path.join(runtime_dir(), f"aipanel-ask-{os.getpid()}-{uuid.uuid4().hex[:8]}.md")
         try:
@@ -5085,13 +5180,21 @@ class App:
         job = self.job
         target, about = job["target"], job["about"]
         sub = about if about.kind == "sub" else None
+        cli = getattr(target, "cli", "claude")
+        stdin_text = None
+        if cli != "claude":
+            ctx = foreign_ask_context(about, self.src)
+            if not ctx:
+                return self.end_job("can't read this agent's transcript", err=True)
+            stdin_text = foreign_ask_prompt(cli, ctx, question)
         argv, cwd = ask_command(question, target, sub, model, max(40, self.size[0] - 4), self.claude_bin)
         a = Ask(question=question, target_id=about.id, cwd=cwd, model=model,
-                target={"label": about.label, "project": about.project, "kind": about.kind, "sid": target.sid})
+                target={"label": about.label, "project": about.project, "kind": about.kind, "sid": target.sid,
+                        "cli": cli})
         if self.runner is None:
             self.runner = AskRunner(self.ask_store or AskStore(), self.ask_event)
         try:
-            self.runner.start(a, argv, cwd)
+            self.runner.start(a, argv, cwd, *([stdin_text] if stdin_text is not None else []))
         except Exception as e:
             return self.end_job(f"couldn't start claude: {e}", err=True)
         self.asks[a.id] = a

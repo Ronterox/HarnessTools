@@ -302,6 +302,9 @@ fork of the agent's session, so it knows the conversation, without touching the 
      prompt (checked: a file-creating command and `git commit` were denied, the repo unchanged).
      Plain `git log/diff/show/status/blame` are allowed; `git -C <dir> …` doesn't match these
      rules and is denied, so the model falls back to reading files.
+   - A Codex / agy tile has no Claude session to fork: its argv has no `--resume`,
+     `--fork-session` or `-- "<question>"`; the transcript and question go on stdin (never argv,
+     which has a per-argument size limit), and the child runs in the tile's cwd.
    - A subagent has no resumable session of its own: its parent session is forked and the
      system note names the subagent, its model, worktree and transcript (readable via `--add-dir`).
    - The child gets `AIPANEL_ASK=1` in its environment, so its session file never shows up as
@@ -506,8 +509,12 @@ name as its live parent is skipped). For each one:
   prompts under a rule as well).
 
 Claude-only, refused on a Codex or agy tile (and its subagents) with a status-bar message:
-`a` asks (`claude -p --fork-session`), `m` files view (reads Claude's Edit/Write calls).
-`p` prompts and stash sends work (see *Prompting Codex and agy*); a Codex / agy session's
+the `m` files view (reads Claude's Edit/Write calls).
+`a` asks work, still answered by a read-only `claude -p`: it can't fork a Codex / agy session, so
+the transcript is sent as the prompt on stdin (`<transcript cli="codex">…</transcript>` then
+`Question: …`; capped by `foreign_ask_context`), with no `--resume` / `--fork-session`. The
+template says so (the transcript is billed as input), and an unreadable transcript is an error
+message, no process. `p` prompts and stash sends work (see *Prompting Codex and agy*); a Codex / agy session's
 stash entries are pinned to its tile id (`x:<thread>` / `g:<conversation>`). The weekly usage bar and
 the HUD context window are Claude's own data and are not shown per Codex/agy tile.
 Enter, Tab zoom, filters and the tree view work for every tile.

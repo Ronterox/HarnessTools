@@ -2473,12 +2473,143 @@ class FakeRunner:
     def __init__(self):
         self.started, self.stopped = [], []
 
-    def start(self, ask, argv, cwd):
+    def start(self, ask, argv, cwd, stdin_text=None):
         self.started.append((ask, argv, cwd))
+        self.stdin = getattr(self, "stdin", []) + [stdin_text]
 
     def stop(self, ask):
         self.stopped.append(ask.id)
         ask.status = "stopped"
+
+
+class ForeignAsk(unittest.TestCase):
+    def tiles(self, cli):
+        main = AT("x:1")
+        main.cli = cli
+        sub = AT("x:2", "sub", label="D1", model="gpt", parent="x:1")
+        sub.cli = cli
+        return [main, sub]
+
+    def app(self, d, cli="codex"):
+        app = g.App(FakeSource(self.tiles(cli)), NO_TMUX, None)
+        app.ask_store = g.AskStore(os.path.join(d, "asks"))
+        app.runner = FakeRunner()
+        app.refresh(); app.frame(120, 30)
+        return app
+
+    def ask(self, app, question="why the brakes?\n"):
+        res = app.key("a")
+        self.assertEqual(res[0], "edit")                                      # not refused
+        with open(res[1]) as f:
+            body = f.read()
+        with open(res[1], "w") as f:
+            f.write(question + body)
+        st = os.stat(res[1]); os.utime(res[1], ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 6))
+        return app.after_edit()
+
+    def test_argv_and_stdin(self):
+        for cli in ("codex", "agy"):
+            with tempfile.TemporaryDirectory() as d, patch.object(g, "foreign_ask_context",
+                                                                        return_value="USER: hi\nAI: yo"):
+                app = self.app(d, cli)
+                self.ask(app)
+                ask, argv, cwd = app.runner.started[0]
+                self.assertEqual(cwd, "/repo")
+                self.assertNotIn("--resume", argv)
+                self.assertNotIn("--fork-session", argv)
+                self.assertNotIn("--", argv)
+                self.assertNotIn("USER: hi", " ".join(argv))
+                self.assertNotIn("why the brakes?", " ".join(argv))
+                for flag in ("--restricted", "--no-session-persistence", "--include-partial-messages"):
+                    self.assertIn(flag, argv)
+                self.assertIn(f"{g.CLI_NAME[cli]} session", argv[argv.index("--append-system-prompt") + 1])
+                self.assertEqual(app.runner.stdin[0], f'<transcript cli="{cli}">\nUSER: hi\nAI: yo\n</transcript>'
+                                                      "\n\nQuestion: why the brakes?")
+                self.assertEqual(ask.target["cli"], cli)
+                self.assertIn("asking", app.msg)
+
+    def test_subagent_asks_about_the_sub(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(g, "foreign_ask_context",
+                                                                    return_value="T") as m:
+            app = self.app(d, "agy")
+            app.sel = 1
+            self.ask(app)
+            self.assertEqual(m.call_args[0][0].id, "x:2")
+            self.assertEqual(app.runner.started[0][0].target_id, "x:2")
+
+    def test_claude_argv_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = g.App(FakeSource([AT()]), NO_TMUX, None)
+            app.ask_store = g.AskStore(os.path.join(d, "asks"))
+            app.runner = FakeRunner()
+            app.refresh(); app.frame(120, 30)
+            self.ask(app, "q\n")
+            ask, argv, cwd = app.runner.started[0]
+            self.assertEqual(argv[3:6], ["--resume", "S1", "--fork-session"])
+            self.assertEqual(argv[-2:], ["--", "q"])
+            self.assertEqual(app.runner.stdin, [None])
+
+    def test_empty_context_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(g, "foreign_ask_context", return_value=""):
+            app = self.app(d)
+            self.ask(app)
+            self.assertEqual(app.runner.started, [])
+            self.assertIn("can't read this agent's transcript", app.msg)
+            self.assertIsNone(app.job)
+
+    def test_default_model_is_a_claude_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            for cli in ("codex", "agy"):
+                for sel in (0, 1):                    # main (its own model) and sub ("gpt")
+                    app = self.app(d, cli)
+                    app.tiles[0].model = "gpt-6-luna"
+                    app.sel = sel
+                    app.key("a")
+                    self.assertEqual(app.job["model"], "opus", (cli, sel))
+                    with open(app.job["path"]) as f:
+                        self.assertIn("\nmodel: opus\n", f.read())
+                    app.end_job("")
+
+    def test_template_wording(self):
+        t = AT(); t.cli = "codex"
+        txt = g.build_ask_template(t, None, "opus")
+        self.assertIn("The transcript (~497k tokens) is sent as input to a separate `claude -p` — billed as input.", txt)
+        self.assertNotIn("forks the session", txt)
+
+    def test_store_roundtrip_and_views(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = g.AskStore(d)
+            a = g.Ask(question="q", target_id="x:1", target={"label": "L", "project": "P", "cli": "codex",
+                                                              "sid": "x:1"})
+            st.save(a)
+            b = st.load()[0]
+            self.assertEqual(b.target["cli"], "codex")
+            app = g.App(FakeSource([AT("x:1")]), NO_TMUX, None)
+            app.ask_store = st
+            app.asks = {b.id: b}
+            app.refresh()
+            app.key("asks"); app.key("enter")
+            self.assertTrue(all(g.dwidth(r) == 100 for r in app.frame(100, 24)))
+
+    def test_runner_delivers_stdin(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "fakeclaude.py")
+            with open(fake, "w") as f:
+                f.write("import sys, json\n"
+                        "t = sys.stdin.read()\n"
+                        "print(json.dumps({'type': 'result', 'result': str(len(t)) + ':' + t[-6:], "
+                        "'total_cost_usd': 0.0}))\n")
+            events = []
+            runner = g.AskRunner(g.AskStore(os.path.join(d, "asks")), lambda a, done: events.append(done))
+            a = g.Ask(question="q")
+            big = "x" * 3_000_000 + "ENDING"                                  # far past the pipe buffer
+            runner.start(a, [sys.executable, fake], d, big)
+            for _ in range(200):
+                if events and events[-1]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(a.status, "done")
+            self.assertEqual(a.text, f"{len(big)}:ENDING")
 
 
 class AskApp(unittest.TestCase):
@@ -3221,18 +3352,19 @@ class ClaudeOnlyActions(unittest.TestCase):
         app.refresh()
         return app
 
-    def test_ask_files_refuse(self):
+    def test_files_refuse_ask_does_not(self):
         for cli in ("codex", "agy"):
             for sel in (0, 1):                        # the main tile and its subagent
                 app = self.app(cli)
                 app.sel = sel
-                for k in ("a", "files"):
-                    self.assertIsNone(app.key(k), (cli, k))
-                    self.assertTrue(app.msg_err)
-                    self.assertIn("Claude Code sessions only", app.msg)
-                    self.assertIn(cli, app.msg)
-                    self.assertIsNone(app.job)
-                    self.assertIsNone(app.files)
+                self.assertIsNone(app.key("files"), cli)
+                self.assertTrue(app.msg_err)
+                self.assertIn("Claude Code sessions only", app.msg)
+                self.assertIn(cli, app.msg)
+                self.assertIsNone(app.job)
+                self.assertIsNone(app.files)
+                self.assertEqual(app.key("a")[0], "edit")   # a works on them
+                app.end_job("")
 
     def test_prompt_and_stash_send_open_the_editor(self):
         for cli in ("codex", "agy"):
@@ -4354,6 +4486,72 @@ class AgyTail(unittest.TestCase):
         self.assertEqual([t.kind for t in tiles], ["main", "sub"])
         self.assertIn((AgyTiles.CONV + ".db", g.AGY_MAIN_TAIL_STEPS), calls)
         self.assertIn((AgyTiles.KID + ".db", g.AGY_TAIL_STEPS), calls)
+
+
+class ForeignAskContext(unittest.TestCase):
+    def codex(self):
+        return g.Tile("x", "main", "t", "idle", None, project="demo", cwd="/work/demo", label="L",
+                      cli="codex", path=os.path.join(FIX, "codex_rollout.jsonl"))
+
+    def test_codex_text_and_header(self):
+        out = g.foreign_ask_context(self.codex(), None)
+        self.assertIn("transcript of a Codex session", out)
+        self.assertIn("model: gpt-test", out)
+        for want in ("## user\nFix the parser", "## assistant\nFound it.", "## user\nand the docs",
+                     "→ tool(Bash): rg -n parse src", "← result(Bash) ERROR: 1 failed"):
+            self.assertIn(want, out)
+        self.assertNotIn("encrypted", out)
+        self.assertLess(out.index("Fix the parser"), out.index("Docs updated."))
+
+    def test_tool_output_truncated(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "r.jsonl")
+            recs = [{"type": "event_msg", "payload": {"type": "user_message", "message": "go"}},
+                    {"type": "response_item", "payload": {"type": "function_call", "name": "shell_command",
+                     "call_id": "c1", "arguments": json.dumps({"command": "x" * 500})}},
+                    {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "c1",
+                     "output": "y" * 5000}}]
+            with open(p, "w") as f:
+                f.write("\n".join(json.dumps(r) for r in recs))
+            t = self.codex()
+            t.path = p
+            out = g.foreign_ask_context(t, None)
+            self.assertIn("[… 3500 chars cut]", out)
+            self.assertIn("[… 200 chars cut]", out)
+            self.assertNotIn("y" * 1501, out)
+
+    def test_budget_keeps_first_prompt_and_newest(self):
+        full = g.foreign_ask_context(self.codex(), None)
+        out = g.foreign_ask_context(self.codex(), None, max_chars=len(full) // 2)
+        self.assertLessEqual(len(out), len(full) // 2)
+        self.assertIn("## user\nFix the parser", out)
+        self.assertRegex(out, r"\[… \d+ earlier turns omitted\]")
+        self.assertIn("Docs updated.", out)
+        self.assertNotIn("rg -n parse src", out)
+        self.assertLessEqual(len(g.foreign_ask_context(self.codex(), None, max_chars=50)), 50)
+
+    def test_agy_sub(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "c.db")
+            agy_steps_db(db, agy_rows())
+            t = g.Tile("y", "sub", "t", "idle", None, parent="x", parent_label="boss", cli="agy", path=db,
+                       label="helper")
+            out = g.foreign_ask_context(t, None)
+            self.assertIn("transcript of an agy session", out)
+            self.assertIn("subagent of: boss", out)
+            for want in ("## user\nCheck the exits", "## assistant\nLooking.", "→ tool(Bash): rg -n exit src",
+                         "## user\nand the docs", "## assistant\nDocs updated."):
+                self.assertIn(want, out)
+            self.assertNotIn("thinking", out)
+
+    def test_missing_source(self):
+        t = self.codex()
+        t.path = "/nonexistent/r.jsonl"
+        self.assertEqual(g.foreign_ask_context(t, None), "")
+        t.path = None
+        self.assertEqual(g.foreign_ask_context(t, None), "")
+        t.cli, t.path = "agy", "/nonexistent/c.db"
+        self.assertEqual(g.foreign_ask_context(t, None), "")
 
 
 class AgyIndexOneQuery(unittest.TestCase):
