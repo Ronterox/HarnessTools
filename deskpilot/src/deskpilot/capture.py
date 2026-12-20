@@ -293,3 +293,100 @@ class Grabber:
             self.close()
         except Exception:
             pass
+
+
+class Recorder:
+    """A ring buffer of the last `seconds` of one window: small frames grabbed at ~fps by a background
+    thread with its own Grabber (own X connection), for motion clips. Stops itself after idle_s with
+    no touch(), when rect() raises (window gone, display switched) or on stop().
+    grabber: a Grabber (or anything with grab/move/close/rect) the thread then owns. rect() -> x, y,
+    w, h of the window now. detect(frame, t) -> objects or None, on the full frame (optional)."""
+
+    def __init__(self, grabber, rect, *, fps: float = 10, seconds: float = 10, max_side: int = 320,
+                 detect=None, idle_s: float = 60, clock=time.monotonic, sleep=time.sleep):
+        from collections import deque
+        self.fps, self.seconds, self.max_side = float(fps), float(seconds), int(max_side)
+        self.idle_s, self._clock, self._sleep = idle_s, clock, sleep
+        self._grabber, self._rect, self._detect = grabber, rect, detect
+        self._buf = deque(maxlen=max(2, int(self.seconds * self.fps) + 1))
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self.last_touch = clock()
+        self.why_stopped = ""
+        self.cpu = 0.0  # share of one CPU the thread used (thread time / wall time)
+        self.started = clock()
+        self._thread = threading.Thread(target=self._loop, name="deskpilot-recorder", daemon=True)
+        self._thread.start()
+
+    @property
+    def alive(self) -> bool:
+        return self._thread.is_alive() and not self._stop.is_set()
+
+    def touch(self) -> None:
+        self.last_touch = self._clock()
+
+    def stop(self, why: str = "stopped") -> None:
+        if not self.why_stopped:
+            self.why_stopped = why
+        self._stop.set()
+
+    def join(self, timeout: float = 2) -> None:
+        self._thread.join(timeout)
+
+    def frames(self, t_from: float = -1e18, t_to: float = 1e18) -> list:
+        """[(t, small frame (h, w, 3) BGR, scale = small/full, objs or None)] with t_from <= t <= t_to."""
+        with self._lock:
+            return [f for f in self._buf if t_from <= f[0] <= t_to]
+
+    def _small(self, f):
+        h, w = f.shape[:2]
+        k = min(1.0, self.max_side / max(h, w))
+        if k >= 1:
+            return f.copy(), 1.0
+        size = (max(1, round(w * k)), max(1, round(h * k)))
+        if cv2 is not None:  # stride to <= 2x the target, then linear: ~0.1 ms where INTER_AREA takes ~2 ms
+            step = max(1, int(1 / (2 * k)))
+            return cv2.resize(f[::step, ::step], size, interpolation=cv2.INTER_LINEAR), k
+        step = max(1, round(1 / k))
+        return f[::step, ::step].copy(), 1 / step
+
+    def _loop(self) -> None:
+        wall0, cpu0 = self._clock(), time.thread_time()
+        nxt = self._clock()
+        try:
+            while not self._stop.is_set():
+                now = self._clock()
+                if now - self.last_touch > self.idle_s:
+                    self.stop(f"idle {self.idle_s:g}s")
+                    break
+                try:
+                    r = tuple(int(v) for v in self._rect())
+                    if r != tuple(self._grabber.rect):
+                        self._grabber.move(r)
+                    full = self._grabber.grab()
+                except Exception as e:
+                    self.stop(f"window gone ({type(e).__name__}: {e})")
+                    break
+                small, k = self._small(full)
+                objs = None
+                if self._detect is not None:
+                    try:
+                        objs = self._detect(full, now)
+                    except Exception:
+                        objs = None
+                with self._lock:
+                    self._buf.append((now, small, k, objs))
+                wall = self._clock() - wall0
+                if wall > 0:
+                    self.cpu = (time.thread_time() - cpu0) / wall
+                nxt += 1 / self.fps
+                left = nxt - self._clock()
+                if left > 0:
+                    self._stop.wait(left) if self._sleep is time.sleep else self._sleep(left)
+                else:
+                    nxt = self._clock()  # fell behind: don't burst to catch up
+        finally:
+            try:
+                self._grabber.close()
+            except Exception:
+                pass

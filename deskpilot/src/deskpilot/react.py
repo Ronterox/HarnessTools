@@ -37,14 +37,15 @@ class _Missing(Exception):
 
 
 class Scene:
-    """One frame's objects, by kind. X = the instance of kind X nearest the player (else the first)."""
+    """One frame's objects, by kind. X = the instance of kind X nearest the reference kind (ref,
+    default "player"; the first instance when there's none). dx/dy are relative to it."""
 
-    def __init__(self, objs, t: float):
-        self.t = t
+    def __init__(self, objs, t: float, ref: str = "player"):
+        self.t, self.ref = t, ref
         self.by: dict[str, list] = {}
         for o in objs:
             self.by.setdefault(o.name, []).append(o)
-        self.player = self.by["player"][0] if self.by.get("player") else None
+        self.player = self.by[ref][0] if self.by.get(ref) else None
         self._pick: dict[str, object] = {}
         self.bound: dict[str, object] = {}  # kind -> the instance count/any/nearest's cond is looking at
 
@@ -52,7 +53,7 @@ class Scene:
         p = self.player
         if not lst:
             return None
-        if p is None or lst[0].name == "player":
+        if p is None or lst[0].name == self.ref:
             return lst[0]
         return min(lst, key=lambda o: (o.x - p.x) ** 2 + (o.y - p.y) ** 2)
 
@@ -132,6 +133,8 @@ class Cond:
             raise ValueError("expression nested too deeply") from None
         self.src, self._tree = src, tree.body
         self.kinds = sorted({n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} - {"t"} - set(FUNCS))
+        # Reads positions relative to the reference kind (dx/dy; X = nearest instance needs it too)
+        self.relative = any(isinstance(n, ast.Attribute) and n.attr in ("dx", "dy") for n in ast.walk(tree))
 
     def eval(self, scene: Scene, trace: list | None = None) -> bool:
         try:
@@ -188,7 +191,7 @@ class Cond:
             if a in ("dx", "dy"):
                 p = s.player
                 if p is None:
-                    raise _Missing("player")
+                    raise _Missing(s.ref)
                 v = o.x - p.x if a == "dx" else o.y - p.y
             else:
                 v = getattr(o, a)
@@ -252,6 +255,12 @@ class Rules:
     stop_if: Cond | None = None
     duration_s: float = DEFAULT_DURATION_S
     fps: float = DEFAULT_FPS
+    ref: str = "player"  # the reference kind: dx/dy relative to it, X = the instance nearest it
+
+    @property
+    def relative(self) -> int:
+        """How many conditions use .dx/.dy (meaningless without a `ref` object)."""
+        return sum(c.relative for c in [r.cond for r in self.rules] + ([self.stop_if] if self.stop_if else []))
 
     @property
     def kinds(self) -> list[str]:
@@ -260,7 +269,7 @@ class Rules:
 
 
 def parse(rules, stop_if: str | None = None, duration_s: float | None = None,
-          fps: float | None = None) -> Rules:
+          fps: float | None = None, ref: str | None = None) -> Rules:
     """Rules from the model: a JSON string, a list of rule dicts, or {"rules": [...], "stop_if": ...,
     "duration_s": ..., "fps": ...} (explicit arguments win). ValueError says what is wrong."""
     if isinstance(rules, str):
@@ -269,9 +278,10 @@ def parse(rules, stop_if: str | None = None, duration_s: float | None = None,
         except json.JSONDecodeError as e:
             raise ValueError(f"rules is not valid JSON: {e}") from None
     if isinstance(rules, dict):
-        extra = set(rules) - {"rules", "stop_if", "duration_s", "fps"}
+        extra = set(rules) - {"rules", "stop_if", "duration_s", "fps", "ref"}
         if extra:
             raise ValueError(f"unknown keys {sorted(extra)}")
+        ref = ref if ref is not None else rules.get("ref")
         stop_if = stop_if if stop_if is not None else rules.get("stop_if")
         duration_s = duration_s if duration_s is not None else rules.get("duration_s")
         fps = fps if fps is not None else rules.get("fps")
@@ -306,7 +316,10 @@ def parse(rules, stop_if: str | None = None, duration_s: float | None = None,
     f = float(fps if fps is not None else DEFAULT_FPS)
     if not (dur > 0 and math.isfinite(dur)) or not (f > 0 and math.isfinite(f)):
         raise ValueError("duration_s and fps must be positive")
-    return Rules(out, Cond(stop_if) if stop_if else None, min(dur, MAX_DURATION_S), min(f, MAX_FPS))
+    ref = "player" if ref is None else ref
+    if not isinstance(ref, str) or not ref.isidentifier() or ref.startswith("_") or ref == "t" or ref in FUNCS:
+        raise ValueError(f"ref must be a kind name, not {ref!r}")
+    return Rules(out, Cond(stop_if) if stop_if else None, min(dur, MAX_DURATION_S), min(f, MAX_FPS), ref)
 
 
 def percentile(xs: list[float], q: float) -> float | None:
@@ -332,6 +345,7 @@ class Result:
     ipc_ms: list[float] = field(default_factory=list)   # frame -> child -> actions back, minus step time
     over_budget: int = 0
     traceback: str = ""
+    ref_seen: int = 0  # rules: frames that had the reference kind
 
     @property
     def fps(self) -> float:
@@ -484,7 +498,9 @@ def run(rules: Rules, *, grab, detect, send, release_all, guard: Guard | None = 
                 break
             res.frames += 1
             res.objs = objs
-            scene = Scene(objs, g0 - t0)
+            scene = Scene(objs, g0 - t0, rules.ref)
+            if scene.player is not None:
+                res.ref_seen += 1
             ts = f"t={scene.t:.2f}"
             if rules.stop_if and rules.stop_if.eval(scene):
                 res.reason = f"stop_if ({rules.stop_if.src}; {rules.stop_if.explain(scene)})"
@@ -736,10 +752,10 @@ class ScriptApi:
     take_image(shape) -> the shown image. Handlers raise policy.ApiStop to end the script."""
 
     def __init__(self, *, guard: Guard | None, send, grab, put_frame, ocr, wait_for, title, take_image,
-                 detect=None, match=None, norm=lambda c: c, clock=time.monotonic, sleep=time.sleep):
+                 detect=None, match=None, norm=lambda c: c, clip=None, clock=time.monotonic, sleep=time.sleep):
         self.guard, self.send, self.grab, self.put_frame, self.ocr_fn = guard, send, grab, put_frame, ocr
         self.wait_for, self.title_fn, self.take_image, self.detect = wait_for, title, take_image, detect
-        self.match, self.norm, self.clock, self.sleep = match, norm, clock, sleep
+        self.match, self.norm, self.clock, self.sleep, self.clip_fn = match, norm, clock, sleep, clip
         self.down: set[str] = set()
         self.inputs = 0
         self.log = _Log()
@@ -748,7 +764,7 @@ class ScriptApi:
 
     def handlers(self) -> dict:
         return {n: getattr(self, "h_" + n) for n in ("frame", "ocr", "keys", "tap", "down", "up", "click", "wait",
-                                                     "wait_until", "title", "track_look", "show")}
+                                                     "wait_until", "title", "track_look", "show", "clip")}
 
     # -- plumbing
     def _check(self) -> None:
@@ -930,6 +946,21 @@ class ScriptApi:
         if self.guard:
             self.guard.expect_pointer(x, y)
         return None
+
+    def h_clip(self, kw, deadline):
+        """Recorded frames: clip(seconds, frames, after) -> ((n, h, w, 3) array, [time offsets])."""
+        self._check()
+        if self.clip_fn is None:
+            raise ValueError("no recording available")
+        seconds, n = float(kw.get("seconds", 2)), int(kw.get("frames", 6))
+        if not (0 < seconds <= 10 and 1 <= n <= 30):
+            raise ValueError("clip: seconds 0-10, frames 1-30")
+        if kw.get("after") and self.clock() + seconds > deadline:
+            raise ValueError(f"clip(after=True) of {seconds:g} s would run past timeout_s")
+        stack, times = self.clip_fn(seconds, n, bool(kw.get("after")))
+        rep = self.put_frame(stack)
+        rep["times"] = times
+        return rep
 
     def h_show(self, kw, deadline):
         if self.image is not None:

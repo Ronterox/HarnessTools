@@ -190,8 +190,8 @@ POL = "def step(ctx):\n    speed = 3\n    return [('tap', 'space')]\n"
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setattr(server, "_POLICY_DIR", str(tmp_path))
-    monkeypatch.setattr(server, "_POLICIES", {})
+    monkeypatch.setattr(server, "_SAVE_DIRS", {"policy": str(tmp_path), "script": str(tmp_path / "scripts")})
+    monkeypatch.setattr(server, "_SAVED", {"policy": {}, "script": {}})
     return tmp_path
 
 
@@ -207,7 +207,7 @@ def test_save_run_by_name_and_patch(store):
     class Other:
         id = 0x99
     assert server._policy_source(Other, None, "dodge", None, None)[0] == src  # the global copy
-    server._POLICIES.clear()
+    server._SAVED["policy"].clear()
     assert server._policy_source(Other, None, "dodge", None, None)[0] == src  # from disk
 
 
@@ -255,6 +255,7 @@ def slow_play(monkeypatch):
     monkeypatch.setattr(server.vision, "screenshot", lambda rect, **kw: (b"jpeg", "note"))
     monkeypatch.setattr(server, "_rect", lambda window, region: (0, 0, 64, 48))
     monkeypatch.setattr(server.osd, "hide", lambda: None)
+    monkeypatch.setattr(server, "_watch", lambda win, **kw: None)  # no background recording in tests
     out = {}
     t = threading.Thread(target=lambda: out.setdefault("play", server.play("game", policy="x", duration_s=1.5)))
     t.start()
@@ -264,14 +265,14 @@ def slow_play(monkeypatch):
     assert server._BUSY, "play() never started"
     yield out
     t.join()
-    assert out["play"] == "stopped: duration" and not server._BUSY
+    assert out["play"].startswith("stopped: duration\n· t+") and not server._BUSY
 
 
 def test_screenshot_returns_fast_while_play_runs(slow_play):
     t0 = time.monotonic()
     res = server.screenshot(region="0,0,64,48")
     assert time.monotonic() - t0 < 0.5 and server._BUSY  # play() still going
-    assert res[0] == "note"
+    assert res[0].startswith("note\n· t+")
 
 
 def test_input_fails_at_once_while_play_runs(slow_play):

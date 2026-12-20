@@ -33,10 +33,13 @@ until="stable"; key/type already wait for focus. Testing your own GUI app? Launc
 window(launch, display='sandbox'): a private X display, nothing touches the user's desktop.
 FAST PATH: run(window, code) runs a Python script ONCE with api.frame()/ocr()/keys()/click()/wait_until()
 /diff(): do a whole exploration in one call (press each key, diff frames, print what changed as text).
-Prefer printed text to images (api.show() only if you must see it). Anything real-time: play(window,
+Prefer printed text to images (api.show() only if you must see it). What just moved: clip(window)
+= the last 2 s as one strip + text (image=False: text only; after=True: the next seconds; save code
+you resend with save_as= and fix it with patch=). Anything real-time: play(window,
 policy="def step(ctx): ...", save_as="name") runs your code every frame; fix it with play(policy_name=
 "name", policy_patch=[{"old": ..., "new": ...}]) instead of resending it. Simple reflexes on sprites
-taught with track(learn, window, name=, region=|color=): play(rules=[{"if": "enemy.dx < 120", "tap": "space"}])."""
+taught with track(learn, window, name=, region=|color=): play(rules=[{"if": "enemy.dx < 120", "tap": "space"}])
+(.dx/.dy are relative to the kind named 'player', or pass ref=). Results end with '· t+N s' since start."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
@@ -95,18 +98,41 @@ def _session(name: str, win: xutil.Win, seconds: float):
         _BUSY.clear()
 
 
+_T0: list = []  # when the server's first tool call came (monotonic)
+
+
+def _clock() -> str:
+    """'· t+73 s': time since the first call, on every result (models misjudge how long they played)."""
+    if not _T0:
+        _T0.append(time.monotonic())
+    return f"· t+{time.monotonic() - _T0[0]:.0f} s"
+
+
+def _stamp(out):
+    c = _clock()
+    if isinstance(out, str):
+        return f"{out}\n{c}"
+    if isinstance(out, list):
+        for i, part in enumerate(out):
+            if isinstance(part, str):
+                return out[:i] + [f"{part}\n{c}"] + out[i + 1:]
+        return out + [c]
+    return out
+
+
 def _register(fn, locked: bool):
     @functools.wraps(fn)
     def wrapper(*a, **kw):
+        _clock()  # the first call starts the clock
         try:
             if locked:
                 with _control():
-                    return fn(*a, **kw)
-            return fn(*a, **kw)
-        except ToolError:
-            raise
+                    return _stamp(fn(*a, **kw))
+            return _stamp(fn(*a, **kw))
+        except ToolError as e:
+            raise ToolError(f"{e} {_clock()}") from e
         except Exception as e:  # surface our own error messages to the model, not a generic one
-            raise ToolError(f"{type(e).__name__}: {e}") from e
+            raise ToolError(f"{type(e).__name__}: {e} {_clock()}") from e
     return mcp.tool()(wrapper)
 
 
@@ -126,6 +152,163 @@ def _detect(tr):
         with _TRACK_LOCK:
             return tr.detect(frame, t)
     return detect
+
+
+# ---------------------------------------------------------------- motion clips
+
+_RECORDERS: dict = {}   # (display, window id) -> capture.Recorder: the last seconds of that window
+_REC_TRACK: dict = {}   # (display, window id) -> a private Tracker copy the recorder detects with
+_REC_LOCK = threading.Lock()
+REC_FPS, REC_SECONDS, REC_SIDE, REC_IDLE_S = 10, 10, 320, 60
+
+
+def _watch(win: xutil.Win, *, fps: float = REC_FPS, seconds: float = REC_SECONDS, max_side: int = REC_SIDE,
+           restart: bool = False):
+    """Keep recording win in the background (started by the first input/play/run/track/clip on it);
+    each call on it keeps the recorder alive. Returns the recorder, or None if it can't grab."""
+    import copy
+    from . import capture
+    disp = xutil.current_display()
+    key = (disp, win.id)
+    with _REC_LOCK:
+        rec = _RECORDERS.get(key)
+        if rec is not None and rec.alive and not restart:
+            rec.touch()
+            return rec
+        if rec is not None:
+            rec.stop()
+        try:
+            grabber = capture.Grabber((win.x, win.y, win.w, win.h))
+        except Exception:
+            return None
+
+        def rect():
+            if xutil.current_display() != disp:
+                raise RuntimeError("display switched")
+            return xutil.geometry(win.id)
+
+        def detect(frame, t):  # the recorder's own Tracker copy: play()'s velocities stay its own
+            tr = _TRACKERS.get(key)
+            if tr is None or not tr.kinds():
+                return None
+            with _TRACK_LOCK:
+                mine = _REC_TRACK.get(key)
+                if mine is None or mine[0] is not tr or mine[1] != tuple(tr.kinds()):
+                    mine = _REC_TRACK[key] = (tr, tuple(tr.kinds()), copy.deepcopy(tr))
+            return mine[2].detect(frame, t)
+        rec = _RECORDERS[key] = capture.Recorder(grabber, rect, fps=fps, seconds=seconds, max_side=max_side,
+                                                 detect=detect, idle_s=REC_IDLE_S)
+        return rec
+
+
+def _touch(win) -> None:
+    rec = _RECORDERS.get((xutil.current_display(), win.id)) if win is not None else None
+    if rec is not None:
+        rec.touch()
+
+
+def _pick(frames: list, n: int, t0: float, t1: float) -> list:
+    """n frames as evenly spread over [t0, t1] as the buffer allows (no repeats, in time order)."""
+    if not frames:
+        return []
+    n = max(1, min(n, len(frames)))
+    want = [t0 + (t1 - t0) * i / max(1, n - 1) for i in range(n)] if n > 1 else [t1]
+    used = set()
+    for w in want:
+        i = min((i for i in range(len(frames)) if i not in used), key=lambda i: abs(frames[i][0] - w), default=None)
+        if i is not None:
+            used.add(i)
+    return [frames[i] for i in sorted(used)]
+
+
+def motion_text(picked: list, ref_t: float, win_size, label: str = "") -> str:
+    """Per frame pair: changed bbox (window px) and fraction; tracked objects' moves first -> last."""
+    from . import policy as pol
+    lines = [label] if label else []
+    for (ta, fa, ka, _), (tb, fb, kb, _) in zip(picked, picked[1:]):
+        span = f"{ta - ref_t:+.1f}→{tb - ref_t:+.1f} s"
+        if fa.shape != fb.shape:
+            lines.append(f"{span}: window resized")
+            continue
+        d = pol.diff(fa, fb)
+        if d["bbox"] is None:
+            lines.append(f"{span}: no change")
+        else:
+            x, y, w, h = (round(v / kb) for v in d["bbox"])
+            lines.append(f"{span}: {d['fraction'] * 100:.1f}% changed, box x{x}-{x + w} y{y}-{y + h}")
+    objs = [p[3] for p in picked if p[3] is not None]
+    if len(objs) >= 2:
+        first = {(o.name, o.id): o for o in objs[0]}
+        last = {(o.name, o.id): o for o in objs[-1]}
+        moves = []
+        for k, o in last.items():
+            a = first.get(k)
+            if a is None:
+                moves.append(f"{k[0]}#{k[1]} appeared at {o.x},{o.y}")
+            elif (a.x, a.y) != (o.x, o.y):
+                moves.append(f"{k[0]}#{k[1]} {a.x},{a.y}→{o.x},{o.y} ({o.x - a.x:+d},{o.y - a.y:+d})")
+        moves += [f"{k[0]}#{k[1]} gone (was {a.x},{a.y})" for k, a in first.items() if k not in last]
+        lines.append("objects: " + ("; ".join(moves[:20]) if moves else "none moved"))
+    return "\n".join(lines)
+
+
+def _clip_frames(win: xutil.Win, seconds: float, frames: int, since, after: bool):
+    """(picked frames, reference time, label) for clip() and api.clip()."""
+    rec = _watch(win)
+    if rec is None:
+        raise RuntimeError(f"can't record {win.hex}")
+    seconds = max(0.1, min(float(seconds), rec.seconds if not after else 10.0))
+    now = time.monotonic()
+    if after:
+        time.sleep(seconds + 1.5 / rec.fps)  # the next `seconds`, plus a frame to close the interval
+        rec.touch()
+        t0, t1, ref = now, now + seconds, now
+    else:
+        t0 = now - seconds if since is None else _T0[0] + float(since) if _T0 else now - seconds
+        t1, ref = now, now
+    got = rec.frames(t0 - 0.5 / rec.fps, t1 + 0.5 / rec.fps)
+    if not got:
+        raise RuntimeError(f"no frames of {win.hex} recorded in that interval yet (recording started "
+                           f"{now - rec.started:.1f}s ago; use after=True to record the next seconds)")
+    picked = _pick(got, frames, max(t0, got[0][0]), min(t1, got[-1][0]))
+    return picked, ref, rec
+
+
+@look_tool
+def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, since: float | None = None,
+         after: bool = False, image: bool = True) -> list:
+    """Motion clip: what the window did over the last `seconds` (default 2), as ONE strip of `frames`
+    small frames labelled with their time offset (-1.6 s ...) plus a text motion summary (changed box
+    and share per frame pair; tracked objects' moves if track() learned kinds). deskpilot records each
+    window you drive (input/play/run/track) at ~10 fps for the last 10 s, so this costs no extra call.
+    after=True: record the NEXT `seconds` instead (send keys, then clip(after=True) = what moved).
+    since=N: from t+N s (the clock on every result) to now. image=False: the text only (cheapest)."""
+    win = xutil.resolve_window(window)
+    picked, ref, rec = _clip_frames(win, seconds, frames, since, after)
+    span = f"{picked[0][0] - ref:+.1f}…{picked[-1][0] - ref:+.1f} s"
+    text = motion_text(picked, ref, (win.w, win.h),
+                       f"clip of {win.hex} {win.title!r}: {len(picked)} frames {span} (recorder "
+                       f"{rec.fps:g} fps, {rec.cpu * 100:.1f}% CPU); window px")
+    if not image:
+        return [text]
+    from PIL import Image as PILImage
+    imgs = [PILImage.fromarray(f[:, :, ::-1]) for _, f, _, _ in picked]
+    data, note = vision.strip(imgs, [f"{t - ref:+.1f} s" for t, _, _, _ in picked], max_side=max_side)
+    return [text + "\n" + note, Image(data=data, format="jpeg")]
+
+
+@look_tool
+def record(window: str, seconds: float = 5, fps: float = 10, max_side: int = 320) -> str:
+    """Start (or restart) the background recording clip() reads: the last `seconds` (max 30) of window=
+    at `fps` (max 30), frames shrunk to max_side px. Input, play, run and track start one by themselves;
+    it stops after 60 s without calls on the window."""
+    if not (0 < seconds <= 30 and 0 < fps <= 30 and 32 <= max_side <= 1280):
+        raise RuntimeError("seconds 0-30, fps 0-30, max_side 32-1280")
+    win = xutil.resolve_window(window)
+    rec = _watch(win, fps=fps, seconds=seconds, max_side=max_side, restart=True)
+    if rec is None:
+        raise RuntimeError(f"can't grab {win.hex}")
+    return f"recording {win.hex} {win.title!r} at {fps:g} fps, keeping the last {seconds:g} s"
 
 
 def _status() -> str:
@@ -152,6 +335,7 @@ def _rect(window: str | None, region: str | None) -> tuple[int, int, int, int]:
             raise RuntimeError("region must be 'x,y,w,h', a monitor name, or 'screen'")
         return tuple(parts)  # type: ignore[return-value]
     w = xutil.resolve_window(window)
+    _touch(w)
     return w.x, w.y, w.w, w.h
 
 
@@ -420,6 +604,8 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         target, window = win, window or win.hex
     else:
         target = xutil.resolve_window(window) if window else None
+    if target is not None:
+        _watch(target)
     found = ""
     if find:
         if a not in ("click", "move"):
@@ -823,6 +1009,7 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
     from . import capture, track as trk
     win = xutil.resolve_window(window)
     key = (xutil.current_display(), win.id)
+    _watch(win)
     a = action.lower()
     if a in ("learn", "forget"):
         with _control(), _TRACK_LOCK:  # not while a play() uses the tracker
@@ -840,8 +1027,15 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
         t1 = time.perf_counter()
         objs = _detect(tr)(frame, time.monotonic())
         t2 = time.perf_counter()
+    note = ""
+    if "player" not in tr.kinds():
+        note = (f"\nnote: no kind is named 'player' (you have {', '.join(tr.kinds())}): play(rules=)'s .dx/.dy "
+                "are relative to it and stay false without one; learn your player as 'player' or pass "
+                "play(..., ref='<your kind>')")
+    elif not any(o.name == "player" for o in objs):
+        note = "\nnote: no 'player' in this frame: .dx/.dy conditions would be false now"
     return (f"{trk.describe(objs, win.x, win.y) or 'nothing found'}\n(grab {(t1 - t0) * 1000:.1f} ms + detect "
-            f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps)")
+            f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps){note}")
 
 
 def _track_change(a, win, key, name, region, color, tol, threshold) -> str:
@@ -1000,48 +1194,56 @@ def _play_policy(window, source, duration_s, fps, budget_ms, args, reset) -> str
 
 
 _POLICY_STATE: dict = {}  # (display, window id) -> ctx.state of the last policy run there
-_POLICIES: dict = {}      # (display, window id) | "global" -> {name: source}
-_POLICY_DIR = os.path.expanduser("~/.cache/deskpilot/policies")  # the global copies, across restarts
+# Saved code, per kind: "policy" (play) and "script" (run). kind -> (display, window id) | "global" ->
+# {name: source}; the global copies are also files, so they survive a restart.
+_SAVED: dict = {"policy": {}, "script": {}}
+_SAVE_DIRS = {"policy": os.path.expanduser("~/.cache/deskpilot/policies"),
+              "script": os.path.expanduser("~/.cache/deskpilot/scripts")}
+_ARGS = {"policy": ("policy", "policy_name", "policy_patch", "play"), "script": ("code", "script_name", "patch", "run")}
 
 
-def _policy_file(name: str) -> str:
-    return os.path.join(_POLICY_DIR, name + ".py")
+def _saved_file(kind: str, name: str) -> str:
+    return os.path.join(_SAVE_DIRS[kind], name + ".py")
 
 
-def _saved_policy(key, name: str) -> str:
-    """The policy saved under name: this window's, else the global copy (memory, then disk)."""
+def _saved(kind: str, key, name: str) -> str:
+    """The code saved under name: this window's, else the global copy (memory, then disk)."""
+    store = _SAVED[kind]
     for where in (key, "global"):
-        src = _POLICIES.get(where, {}).get(name)
+        src = store.get(where, {}).get(name)
         if src is not None:
             return src
     try:
-        with open(_policy_file(name), encoding="utf-8") as f:
+        with open(_saved_file(kind, name), encoding="utf-8") as f:
             return f.read()
     except OSError:
         pass
-    names = sorted(set(_POLICIES.get(key, {})) | set(_POLICIES.get("global", {}))
-                   | {f[:-3] for f in (os.listdir(_POLICY_DIR) if os.path.isdir(_POLICY_DIR) else ()) if f.endswith(".py")})
-    raise RuntimeError(f"no saved policy {name!r}; saved: {', '.join(names) or 'none'} "
-                       "(save one with play(policy=..., save_as=name))")
+    d = _SAVE_DIRS[kind]
+    names = sorted(set(store.get(key, {})) | set(store.get("global", {}))
+                   | {f[:-3] for f in (os.listdir(d) if os.path.isdir(d) else ()) if f.endswith(".py")})
+    code, _, _, tool_name = _ARGS[kind]
+    raise RuntimeError(f"no saved {kind} {name!r}; saved: {', '.join(names) or 'none'} "
+                       f"(save one with {tool_name}({code}=..., save_as=name))")
 
 
-def _save_policy(key, name: str, src: str) -> None:
-    _POLICIES.setdefault(key, {})[name] = src
-    _POLICIES.setdefault("global", {})[name] = src
+def _save(kind: str, key, name: str, src: str) -> None:
+    store = _SAVED[kind]
+    store.setdefault(key, {})[name] = src
+    store.setdefault("global", {})[name] = src
     try:
-        os.makedirs(_POLICY_DIR, exist_ok=True)
-        tmp = _policy_file(name) + ".tmp"
+        os.makedirs(_SAVE_DIRS[kind], exist_ok=True)
+        tmp = _saved_file(kind, name) + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(src)
-        os.replace(tmp, _policy_file(name))
+        os.replace(tmp, _saved_file(kind, name))
     except OSError:
         pass  # the in-memory copies still work
 
 
-def patch_source(src: str, patches) -> str:
+def patch_source(src: str, patches, kind: str = "policy") -> str:
     """str_replace edits, in order: each {"old", "new"} with old occurring exactly once."""
     if not isinstance(patches, list) or not patches:
-        raise ValueError("policy_patch must be a non-empty list of {\"old\": ..., \"new\": ...}")
+        raise ValueError(f"{_ARGS[kind][2]} must be a non-empty list of {{\"old\": ..., \"new\": ...}}")
     for i, p in enumerate(patches):
         if not isinstance(p, dict) or set(p) != {"old", "new"} or not all(isinstance(p[k], str) for k in p):
             raise ValueError(f"patch {i}: needs exactly the string keys old and new")
@@ -1049,45 +1251,54 @@ def patch_source(src: str, patches) -> str:
             raise ValueError(f"patch {i}: old is empty")
         n = src.count(p["old"])
         if n != 1:
-            raise ValueError(f"patch {i}: old text occurs {n} times in the policy "
+            raise ValueError(f"patch {i}: old text occurs {n} times in the {kind} "
                              + ("(it must match exactly, whitespace included)" if n == 0
                                 else "(it must be unique: include more surrounding lines)"))
         src = src.replace(p["old"], p["new"])
     return src
 
 
-def _policy_source(win: xutil.Win, policy, name, patches, save_as) -> tuple[str, str]:
+def _saved_source(kind: str, win: xutil.Win, code, name, patches, save_as) -> tuple[str, str]:
     """The source to run and a note on what was saved; nothing is saved unless the result checks."""
     from . import policy as pol
+    code_arg, name_arg, patch_arg, _ = _ARGS[kind]
     key = (xutil.current_display(), win.id)
     for n in (name, save_as):
         if n is not None and (not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", n) or n in (".", "..")):
-            raise RuntimeError(f"policy names are 1-64 of A-Z a-z 0-9 _ . - , not {n!r}")
-    if policy is not None and name is not None:
-        raise RuntimeError("give policy= (new code) or policy_name= (a saved one), not both")
+            raise RuntimeError(f"{kind} names are 1-64 of A-Z a-z 0-9 _ . - , not {n!r}")
+    if code is not None and name is not None:
+        raise RuntimeError(f"give {code_arg}= (new code) or {name_arg}= (a saved one), not both")
+    if code is None and name is None:
+        raise RuntimeError(f"needs {code_arg}= or {name_arg}=")
     if patches is not None and name is None:
-        raise RuntimeError("policy_patch needs policy_name= (the saved policy to edit)")
-    src = policy if policy is not None else _saved_policy(key, name)
+        raise RuntimeError(f"{patch_arg} needs {name_arg}= (the saved {kind} to edit)")
+    src = code if code is not None else _saved(kind, key, name)
     note = ""
     if patches is not None:
         try:
-            src = patch_source(src, patches)
+            src = patch_source(src, patches, kind)
         except ValueError as e:
-            raise RuntimeError(f"policy_patch refused, nothing changed: {e}") from None
+            raise RuntimeError(f"{patch_arg} refused, nothing changed: {e}") from None
         note = f"patched {name!r} ({len(patches)} edit{'s' * (len(patches) > 1)})"
     target = save_as or (name if patches is not None else None)
     if target:
         try:
-            pol.check(src)
+            pol.check(src, need_step=kind == "policy")
         except ValueError as e:
-            raise RuntimeError(f"policy refused, not saved: {e}") from None
-        _save_policy(key, target, src)
+            raise RuntimeError(f"{kind} refused, not saved: {e}") from None
+        _save(kind, key, target, src)
         note = (note + "; " if note else "") + f"saved as {target!r} ({len(src)} chars)"
     return src, note
 
 
+def _policy_source(win: xutil.Win, policy, name, patches, save_as) -> tuple[str, str]:
+    return _saved_source("policy", win, policy, name, patches, save_as)
+
+
 @look_tool
-def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str | int | float | None = None) -> list:
+def run(window: str, code: str | None = None, timeout_s: float = 10,
+        args: dict | list | str | int | float | None = None, save_as: str | None = None,
+        script_name: str | None = None, patch: list[dict] | None = None) -> list:
     """FAST PATH: run a Python script ONCE against window=, in one call, instead of one tool call per look
     or key. Explore a game or app this way: press each key, diff frames, print what changed AS TEXT.
     The script runs in the same sandbox as play() policies (same imports, no files/network/processes);
@@ -1106,6 +1317,11 @@ def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str |
         for k in ["Left", "Right", "Up", "Down", "space"]:
             api.tap(k); api.wait(150); f = api.frame(); d = api.diff(base, f)
             print(k, "->", d["bbox"], f"{d['fraction']:.3f}"); base = f
+    api.clip(seconds=2, frames=6, after=False) -> (frames (n, h, w, 3) small BGR, times in s: negative =
+      ago) from deskpilot's background recording; api.show(frames) shows them as one strip.
+    SAVED SCRIPTS (a fix costs a few lines, not the whole script): code=..., save_as="name" saves it;
+      script_name="name" runs the saved one; script_name= + patch=[{"old": ..., "new": ...}] applies
+      exact-text edits first (each old must occur exactly once) and saves the result.
     Returns print() output (up to 4 KB), the value of a final expression, and the traceback on error.
     timeout_s (max 120) kills the script. While a play() runs, run() still works but only looks
     (frame/ocr/diff/wait...; its input calls fail): use it to watch your policy play."""
@@ -1121,10 +1337,12 @@ def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str |
             pass
     win = _play_target(window)
     key = (xutil.current_display(), win.id)
+    code, saved_note = _saved_source("script", win, code, script_name, patch, save_as)
     try:
         sc = pol.Script(code, args=args, state=_POLICY_STATE.get(key), timeout_s=timeout_s)
     except ValueError as e:
         raise RuntimeError(f"code refused: {e}") from None
+    _watch(win)
     with contextlib.ExitStack() as stack:
         if _try_control():  # full run(): it may send input, so it holds input like play() does
             stack.callback(_CALL_LOCK.release)
@@ -1159,7 +1377,14 @@ def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str |
                 osd.hide()
             return [(x - r[0], y - r[1], t) for x, y, t in vision.ocr_lines(box)]
         tr = _TRACKERS.get(key)
-        api = react.ScriptApi(guard=guard, send=send, grab=grab, put_frame=sc.put_frame, ocr=ocr,
+        def clip_fn(seconds, frames, after):
+            picked, ref, _ = _clip_frames(win, seconds, frames, None, after)
+            import numpy as np
+            shapes = {f.shape for _, f, _, _ in picked}
+            if len(shapes) != 1:
+                picked = [p for p in picked if p[1].shape == picked[-1][1].shape]
+            return np.stack([f for _, f, _, _ in picked]), [round(t - ref, 3) for t, _, _, _ in picked]
+        api = react.ScriptApi(guard=guard, send=send, grab=grab, put_frame=sc.put_frame, ocr=ocr, clip=clip_fn,
                               wait_for=lambda cond, text, timeout, quiet_ms: _wait(cond, None, text, win.hex,
                                                                                     timeout, quiet_ms),
                               title=lambda: xutil.window_name(win.id), take_image=sc.take_image,
@@ -1173,7 +1398,8 @@ def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str |
         _POLICY_STATE[key] = res["state"]
     kind = res.get("kind", "done")
     head = {"done": "ok", "error": "error", "stopped": "stopped", "killed": "killed", "died": "died"}.get(kind, kind)
-    out = [f"{head} in {time.monotonic() - t0:.2f}s" + (f": {res.get('msg')}" if kind != "done" else "")
+    out = ([saved_note] if saved_note else []) + [
+           f"{head} in {time.monotonic() - t0:.2f}s" + (f": {res.get('msg')}" if kind != "done" else "")
            + f"; {api.inputs} inputs" + (f" (look-only: {busy}; api.state not saved)" if busy else "")]
     if res.get("state_error"):
         out.append(f"api.state not saved: {res['state_error']}")
@@ -1198,7 +1424,8 @@ def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str |
 def play(window: str, rules: list[dict] | dict | str | None = None, policy: str | None = None,
          policy_name: str | None = None, policy_patch: list[dict] | None = None, save_as: str | None = None,
          stop_if: str | None = None, duration_s: float | None = None, fps: float | None = None,
-         budget_ms: float = 50, args: dict | list | str | int | float | None = None, reset: bool = False) -> str:
+         budget_ms: float = 50, args: dict | list | str | int | float | None = None, reset: bool = False,
+         ref: str | None = None) -> str:
     """Game mode: act every frame for duration_s (default 20, max 120), with rules= OR a policy.
     Explore first with run() (one script), then write a policy for anything real-time.
     SAVED POLICIES (don't resend code): policy=..., save_as="name" saves it (for this window and globally);
@@ -1242,7 +1469,8 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
       default 50) at most once per cooldown_ms (default 150); hold = key down while true, up when false;
       click = click that object. group: of the rules sharing one, only the first true (in list order)
       acts, so list a dodge before a chase to override it.
-    Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx X.dy (X minus player),
+    Conditions: kind names, X.x X.y X.vx X.vy X.w X.h (center, px/s), X.dx X.dy (X minus the reference
+      kind: the one named 'player', or ref='me' for another name; without it they never hold),
       numbers, comparisons, and/or/not, + - * /, abs min max dist(A, B), t (seconds). X = the instance
       nearest to `player`; over all instances: count(X), count(X, cond), any(X, cond) and
       nearest(X, cond).<attr>, where X inside cond is each instance in turn. A kind that isn't there
@@ -1256,12 +1484,14 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
         raise RuntimeError("play needs rules=, policy= or policy_name= (rules can't be combined with a policy)")
     if policy is not None or policy_name is not None:
         win = _play_target(window)
+        _watch(win)
         source, note = _policy_source(win, policy, policy_name, policy_patch, save_as)
         dur = min(float(duration_s or react.DEFAULT_DURATION_S), react.MAX_DURATION_S)
         with _session("play", win, dur + 1):
             out = _play_policy(window, source, duration_s, fps, budget_ms, args, reset)
+        _touch(win)
         return f"{note}\n{out}" if note else out
-    spec = react.parse(rules, stop_if, duration_s, fps)
+    spec = react.parse(rules, stop_if, duration_s, fps, ref)
     for r in spec.rules:
         if r.action != "click":
             combos = xutil.normalize_keys(r.arg)
@@ -1269,6 +1499,7 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
                 raise RuntimeError(f"{r.action} takes one key combo, not {r.arg!r}")
             r.arg = combos[0]
     win = _play_target(window)
+    _watch(win)
     tr = _tracker_of(win)
     unknown = [k for k in spec.kinds if k not in tr.kinds()]
     with _session("play", win, spec.duration_s + 1):
@@ -1284,8 +1515,15 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
     out = [f"stopped: {res.reason}",
            f"{res.frames} frames in {res.elapsed:.1f}s = {res.fps:.0f} fps (asked {spec.fps:g}); "
            f"{res.inputs} inputs; {lat}"]
+    _touch(win)
     if unknown:
         out.append(f"warning: never learned {', '.join(unknown)}: conditions on them stayed false")
+    if spec.relative and not res.ref_seen:
+        n = spec.relative
+        why = ("it was never learned" if spec.ref not in tr.kinds() else "it was in no frame")
+        out.append(f"WARNING: {n} condition{'s' * (n > 1)} use .dx/.dy but no {spec.ref!r} was seen ({why}; "
+                   f"learned: {', '.join(tr.kinds())}), so they never held. Name your player {spec.ref!r} "
+                   f"with track(learn) or pass ref='<the kind you control>'.")
     out += ["events:"] + res.events
     out.append("last frame: " + (trk.describe(res.objs, guard.rect[0], guard.rect[1]) or "nothing found"))
     return "\n".join(out) + f"\n{_status()}"

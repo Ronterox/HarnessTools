@@ -328,8 +328,8 @@ class Script(Policy):
         """Frame into the shared buffer; the reply the child's api.frame() reads it with."""
         import numpy as np
         f = np.ascontiguousarray(frame, dtype=np.uint8)
-        if f.ndim != 3 or f.shape[2] != 3:
-            raise ValueError(f"frame must be (h, w, 3), not {f.shape}")
+        if f.ndim not in (3, 4) or f.shape[-1] != 3:
+            raise ValueError(f"frame must be (h, w, 3) or (n, h, w, 3), not {f.shape}")
         if f.nbytes > self._cap:
             self._grow(f.nbytes)
         np.frombuffer(self._mm, np.uint8, f.nbytes)[:] = f.reshape(-1)
@@ -552,7 +552,10 @@ class Api:
         if rep["cap"] != self._cap:  # the parent grew the buffer
             self._mm, self._cap = mmap.mmap(self._memfd, rep["cap"]), rep["cap"]
         shape = tuple(rep["shape"])
-        return np.frombuffer(self._mm, np.uint8, shape[0] * shape[1] * 3).reshape(shape).copy()
+        n = 1
+        for v in shape:
+            n *= v
+        return np.frombuffer(self._mm, np.uint8, n).reshape(shape).copy()
 
     def frame(self):
         """The window now: numpy (h, w, 3) uint8 BGR."""
@@ -605,13 +608,30 @@ class Api:
         """Objects track() learned for this window, on a fresh frame (.name .x .y .w .h .vx .vy)."""
         return [_Obj(d) for d in self._call("track_look")]
 
-    def show(self, img, max_side=512):
-        """Attach ONE small image (a frame or a crop) to run()'s result; shrunk to max_side px."""
+    def clip(self, seconds=2, frames=6, after=False):
+        """Recent motion from deskpilot's background recording of the window: (frames, times), frames
+        a (n, h, w, 3) uint8 BGR array of small frames, times their offsets in s (negative = ago).
+        after=True: the NEXT seconds instead (blocks that long)."""
+        rep = self._call("clip", seconds=float(seconds), frames=int(frames), after=bool(after))
+        return self._read(rep), list(rep["times"])
+
+    def show(self, img, max_side=512, labels=None):
+        """Attach ONE small image (a frame, a crop, or several frames (n, h, w, 3) shown side by side,
+        e.g. api.clip()'s, with optional labels) to run()'s result; shrunk to max_side px."""
         import numpy as np
         import cv2
         if self._shown:
             raise RuntimeError("api.show() works once per run()")
         a = np.asarray(img)
+        if a.ndim == 4 and a.shape[0] and a.shape[-1] == 3:
+            parts = []
+            for i, f in enumerate(a):
+                f = np.ascontiguousarray(f, dtype=np.uint8).copy()
+                if labels is not None and i < len(labels):
+                    cv2.putText(f, str(labels[i])[:20], (3, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1,
+                                cv2.LINE_AA)
+                parts += [f, np.full((f.shape[0], 4, 3), 128, np.uint8)]
+            a = np.hstack(parts[:-1])
         if a.ndim == 2:
             a = np.repeat(a[:, :, None], 3, axis=2)
         if a.ndim != 3 or a.shape[2] != 3 or not a.size:
