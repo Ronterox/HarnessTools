@@ -16,8 +16,12 @@ import time
 from . import docs, hook, paths, prompts, style, userstate
 
 SKILLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
-HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
                "Stop", "Notification", "SessionEnd"]
+HOOK_MATCHERS = {
+    "PreToolUse": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+    "PostToolUse": "Write|Edit|MultiEdit",
+}
 
 BACKUPS = 5  # backups kept per doc (userstate backups/, outside the project): one per write grant
 # Claude Code dialogs that would swallow typed keys (and Enter would answer them).
@@ -55,10 +59,17 @@ def init(root, bin_path):
     for ev in HOOK_EVENTS:
         groups = [g for g in hooks.get(ev, []) if not any(ours(h) for h in g.get("hooks", []))]
         entry = {"hooks": [{"type": "command", "command": cmd, "timeout": 10}]}
-        if ev in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
-            entry["matcher"] = "*"
+        if ev in HOOK_MATCHERS:
+            entry["matcher"] = HOOK_MATCHERS[ev]
         groups.append(entry)
         hooks[ev] = groups
+    # Drop legacy PostToolUseFailure entries installed by earlier versions of aic.
+    if "PostToolUseFailure" in hooks:
+        kept = [g for g in hooks["PostToolUseFailure"] if not any(ours(h) for h in g.get("hooks", []))]
+        if kept:
+            hooks["PostToolUseFailure"] = kept
+        else:
+            del hooks["PostToolUseFailure"]
     paths.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
     return settings_path
 

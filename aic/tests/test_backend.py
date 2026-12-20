@@ -167,10 +167,30 @@ class ProjectTest(unittest.TestCase):
         return out.getvalue()
 
     def test_init_idempotent(self):
+        # Seed a legacy PostToolUseFailure entry alongside an unrelated third-party hook.
+        sp = os.path.join(self.root, ".claude", "settings.local.json")
+        s = paths.read_json(sp)
+        s["hooks"]["PostToolUseFailure"] = [
+            {"matcher": "*", "hooks": [{"type": "command", "command": "/x/bin/aic-hook", "timeout": 10}]},
+            {"matcher": "*", "hooks": [{"type": "command", "command": "/other/hook"}]},
+        ]
+        paths.write_text(sp, json.dumps(s, indent=2) + "\n")
         worker.init(self.root, "/x/bin/aic")
-        s = paths.read_json(os.path.join(self.root, ".claude", "settings.local.json"))
+        s = paths.read_json(sp)
         self.assertEqual(len(s["hooks"]["PreToolUse"]), 1)
+        self.assertEqual(s["hooks"]["PreToolUse"][0]["matcher"], "Bash|Write|Edit|MultiEdit|NotebookEdit")
         self.assertEqual(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"], "/x/bin/aic-hook")
+        self.assertEqual(s["hooks"]["PostToolUse"][0]["matcher"], "Write|Edit|MultiEdit")
+        self.assertEqual(len(s["hooks"]["PostToolUseFailure"]), 1)
+        self.assertEqual(s["hooks"]["PostToolUseFailure"][0]["hooks"][0]["command"], "/other/hook")
+        # Without unrelated hooks, PostToolUseFailure is removed cleanly.
+        del s["hooks"]["PostToolUseFailure"]
+        s["hooks"]["PostToolUseFailure"] = [
+            {"matcher": "*", "hooks": [{"type": "command", "command": "/x/bin/aic-hook", "timeout": 10}]}
+        ]
+        paths.write_text(sp, json.dumps(s, indent=2) + "\n")
+        worker.init(self.root, "/x/bin/aic")
+        self.assertNotIn("PostToolUseFailure", paths.read_json(sp)["hooks"])
 
     def test_hook_registers_and_holds_once(self):
         with mock.patch.dict(os.environ, {"TMUX": "/tmp/tmux-1000/work,123,0"}):
