@@ -5,6 +5,7 @@ display, a ~0.1 ms round trip instead of a ~5 ms tool spawn; the tools remain th
 python-xlib is missing or can't connect. Input always goes through xdotool."""
 from __future__ import annotations
 
+import atexit
 import ctypes
 import ctypes.util
 import os
@@ -12,6 +13,7 @@ import re
 import select
 import socket
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -107,8 +109,11 @@ def _xdrop(name: str) -> None:
             pass
 
 
-def _x(fn):
-    """fn(d) on the current display's persistent connection. Raises _NoXlib when python-xlib is
+_CURRENT = object()
+
+
+def _x(fn, display=_CURRENT):
+    """fn(d) on the current display's (or the given display's) persistent connection. Raises _NoXlib when python-xlib is
     missing or can't connect (callers then run the X tools); an X error (say, a window that just
     vanished) is a RuntimeError, as a failing tool would be. A connection whose server went away (a
     stopped sandbox, maybe since restarted on the same number) is reopened once. A server that
@@ -117,7 +122,7 @@ def _x(fn):
     global _xdeadline
     if _xdisplay is None:
         raise _NoXlib
-    name = _xname_of(_display)
+    name = _xname_of(_display if display is _CURRENT else display)
     with _xlock:
         _xdeadline = time.monotonic() + _X_TIMEOUT
         try:
@@ -938,6 +943,155 @@ def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
                     except Exception:
                         pass  # display gone: keep the original error
                     raise
+
+
+# ---------------------------------------------------------------- held keys (game mode)
+
+# combo -> (display it was pressed on, XTEST keycodes, or None when xdotool holds it). Keycodes are
+# reference-counted per display, so shift+a and shift+b held together share one Shift press.
+_held: dict[str, tuple[str | None, list[int] | None]] = {}
+_held_codes: dict[tuple[str | None, int], int] = {}
+_held_lock = threading.RLock()
+
+# The X server keeps an XTEST key down after its client is gone, so a SIGKILLed server would leave
+# it held: keyguard.py, a child started on the first key_down, releases what we report still held
+# once our end of its pipe closes (which the kernel does on any death). Own session: a signal to
+# our process group doesn't take it down with us.
+_guard: subprocess.Popen | None = None
+_guarded: dict[tuple[int, str], None] = {}  # (keycode, display name) we pressed, in press order
+
+
+def _guard_note(op: str, disp: str | None, codes: list[int]) -> None:
+    """Tell the keyguard about keycodes pressed ("d") or released ("u"); best effort, never raises."""
+    global _guard
+    name = _xname_of(disp)
+    for k in codes:
+        if op == "d":
+            _guarded[(k, name)] = None
+        else:
+            _guarded.pop((k, name), None)
+    try:
+        if _guard is None or _guard.poll() is not None:
+            if op == "u" and _guard is None:
+                return
+            _guard = subprocess.Popen(
+                [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "keyguard.py"),
+                 str(os.getpid())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+            lines = [f"d {k} {n}" for k, n in _guarded]  # a fresh guard learns everything held
+        else:
+            lines = [f"{op} {k} {name}" for k in codes]
+        if lines:
+            _guard.stdin.write(("\n".join(lines) + "\n").encode())
+            _guard.stdin.flush()
+    except Exception:
+        _guard = None  # restarted with the full state on the next press
+
+
+def _one_combo(combo: str) -> str:
+    combos = normalize_keys(combo)
+    if len(combos) != 1:
+        raise ValueError(f"one key combo expected, got {combo!r}")
+    return combos[0]
+
+
+def key_down(combo: str) -> None:
+    """Press combo (e.g. "Right", "shift+a") and keep it down until key_up/release_all. XTEST when
+    the keymap has it on level 1/2, else xdotool keydown. Pressing a held combo again does nothing."""
+    c = _one_combo(combo)
+    with _held_lock:
+        if c in _held:
+            return
+        disp = _display
+        try:
+            codes = _x(lambda d: _xcodes(d, [XK.string_to_keysym(_XTEST_NAMES.get(p, p)) for p in c.split("+")])
+                       if _xtest_ok(d, lock_ok=True) else None)
+        except _NoXlib:
+            codes = None
+        _held[c] = (disp, codes)  # before pressing: if that fails halfway, release_all still tries
+        if codes is None:
+            try:
+                run("xdotool", "keydown", c)
+            except Exception:
+                _held.pop(c, None)
+                raise
+            return
+        new = [k for k in codes if not _held_codes.get((disp, k))]
+        for k in codes:
+            _held_codes[(disp, k)] = _held_codes.get((disp, k), 0) + 1
+
+        def press(d):
+            keys = d.query_keymap()
+            # Guard only what we press now; a key already down is the user's (or someone else's).
+            _guard_note("d", disp, [k for k in new if not keys[k // 8] >> (k % 8) & 1])
+            for k in new:
+                d.xtest_fake_input(X.KeyPress, k)
+            d.sync()
+        _x(press)
+
+
+def key_up(combo: str) -> None:
+    """Release a combo held by key_down (keys another held combo shares stay down)."""
+    c = _one_combo(combo)
+    with _held_lock:
+        _release_held(c)
+
+
+def _release_held(c: str) -> None:
+    entry = _held.pop(c, None)
+    if entry is None:
+        return
+    disp, codes = entry
+    if codes is None:
+        e = dict(os.environ)
+        if disp:
+            e["DISPLAY"] = disp
+        r = subprocess.run(["xdotool", "keyup", c], capture_output=True, text=True, timeout=5, env=e)
+        if r.returncode:
+            raise RuntimeError(f"xdotool failed: {r.stderr.strip() or r.returncode}")
+        return
+    up = []
+    for k in codes:
+        n = _held_codes.get((disp, k), 0) - 1
+        if n > 0:
+            _held_codes[(disp, k)] = n
+        else:
+            _held_codes.pop((disp, k), None)
+            up.append(k)
+
+    def release(d):
+        for k in reversed(up):
+            d.xtest_fake_input(X.KeyRelease, k)
+        d.sync()
+    _x(release, disp)
+    _guard_note("u", disp, up)
+
+
+def held_keys() -> list[str]:
+    """Combos deskpilot holds down now, oldest first."""
+    with _held_lock:
+        return list(_held)
+
+
+def release_all() -> None:
+    """Release everything key_down holds. Never raises (also runs at exit)."""
+    locked = _held_lock.acquire(timeout=6)  # a loop thread stuck on a frozen server: go on anyway
+    try:
+        for c in reversed(list(_held)):
+            try:
+                _release_held(c)
+            except Exception:
+                pass
+        _held.clear()
+        _held_codes.clear()
+    except Exception:
+        pass
+    finally:
+        if locked:
+            _held_lock.release()
+
+
+atexit.register(release_all)
 
 
 # Per-keystroke delay of xdotool type, in ms. A character the keymap lacks (é, —, ✓ on a US map)

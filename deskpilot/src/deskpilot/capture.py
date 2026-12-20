@@ -1,0 +1,295 @@
+"""Fast screen grabs for per-frame loops (game mode): MIT-SHM, else plain GetImage.
+
+Uses libxcb through ctypes, on its own connection (not xutil's): unlike libX11, xcb reports a dead
+X server as an error instead of exiting the process, and every reply is awaited with a deadline,
+so a frozen server can't hang the loop either.
+"""
+from __future__ import annotations
+
+import ctypes
+import ctypes.util
+import os
+import select
+import threading
+import time
+
+import numpy as np
+
+from . import xutil
+
+try:
+    import cv2
+except Exception:  # numpy fallback below
+    cv2 = None
+
+_TIMEOUT = 2.0  # s to wait for any reply
+_ZPIXMAP = 2
+
+
+class _Screen(ctypes.Structure):
+    _fields_ = [("root", ctypes.c_uint32), ("default_colormap", ctypes.c_uint32),
+                ("white_pixel", ctypes.c_uint32), ("black_pixel", ctypes.c_uint32),
+                ("current_input_masks", ctypes.c_uint32), ("width_in_pixels", ctypes.c_uint16),
+                ("height_in_pixels", ctypes.c_uint16), ("width_in_mm", ctypes.c_uint16),
+                ("height_in_mm", ctypes.c_uint16), ("min_installed_maps", ctypes.c_uint16),
+                ("max_installed_maps", ctypes.c_uint16), ("root_visual", ctypes.c_uint32),
+                ("backing_stores", ctypes.c_uint8), ("save_unders", ctypes.c_uint8),
+                ("root_depth", ctypes.c_uint8), ("allowed_depths_len", ctypes.c_uint8)]
+
+
+class _ScreenIter(ctypes.Structure):
+    _fields_ = [("data", ctypes.POINTER(_Screen)), ("rem", ctypes.c_int), ("index", ctypes.c_int)]
+
+
+class _Cookie(ctypes.Structure):
+    _fields_ = [("sequence", ctypes.c_uint)]
+
+
+class _GeomReply(ctypes.Structure):
+    _fields_ = [("response_type", ctypes.c_uint8), ("depth", ctypes.c_uint8), ("sequence", ctypes.c_uint16),
+                ("length", ctypes.c_uint32), ("root", ctypes.c_uint32), ("x", ctypes.c_int16),
+                ("y", ctypes.c_int16), ("width", ctypes.c_uint16), ("height", ctypes.c_uint16),
+                ("border_width", ctypes.c_uint16)]
+
+
+class _ImageReply(ctypes.Structure):  # xcb_get_image_reply_t and xcb_shm_get_image_reply_t share this head
+    _fields_ = [("response_type", ctypes.c_uint8), ("depth", ctypes.c_uint8), ("sequence", ctypes.c_uint16),
+                ("length", ctypes.c_uint32), ("visual", ctypes.c_uint32), ("size", ctypes.c_uint32)]
+
+
+_libs = None
+_libs_lock = threading.Lock()
+
+
+def _load():
+    """libxcb, libxcb-shm (None if missing) and libc, with argument types, loaded once."""
+    global _libs
+    with _libs_lock:
+        if _libs:
+            return _libs
+        xcb = ctypes.CDLL(ctypes.util.find_library("xcb") or "libxcb.so.1")
+        try:
+            shm = ctypes.CDLL(ctypes.util.find_library("xcb-shm") or "libxcb-shm.so.0")
+        except OSError:
+            shm = None
+        libc = ctypes.CDLL(None, use_errno=True)
+        P, U32, U16, I16, U8 = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint16, ctypes.c_int16, ctypes.c_uint8
+        sig = {
+            (xcb, "xcb_connect"): ([ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)], P),
+            (xcb, "xcb_connection_has_error"): ([P], ctypes.c_int),
+            (xcb, "xcb_disconnect"): ([P], None),
+            (xcb, "xcb_get_setup"): ([P], P),
+            (xcb, "xcb_setup_roots_iterator"): ([P], _ScreenIter),
+            (xcb, "xcb_get_file_descriptor"): ([P], ctypes.c_int),
+            (xcb, "xcb_flush"): ([P], ctypes.c_int),
+            (xcb, "xcb_generate_id"): ([P], U32),
+            (xcb, "xcb_poll_for_reply"): ([P, ctypes.c_uint, ctypes.POINTER(P), ctypes.POINTER(P)], ctypes.c_int),
+            (xcb, "xcb_poll_for_event"): ([P], P),
+            (xcb, "xcb_get_geometry"): ([P, U32], _Cookie),
+            (xcb, "xcb_get_image"): ([P, U8, U32, I16, I16, U16, U16, U32], _Cookie),
+            (xcb, "xcb_get_image_data"): ([P], P),
+            (xcb, "xcb_get_image_data_length"): ([P], ctypes.c_int),
+            (libc, "shmget"): ([ctypes.c_int, ctypes.c_size_t, ctypes.c_int], ctypes.c_int),
+            (libc, "shmat"): ([ctypes.c_int, P, ctypes.c_int], P),
+            (libc, "shmdt"): ([P], ctypes.c_int),
+            (libc, "shmctl"): ([ctypes.c_int, ctypes.c_int, P], ctypes.c_int),
+            (libc, "free"): ([P], None),
+        }
+        if shm:
+            sig.update({
+                (shm, "xcb_shm_query_version"): ([P], _Cookie),
+                (shm, "xcb_shm_attach"): ([P, U32, U32, U8], _Cookie),
+                (shm, "xcb_shm_detach"): ([P, U32], _Cookie),
+                (shm, "xcb_shm_get_image"): ([P, U32, I16, I16, U16, U16, U32, U8, U32, U32], _Cookie),
+            })
+        for (lib, name), (args, res) in sig.items():
+            f = getattr(lib, name)
+            f.argtypes, f.restype = args, res
+        _libs = (xcb, shm, libc)
+        return _libs
+
+
+class Grabber:
+    """Grabs one screen rectangle again and again. grab() returns a (h, w, 3) uint8 BGR array that
+    is reused: valid until the next grab(). Parts of the rect off the screen come back black."""
+
+    def __init__(self, rect: tuple[int, int, int, int]):
+        self._xcb, self._shm_lib, self._libc = _load()
+        self._lock = threading.Lock()
+        self._c = None
+        self._shmid, self._addr, self._seg, self._shm_size = -1, None, 0, 0
+        name = xutil.current_display() or os.environ.get("DISPLAY", "")
+        c = self._xcb.xcb_connect(name.encode(), None)
+        if not c or self._xcb.xcb_connection_has_error(c):
+            if c:
+                self._xcb.xcb_disconnect(c)
+            raise RuntimeError(f"can't connect to X display {name!r}")
+        self._c, self.display = c, name
+        self._fd = self._xcb.xcb_get_file_descriptor(c)
+        self._root = self._xcb.xcb_setup_roots_iterator(self._xcb.xcb_get_setup(c)).data.contents.root
+        self._use_shm = self._shm_lib is not None and self._shm_query()
+        self.rect = (0, 0, 0, 0)
+        try:
+            self.move(rect)
+        except BaseException:
+            self.close()
+            raise
+
+    # ------------------------------------------------------------ xcb plumbing
+
+    def _reply(self, cookie: _Cookie):
+        """The reply to a request (a malloc'd pointer, freed by the caller), within _TIMEOUT."""
+        xcb, c = self._xcb, self._c
+        xcb.xcb_flush(c)
+        end = time.monotonic() + _TIMEOUT
+        reply, err = ctypes.c_void_p(), ctypes.c_void_p()
+        while True:
+            if xcb.xcb_poll_for_reply(c, cookie.sequence, ctypes.byref(reply), ctypes.byref(err)):
+                if err.value:
+                    code = ctypes.cast(err, ctypes.POINTER(ctypes.c_uint8))[1]
+                    self._libc.free(err)
+                    raise RuntimeError(f"X request failed (error code {code})")
+                if not reply.value:
+                    raise RuntimeError("X connection lost")
+                return reply.value
+            if xcb.xcb_connection_has_error(c):
+                raise RuntimeError("X connection lost")
+            left = end - time.monotonic()
+            if left <= 0:
+                raise RuntimeError(f"X server {self.display} did not answer within {_TIMEOUT:g} s")
+            select.select([self._fd], [], [], left)
+
+    def _shm_query(self) -> bool:
+        try:
+            self._libc.free(self._reply(self._shm_lib.xcb_shm_query_version(self._c)))
+            return True
+        except RuntimeError:  # no MIT-SHM (remote display, or disabled)
+            return False
+
+    def _root_size(self) -> tuple[int, int]:
+        r = self._reply(self._xcb.xcb_get_geometry(self._c, self._root))
+        try:
+            g = _GeomReply.from_address(r)
+            return g.width, g.height
+        finally:
+            self._libc.free(r)
+
+    def _shm_free(self) -> None:
+        if self._seg:
+            self._shm_lib.xcb_shm_detach(self._c, self._seg)
+            self._xcb.xcb_flush(self._c)
+            self._seg = 0
+        if self._addr:
+            self._libc.shmdt(self._addr)
+            self._addr = None
+        self._shm_size = 0
+
+    def _shm_alloc(self, size: int) -> bool:
+        """A shared segment of size bytes attached to us and the server; False if that fails."""
+        shmid = self._libc.shmget(0, size, 0o1600)  # IPC_PRIVATE, IPC_CREAT | 0600
+        if shmid < 0:
+            return False
+        addr = self._libc.shmat(shmid, None, 0)
+        if addr in (None, ctypes.c_void_p(-1).value):
+            self._libc.shmctl(shmid, 0, None)  # IPC_RMID
+            return False
+        seg = self._xcb.xcb_generate_id(self._c)
+        seq = self._shm_lib.xcb_shm_attach(self._c, seg, shmid, 0).sequence
+        try:
+            self._root_size()  # a round trip: the server has attached (or failed) after it
+            ok = True
+        except RuntimeError:
+            ok = False
+        while ev := self._xcb.xcb_poll_for_event(self._c):  # an attach error lands here (unchecked)
+            b = ctypes.cast(ev, ctypes.POINTER(ctypes.c_uint8))
+            if b[0] == 0 and (b[2] | b[3] << 8) == seq & 0xFFFF:
+                ok = False
+            self._libc.free(ev)
+        self._libc.shmctl(shmid, 0, None)  # freed once both sides detach, even if we crash
+        self._addr, self._seg, self._shm_size = addr, seg, size
+        if not ok:
+            self._shm_free()
+        return ok
+
+    # ------------------------------------------------------------ public
+
+    def move(self, rect) -> None:
+        """Follow a moved/resized window: grab rect = (x, y, w, h) from now on."""
+        x, y, w, h = (int(v) for v in rect)
+        if w <= 0 or h <= 0:
+            raise ValueError(f"empty grab rect {rect}")
+        with self._lock:
+            sw, sh = self._root_size()
+            # The part of the rect on the screen, in screen and in output coordinates.
+            x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, sw), min(y + h, sh)
+            self._clip = (x0, y0, max(0, x1 - x0), max(0, y1 - y0))
+            self._at = (x0 - x, y0 - y)
+            if (w, h) != self.rect[2:]:
+                self._out = np.zeros((h, w, 3), np.uint8)
+            else:
+                self._out[:] = 0
+            size = w * h * 4
+            if self._use_shm and size > self._shm_size:
+                self._shm_free()
+                if not self._shm_alloc(size):
+                    self._use_shm = False
+            self.rect = (x, y, w, h)
+
+    def grab(self) -> np.ndarray:
+        with self._lock:
+            if self._c is None:
+                raise RuntimeError("grabber closed")
+            cx, cy, cw, ch = self._clip
+            if not cw or not ch:
+                return self._out
+            if self._use_shm:
+                r = self._reply(self._shm_lib.xcb_shm_get_image(self._c, self._root, cx, cy, cw, ch,
+                                                                0xFFFFFFFF, _ZPIXMAP, self._seg, 0))
+                try:
+                    rep = _ImageReply.from_address(r)
+                    depth, size = rep.depth, rep.size
+                finally:
+                    self._libc.free(r)
+                data = (ctypes.c_uint8 * size).from_address(self._addr)
+                r = None
+            else:
+                r = self._reply(self._xcb.xcb_get_image(self._c, _ZPIXMAP, self._root, cx, cy, cw, ch, 0xFFFFFFFF))
+                depth = _ImageReply.from_address(r).depth
+                size = self._xcb.xcb_get_image_data_length(r)
+                data = (ctypes.c_uint8 * size).from_address(self._xcb.xcb_get_image_data(r))
+            try:
+                if size != cw * ch * 4 or depth not in (24, 32):
+                    raise RuntimeError(f"unsupported screen format (depth {depth}, {size} bytes for {cw}x{ch})")
+                bgrx = np.frombuffer(data, np.uint8, cw * ch * 4).reshape(ch, cw, 4)
+                ax, ay = self._at
+                dst = self._out[ay:ay + ch, ax:ax + cw]
+                if cv2 is not None and dst.flags.c_contiguous:
+                    cv2.cvtColor(bgrx, cv2.COLOR_BGRA2BGR, dst=dst)
+                else:
+                    dst[:] = bgrx[:, :, :3]
+            finally:
+                if r is not None:
+                    self._libc.free(r)
+            return self._out
+
+    def close(self) -> None:
+        with self._lock:
+            if self._c is None:
+                return
+            try:
+                self._shm_free()
+            finally:
+                self._xcb.xcb_disconnect(self._c)
+                self._c = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
