@@ -141,8 +141,11 @@ def tree(text):
         n["parent_key"] = p["key"] if p else None
         n["context"] = (p["context"] + "\n" if p else "") + n["text"] + " // " + n["note"]
         n["hash"] = _hash(n["context"])
+    kids = {}
+    for c in nodes:
+        kids.setdefault(c["parent"], []).append(c["key"])
     for n in nodes:
-        n["children"] = [c["key"] for c in nodes if c["parent"] == n["line"]]
+        n["children"] = list(kids.get(n["line"], ()))
     return nodes
 
 
@@ -227,8 +230,9 @@ def subtree(nodes, node):
     return out
 
 
-def ancestors(nodes, node):
-    by_line = {n["line"]: n for n in nodes}
+def ancestors(nodes, node, by_line=None):
+    """node's ancestors, the root first. `by_line`: {line: node} of `nodes`, when the caller has it (a loop)."""
+    by_line = {n["line"]: n for n in nodes} if by_line is None else by_line
     out, p = [], node["parent"]
     while p:
         out.insert(0, by_line[p])
@@ -260,18 +264,46 @@ def fields(nodes, node):
     return out
 
 
-def own_block(text, nodes, node):
+def _all_fields(nodes, by_line=None):
+    """{line: fields(nodes, that node)} of every node at once (one pass, instead of one pass per node)."""
+    by_line = {n["line"]: n for n in nodes} if by_line is None else by_line
+    out = {n["line"]: [] for n in nodes}
+    for n in nodes:  # (in order: each list is in the order fields() gives)
+        if n["name"].startswith("{"):
+            p = n["parent"]
+            while p in out:  # (a field of its parent, and of the owners of a parent that is a field itself)
+                out[p].append(n)
+                if not by_line[p]["name"].startswith("{"):
+                    break
+                p = by_line[p]["parent"]
+    return out
+
+
+_RAW = [(None, None)]  # (the text own_block last split, its lines): a doc is split once, not once per concept
+
+
+def _raw_lines(text):
+    t, lines = _RAW[0]
+    if t is not text:
+        lines = text.replace("\r\n", "\n").split("\n")
+        _RAW[0] = (text, lines)  # (one assignment: a thread never sees one text's lines with another)
+    return lines
+
+
+def own_block(text, nodes, node, flds=None):
     """A concept's own text as written, indented from its line: its line, its `//` lines and its
-    `{ fields }` children (fields()), not its other children (concepts of their own)."""
-    raw = text.replace("\r\n", "\n").split("\n")
-    nums = sorted(sum(([n["line"]] + n["note_lines"] for n in [node] + fields(nodes, node)), []))
+    `{ fields }` children (fields()), not its other children (concepts of their own). `flds`: fields(nodes,
+    node), when the caller has it (_all_fields)."""
+    raw = _raw_lines(text)
+    nums = sorted(sum(([n["line"]] + n["note_lines"] for n in [node] + (fields(nodes, node) if flds is None
+                                                                         else flds)), []))
     return [raw[i - 1][node["indent"]:] if raw[i - 1][:node["indent"]].strip() == "" else raw[i - 1].strip()
             for i in nums]
 
 
-def _own_hash(text, nodes, node):
+def _own_hash(text, nodes, node, flds=None):
     """A hash of the concept's own text (own_block), spacing aside: what a judgement of it was about."""
-    return _hash("\n".join(_norm(x) for x in own_block(text, nodes, node)))
+    return _hash("\n".join(_norm(x) for x in own_block(text, nodes, node, flds)))
 
 
 def _same(a, b):
@@ -288,10 +320,11 @@ def _is_test(rel):
         or base == "conftest.py"
 
 
-def _text(p):
-    """A text file's content, or None: too big, binary, credential-like, unreadable."""
+def _text(p, dirs=None):
+    """A text file's content, or None: too big, binary, credential-like, unreadable. `dirs`: for
+    anchors.sensitive, when many files are read at once."""
     try:
-        if os.path.getsize(p) > MAX_FILE_BYTES or anchors.sensitive(p):
+        if os.path.getsize(p) > MAX_FILE_BYTES or anchors.sensitive(p, dirs):
             return None
         with open(p, "rb") as f:
             raw = f.read()
@@ -338,6 +371,12 @@ def run_file(rel, text):
     return rel == "start" and graph.interpreter(text) in ("", "sh", "bash", "zsh", "dash", "ksh")
 
 
+class Units(dict):
+    """scan()'s answer, a dict, with `texts`: {rel: text} of the files it read (graph.build uses them instead of
+    reading every file again)."""
+    texts = None
+
+
 def scan(root):
     """Every unit of code in the project, read fresh: files in the readers
     engine's languages (Python and extensionless scripts with a python or shell
@@ -346,16 +385,17 @@ def scan(root):
     there (without it: one unit per file, and readers.notice says why); templates into their pieces (markup.split,
     _markup_units); every other text file as one unit. Binaries, credential-like files and the root `start` file
     (run_file) are skipped (see _files for which files). -> {id: {id, file, symbol, kind, start, end, hash, src, test}}
-    (a unit from the engine also has `foreign`: its facts, for graph.link)"""
-    texts, rels = {}, _files(root)
+    (a unit from the engine also has `foreign`: its facts, for graph.link). The dict is a Units: `texts` too."""
+    texts, rels, dirs = {}, _files(root), {}
     for rel in rels:
-        text = _text(os.path.join(root, rel))
+        text = _text(os.path.join(root, rel), dirs)
         if text is not None and not run_file(rel, text):
             texts[rel] = text
     other = readers.export(root, texts, rels)
     if readers.HINTS:  # (compile --doc, concepts, graph: once a project has a generic language or framework)
         readers.say_hints(root, texts, rels)
-    units = {}
+    units = Units()
+    units.texts = texts
     for rel, text in texts.items():
         got = (_foreign_units(rel, text, other.get(rel)) or _markup_units(rel, text)) or \
             [_unit(rel, None, "file", 1, max(1, text.count("\n") + (not text.endswith("\n"))), text)]
@@ -611,7 +651,8 @@ def indexed_docs(root):
 def _pending_keys(text, nodes, idx):
     """The concepts of `text` still to build against index `idx`: pending ones (_pending) and new ones."""
     by_key = match(nodes, (idx or {}).get("concepts") or [])
-    return [n["key"] for n in nodes if _shape(nodes, n) is n
+    by_line = {n["line"]: n for n in nodes}
+    return [n["key"] for n in nodes if _shape(nodes, n, by_line) is n
             and (n["key"] not in by_key or _pending(text, nodes, by_key, n))]
 
 
@@ -715,6 +756,17 @@ def _merge(p, res):
     got_s = {s["id"]: s for s in res.get("symbols") or [] if isinstance(s, dict) and s.get("id") in units
              and not units[s["id"]]["test"]}
     g = p.get("graph") or {"units": {}}
+    # {concept line: the answered symbols that name it, in their order} (a symbol's `concepts` not a list: looked
+    # for in it per concept, as `in` does)
+    by_concept = {} if all(isinstance(s.get("concepts") or [], list) for s in got_s.values()) else None
+    for i, s in got_s.items() if by_concept is not None else ():
+        for x in s.get("concepts") or []:
+            try:
+                hit = by_concept.setdefault(x, [])
+            except TypeError:  # (not hashable: never a line)
+                continue
+            if not hit or hit[-1] != i:
+                hit.append(i)
     asked_c = {n["key"] for n in p["ask_nodes"]}
     asked_s = {u["id"] for u in p["ask_units"]}
     drop = p["gone"] | set(got_s)
@@ -728,9 +780,13 @@ def _merge(p, res):
         else:
             code = [i for i in old.get("code") or [] if i not in drop]
             status, message, h = old.get("status") or "ok", old.get("message") or "", n["hash"]
-        for i, s in got_s.items():
-            if n["line"] in (s.get("concepts") or []):
+        if by_concept is not None:
+            for i in by_concept.get(n["line"], ()):  # (append: `code` is the model's, a list or not)
                 code.append(i)
+        else:
+            for i, s in got_s.items():
+                if n["line"] in (s.get("concepts") or []):
+                    code.append(i)
         code = _uniq(i for i in code if i in units and not units[i]["test"])
         near = graph.tests_reaching(g, code)
         tests = sorted(near, key=lambda t: (near[t], t))
@@ -757,8 +813,9 @@ def _merge(p, res):
     def head_judged(old, n):
         return old.get("status", "ok") == "ok" and not old.get("tries") and old.get("hash") is not None \
             and old.get("hash") == n["hash"]
+    flds = _all_fields(nodes, by_line)
     for n, c in zip(nodes, concepts):
-        old, own = old_of.get(n["key"]) or {}, _own_hash(p["text"], nodes, n)
+        old, own = old_of.get(n["key"]) or {}, _own_hash(p["text"], nodes, n, flds[n["line"]])
         if n["key"] in got_c:
             c["ok_hash"] = own if c["status"] == "ok" else None
         elif "ok_hash" in old and not (not stamped and old["ok_hash"] is None and old.get("ok_text") is None
@@ -775,8 +832,9 @@ def _merge(p, res):
     sure = {c["key"] for n, c in zip(nodes, concepts) if c["status"] == "ok" and c["hash"] is not None
             and (n["key"] in got_c or (n["key"] not in asked_c and c["judged"]))}
     for n, c in zip(nodes, concepts):
-        ok = all(x["key"] in sure for x in [n] + fields(nodes, n))
-        c["ok_text"] = "\n".join(own_block(p["text"], nodes, n)) if ok else (old_of.get(n["key"]) or {}).get("ok_text")
+        ok = all(x["key"] in sure for x in [n] + flds[n["line"]])
+        c["ok_text"] = "\n".join(own_block(p["text"], nodes, n, flds[n["line"]])) if ok else \
+            (old_of.get(n["key"]) or {}).get("ok_text")
     symbols = []
     for i in sorted(units):
         u, s, old = units[i], got_s.get(i), ps.get(i) or {}
@@ -813,10 +871,17 @@ def _removed(p, concepts):
 
 
 def _uniq(xs):
-    out = []
+    """xs without repeats, in order."""
+    out, seen = [], set()
     for x in xs:
-        if x not in out:
-            out.append(x)
+        try:
+            if x in seen:
+                continue
+            seen.add(x)
+        except TypeError:  # (not hashable: looked for in the list)
+            if x in out:
+                continue
+        out.append(x)
     return out
 
 
@@ -859,10 +924,14 @@ def _item(kind, sev, c, msg):
 
 
 # -- reading the index against the doc as it is now ----------------------------
-def _current(root, doc):
-    """(nodes, index entries by current key, units by id, index) for the doc as saved now."""
+def _current(root, doc, text=None):
+    """(nodes, index entries by current key, units by id, index) for the doc as saved now (`text`: a list to
+    which the doc's text is added, for a caller that needs it too)."""
     idx = load_index(root, doc)
-    nodes = tree(docs.read(root, doc))
+    t = docs.read(root, doc)
+    if text is not None:
+        text.append(t)
+    nodes = tree(t)
     return nodes, match(nodes, idx["concepts"]), {s["id"]: s for s in idx["symbols"]}, idx
 
 
@@ -948,12 +1017,12 @@ def touch(root, doc, query, units=None, g=None, current=None):
     keys = {n["key"] for n in sub}
     code = _uniq(i for n in sub for i in (by_key.get(n["key"]) or {}).get("code") or [] if i in syms)
     up = {n["key"] for n in ancestors(nodes, node)}
-    shared = []
+    shared, code_set = [], set(code)
     for n in nodes:
         c = by_key.get(n["key"])
         if n["key"] in keys or n["key"] in up or not c:
             continue
-        both = [i for i in c["code"] if i in code]
+        both = [i for i in c["code"] if i in code_set]
         if both:
             shared.append({"line": n["line"], "key": n["key"], "text": n["text"], "code": both})
     if units is None:
@@ -966,16 +1035,17 @@ def touch(root, doc, query, units=None, g=None, current=None):
     r = {"doc": doc, "concept": {"line": node["line"], "key": node["key"], "text": node["text"], "note": node["note"],
                                  "status": (by_key.get(node["key"]) or {}).get("status", "not indexed")},
          "code": [dict(syms[i]) for i in code], "shared": shared, "tests": tests}
-    r.update(_through(g, units, code))
+    r.update(_through(g, units, code, near))
     r.update(_reach(g, units, nodes, by_key, code, keys))
     return r
 
 
-def _through(g, units, ids):
+def _through(g, units, ids, near=None):
     """{layout_tests: [span + hops], nearest first, through: [[verb, template]]}: the tests that reach `ids`
     only through a page that extends or imports their template (graph.tests_through_layouts). Shown as one
-    line (_through_line) in touch, hover and build, listed by `aic tests`."""
-    near, via = graph.tests_through_layouts(g, ids)
+    line (_through_line) in touch, hover and build, listed by `aic tests`. `near`: graph.tests_reaching(g, ids),
+    when the caller has it."""
+    near, via = graph.tests_through_layouts(g, ids, near)
     return {"layout_tests": [dict(span(units[t]), hops=near[t]) for t in sorted(near, key=lambda t: (near[t], t))
                              if t in units], "through": [list(v) for v in via]}
 
@@ -1204,7 +1274,7 @@ def tests_of(root, doc, query):
         return r
     near = graph.tests_reaching(g, ids)
     r["tests"] = [dict(span(units[x]), hops=near[x]) for x in sorted(near, key=lambda x: (near[x], x)) if x in units]
-    r.update(_through(g, units, ids))
+    r.update(_through(g, units, ids, near))
     return r
 
 
@@ -1237,8 +1307,10 @@ def hover(root, doc, query):
     _say_readers()
     g = graph.build(root, units)
     doc = doc or default_doc(root)
-    r = touch(root, doc, query, units, g)
-    nodes, by_key, _, _ = _current(root, doc)
+    read = []
+    current = _current(root, doc, read)  # (read once: touch's, and this one's)
+    r = touch(root, doc, query, units, g, current)
+    nodes, by_key, _, _ = current
     e = by_key.get(r["concept"]["key"])
     d = paths.read_json(docs.diag_path(cdir(root), doc)) or {}
     msgs = [it["message"] for it in d.get("items") or [] if isinstance(it, dict) and e and it.get("file") == "doc"
@@ -1246,7 +1318,7 @@ def hover(root, doc, query):
     c = r["concept"]
     comment = " ".join(x for x in (c["text"].partition("//")[2].strip(), c["note"]) if x)
     # pending build (and when a build sent it as it is now): its own, or its owner's for a `{ fields }` line
-    text = docs.read(root, doc)
+    text = read[0]
     n = _shape(nodes, find_node(nodes, c["key"]))
     pending = ""
     if _pending(text, nodes, by_key, n):
@@ -1315,9 +1387,14 @@ def touch_text(r, st=style.PLAIN):
 def _tops(shared, st=style.PLAIN):
     """`Ln key` of each concept whose ancestors are not in the list too, with how many of its descendants are."""
     keys = [s["key"] for s in shared]
+    have, under = set(keys), {}  # under: {key: how many of keys start with key + "/"}
+    for k in keys:
+        for i, ch in enumerate(k):
+            if ch == "/":
+                under[k[:i]] = under.get(k[:i], 0) + 1
     return ["%s%s" % (_ref(s["line"], s["key"], st), "".join(st.aside(" (+%d under it)" % n) for n in [
-        sum(k.startswith(s["key"] + "/") for k in keys)] if n)) for s in shared
-            if not any(s["key"].startswith(k + "/") for k in keys)]
+        under.get(s["key"], 0)] if n)) for s in shared
+            if not any(ch == "/" and s["key"][:i] in have for i, ch in enumerate(s["key"]))]
 
 
 def _reach_lines(r, st=style.PLAIN):
@@ -1408,7 +1485,8 @@ def find_text(r, st=style.PLAIN):
 
 
 def _indent_unit(nodes):
-    steps = [c["indent"] - p["indent"] for p in nodes for c in nodes if c["parent"] == p["line"]]
+    by_line = {n["line"]: n for n in nodes}
+    steps = [c["indent"] - by_line[c["parent"]]["indent"] for c in nodes if c["parent"] in by_line]
     return min([s for s in steps if s > 0] or [4])
 
 
@@ -1639,9 +1717,10 @@ def _unchecked(text, nodes, c, node):
     return c.get("ok_text") is None and c.get("status") == "ok" and bool(c.get("tries"))
 
 
-def _shape(nodes, node):
-    """A `{ fields }` concept's owner (the concept whose text it is part of); else the concept itself."""
-    by_line = {n["line"]: n for n in nodes}
+def _shape(nodes, node, by_line=None):
+    """A `{ fields }` concept's owner (the concept whose text it is part of); else the concept itself.
+    `by_line`: {line: node} of `nodes`, when the caller has it (a loop)."""
+    by_line = {n["line"]: n for n in nodes} if by_line is None else by_line
     while node["name"].startswith("{") and node["parent"]:
         node = by_line[node["parent"]]
     return node
@@ -1840,15 +1919,17 @@ def build(root, doc, line_from=None, line_to=None, keep=False):
     ctx = _context(root, doc, idx, text0, keep)
     nodes = ctx["nodes"]
     if line_from is None:
-        picked = [n for n in nodes if _shape(nodes, n) is n and _pending(ctx["text"], nodes, ctx["by_key"], n)]
+        by_line = {n["line"]: n for n in nodes}
+        picked = [n for n in nodes if _shape(nodes, n, by_line) is n
+                  and _pending(ctx["text"], nodes, ctx["by_key"], n)]
         if not picked:
             raise prompts.PromptError("nothing to build: the doc and the code match")
     else:
         a, b = line_from, line_to or line_from
-        picked = []
+        picked, by_line = [], {n["line"]: n for n in nodes}
         for n in nodes:
             if a <= n["line"] <= b or any(a <= x <= b for x in n["note_lines"]):
-                owner = _shape(nodes, n)
+                owner = _shape(nodes, n, by_line)
                 if owner not in picked:
                     picked.append(owner)
         if not picked:

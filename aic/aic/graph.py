@@ -94,18 +94,25 @@ def _read(root, rel):
         return None
 
 
-def build(root, units, cache=True):
+def _as_read(text):
+    """A text as _read reads it (text mode: \r\n and \r are \n) from one read as bytes and decoded (concepts._text)."""
+    return text.replace("\r\n", "\n").replace("\r", "\n") if "\r" in text else text
+
+
+def build(root, units, cache=True, texts=None):
     """The graph of the project whose units concepts.scan() found:
     -> {version, entries: [id], units: {id: {entry, calls, error_calls, refs,
     uses, data, codes, aborts, handled_by, called_by, used_by, refd_by,
     reached_from: {entry id: hops}}}} (empty fields left out). Each file's
-    facts are reused from the cache while its content hash is the same."""
+    facts are reused from the cache while its content hash is the same.
+    `texts`: {rel: text} the scan read (default: those it kept with `units`, else each file is read again)."""
+    texts = getattr(units, "texts", None) if texts is None else texts
     old = paths.read_json(cache_path(root), {}) if cache else {}
     old = old.get("files") if isinstance(old, dict) and old.get("version") == signature(root) else {}
     old = old if isinstance(old, dict) else {}
     new, changed = {}, False
     for rel in sorted({u["file"] for u in units.values()}):
-        text = _read(root, rel)
+        text = _as_read(texts[rel]) if texts is not None and isinstance(texts.get(rel), str) else _read(root, rel)
         if text is None:
             continue
         h = hashlib.sha1(text.encode("utf-8")).hexdigest()
@@ -122,12 +129,23 @@ def link(files, units):
     """The graph from every unit's facts (its `foreign`: the readers engine's) and the templates'
     (`files`: build's per-file facts) (see build)."""
     out = {i: {} for i in units}
+    seen = {}  # (uid, field) -> the set of what out[uid][field] has (a list: in the order added)
 
     def add(uid, field, x):
         if uid in out and x is not None and x != uid:
-            out[uid].setdefault(field, [])
-            if x not in out[uid][field]:
-                out[uid][field].append(x)
+            xs = out[uid].setdefault(field, [])
+            try:
+                have = seen[(uid, field)]
+            except KeyError:
+                have = seen[(uid, field)] = set(xs)
+            try:
+                if x in have:
+                    return
+                have.add(x)
+            except TypeError:  # (not hashable: looked for in the list, as it was)
+                if x in xs:
+                    return
+            xs.append(x)
 
     entries = {}
     for uid, u in units.items():  # the readers engine's entries (readers.py)
@@ -367,6 +385,7 @@ def tests_reaching(g, ids):
     U = g["units"]
     ids = [i for i in ids if i in U]
     good, todo = {i: 0 for i in ids}, collections.deque(ids)
+    ids = set(ids)
     while todo:
         y = todo.popleft()
         x = U[y]
@@ -380,15 +399,17 @@ def tests_reaching(g, ids):
     return {t: d for t, d in good.items() if (U[t].get("entry") or {}).get("kind") == "test"}
 
 
-def tests_through_layouts(g, ids):
+def tests_through_layouts(g, ids, direct=None):
     """The tests that reach `ids` only through a template a page uses (the layout it extends, a block it
     overrides, a macro file it imports): tests_reaching's walk, also taking a template's `used_by` where it
     is not one of `ids`. -> ({test id: hops} not in tests_reaching(g, ids), [(verb, template file)] crossed,
-    verb `extend` or `import`). Kept apart so a layout's nav is not listed with every test of the app."""
+    verb `extend` or `import`). Kept apart so a layout's nav is not listed with every test of the app.
+    `direct`: tests_reaching(g, ids), when the caller has it already."""
     U = g["units"]
     ids = [i for i in ids if i in U]
-    direct = tests_reaching(g, ids)
+    direct = tests_reaching(g, ids) if direct is None else direct
     good, todo, via = {i: 0 for i in ids}, collections.deque(ids), set()
+    ids = set(ids)
     while todo:
         y = todo.popleft()
         x = U[y]

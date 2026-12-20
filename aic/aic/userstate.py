@@ -9,12 +9,9 @@ a descriptor opened without following a symlink, when it is a regular file owned
 by no one else, in a directory owned by this user and writable by no one else. A relative XDG_STATE_HOME is
 ignored (the XDG spec). The hook imports this: stdlib only, nothing that can fail at import.
 """
-import hashlib
 import json
-import math
 import os
 import stat
-import tempfile
 
 NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 
@@ -27,6 +24,7 @@ def base():
 
 
 def project_dir(root):
+    import hashlib  # (here: the hook imports this module on every tool call)
     return os.path.join(base(), hashlib.sha256(os.path.realpath(root).encode("utf-8")).hexdigest())
 
 
@@ -60,10 +58,6 @@ def ensure_dir(d):
     return d
 
 
-def _finite(x):
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def read_json(p):
     """The JSON at `p` when it is one of ours (see the module), else None."""
     if not _private_dir(os.path.dirname(p)):
@@ -90,7 +84,8 @@ def read_json(p):
 def write_json(p, data):
     """Atomically, 0600, in a private directory."""
     d = ensure_dir(os.path.dirname(p))
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    from .paths import _mkstemp  # (tempfile.mkstemp's flags and names, without importing tempfile)
+    fd, tmp = _mkstemp(d, ".tmp-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, allow_nan=False)

@@ -68,6 +68,17 @@ IMPORTS = [re.compile(p, re.M) for p in (
     r"^\s*(?:alias|import|use|require)\s+([A-Z][\w.]*)",  # Elixir
     r"""\b(?:pre)?load\(\s*["']([^"']+)["']""", r"""^\s*extends\s+["']([^"']+)["']""")]  # GDScript
 GO_IMPORTS = re.compile(r"^\s*import\s*\(([^)]*)\)", re.M)  # Go's `import ( "net/http" \n chi "github.com/..." )`
+# pattern -> the words a text must have for it to match at all: each group, one of its words (imports() skips a
+# pattern whose words are not in the text: the same answer, without scanning the text with it)
+_NEEDS = {r"^\s*from\s+([\w.]+)\s+import\b": (("from",), ("import",)), r"^\s*import\s+(?:static\s+)?([\w.]+)": (("import",),),
+          r"""\bimport\s[^'"\n;]*?from\s*['"]([^'"]+)['"]""": (("import",), ("from",)),
+          r"""^\s*import\s+['"]([^'"]+)['"]""": (("import",),),
+          r"""\brequire(?:_relative|_once)?\s*\(?\s*['"]([^'"]+)['"]""": (("require",),),
+          r"^\s*(?:pub\s+)?(?:use|extern\s+crate)\s+([\w:\\]+)": (("use", "extern"),),
+          r"^\s*using\s+(?:static\s+)?([\w.]+)\s*;": (("using",),), r"""^\s*#\s*include\s*[<"]([^>"]+)[>"]""": (("include",),),
+          r"^\s*(?:alias|import|use|require)\s+([A-Z][\w.]*)": (("alias", "import", "use", "require"),),
+          r"""\b(?:pre)?load\(\s*["']([^"']+)["']""": (("load(",),), r"""^\s*extends\s+["']([^"']+)["']""": (("extends",),),
+          GO_IMPORTS.pattern: (("import",),)}
 notice = None  # why the last export() left files as one unit each, or what failed (None: nothing to say)
 errors = []  # [{reader, error}] of the last export
 # why the last export() could not read the project's code (no engine, or it failed), or None: then a compile must
@@ -231,24 +242,47 @@ def language(rel, text):
     return grammar(rel, text) or ("bash" if shell_script(rel, text) else None)
 
 
+_versions = {}  # (TOP, FORMAT, the files' stat) -> engine_version()
+
+
+def _stamp(p):
+    try:
+        st = os.stat(p)
+        return st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns
+    except OSError:
+        return None
+
+
 def engine_version():
     """FORMAT and a hash of the engine's sources, its requirements and every file under queries/ (its path,
-    NUL, its bytes): any change to the base layer changes it."""
+    NUL, its bytes): any change to the base layer changes it. Hashed once per process for the same files (by
+    their stat: a file changed, added or removed is hashed again)."""
+    names = ("engine.py", "split.py", "requirements.txt") + tuple(
+        "analyzer/" + n for n in sorted(os.listdir(os.path.join(TOP, "analyzer"))) if n.endswith(".py"))
+    top = os.path.join(TOP, "queries")
+    rels = sorted(os.path.relpath(os.path.join(d, n), top).replace(os.sep, "/")
+                  for d, _, ns in os.walk(top) for n in ns
+                  if "samples" not in os.path.relpath(d, top).split(os.sep))  # (samples are no part of it)
+    key = (TOP, FORMAT, tuple((n, _stamp(os.path.join(TOP, n))) for n in names),
+           tuple((r, _stamp(os.path.join(top, r))) for r in rels))
+    if key in _versions:
+        return _versions[key]
     h = hashlib.sha1()
-    for name in ("engine.py", "split.py", "requirements.txt") + tuple(
-            "analyzer/" + n for n in sorted(os.listdir(os.path.join(TOP, "analyzer"))) if n.endswith(".py")):
+    for name in names:
         try:
             with open(os.path.join(TOP, name), "rb") as f:
                 h.update(f.read())
         except OSError:
             h.update(b"-")
-    top = os.path.join(TOP, "queries")
-    for rel in sorted(os.path.relpath(os.path.join(d, n), top).replace(os.sep, "/")
-                      for d, _, ns in os.walk(top) for n in ns
-                      if "samples" not in os.path.relpath(d, top).split(os.sep)):  # (samples are no part of it)
+    for rel in rels:
         with open(os.path.join(top, rel), "rb") as f:
             h.update(rel.encode("utf-8") + b"\0" + f.read())
-    return "%d-%s" % (FORMAT, h.hexdigest()[:12])
+    v = "%d-%s" % (FORMAT, h.hexdigest()[:12])
+    _versions.clear()  # (only the newest is worth keeping)
+    settled = time.time_ns() - 2 * 10 ** 9  # (a file changed in the last 2 s may change again with the same stat)
+    if all(st is None or st[3] < settled for part in key[2:] for _, st in part):
+        _versions[key] = v
+    return v
 
 
 def packages():
@@ -405,13 +439,79 @@ def _order(found):
     return out
 
 
+def _line_rx(rx):
+    """A `^...` (re.M) pattern as `\n...`: what follows a newline, found by the regex engine's own literal search
+    rather than tried at every position (None: not one; see _finditer)."""
+    p = rx.pattern
+    if not (p.startswith("^") and rx.flags & re.M) or p not in _NEEDS:  # (the known ones: no top-level |)
+        return None
+    return re.compile("\n" + p[1:], rx.flags)
+
+
+# pattern of IMPORTS starting with \b -> (the literal a match has, where a match starts from it): _finditer finds
+# the literal, then tries the pattern itself there
+_ANCHORS = {r"""\bimport\s[^'"\n;]*?from\s*['"]([^'"]+)['"]""": ("import", (0,)),
+            r"""\brequire(?:_relative|_once)?\s*\(?\s*['"]([^'"]+)['"]""": ("require", (0,)),
+            r"""\b(?:pre)?load\(\s*["']([^"']+)["']""": ("load(", (-3, 0))}
+_LINES = {}  # pattern -> _line_rx(its regex)
+
+
+def _finditer(rx, text):
+    """rx.finditer(text)'s matches (their group(1): the same ones, in the same order), found faster for the
+    patterns of IMPORTS: a line pattern's at 0 and after each newline (_line_rx), a `\b` one's where its literal
+    is (_ANCHORS). Any other pattern: rx.finditer itself."""
+    p = rx.pattern
+    if p not in _LINES:
+        _LINES[p] = _line_rx(rx)
+    nl = _LINES[p]
+    if nl is not None:
+        out, m = [], rx.match(text, 0)
+        if m:
+            out.append(m)
+        for m in nl.finditer(text, m.end() if m else 0):
+            if text[m.end() - 1] == "\n":  # (a match ending a line would hide one starting the next: never, for
+                return list(rx.finditer(text))  # the patterns of IMPORTS; then the plain way)
+            out.append(m)
+        if out and text[out[0].end() - 1] == "\n":
+            return list(rx.finditer(text))
+        return out
+    if p in _ANCHORS:
+        lit, offs = _ANCHORS[p]
+        out, pos, i = [], 0, text.find(lit)
+        while i != -1:
+            for o in offs:  # (the leftmost start first)
+                if i + o >= pos and i + o >= 0:
+                    m = rx.match(text, i + o)
+                    if m:
+                        out.append(m)
+                        pos = m.end()
+                        break
+            i = text.find(lit, max(i + 1, pos))
+        return out
+    return list(rx.finditer(text))
+
+
 def imports(text):
-    """The modules / packages a file's import-like statements name (IMPORTS: most languages, by regex)."""
-    out = set()
+    """The modules / packages a file's import-like statements name (IMPORTS: most languages, by regex). A pattern
+    is only run on a text that has its words (_NEEDS): the same answer."""
+    out, has = set(), {}
+
+    def can(rx):
+        for group in _NEEDS.get(rx.pattern, ()):
+            for w in group:
+                if w not in has:
+                    has[w] = w in text
+                if has[w]:
+                    break
+            else:
+                return False
+        return True
     for rx in IMPORTS:
-        out.update(m.group(1) for m in rx.finditer(text))
-    for m in GO_IMPORTS.finditer(text):
-        out.update(re.findall(r'"([^"\n]+)"', m.group(1)))
+        if can(rx):
+            out.update(m.group(1) for m in _finditer(rx, text))
+    if can(GO_IMPORTS):
+        for m in _finditer(GO_IMPORTS, text):
+            out.update(re.findall(r'"([^"\n]+)"', m.group(1)))
     return out
 
 
@@ -452,12 +552,16 @@ def activate(root, texts, found=None, rels=None):
     sw = settings(root)
     deps = None
     lang_of = {r: language(r, t) for r, t in texts.items()}
+    by_lang = {}
+    for rel in lang_of:
+        by_lang.setdefault(lang_of[rel], []).append(rel)
+    memo = {}  # rel -> imports(texts[rel]): each file is read for its imports once, whatever asks
     out = {}
     for name, r in found.items():
         if r.get("error"):
             out[name] = {"state": "error", "files": [], "why": r["error"]}
             continue
-        mine = sorted(rel for rel, lg in lang_of.items() if lg in r["languages"])
+        mine = sorted(rel for lg in set(r["languages"]) for rel in by_lang.get(lg, ()))
         p = r["extends"] if r["extends"] in found else None
         why, files = [], []
         if sw.get(name) is False:
@@ -488,13 +592,15 @@ def activate(root, texts, found=None, rels=None):
             if det.get("imports") and not files:
                 by = {}
                 for rel in mine:
-                    for w in _imports(det["imports"], imports(texts[rel])):
+                    if rel not in memo:
+                        memo[rel] = imports(texts[rel])
+                    for w in _imports(det["imports"], memo[rel]):
                         by.setdefault(w, []).append(rel)
                 files = sorted({x for v in by.values() for x in v})
                 for w, fs in sorted(by.items()):
                     why.append("%s import%s %s" % (", ".join(fs[:3]) + (" +%d more" % (len(fs) - 3) if len(fs) > 3
                                                                         else ""), "s" if len(fs) == 1 else "", w))
-                thru = _through(mine, set(files), texts) if files else []
+                thru = _through(mine, set(files), texts, memo) if files else []
                 if thru:
                     files = sorted(set(files) | set(thru))
                     why.append("%s through the project's own module%s" % (
@@ -536,18 +642,23 @@ def _py_module(rel, mod, tails):
     return best
 
 
-def _through(mine, direct, texts):
+def _through(mine, direct, texts, memo=None):
     """The Python files of `mine` not in `direct` that import a module of the project in `direct` (`from app.api
     import bp`, app/api/__init__.py importing flask), or one that does, and so on (re-exports through any number
     of the project's modules; a cycle ends): a framework's code reached through the project's own package, as a
-    blueprint's routes are."""
+    blueprint's routes are. `memo`: {rel: imports(texts[rel])} known already (it gets those read here)."""
+    memo = {} if memo is None else memo
     tails = {}
     for f in mine:
         if f.endswith(".py"):
             stem = f[:-12] if f.endswith("/__init__.py") else f[:-3]
             tails.setdefault(stem.rsplit("/", 1)[-1], []).append(f)
-    deps = {rel: {_py_module(rel, m, tails) for m in imports(texts[rel])} for rel in mine
-            if rel not in direct and rel.endswith(".py")}
+    deps = {}
+    for rel in mine:
+        if rel not in direct and rel.endswith(".py"):
+            if rel not in memo:
+                memo[rel] = imports(texts[rel])
+            deps[rel] = {_py_module(rel, m, tails) for m in memo[rel]}
     got, more = set(direct), True
     while more:  # (each pass adds the importers of what it has: at most one pass per file)
         new = {rel for rel, ds in deps.items() if rel not in got and ds & got}

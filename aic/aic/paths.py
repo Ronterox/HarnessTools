@@ -1,13 +1,12 @@
 """Project/session discovery and small file helpers shared by every command."""
 import contextlib
-import fcntl
-import glob
 import json
 import os
 import re
-import shutil
-import tempfile
 import time
+
+# (fcntl, glob, shutil and tempfile are imported where they are used: `aic hook` imports this module on every
+# worker tool call, and most of its runs need none of them)
 
 AIC = ".aic"
 
@@ -53,6 +52,7 @@ def write_json(path, data):
 @contextlib.contextmanager
 def locked(path):
     """Exclusive advisory lock on `path`.lock for read-modify-write cycles."""
+    import fcntl
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".lock", "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -76,11 +76,29 @@ def update_json(path, **changes):
 def write_text(path, text):
     """Atomic write (tmp + rename) so editors never see half a file."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
+    fd, tmp = _mkstemp(os.path.dirname(path), ".tmp-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
+
+
+_TMP_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+
+def _mkstemp(d, prefix):
+    """tempfile.mkstemp(dir=d, prefix=prefix) without importing tempfile (and random): the same flags (a new
+    file, never through a symlink, mode 0600) and names (prefix + 8 random characters of the same alphabet)."""
+    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) \
+        | getattr(os, "O_BINARY", 0)
+    for _ in range(10000):  # (tempfile.TMP_MAX)
+        name = prefix + "".join(_TMP_CHARS[b % len(_TMP_CHARS)] for b in os.urandom(8))
+        p = os.path.abspath(os.path.join(d, name))
+        try:
+            return os.open(p, flags, 0o600), p
+        except FileExistsError:
+            continue
+    raise FileExistsError(17, "No usable temporary file name found")
 
 
 def read_text(path, default=""):
@@ -114,9 +132,39 @@ def read_jsonl(path):
 
 
 def last_seq(sdir):
-    """`seq` of the session's newest trace event (0: none yet)."""
-    tr = read_jsonl(os.path.join(sdir, "trace.jsonl"))
-    return tr[-1].get("seq", 0) if tr else 0
+    """`seq` of the session's newest trace event (0: none yet): read_jsonl(...)[-1], read from the file's end (in
+    blocks, back to the last line that parses) instead of parsing every line from the first."""
+    try:
+        f = open(os.path.join(sdir, "trace.jsonl"), "rb")
+    except OSError:
+        return 0
+    with f:
+        try:
+            pos = f.seek(0, os.SEEK_END)
+        except OSError:
+            pos = None
+        if pos is None:  # (not seekable: read it all, as read_jsonl does)
+            tr = read_jsonl(os.path.join(sdir, "trace.jsonl"))
+            return tr[-1].get("seq", 0) if tr else 0
+        head, step = b"", 8192
+        while True:
+            n = min(pos, step)
+            pos -= n
+            f.seek(pos)
+            buf = f.read(n) + head
+            parts = re.split(rb"[\r\n]", buf)  # (the line ends of text mode: \n, \r\n, \r)
+            head = parts.pop(0) if pos else b""  # (the first may go on before this block: read with the next)
+            for line in reversed(parts):
+                text = line.decode("utf-8").strip()
+                if text:
+                    try:
+                        ev = json.loads(text)
+                    except ValueError:
+                        continue
+                    return ev.get("seq", 0)
+            if not pos:
+                return 0
+            step = min(step * 4, 1 << 20)
 
 
 def control(root, sid, kind, **extra):
@@ -149,6 +197,7 @@ def forget_compiler(root, sid):
     base = os.path.join(claude_project_dir(root), sid)  # (first: a listed id keeps it out of the worker pickers)
     with contextlib.suppress(OSError):
         os.unlink(base + ".jsonl")
+    import shutil
     shutil.rmtree(base, ignore_errors=True)
     p = os.path.join(aic_dir(root), "compilers.json")
     with locked(p):
@@ -157,6 +206,7 @@ def forget_compiler(root, sid):
 
 def workers(root):
     """Hook-registered workers, most recently updated first."""
+    import glob
     out = []
     for p in glob.glob(os.path.join(aic_dir(root), "workers", "*.json")):
         w = read_json(p)
@@ -179,6 +229,7 @@ def worker(root, sid):
 
 def transcript_sessions(root):
     """Sessions found on disk (covers workers started before `aic init`)."""
+    import glob
     skip = compiler_ids(root)
     out = []
     for p in glob.glob(os.path.join(claude_project_dir(root), "*.jsonl")):

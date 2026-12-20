@@ -1,11 +1,28 @@
 """aic command line. See PROTOCOL.md for the contract editors rely on."""
+import importlib
 import json
 import os
 import signal
 import sys
 
-from . import (anchors, compiler, compiler_prompts, concepts, docs, fixes, graph, guide, history, hook, live, paths,
-               prompts, readers, run, sources, style, usage, watch, worker)
+from . import docs, live, paths, style
+
+
+class _Lazy:
+    """A module of aic, imported the first time this file uses it: `aic --help`, `aic status` or `aic run` need
+    few of the twenty (every attribute is the module's own, looked up on each use: a test's patch is seen)."""
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):
+        return getattr(importlib.import_module("." + self._name, __package__), attr)
+
+
+anchors, compiler, compiler_prompts, concepts, fixes, graph, guide, history, hook, prompts, readers, run, sources, \
+    usage, watch, worker = (_Lazy(n) for n in (
+        "anchors", "compiler", "compiler_prompts", "concepts", "fixes", "graph", "guide", "history", "hook",
+        "prompts", "readers", "run", "sources", "usage", "watch", "worker"))
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -148,7 +165,7 @@ def main(argv=None):
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
     p = sub.add_parser("concepts", help="write the app's first concept doc from the code (then it is yours)")
     _quiet(p)
-    p.add_argument("--doc", default=concepts.DEFAULT_DOC)
+    p.add_argument("--doc", default=None)  # (None: concepts.DEFAULT_DOC, set below: no import to build the parser)
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
     p = sub.add_parser("find", help="concepts that answer a plain-language question, with their code")
     _quiet(p)
@@ -249,6 +266,8 @@ def main(argv=None):
             p.add_argument("--color", choices=["auto", "always", "never"], default="auto",
                            help="colour the output (default: auto, on a terminal)")
     a = ap.parse_args(argv)
+    if a.cmd == "concepts" and a.doc is None:
+        a.doc = concepts.DEFAULT_DOC
 
     if a.cmd == "hook":  # (Claude Code parses its output: never coloured)
         return hook.main()
@@ -271,8 +290,10 @@ def main(argv=None):
             a.doc = a.doc or docs.DEFAULT
     # the one-time note on stderr (generic languages, frameworks with no extension): never in --json output, and
     # never on --after-turn, whose stderr `aic watch` discards (the note would be marked said without being seen)
-    readers.HINTS = (a.cmd == "concepts" or a.cmd == "compile" and not a.file and not getattr(a, "after_turn", None)
-                     or a.cmd == "graph" and not a.json)
+    hints = (a.cmd == "concepts" or a.cmd == "compile" and not a.file and not getattr(a, "after_turn", None)
+             or a.cmd == "graph" and not a.json)
+    if hints or __package__ + ".readers" in sys.modules:  # (not imported yet: its HINTS is the default, False)
+        importlib.import_module(".readers", __package__).HINTS = hints
     try:
         if a.cmd in ("compile", "fix") and a.file:
             return _file_cmd(a)
@@ -343,8 +364,7 @@ def main(argv=None):
             if a.cmd == "graph":
                 r = concepts.graph_view(root, unit=a.unit, concept=a.concept, doc=a.doc, what=a.what, why=a.why)
                 _note(r, a, se)
-                v = _shown(r)
-                _show(a, {k: x for k, x in r.items() if k != "graph"}, lambda st: graph.view_text(v, st), so)
+                _show(a, {k: x for k, x in r.items() if k != "graph"}, lambda st: graph.view_text(_shown(r), st), so)
             elif a.cmd == "tests":
                 r = concepts.tests_of(root, a.doc, a.target)
                 _note(r, a, se)
@@ -487,10 +507,18 @@ def main(argv=None):
             print(so.say(worker.hold(root, _sid(root))))
         elif a.cmd == "continue":
             print(so.say(worker.cont(root, _sid(root), " ".join(a.message) or None)))
-    except (worker.WorkerError, compiler.CompilerError, docs.DocError, prompts.PromptError) as e:
+    except _errors() as e:
         sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1
     return 0
+
+
+def _errors():
+    """The errors main() reports as `aic: MESSAGE` (exit 1): worker.WorkerError, compiler.CompilerError,
+    docs.DocError, prompts.PromptError; those of modules not imported yet cannot have been raised."""
+    return tuple(getattr(sys.modules[__package__ + m], c) for m, c in (
+        (".worker", "WorkerError"), (".compiler", "CompilerError"), (".docs", "DocError"), (".prompts", "PromptError"))
+        if __package__ + m in sys.modules)
 
 
 def _readers(a, so):

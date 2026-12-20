@@ -543,22 +543,56 @@ class TurnEnds:
     it started are not its. Compiler sessions never reach the hook, and are skipped if they ever do."""
 
     MIN_GAP = 5.0
+    SETTLED_NS = 2 * 10 ** 9  # a file whose ctime was this old when read is unchanged while its stat is (_read)
 
     def __init__(self, root, auto=True):
         self.root, self.auto = root, auto
         self.proc, self.pending, self.last_spawn = None, None, 0.0
+        self.cache = {}  # path -> (its stat, what reading it gave): a file read once while it stays the same
         self.seen = self.ends()
         self.last_end = max((t["at"] for t in self.seen.values()), default=None)
         self.files = project_files(root)
 
+    def _read(self, path, read, also=(), follow=False):
+        """read(path), or what it gave last time when the file (and `also`: the stat of what else the answer
+        depends on) has the same stat and its ctime was SETTLED_NS old then: any change since (a write, a
+        replace, a chmod) gives it a ctime of the time it happened, so a settled file's stat changes with it.
+        A file changed recently is always read (two changes in one tick of the file system's clock). follow:
+        `read` follows a symlink (the stat is the file's it reads), else it never does (the link's)."""
+        try:
+            st = os.stat(path) if follow else os.lstat(path)
+            sig = (st.st_ino, st.st_dev, st.st_mode, st.st_uid, st.st_size, st.st_mtime_ns, st.st_ctime_ns, also)
+        except OSError:
+            sig = None
+        hit = self.cache.get(path)
+        if sig is not None and hit is not None and hit[0] == sig:
+            return hit[1]
+        now = time.time_ns()
+        got = read(path)
+        if sig is not None and now - sig[6] >= self.SETTLED_NS:
+            self.cache[path] = (sig, got)
+        else:
+            self.cache.pop(path, None)
+        return got
+
     def ends(self):
         from . import hook, userstate
         d = os.path.dirname(userstate.path(self.root, "turns", "x"))
-        skip = set(paths.compiler_ids(self.root))
-        out = {}
-        for n in os.listdir(d) if os.path.isdir(d) else []:
+        cp = os.path.join(paths.aic_dir(self.root), "compilers.json")
+        skip = set(self._read(cp, lambda p: paths.read_json(p, []) or [], follow=True))  # (paths.compiler_ids)
+        try:  # (userstate.read_json checks the directory too: what it checks is part of each file's stat)
+            dst = os.lstat(d)
+            dsig = (dst.st_ino, dst.st_dev, dst.st_mode, dst.st_uid)
+        except OSError:
+            dsig = None
+        out, names = {}, os.listdir(d) if os.path.isdir(d) else []
+        listed = set(names)
+        for p in [p for p in self.cache if os.path.dirname(p) == d and os.path.basename(p) not in listed]:
+            del self.cache[p]  # (a turn file removed)
+        for n in names:
             sid = n[:-5]
-            t = userstate.read_json(os.path.join(d, n)) if n.endswith(".json") and hook.SID.match(sid) else None
+            t = self._read(os.path.join(d, n), userstate.read_json, dsig) \
+                if n.endswith(".json") and hook.SID.match(sid) else None
             if sid not in skip and isinstance(t, dict) and isinstance(t.get("at"), (int, float)) \
                     and not isinstance(t.get("at"), bool) and abs(t["at"]) < 1e11:
                 out[sid] = t

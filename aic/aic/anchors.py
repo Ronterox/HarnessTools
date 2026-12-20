@@ -45,14 +45,70 @@ def _abs(root, p):
     return os.path.normpath(os.path.join(root, p))
 
 
-def sensitive(path):
-    real = os.path.realpath(path)
+_SENSITIVE_RX = {}  # (home, SENSITIVE) -> SENSITIVE as a test of a path (_sensitive_rx)
+
+
+def _glob_test(pat):
+    """fnmatch.fnmatch(x, pat) as a fast test of x: a string operation when `pat` is a literal with `*` at
+    either end only (`*` matches anything, `/` too), else fnmatch's own regex."""
+    lit = pat.strip("*")
+    if not lit or any(c in lit for c in "*?["):
+        rx = re.compile(fnmatch.translate(pat))
+        return lambda x: rx.match(x) is not None
+    head, tail = pat.startswith("*"), pat.endswith("*")  # (lit is not empty: two different stars)
+    if head and tail:
+        return lambda x: lit in x
+    if head:
+        return lambda x: x.endswith(lit)
+    if tail:
+        return lambda x: x.startswith(lit)
+    return lambda x: x == lit
+
+
+def _sensitive_rx():
+    """SENSITIVE (`~` as the home of now: a test may change HOME) as one test of a path -> bool, matching
+    exactly what fnmatch.fnmatch would with any of its patterns."""
     home = os.path.expanduser("~")
-    for pat in SENSITIVE:
-        pat = pat.replace("~", home, 1) if pat.startswith("~") else pat
-        if fnmatch.fnmatch(real, pat) or fnmatch.fnmatch(path, pat):
-            return True
-    return False
+    key = (home, tuple(SENSITIVE))
+    test = _SENSITIVE_RX.get(key)
+    if test is None:
+        tests = [_glob_test(os.path.normcase(p.replace("~", home, 1) if p.startswith("~") else p))
+                 for p in SENSITIVE]
+        test = _SENSITIVE_RX[key] = lambda x: any(t(x) for t in tests)
+    return test
+
+
+def _realpath(path, dirs):
+    """os.path.realpath(path), with the real paths of its directories kept in `dirs` (one scan's: never kept
+    longer), each with the directory it named (device, inode): a directory path that now leads elsewhere (a
+    link put in its place, or above it) is resolved again. Only the last component is left to check then: when
+    it is not a link, the real path is the directory's real path and that name (a link is resolved by realpath
+    itself, as before)."""
+    if dirs is None or not os.path.isabs(path):
+        return os.path.realpath(path)
+    d, base = os.path.split(path)
+    if base in ("", ".", ".."):
+        return os.path.realpath(path)
+    try:
+        st = os.stat(d)
+        ident = (st.st_dev, st.st_ino)
+    except OSError:
+        ident = None
+    hit = dirs.get(d)
+    if hit is None or ident is None or hit[1] != ident:
+        hit = (os.path.realpath(d), ident)
+        if ident is not None:
+            dirs[d] = hit
+    rd = hit[0]
+    p = os.path.join(rd, base)
+    return os.path.realpath(path) if os.path.islink(p) else p  # (the name as realpath looks at it: in rd)
+
+
+def sensitive(path, dirs=None):
+    """Is `path` credential-like (SENSITIVE), by its real path or as given? `dirs`: a dict a caller checking many
+    files at once passes to each call (see _realpath)."""
+    test = _sensitive_rx()
+    return test(os.path.normcase(_realpath(path, dirs))) or test(os.path.normcase(path))
 
 
 def outside(a, root):

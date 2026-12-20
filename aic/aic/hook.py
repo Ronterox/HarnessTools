@@ -30,20 +30,17 @@ It never injects instructions into the worker. Claude (rightly) treats hook
 text as untrusted, so the human's words always arrive as real user input
 (typed into the worker's pane by `aic submit`).
 """
-import fnmatch
-import hashlib
-import itertools
 import json
 import math
 import os
 import re
-import shlex
 import stat
-import subprocess
 import sys
-import unicodedata
 
 from . import paths, userstate
+
+# (fnmatch, hashlib, itertools, shlex, subprocess and unicodedata are imported where the Bash checks use them:
+# this runs on every worker tool call, and most calls are not Bash)
 
 STATE = {
     "SessionStart": "idle",
@@ -77,6 +74,21 @@ GRANT_KEYS = {"session_id": str, "doc": str, "path": str, "created": float, "exp
               "active": bool, "written": bool, "prompt": str, "source": str, "backup": str}
 SID = re.compile(r"[\w-]+\Z")
 DOC = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*\Z")  # (docs.NAME: the hook imports nothing heavier than paths)
+
+
+class _Lazy:
+    """re.compile(*args), compiled the first time it is used: the Bash checks' patterns (most hook runs, a
+    non-Bash tool call or a PostToolUse, never use them)."""
+
+    def __init__(self, *args):
+        self._args, self._rx = args, None
+
+    def __getattr__(self, name):  # (what a pattern has: search, match, sub, finditer, ...)
+        if self._rx is None:
+            self._rx = re.compile(*self._args)
+        return getattr(self._rx, name)
+
+
 # Bash: a command that writes under a guarded .aic (or replaces .aic itself), read the way a shell reads it:
 # quoted text is one word, paths resolve against the cwd (following `cd`), and only destinations count: a
 # `>`/`>&` redirect, the target of cp/mv/rsync/install/ln, the files of rm/touch/tee/sed -i/..., a hard link
@@ -85,7 +97,7 @@ DOC = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*\Z")  # (docs.NAME: the hook imports 
 # heredoc bodies and `sh -c` are read too; an inline python/node/ruby/perl script counts when it names such
 # a path and looks like it writes. Quoted heredoc bodies are data. Reading and mentioning (grep, cat, commit
 # messages, test strings) go through. Not followed: variables, globs, script files, archives without -C/-d.
-SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
+SUBST = _Lazy(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
 OPS = {";", "&&", "||", "|", "&", "(", ")", "{", "}", "|&", ";;", "\n"}
 REDIRS = {">", ">>", ">|", "&>", "&>>", "<>"}
 KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "time", "exec"}
@@ -98,20 +110,20 @@ DEST_ONLY = {"cp", "rsync", "install", "ln"}  # (mv also loses its sources: read
 ANY_ARG = {"mv", "rm", "touch", "truncate", "tee", "chmod", "chown", "unlink", "mkdir", "rmdir", "patch", "shred",
            "ed", "sponge"}
 SHELLS = {"sh", "bash", "zsh", "dash"}
-SCRIPT = re.compile(r"^(?:python|node|ruby|perl)[\d.]*$")
+SCRIPT = _Lazy(r"^(?:python|node|ruby|perl)[\d.]*$")
 # command -> its options that take an output path
 OUT_FLAGS = {"curl": {"-o", "--output"}, "wget": {"-O", "-P", "--output-document", "--directory-prefix"},
              "sort": {"-o", "--output"}, "unzip": {"-d"}, "cp": {"-t", "--target-directory"},
              "mv": {"-t", "--target-directory"}, "install": {"-t", "--target-directory"},
              "ln": {"-t", "--target-directory"}, "tar": {"-C", "--directory"}}
 # an inline script that writes files (not str.replace or dict.copy)
-SCRIPT_WRITES = re.compile(r"\b(?:os\.(?:remove|unlink|rename|replace|rmdir|removedirs|makedirs|mkdir|symlink)|"
+SCRIPT_WRITES = _Lazy(r"\b(?:os\.(?:remove|unlink|rename|replace|rmdir|removedirs|makedirs|mkdir|symlink)|"
                            r"shutil\.\w+|fs\.\w*(?:[Ww]rite|[Aa]ppend|[Uu]nlink|rm|[Rr]ename|[Cc]opy)\w*|"
                            r"File\.(?:write|delete|rename)|unlink|rmtree)\s*\(|"
                            r"\.(?:write(?:_text|_bytes)?|unlink|touch|rename|mkdir)\s*\(|"
                            r"\.(?:writeFile|appendFile|unlink|rm|rename|copyFile|mkdir)(?:Sync)?\s*\(|"
                            r"open\([^)]*['\"](?:[wax]|r\+)[bt]?\+?['\"]|>{1,2}\s*['\"]?\S*\.aic")
-VIM_WRITES = re.compile(r"(?:^|[|:\s])(?:w|wq|x|wa|wall|wqa|xa|xall|sav|saveas|write|up|update)!?(?:\s|$|\|)")
+VIM_WRITES = _Lazy(r"(?:^|[|:\s])(?:w|wq|x|wa|wall|wqa|xa|xall|sav|saveas|write|up|update)!?(?:\s|$|\|)")
 META = set(" \t;&|<>()")
 
 
@@ -120,6 +132,7 @@ def _odd(c):
     line/paragraph separators, unusual spaces."""
     if c in "\t\n":
         return False
+    import unicodedata
     cat = unicodedata.category(c)
     return cat[0] == "C" or cat in ("Zl", "Zp") or (cat == "Zs" and c != " ")
 
@@ -231,6 +244,7 @@ def _tokens(cmd):
     # (an escaped or quoted parenthesis is a word, as `find . \( … \)` has it, never an operator)
     cmd = re.sub(r"\\([()])|'([()])'|\"([()])\"",
                  lambda m: " %s " % LITERAL[next(g for g in m.groups() if g)], cmd)
+    import shlex
     lex = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
     lex.whitespace = " \t"
     lex.whitespace_split = True
@@ -355,9 +369,9 @@ def state_wholes():
     return out
 
 
-ENV_WORD = re.compile(r"\$(?:\{(HOME|XDG_STATE_HOME|PWD)\}|(HOME|XDG_STATE_HOME|PWD)\b)")
-PWD_SUBST = re.compile(r"\$\(\s*pwd\s*\)|`\s*pwd\s*`")
-UNSAFE_PATTERN = re.compile(r"\\|\[\^|\[\[:")  # (where fnmatch and bash/find read a pattern differently)
+ENV_WORD = _Lazy(r"\$(?:\{(HOME|XDG_STATE_HOME|PWD)\}|(HOME|XDG_STATE_HOME|PWD)\b)")
+PWD_SUBST = _Lazy(r"\$\(\s*pwd\s*\)|`\s*pwd\s*`")
+UNSAFE_PATTERN = _Lazy(r"\\|\[\^|\[\[:")  # (where fnmatch and bash/find read a pattern differently)
 
 
 def _comp_match(pat, name):
@@ -368,8 +382,9 @@ def _comp_match(pat, name):
         return True
     if name.startswith(".") and not pat.startswith("."):
         return False
+    import fnmatch
     return fnmatch.fnmatchcase(name, pat.replace("**", "*"))
-GLOB = re.compile(r"[*?\[]")
+GLOB = _Lazy(r"[*?\[]")
 
 
 # -- git --------------------------------------------------------------------------
@@ -395,6 +410,7 @@ class GitUnsure(Exception):
 def _git_q(top, *args):
     """A read-only git query, as argv, with config-driven execution off (core.fsmonitor) and a short timeout.
     ls-files / ls-tree / rev-parse read no file contents and run no filters, hooks or pagers."""
+    import subprocess
     try:
         r = subprocess.run(["git", "-c", "core.fsmonitor=", "-C", top] + list(args), capture_output=True,
                            timeout=5, stdin=subprocess.DEVNULL)
@@ -416,6 +432,7 @@ def _toplevel(cwd):
 
 
 def _blob_id(data, n):
+    import hashlib
     h = hashlib.sha256 if n == 64 else hashlib.sha1
     return h(b"blob %d\0" % len(data) + data).hexdigest()
 
@@ -561,6 +578,7 @@ def find_filter(expr):
     find prints it, depth) -> bool; None when it can't be evaluated with certainty (`-o`, `!`, `-not`,
     parentheses, `-regex`, a pattern with `\\`, `[^` or `[[:`). Narrowing tests not evaluated here (`-mtime`,
     `-newer`, `-size`…) are taken as true: they could only make fewer entries match."""
+    import fnmatch
     tests, i = [], 0
     while i < len(expr):
         a = expr[i]
@@ -650,6 +668,17 @@ class _Guard:
         self.cwd = cwd or (self.roots[0] if self.roots else os.getcwd())
         self.why = None  # a reason more precise than "this writes X"
         self.env = {}  # assignments in front of the simple command being read (GIT_DIR=...)
+        self._targets = None  # (targets(), made once)
+
+    def _child(self, cwd):
+        """_Guard(self.roots, cwd), for a command inside this one (`$(...)`, `find -exec`, `git -c`): the same
+        guarded paths, already resolved, with its own cwd, why and env."""
+        g = _Guard.__new__(_Guard)
+        g.roots, g.aics, g.state, g.states, g.wholes, g._targets = (
+            self.roots, self.aics, self.state, self.states, self.wholes, self._targets)
+        g.cwd = cwd or (self.roots[0] if self.roots else os.getcwd())
+        g.why, g.env = None, {}
+        return g
 
     def guarded(self, p, whole=False, anc=False):
         """Real path `p` is guarded: under a project's .aic (GUARDED_DIRS, GUARDED_FILES), or the user's aic
@@ -664,9 +693,12 @@ class _Guard:
     def targets(self):
         """What a glob is matched against: (real path, kind) for each guarded dir and file, each .aic, the
         state dirs and their parents (kind: 'guarded', 'aic', 'whole')."""
+        if self._targets is not None:
+            return self._targets
         out = [(os.path.join(aic, d), "guarded") for aic in self.aics for d in GUARDED_DIRS + GUARDED_FILES]
         out += [(st, "guarded") for st in self.states] + [(aic, "aic") for aic in self.aics]
-        return out + [(w, "whole") for w in self.wholes]
+        self._targets = out + [(w, "whole") for w in self.wholes]
+        return self._targets
 
     def _glob_hit(self, word, whole, anc):
         """A glob word, decided without listing the file system (no cap): its pattern, made absolute, is matched
@@ -675,6 +707,7 @@ class _Guard:
         otherwise than bash (`\\`, `[^`, `[[:`) matches any name."""
         w = os.path.expanduser(word)
         parts = w.split("/")
+        import itertools
         lit = list(itertools.takewhile(lambda x: not GLOB.search(x), parts[:-1] if parts[-1] else parts))
         rest = parts[len(lit):]
         bases = _candidates(self.cwd, "/".join(lit) if lit else ".") if not w.startswith("/") or lit[1:] else {"/"}
@@ -744,6 +777,7 @@ class _Guard:
         entry that matches; else (`-o`, `!`, `(`, `-regex`, a pattern with `\\`, `[^` or `[[:`, a start inside a
         guarded dir) a hit as before: -delete always, -exec when its command writes a guarded dir."""
         args = [{v: k for k, v in LITERAL.items()}.get(a, a) for a in args]
+        import itertools
         starts = list(itertools.takewhile(lambda a: not a.startswith(("-", "(", "!")), args)) or ["."]
         expr = args[len(starts):] if starts != ["."] or args[:1] == ["."] else args
         starts = [x for st in starts for x in (self._expand(st) or [st])]  # ($PWD, $HOME, braces)
@@ -768,7 +802,7 @@ class _Guard:
 
                 def writes(entry):
                     for flag, cmd in execs:
-                        if _Guard(self.roots, self.cwd).simple([entry if w == "{}" else w for w in cmd]):
+                        if self._child(self.cwd).simple([entry if w == "{}" else w for w in cmd]):
                             return flag
                     return "-delete" if delete else None
                 if test is not None and all(_within(g, p) and g != p for g in under):
@@ -804,7 +838,7 @@ class _Guard:
                 cwd = os.path.join(cwd, os.path.expanduser(val))
                 i += 2
             elif a == "-c":  # (a config value may be a command: an alias `!…`, an editor, a pager)
-                inner = _Guard(self.roots, cwd)
+                inner = self._child(cwd)
                 if inner.command(val.split("=", 1)[1].lstrip("!") if "=" in val else val):
                     self.why = "`git -c %s` runs a command that writes a guarded path" % val.split("=", 1)[0]
                     return "git -c"
@@ -1078,7 +1112,7 @@ class _Guard:
         subs = [m.group(1) or m.group(2) or m.group(3) or "" for m in SUBST.finditer(_unquote_single(cmd))]
         subs += [m.group(1) or m.group(2) or "" for b in expanded for m in SUBST.finditer(b)]
         for s in subs:
-            inner = _Guard(self.roots, self.cwd)
+            inner = self._child(self.cwd)
             hit = inner.command(s)  # (a $(...) or <(...) of its own)
             if hit:
                 self.why = inner.why
@@ -1153,10 +1187,6 @@ def live_grant(root, sid):
     """The grant that lets `sid` write its doc now: well-formed (load_grant) and active."""
     g = load_grant(root, sid)
     return g if g and g["active"] else None
-
-
-def header_hash(header):
-    return hashlib.sha256(" ".join(str(header).split()).encode("utf-8")).hexdigest()
 
 
 def _prompted(g, prompt):

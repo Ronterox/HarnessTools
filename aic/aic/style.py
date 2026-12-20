@@ -35,7 +35,7 @@ DATA = ("table", "session", "g", "config", "env", "file", "cookie", "header", "f
 EXTS = ("py", "pyi", "lua", "js", "ts", "tsx", "jsx", "html", "css", "md", "json", "jsonl", "aic", "sh", "toml",
         "ya?ml", "txt", "lock", "sqlite", "c", "h", "rs", "go", "sql", "cfg", "ini", "log", "pid")
 _M = "|".join(METHODS)
-_TOKEN = re.compile(r"""
+_TOKEN_RX = (r"""
     (?P<route>\b(?:%(m)s)(?:,(?:%(m)s))*\s+/[^\s,;)\]]*)
   | (?P<method>\b(?:%(m)s)(?:,(?:%(m)s))*\b)
   | (?P<codes>\b(?:codes?|status|error\ handler)\s+[1-5]\d\d(?:\s*,\s*[1-5]\d\d)*)
@@ -55,6 +55,13 @@ _TOKEN = re.compile(r"""
   | (?P<quoted>(?<![\w'])'[^'\s][^'\n]{0,78}?'(?![\w']))
   | (?P<num>(?<![\w./\-])\$?\d+(?:\.\d+)?[kM%%]?(?![\w./\-]))
 """ % {"m": _M, "d": "|".join(DATA), "x": "|".join(EXTS)}, re.X)
+_TOKENS = []  # (_TOKEN_RX compiled, the first time text is coloured: most commands print no colour)
+
+
+def _token():
+    if not _TOKENS:
+        _TOKENS.append(re.compile(*_TOKEN_RX))
+    return _TOKENS[0]
 WHEN = "auto"  # --color of this command line (aic's cli sets it): what Style(stream) decides by
 PROSE = ("span", "unit", "path", "tick", "anchor", "lkey")  # (the kinds of token auto(only=) leaves in text)
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -171,7 +178,7 @@ class Style:
     def _aside(self, t):
         """(a remark): dim, its file paths and file:lines kept in their colours."""
         parts, at = [], 0
-        for m in _TOKEN.finditer(t[1:-1]):
+        for m in _token().finditer(t[1:-1]):
             if m.lastgroup in ("span", "unit", "path", "tick"):
                 parts += [self("dim", t[at:m.start() + 1]), self.auto(m.group())]
                 at = m.end() + 1
@@ -248,7 +255,7 @@ class Style:
         if not self.on or not text:
             return text
         out, at = [], 0
-        for m in _TOKEN.finditer(text):
+        for m in _token().finditer(text):
             out.append(text[at:m.start()])
             at = m.end()
             g, t = m.lastgroup, m.group()
@@ -296,9 +303,12 @@ def strip(s):
     return ANSI.sub("", s)
 
 
+_CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
 def printable(s):
     """Model text for a terminal: control characters (escape sequences) removed, newlines and tabs kept."""
-    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", s)
+    return _CONTROLS.sub("", s)
 
 
 _FLAG = re.compile(r"(?<![\w-])(-{1,2}[A-Za-z][\w-]*)")
