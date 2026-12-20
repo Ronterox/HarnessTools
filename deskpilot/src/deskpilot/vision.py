@@ -146,6 +146,36 @@ def _lib():
     return _LIB or None
 
 
+def _engine(lib):
+    """This thread's tesseract engine, created on first use (~0.15 s of CPU and ~35 MB each)."""
+    api = getattr(_TLS, "api", None)
+    if api is None:
+        api = lib.TessBaseAPICreate()
+        if lib.TessBaseAPIInit3(api, None, b"eng") != 0:
+            raise RuntimeError("tesseract failed: could not load its 'eng' model")
+        lib.TessBaseAPISetVariable(api, b"debug_file", b"/dev/null")  # no chatter on our stderr
+        lib.TessBaseAPISetPageSegMode(api, 11)
+        _TLS.api = api
+    return api
+
+
+def warm() -> None:
+    """Create every OCR thread's engine in the background now (returns at once), so the first
+    read_screen / wait(text) doesn't pay for them. Call once at server start."""
+    gate = threading.Barrier(_WORKERS)  # all tasks wait here: each lands on its own pool thread
+
+    def one():
+        try:
+            gate.wait(10)
+        except threading.BrokenBarrierError:
+            pass
+        lib = _lib()
+        if lib is not None:
+            _engine(lib)
+    for _ in range(_WORKERS):
+        _POOL.submit(one)
+
+
 def _tesseract(img: Image.Image) -> list[str]:
     """TSV rows of `tesseract --psm 11` (sparse text) on a grayscale image."""
     lib = _lib()
@@ -158,14 +188,7 @@ def _tesseract(img: Image.Image) -> list[str]:
         if r.returncode != 0:
             raise RuntimeError("tesseract failed: " + r.stderr.decode(errors="replace")[-300:])
         return r.stdout.decode(errors="replace").splitlines()
-    api = getattr(_TLS, "api", None)
-    if api is None:
-        api = lib.TessBaseAPICreate()
-        if lib.TessBaseAPIInit3(api, None, b"eng") != 0:
-            raise RuntimeError("tesseract failed: could not load its 'eng' model")
-        lib.TessBaseAPISetVariable(api, b"debug_file", b"/dev/null")  # no chatter on our stderr
-        lib.TessBaseAPISetPageSegMode(api, 11)
-        _TLS.api = api
+    api = _engine(lib)
     lib.TessBaseAPISetImage(api, img.tobytes(), img.width, img.height, 1, img.width)
     p = lib.TessBaseAPIGetTsvText(api, 0)
     if not p:
