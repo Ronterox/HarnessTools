@@ -4,10 +4,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import threading
 import time
 
+import contextlib
 import functools
 
 from mcp.server.mcpserver import Image, MCPServer
@@ -29,32 +31,101 @@ wait() blocks until a window/text appears or goes, a title matches, or the windo
 Prefer until= waits to fixed ms waits: after Enter in a browser, wait until="title" (text=) or
 until="stable"; key/type already wait for focus. Testing your own GUI app? Launch it with
 window(launch, display='sandbox'): a private X display, nothing touches the user's desktop.
-Real-time games: track(learn, window, name=, region=|color=) teaches sprites, track(look) lists them;
-play(window, rules=[{"if": "enemy.dx < 120", "tap": "space"}]) then reacts every frame (<=120 s).
-Games that need decisions: play(window, policy="def step(ctx): ...") runs your Python every frame in a
-sandboxed child (ctx.frame, ctx.grid(), ctx.objs, ctx.state kept across calls); see play()."""
+FAST PATH: run(window, code) runs a Python script ONCE with api.frame()/ocr()/keys()/click()/wait_until()
+/diff(): do a whole exploration in one call (press each key, diff frames, print what changed as text).
+Prefer printed text to images (api.show() only if you must see it). Anything real-time: play(window,
+policy="def step(ctx): ...", save_as="name") runs your code every frame; fix it with play(policy_name=
+"name", policy_patch=[{"old": ..., "new": ...}]) instead of resending it. Simple reflexes on sprites
+taught with track(learn, window, name=, region=|color=): play(rules=[{"if": "enemy.dx < 120", "tap": "space"}])."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
 
 # Tool calls can arrive concurrently (each runs in a worker thread). There's one pointer, one focus
-# and one current display, and a call checks them before acting (focus, own terminal), so calls run
-# one at a time: nothing can switch the display or focus between a call's check and its action.
+# and one current display, and a call that sends input checks them before acting (focus, own
+# terminal), so those calls run one at a time (_CALL_LOCK): nothing can switch the display or focus
+# between a call's check and its action. Look-only calls (screenshot, read_screen, windows, ui, wait,
+# track look, a run() while play() runs) take no lock: X access is thread-safe below (xutil's lock,
+# PIL's and the grabber's own connections), so you can watch your own play(). While play() or run()
+# holds the lock, input calls fail at once instead of queueing behind it.
 _CALL_LOCK = threading.RLock()
+_BUSY: dict = {}                  # the play()/run() holding _CALL_LOCK: tool, window, ends, thread
+_A11Y_LOCK = threading.RLock()    # ui() and act(): one AT-SPI user at a time
+_TRACK_LOCK = threading.Lock()    # a Tracker keeps state between detect() calls: one caller at a time
 
 
-def tool(fn):
-    """Register fn as a tool; surface our own error messages to the model instead of a generic one."""
+def _busy_msg() -> str | None:
+    b = dict(_BUSY)
+    if not b or b.get("thread") == threading.get_ident():
+        return None
+    return f"{b['tool']}() is running on {b['window']}; it ends at t+{max(0.0, b['ends'] - time.monotonic()):.0f}s"
+
+
+def _try_control() -> bool:
+    """Take _CALL_LOCK (waiting for short input calls); False at once while play()/run() runs."""
+    while True:
+        if _busy_msg():
+            return False
+        if _CALL_LOCK.acquire(timeout=0.05):
+            if _busy_msg():  # a session started while we waited
+                _CALL_LOCK.release()
+                return False
+            return True
+
+
+@contextlib.contextmanager
+def _control():
+    """Serialize a call that sends input or changes shared state; fail at once during play()/run()."""
+    if not _try_control():
+        raise ToolError(_busy_msg() or "another call is running")
+    try:
+        yield
+    finally:
+        _CALL_LOCK.release()
+
+
+@contextlib.contextmanager
+def _session(name: str, win: xutil.Win, seconds: float):
+    """Mark a long call (holding _CALL_LOCK) so other input calls fail at once with when it ends."""
+    _BUSY.update(tool=name, window=f"{win.hex} {win.title!r}", ends=time.monotonic() + seconds,
+                 thread=threading.get_ident())
+    try:
+        yield
+    finally:
+        _BUSY.clear()
+
+
+def _register(fn, locked: bool):
     @functools.wraps(fn)
     def wrapper(*a, **kw):
         try:
-            with _CALL_LOCK:
-                return fn(*a, **kw)
+            if locked:
+                with _control():
+                    return fn(*a, **kw)
+            return fn(*a, **kw)
         except ToolError:
             raise
-        except Exception as e:
+        except Exception as e:  # surface our own error messages to the model, not a generic one
             raise ToolError(f"{type(e).__name__}: {e}") from e
     return mcp.tool()(wrapper)
+
+
+def tool(fn):
+    """A tool that sends input or changes shared state: serialized, refused while play()/run() runs."""
+    return _register(fn, True)
+
+
+def look_tool(fn):
+    """A look-only tool: runs alongside anything, including a play() in progress."""
+    return _register(fn, False)
+
+
+def _detect(tr):
+    """tr.detect behind _TRACK_LOCK (a track look or run() may share the Tracker with a play())."""
+    def detect(frame, t):
+        with _TRACK_LOCK:
+            return tr.detect(frame, t)
+    return detect
 
 
 def _status() -> str:
@@ -84,7 +155,7 @@ def _rect(window: str | None, region: str | None) -> tuple[int, int, int, int]:
     return w.x, w.y, w.w, w.h
 
 
-@tool
+@look_tool
 def windows() -> str:
     """List open windows (id, workspace, app, geometry, title) and monitors. '*' marks the active window."""
     aid = xutil.active_window_id()
@@ -192,7 +263,7 @@ def window(action: str, target: str | None = None, x: int | None = None, y: int 
     return f"{a} {hx} ok; " + _status()
 
 
-@tool
+@look_tool
 def ui(window: str | None = None, query: str | None = None, root: str | None = None,
        interactive_only: bool = False, coords: bool = False, max_lines: int = 250,
        depth: int | None = None, text_limit: int = 120) -> str:
@@ -201,6 +272,11 @@ def ui(window: str | None = None, query: str | None = None, root: str | None = N
     query: case-insensitive search of names/text/roles -> flat matches with @x,y centers (cheapest way to
       locate one thing). root: a ref to expand only that subtree. interactive_only: just controls.
     coords: append @x,y element centers. If an app has no tree, use read_screen/screenshot instead."""
+    with _A11Y_LOCK:
+        return _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit)
+
+
+def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit) -> str:
     if root:
         acc, wid = a11y.REFS.get(root)
         if query:
@@ -240,6 +316,11 @@ def act(ref: str, action: str = "click", text: str | None = None) -> str:
     set_text (replace field contents; needs text) | type (append text) | toggle | check | uncheck |
     expand | collapse | select | scroll_into_view | read (full text of the subtree, untruncated) |
     actions (list the element's native actions) | <any native action name>."""
+    with _A11Y_LOCK:
+        return _act(ref, action, text)
+
+
+def _act(ref: str, action: str, text: str | None) -> str:
     if action.lower() in ("read", "text", "actions"):
         return a11y.act(ref, action, text)
     what, cx, cy = a11y.describe(ref)
@@ -432,7 +513,7 @@ def _switch_display(display: str) -> str:
     raise RuntimeError("display must be 'sandbox' or 'desktop'")
 
 
-@tool
+@look_tool
 def display(action: str = "status", size: str | None = None, visible: bool = False) -> str:
     """Which X display the tools drive. action:
     status | sandbox (start a private X display if needed and drive it: apps launched there and all
@@ -443,6 +524,16 @@ def display(action: str = "status", size: str | None = None, visible: bool = Fal
     launched there get their own D-Bus session bus and X11-only settings (see window(launch)); ui()/act()
     still work. The result says so if the private bus couldn't start."""
     a = action.lower()
+    if a == "status":
+        sb = procs.SANDBOX
+        cur = xutil.current_display()
+        return (f"driving {'sandbox ' + cur if cur else 'the desktop'}; sandbox: "
+                + (sb.describe() if sb and sb.popen.poll() is None else "none"))
+    with _control():  # switching displays under a running call would retarget its input
+        return _display(a, action, size, visible)
+
+
+def _display(a: str, action: str, size: str | None, visible: bool) -> str:
     if a == "stop":
         return procs.stop_sandbox()
     if a == "sandbox":
@@ -455,15 +546,10 @@ def display(action: str = "status", size: str | None = None, visible: bool = Fal
         return f"driving sandbox {sb.describe()}; launch apps with window(launch, ...)"
     if a == "desktop":
         return "driving the " + _switch_display("desktop")
-    if a != "status":
-        raise RuntimeError(f"unknown display action {action!r}")
-    sb = procs.SANDBOX
-    cur = xutil.current_display()
-    return (f"driving {'sandbox ' + cur if cur else 'the desktop'}; sandbox: "
-            + (sb.describe() if sb and sb.popen.poll() is None else "none"))
+    raise RuntimeError(f"unknown display action {action!r}")
 
 
-@tool
+@look_tool
 def process(action: str = "list", pid: int | None = None, lines: int = 40) -> str:
     """Processes started with window(launch). action:
     list | status (pid) | log (pid; last `lines` lines of its stdout+stderr) | kill (pid; its whole
@@ -482,7 +568,8 @@ def process(action: str = "list", pid: int | None = None, lines: int = 40) -> st
     if a == "log":
         return f"pid {pid} {p.status()}; {p.log}:\n{procs.tail(p.log, lines)}"
     if a == "kill":
-        return f"pid {pid} {procs.kill(pid)}"
+        with _control():
+            return f"pid {pid} {procs.kill(pid)}"
     raise RuntimeError(f"unknown process action {action!r}")
 
 
@@ -565,7 +652,7 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
         time.sleep(min(0.02 if u in ("text", "no_text") else 0.03, left))
 
 
-@tool
+@look_tool
 def wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
          timeout: float = 10, quiet_ms: float = 300) -> str:
     """Block until a condition holds; returns as soon as it does (use instead of fixed sleeps). until:
@@ -654,7 +741,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     return out
 
 
-@tool
+@look_tool
 def read_screen(window: str | None = None, region: str | None = None, find: str | None = None) -> str:
     """OCR fallback for apps without an accessibility tree (games, Electron, canvas, remote desktops).
     Returns lines 'x,y  text' where x,y is the text's center in screen coords — clickable via input().
@@ -664,7 +751,7 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
     return vision.ocr(_rect(window, region), find=find)
 
 
-@tool
+@look_tool
 def screenshot(window: str | None = None, region: str | None = None, max_side: int = 1024,
                gray: bool = False, grid: int = 0, quality: int = 70) -> list:
     """Downscaled JPEG of a window/region — last resort; prefer ui() or read_screen().
@@ -677,7 +764,7 @@ def screenshot(window: str | None = None, region: str | None = None, max_side: i
     return [note, Image(data=data, format="jpeg")]
 
 
-@tool
+@look_tool
 def clipboard(text: str | None = None) -> str:
     """Get the clipboard (no args) or set it (text=). Paste with input('key', keys='ctrl+v')."""
     if text is None:
@@ -714,7 +801,7 @@ def _bgr(color: str) -> tuple[int, int, int]:
     return b, g, r
 
 
-@tool
+@look_tool
 def track(action: str, window: str, name: str | None = None, region: str | None = None,
           color: str | None = None, tol: int = 30, threshold: float = 0.8) -> str:
     """Game mode, step 1: teach what to find in window= every frame (then play() reacts to it). action:
@@ -727,6 +814,28 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
     win = xutil.resolve_window(window)
     key = (xutil.current_display(), win.id)
     a = action.lower()
+    if a in ("learn", "forget"):
+        with _control(), _TRACK_LOCK:  # not while a play() uses the tracker
+            return _track_change(a, win, key, name, region, color, tol, threshold)
+    if a == "list":
+        tr = _TRACKERS.get(key)
+        return f"{win.hex} knows: {', '.join(tr.kinds()) if tr and tr.kinds() else 'nothing'}"
+    if a != "look":
+        raise RuntimeError(f"unknown track action {action!r}")
+    tr = _tracker_of(win)
+    osd.hide()
+    with capture.Grabber((win.x, win.y, win.w, win.h)) as g:
+        t0 = time.perf_counter()
+        frame = g.grab()
+        t1 = time.perf_counter()
+        objs = _detect(tr)(frame, time.monotonic())
+        t2 = time.perf_counter()
+    return (f"{trk.describe(objs, win.x, win.y) or 'nothing found'}\n(grab {(t1 - t0) * 1000:.1f} ms + detect "
+            f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps)")
+
+
+def _track_change(a, win, key, name, region, color, tol, threshold) -> str:
+    from . import capture, track as trk
     if a == "learn":
         if not name or not name.isidentifier() or name.startswith("_") or name == "t" or name in react.FUNCS:
             raise RuntimeError("learn needs name= that is a plain identifier (rules say name.x), not t or a function")
@@ -745,9 +854,6 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
             tr.add_color(name, (b, g_, r), tol)
             what = f"colour #{r:02x}{g_:02x}{b:02x} tol {tol}"
         return f"learned {name}: {what}; {win.hex} knows {', '.join(tr.kinds())}"
-    if a == "list":
-        tr = _TRACKERS.get(key)
-        return f"{win.hex} knows: {', '.join(tr.kinds()) if tr and tr.kinds() else 'nothing'}"
     if a == "forget":
         tr = _TRACKERS.get(key)
         if tr is None:
@@ -757,18 +863,7 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
         else:
             _TRACKERS.pop(key)
         return f"forgot {name or 'everything'}; {win.hex} knows: {', '.join(tr.kinds()) if name and tr.kinds() else 'nothing'}"
-    if a != "look":
-        raise RuntimeError(f"unknown track action {action!r}")
-    tr = _tracker_of(win)
-    osd.hide()
-    with capture.Grabber((win.x, win.y, win.w, win.h)) as g:
-        t0 = time.perf_counter()
-        frame = g.grab()
-        t1 = time.perf_counter()
-        objs = tr.detect(frame, time.monotonic())
-        t2 = time.perf_counter()
-    return (f"{trk.describe(objs, win.x, win.y) or 'nothing found'}\n(grab {(t1 - t0) * 1000:.1f} ms + detect "
-            f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps)")
+    raise RuntimeError(f"unknown track action {a!r}")
 
 
 def _input_probe():
@@ -865,7 +960,7 @@ def _play_policy(window, source, duration_s, fps, budget_ms, args, reset) -> str
         grabber = capture.Grabber(guard.rect)
         try:
             res = react.run_policy(p, duration_s=duration, fps=rate, grab=grabber.grab,
-                                   detect=tr.detect if tr and tr.kinds() else None, send=send,
+                                   detect=_detect(tr) if tr and tr.kinds() else None, send=send,
                                    release_all=xutil.release_all, guard=guard, origin=guard.rect[:2],
                                    move=grabber.move, norm=_one_key)
         finally:
@@ -892,13 +987,211 @@ def _play_policy(window, source, duration_s, fps, budget_ms, args, reset) -> str
 
 
 _POLICY_STATE: dict = {}  # (display, window id) -> ctx.state of the last policy run there
+_POLICIES: dict = {}      # (display, window id) | "global" -> {name: source}
+_POLICY_DIR = os.path.expanduser("~/.cache/deskpilot/policies")  # the global copies, across restarts
+
+
+def _policy_file(name: str) -> str:
+    return os.path.join(_POLICY_DIR, name + ".py")
+
+
+def _saved_policy(key, name: str) -> str:
+    """The policy saved under name: this window's, else the global copy (memory, then disk)."""
+    for where in (key, "global"):
+        src = _POLICIES.get(where, {}).get(name)
+        if src is not None:
+            return src
+    try:
+        with open(_policy_file(name), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        pass
+    names = sorted(set(_POLICIES.get(key, {})) | set(_POLICIES.get("global", {}))
+                   | {f[:-3] for f in (os.listdir(_POLICY_DIR) if os.path.isdir(_POLICY_DIR) else ()) if f.endswith(".py")})
+    raise RuntimeError(f"no saved policy {name!r}; saved: {', '.join(names) or 'none'} "
+                       "(save one with play(policy=..., save_as=name))")
+
+
+def _save_policy(key, name: str, src: str) -> None:
+    _POLICIES.setdefault(key, {})[name] = src
+    _POLICIES.setdefault("global", {})[name] = src
+    try:
+        os.makedirs(_POLICY_DIR, exist_ok=True)
+        tmp = _policy_file(name) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(src)
+        os.replace(tmp, _policy_file(name))
+    except OSError:
+        pass  # the in-memory copies still work
+
+
+def patch_source(src: str, patches) -> str:
+    """str_replace edits, in order: each {"old", "new"} with old occurring exactly once."""
+    if not isinstance(patches, list) or not patches:
+        raise ValueError("policy_patch must be a non-empty list of {\"old\": ..., \"new\": ...}")
+    for i, p in enumerate(patches):
+        if not isinstance(p, dict) or set(p) != {"old", "new"} or not all(isinstance(p[k], str) for k in p):
+            raise ValueError(f"patch {i}: needs exactly the string keys old and new")
+        if not p["old"]:
+            raise ValueError(f"patch {i}: old is empty")
+        n = src.count(p["old"])
+        if n != 1:
+            raise ValueError(f"patch {i}: old text occurs {n} times in the policy "
+                             + ("(it must match exactly, whitespace included)" if n == 0
+                                else "(it must be unique: include more surrounding lines)"))
+        src = src.replace(p["old"], p["new"])
+    return src
+
+
+def _policy_source(win: xutil.Win, policy, name, patches, save_as) -> tuple[str, str]:
+    """The source to run and a note on what was saved; nothing is saved unless the result checks."""
+    from . import policy as pol
+    key = (xutil.current_display(), win.id)
+    for n in (name, save_as):
+        if n is not None and (not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", n) or n in (".", "..")):
+            raise RuntimeError(f"policy names are 1-64 of A-Z a-z 0-9 _ . - , not {n!r}")
+    if policy is not None and name is not None:
+        raise RuntimeError("give policy= (new code) or policy_name= (a saved one), not both")
+    if patches is not None and name is None:
+        raise RuntimeError("policy_patch needs policy_name= (the saved policy to edit)")
+    src = policy if policy is not None else _saved_policy(key, name)
+    note = ""
+    if patches is not None:
+        try:
+            src = patch_source(src, patches)
+        except ValueError as e:
+            raise RuntimeError(f"policy_patch refused, nothing changed: {e}") from None
+        note = f"patched {name!r} ({len(patches)} edit{'s' * (len(patches) > 1)})"
+    target = save_as or (name if patches is not None else None)
+    if target:
+        try:
+            pol.check(src)
+        except ValueError as e:
+            raise RuntimeError(f"policy refused, not saved: {e}") from None
+        _save_policy(key, target, src)
+        note = (note + "; " if note else "") + f"saved as {target!r} ({len(src)} chars)"
+    return src, note
+
+
+@look_tool
+def run(window: str, code: str, timeout_s: float = 10, args: dict | list | str | int | float | None = None) -> list:
+    """FAST PATH: run a Python script ONCE against window=, in one call, instead of one tool call per look
+    or key. Explore a game or app this way: press each key, diff frames, print what changed AS TEXT.
+    The script runs in the same sandbox as play() policies (same imports, no files/network/processes);
+    every api call is done by deskpilot with play()'s guards (focus kept, refuses Claude's terminal,
+    stops if the user touches mouse/keyboard; keys released at the end). Window coordinates throughout.
+      api.frame() -> numpy (h, w, 3) uint8 BGR | api.grid(x, y, w, h, rows, cols[, frame]) -> mean BGR
+      per cell | api.diff(a, b[, tol]) -> {"bbox": (x, y, w, h) or None, "fraction"} | api.ocr(region=
+      (x, y, w, h), find=) -> [(x, y, text)] | api.title() | api.track_look() -> objects track() learned |
+      api.keys("Left Left space", gap_ms=60) | api.tap(key, ms=60) | api.down(key) | api.up(key) |
+      api.click(x, y) | api.wait(ms) | api.wait_until("change"|"stable"|"title"|"text", text=,
+      timeout=5, quiet_ms=, threshold=, region=) -> {"ok", "ms", ...} | api.state: dict shared with this
+      window's policies, kept across calls | api.args = args= | api.show(img, max_side=512): attach ONE
+      small image (opt-in; text is cheaper).
+    Example, learn the controls:
+        base = api.frame()
+        for k in ["Left", "Right", "Up", "Down", "space"]:
+            api.tap(k); api.wait(150); f = api.frame(); d = api.diff(base, f)
+            print(k, "->", d["bbox"], f"{d['fraction']:.3f}"); base = f
+    Returns print() output (up to 4 KB), the value of a final expression, and the traceback on error.
+    timeout_s (max 120) kills the script. While a play() runs, run() still works but only looks
+    (frame/ocr/diff/wait...; its input calls fail): use it to watch your policy play."""
+    from PIL import Image as PILImage
+    import io
+    from . import capture, policy as pol
+    if not 0 < timeout_s <= 120:
+        raise RuntimeError("timeout_s must be 0-120")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except json.JSONDecodeError:
+            pass
+    win = _play_target(window)
+    key = (xutil.current_display(), win.id)
+    try:
+        sc = pol.Script(code, args=args, state=_POLICY_STATE.get(key), timeout_s=timeout_s)
+    except ValueError as e:
+        raise RuntimeError(f"code refused: {e}") from None
+    with contextlib.ExitStack() as stack:
+        if _try_control():  # full run(): it may send input, so it holds input like play() does
+            stack.callback(_CALL_LOCK.release)
+            stack.enter_context(_session("run", win, timeout_s + 1))
+            guard, send = _play_guard(win)
+            stack.callback(xutil.release_all)
+            busy = None
+
+            def rect():
+                return guard.rect
+        else:  # a play()/run() is going: this run() only looks (watch your own policy)
+            guard, busy = None, _busy_msg() or "another call is running"
+
+            def send(action, arg):
+                raise RuntimeError(f"input refused: {busy}; this run() can only look")
+
+            def rect():
+                return xutil.geometry(win.id)
+        grabber = capture.Grabber(rect())
+        stack.callback(grabber.close)
+
+        def grab():
+            r = rect()
+            if tuple(grabber.rect) != tuple(r):
+                grabber.move(r)
+            return grabber.grab()
+
+        def ocr(region):
+            r = rect()
+            box = (r[0] + region[0], r[1] + region[1], region[2], region[3]) if region else tuple(r)
+            if guard:
+                osd.hide()
+            return [(x - r[0], y - r[1], t) for x, y, t in vision.ocr_lines(box)]
+        tr = _TRACKERS.get(key)
+        api = react.ScriptApi(guard=guard, send=send, grab=grab, put_frame=sc.put_frame, ocr=ocr,
+                              wait_for=lambda cond, text, timeout, quiet_ms: _wait(cond, None, text, win.hex,
+                                                                                    timeout, quiet_ms),
+                              title=lambda: xutil.window_name(win.id), take_image=sc.take_image,
+                              detect=_detect(tr) if tr and tr.kinds() else None, match=vision.match, norm=_one_key)
+        t0 = time.monotonic()
+        try:
+            res = sc.run(api.handlers())
+        finally:
+            sc.close()
+    if busy is None and isinstance(res.get("state"), dict):
+        _POLICY_STATE[key] = res["state"]
+    kind = res.get("kind", "done")
+    head = {"done": "ok", "error": "error", "stopped": "stopped", "killed": "killed", "died": "died"}.get(kind, kind)
+    out = [f"{head} in {time.monotonic() - t0:.2f}s" + (f": {res.get('msg')}" if kind != "done" else "")
+           + f"; {api.inputs} inputs" + (f" (look-only: {busy}; api.state not saved)" if busy else "")]
+    if res.get("state_error"):
+        out.append(f"api.state not saved: {res['state_error']}")
+    if res.get("output"):
+        out.append("output:\n" + str(res["output"]).rstrip())
+    if res.get("result") is not None:
+        out.append(f"result: {res['result']}")
+    if res.get("error"):
+        out.append(str(res["error"]).rstrip())
+    if kind not in ("done", "error"):
+        out += ["events:"] + api.log.lines()
+    text = "\n".join(out)
+    if api.image is None:
+        return [text]
+    buf = io.BytesIO()
+    PILImage.fromarray(api.image[:, :, ::-1]).save(buf, "JPEG", quality=70)
+    h, w = api.image.shape[:2]
+    return [text + f"\nimage: {w}x{h} (api.show)", Image(data=buf.getvalue(), format="jpeg")]
 
 
 @tool
 def play(window: str, rules: list[dict] | dict | str | None = None, policy: str | None = None,
+         policy_name: str | None = None, policy_patch: list[dict] | None = None, save_as: str | None = None,
          stop_if: str | None = None, duration_s: float | None = None, fps: float | None = None,
          budget_ms: float = 50, args: dict | list | str | int | float | None = None, reset: bool = False) -> str:
-    """Game mode: act every frame for duration_s (default 20, max 120), with rules= OR policy=.
+    """Game mode: act every frame for duration_s (default 20, max 120), with rules= OR a policy.
+    Explore first with run() (one script), then write a policy for anything real-time.
+    SAVED POLICIES (don't resend code): policy=..., save_as="name" saves it (for this window and globally);
+      policy_name="name" runs the saved one; policy_name= + policy_patch=[{"old": "...", "new": "..."}]
+      applies exact-text edits first (each old must occur exactly once) and saves the result: a fix
+      costs a few lines, not the whole policy. args= tunes without any code change (ctx.args).
     POLICY (for games that need decisions): Python source, run in a sandboxed child process:
       def setup(ctx): ...            # optional, once per call
       def step(ctx):                 # every frame; returns a list of actions or None
@@ -946,10 +1239,15 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
     frame-to-input latency, an event log and the last frame's objects; with a policy also its log, step
     time and, if it raised, its traceback."""
     from . import capture, track as trk
-    if (rules is None) == (policy is None):
-        raise RuntimeError("play needs rules= or policy= (not both)")
-    if policy is not None:
-        return _play_policy(window, policy, duration_s, fps, budget_ms, args, reset)
+    if (rules is None) == (policy is None and policy_name is None):
+        raise RuntimeError("play needs rules=, policy= or policy_name= (rules can't be combined with a policy)")
+    if policy is not None or policy_name is not None:
+        win = _play_target(window)
+        source, note = _policy_source(win, policy, policy_name, policy_patch, save_as)
+        dur = min(float(duration_s or react.DEFAULT_DURATION_S), react.MAX_DURATION_S)
+        with _session("play", win, dur + 1):
+            out = _play_policy(window, source, duration_s, fps, budget_ms, args, reset)
+        return f"{note}\n{out}" if note else out
     spec = react.parse(rules, stop_if, duration_s, fps)
     for r in spec.rules:
         if r.action != "click":
@@ -960,13 +1258,14 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
     win = _play_target(window)
     tr = _tracker_of(win)
     unknown = [k for k in spec.kinds if k not in tr.kinds()]
-    guard, send = _play_guard(win)
-    grabber = capture.Grabber(guard.rect)
-    try:
-        res = react.run(spec, grab=grabber.grab, detect=tr.detect, send=send, release_all=xutil.release_all,
-                        guard=guard, origin=guard.rect[:2], move=grabber.move)
-    finally:
-        grabber.close()
+    with _session("play", win, spec.duration_s + 1):
+        guard, send = _play_guard(win)
+        grabber = capture.Grabber(guard.rect)
+        try:
+            res = react.run(spec, grab=grabber.grab, detect=_detect(tr), send=send,
+                            release_all=xutil.release_all, guard=guard, origin=guard.rect[:2], move=grabber.move)
+        finally:
+            grabber.close()
     lat = (f"frame-to-input latency p50 {res.p50:.1f} ms, p95 {res.p95:.1f} ms ({len(res.latencies_ms)} reactions)"
            if res.latencies_ms else "no reactions")
     out = [f"stopped: {res.reason}",

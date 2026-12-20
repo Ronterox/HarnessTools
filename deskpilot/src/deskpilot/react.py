@@ -725,3 +725,214 @@ def run_policy(pol, *, duration_s: float, fps: float, grab, detect, send, releas
         res.events = log.lines()
         res.logs = plog.lines() if plog.head else []
     return res
+
+
+class ScriptApi:
+    """Parent side of run()'s api: serves the script's calls. Every call first passes the guard (focus,
+    vanished window, user takeover), input goes through send() as in play(), coordinates are window
+    coordinates. Injected: grab() -> frame of the window; put_frame(frame) -> reply for the child;
+    ocr(region_or_None) -> [(x, y, text)] window coords; wait_for(cond, text, timeout, quiet_ms) ->
+    str (raises on timeout) for title/stable/text; title() -> str; detect(frame, t) -> objs or None;
+    take_image(shape) -> the shown image. Handlers raise policy.ApiStop to end the script."""
+
+    def __init__(self, *, guard: Guard | None, send, grab, put_frame, ocr, wait_for, title, take_image,
+                 detect=None, match=None, norm=lambda c: c, clock=time.monotonic, sleep=time.sleep):
+        self.guard, self.send, self.grab, self.put_frame, self.ocr_fn = guard, send, grab, put_frame, ocr
+        self.wait_for, self.title_fn, self.take_image, self.detect = wait_for, title, take_image, detect
+        self.match, self.norm, self.clock, self.sleep = match, norm, clock, sleep
+        self.down: set[str] = set()
+        self.inputs = 0
+        self.log = _Log()
+        self.image = None
+        self.t0 = clock()
+
+    def handlers(self) -> dict:
+        return {n: getattr(self, "h_" + n) for n in ("frame", "ocr", "keys", "tap", "down", "up", "click", "wait",
+                                                     "wait_until", "title", "track_look", "show")}
+
+    # -- plumbing
+    def _check(self) -> None:
+        from .policy import ApiStop
+        if self.guard:
+            why = self.guard.check(self.down)
+            if why:
+                raise ApiStop(why)
+
+    def _left(self, deadline: float) -> float:
+        from .policy import ApiStop
+        left = deadline - self.clock()
+        if left <= 0:
+            raise ApiStop("timed out (timeout_s)")
+        return left
+
+    def _pause(self, s: float, deadline: float) -> None:
+        """Sleep s seconds (cut at the deadline), checking the guard every 30 ms."""
+        end = min(self.clock() + s, deadline)
+        while True:
+            self._check()
+            left = end - self.clock()
+            if left <= 0:
+                break
+            self.sleep(min(0.03, left))
+        self._left(deadline)
+
+    def _rect(self):
+        return self.guard.rect if self.guard else None
+
+    def _ev(self, what: str) -> None:
+        self.log.add(f"t={self.clock() - self.t0:.2f} {what}")
+
+    # -- reading
+    def h_frame(self, kw, deadline):
+        self._check()
+        return self.put_frame(self.grab())
+
+    def h_title(self, kw, deadline):
+        self._check()
+        return self.title_fn()
+
+    def h_ocr(self, kw, deadline):
+        self._check()
+        region = kw.get("region")
+        if region is not None:
+            if not (isinstance(region, list) and len(region) == 4 and all(isinstance(v, (int, float)) for v in region)):
+                raise ValueError("region must be (x, y, w, h) in window coordinates")
+            region = tuple(int(v) for v in region)
+        lines = self.ocr_fn(region)
+        find = kw.get("find")
+        if find:
+            lines = self.match(lines, str(find)) if self.match else [t for t in lines if str(find).lower() in t[2].lower()]
+        return [list(t) for t in lines]
+
+    def h_track_look(self, kw, deadline):
+        from .policy import _obj
+        self._check()
+        if self.detect is None:
+            return []
+        return [_obj(o) for o in self.detect(self.grab(), self.clock())]
+
+    def h_wait(self, kw, deadline):
+        ms = float(kw.get("ms", 0))
+        if not 0 <= ms <= 120000:
+            raise ValueError("wait ms must be 0-120000")
+        self._pause(ms / 1000, deadline)
+        return None
+
+    def h_wait_until(self, kw, deadline):
+        from .policy import diff
+        cond = kw.get("cond")
+        timeout = min(float(kw.get("timeout", 5)), max(0.0, self._left(deadline) - 0.05))
+        self._check()
+        t0 = self.clock()
+        if cond in ("title", "stable", "text"):
+            if cond != "stable" and not kw.get("text"):
+                raise ValueError(f"wait_until('{cond}') needs text=")
+            try:
+                got = self.wait_for(cond, kw.get("text"), timeout, float(kw.get("quiet_ms", 300)))
+                ok = True
+            except RuntimeError as e:
+                got, ok = str(e), False
+            self._check()
+            return {"ok": ok, "ms": round((self.clock() - t0) * 1000), "what": got}
+        if cond != "change":
+            raise ValueError("wait_until cond must be change | stable | title | text")
+        region = kw.get("region")
+
+        def cut(f):
+            if not region:
+                return f
+            x, y, w, h = (int(v) for v in region)
+            return f[max(0, y):y + h, max(0, x):x + w]
+        thr = float(kw.get("threshold", 0.001))
+        f0 = cut(self.grab()).copy()
+        while True:
+            self._pause(0.015, deadline)
+            f = cut(self.grab())
+            d = diff(f0, f) if f.shape == f0.shape else {"bbox": None, "fraction": 1.0}
+            if d["fraction"] > thr:
+                return {"ok": True, "ms": round((self.clock() - t0) * 1000), **d}
+            if self.clock() - t0 >= timeout:
+                return {"ok": False, "ms": round((self.clock() - t0) * 1000), **d}
+
+    # -- input (guarded)
+    def _press(self, c: str) -> None:
+        self._check()
+        self.send("keydown", c)
+        self.down.add(c)
+        self.inputs += 1
+
+    def _release(self, c: str) -> None:
+        if c in self.down:
+            self.send("keyup", c)
+            self.down.discard(c)
+
+    def h_keys(self, kw, deadline):
+        gap = float(kw.get("gap_ms", 60)) / 1000
+        if not 0 < gap <= 5:
+            raise ValueError("gap_ms must be 1-5000")
+        toks = [self.norm(t) for t in str(kw.get("keys", "")).split()]
+        if not toks:
+            raise ValueError("keys needs keys")
+        hold = max(0.005, min(DEFAULT_TAP_MS / 1000, gap * 0.6))
+        self._ev(f"keys {' '.join(toks)[:120]}")
+        for i, c in enumerate(toks):
+            was = c in self.down
+            if was:  # held by api.down(): press it again
+                self._release(c)
+            self._press(c)
+            try:
+                self._pause(hold, deadline)
+            finally:
+                self._release(c)
+            if i < len(toks) - 1:
+                self._pause(gap - hold, deadline)
+        return len(toks)
+
+    def h_tap(self, kw, deadline):
+        c = self.norm(str(kw.get("key", "")))
+        ms = float(kw.get("ms", 60))
+        if not 0 < ms <= 5000:
+            raise ValueError("tap ms must be 1-5000")
+        self._ev(f"tap {c}")
+        self._release(c)
+        self._press(c)
+        try:
+            self._pause(ms / 1000, deadline)
+        finally:
+            self._release(c)
+        return None
+
+    def h_down(self, kw, deadline):
+        c = self.norm(str(kw.get("key", "")))
+        if c not in self.down:
+            self._ev(f"down {c}")
+            self._press(c)
+        return None
+
+    def h_up(self, kw, deadline):
+        c = self.norm(str(kw.get("key", "")))
+        if c in self.down:
+            self._ev(f"up {c}")
+        self._release(c)
+        return None
+
+    def h_click(self, kw, deadline):
+        self._check()
+        x, y = int(kw.get("x", -1)), int(kw.get("y", -1))
+        r = self._rect()
+        if r is not None:
+            if not (0 <= x < r[2] and 0 <= y < r[3]):
+                raise ValueError(f"click {x},{y} is outside the window ({r[2]}x{r[3]})")
+            x, y = x + r[0], y + r[1]
+        self._ev(f"click {kw.get('x')},{kw.get('y')}")
+        self.send("click", (x, y))
+        self.inputs += 1
+        if self.guard:
+            self.guard.expect_pointer(x, y)
+        return None
+
+    def h_show(self, kw, deadline):
+        if self.image is not None:
+            raise ValueError("api.show() works once per run()")
+        self.image = self.take_image(kw.get("shape"))
+        return None

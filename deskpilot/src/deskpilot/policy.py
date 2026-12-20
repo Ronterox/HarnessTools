@@ -57,10 +57,10 @@ MEM_LIMIT = 1 << 30      # RLIMIT_AS headroom above what the imports already use
 
 # ---------------------------------------------------------------- static check (parent and child)
 
-def check(source: str) -> ast.Module:
-    """Parse and check policy source; ValueError says what is refused."""
+def check(source: str, need_step: bool = True) -> ast.Module:
+    """Parse and check policy (or run() script) source; ValueError says what is refused."""
     if not isinstance(source, str) or not source.strip():
-        raise ValueError("policy must be Python source defining step(ctx)")
+        raise ValueError("policy must be Python source defining step(ctx)" if need_step else "code is empty")
     if len(source) > 200_000:
         raise ValueError("policy source over 200 kB")
     try:
@@ -85,7 +85,7 @@ def check(source: str) -> ast.Module:
                                  f"(allowed: {', '.join(ALLOWED_IMPORTS)})")
             if any(a.name == "*" or a.name.startswith("_") for a in n.names):
                 raise ValueError(f"line {line}: import * / private names not allowed")
-    if not any(isinstance(n, ast.FunctionDef) and n.name == "step" for n in tree.body):
+    if need_step and not any(isinstance(n, ast.FunctionDef) and n.name == "step" for n in tree.body):
         raise ValueError("policy must define step(ctx) at top level")
     return tree
 
@@ -157,10 +157,12 @@ def _valid_action(a) -> list:
 
 class Policy:
     """Parent handle of one policy child for one play() call."""
+    NEED_STEP = True
+    FIRST_CAP = 1 << 20  # frame buffer bytes to start with (grown by the parent as frames need)
 
     def __init__(self, source: str, *, args=None, state: dict | None = None, budget_ms: float = 50,
                  cpu_s: float = 140):
-        check(source)
+        check(source, self.NEED_STEP)
         self.source, self.args, self.state = source, {} if args is None else args, dict(state or {})
         self.budget_ms = float(budget_ms)
         self.cpu_s = int(cpu_s) + 1
@@ -174,11 +176,17 @@ class Policy:
     # -- life cycle
     def start(self) -> list[str]:
         """Spawn the child, run setup(ctx). Returns setup's log lines; PolicyError on failure."""
+        self._spawn()
+        rep = self._call({"op": "init", "source": self.source, "args": self.args, "state": self.state},
+                         SETUP_TIMEOUT_S, "setup")
+        return rep.get("logs", [])
+
+    def _spawn(self) -> None:
         if sys.platform != "linux" or os.uname().machine != "x86_64":
             raise PolicyError("bad", "policy mode needs Linux x86-64 (its sandbox uses an x86-64 seccomp filter)")
         self._tmp = tempfile.TemporaryDirectory(prefix="deskpilot-policy-")
         self._memfd = os.memfd_create("deskpilot-frame", 0)
-        self._grow(1 << 20)
+        self._grow(self.FIRST_CAP)
         p2c_r, p2c_w = os.pipe()
         c2p_r, c2p_w = os.pipe()
         self._err_path = os.path.join(self._tmp.name, "stderr")
@@ -194,9 +202,6 @@ class Policy:
         os.close(c2p_w)
         self.pid, self._w, self._r = self.proc.pid, p2c_w, c2p_r
         self._call(None, START_TIMEOUT_S, "start")  # the child's "ready"
-        rep = self._call({"op": "init", "source": self.source, "args": self.args, "state": self.state},
-                         SETUP_TIMEOUT_S, "setup")
-        return rep.get("logs", [])
 
     def _grow(self, n: int) -> None:
         import mmap
@@ -302,6 +307,88 @@ class Policy:
             self._tmp = None
 
     state_error = None
+
+
+class ApiStop(Exception):
+    """Raised by a run() api handler in the parent: stop the script now (a guard tripped, time is up)."""
+
+
+class Script(Policy):
+    """Parent handle of one run() script: executed once in the same sandboxed child as a policy.
+    Its api calls come back over the pipe and are served by handlers (in the parent, with guards)."""
+    NEED_STEP = False
+    FIRST_CAP = 4 << 20  # room for api.show()'s image too (the child can't grow the buffer)
+    SHOW_MAX = 1024
+
+    def __init__(self, source: str, *, args=None, state: dict | None = None, timeout_s: float = 10):
+        super().__init__(source, args=args, state=state, cpu_s=timeout_s + 5)
+        self.timeout_s = float(timeout_s)
+
+    def put_frame(self, frame) -> dict:
+        """Frame into the shared buffer; the reply the child's api.frame() reads it with."""
+        import numpy as np
+        f = np.ascontiguousarray(frame, dtype=np.uint8)
+        if f.ndim != 3 or f.shape[2] != 3:
+            raise ValueError(f"frame must be (h, w, 3), not {f.shape}")
+        if f.nbytes > self._cap:
+            self._grow(f.nbytes)
+        np.frombuffer(self._mm, np.uint8, f.nbytes)[:] = f.reshape(-1)
+        return {"shape": list(f.shape), "cap": self._cap}
+
+    def take_image(self, shape):
+        """The image api.show() wrote into the shared buffer, checked: (h, w, 3) uint8 copy."""
+        import numpy as np
+        if (not isinstance(shape, list) or len(shape) != 3 or shape[2] != 3
+                or not all(isinstance(v, int) and 0 < v <= self.SHOW_MAX for v in shape[:2])):
+            raise ValueError(f"bad image shape {shape!r}")
+        n = shape[0] * shape[1] * 3
+        return np.frombuffer(self._mm, np.uint8, n).reshape(shape).copy()
+
+    def run(self, handlers: dict) -> dict:
+        """Run the script to the end. handlers: api name -> fn(kwargs, deadline) -> JSON value, may raise
+        ApiStop (stops the script: result kind 'stopped') or another error (raised in the script).
+        Returns {"output", "result", "state", "error", "msg", "kind", "image"(shape)}; never raises."""
+        try:
+            self._spawn()
+        except PolicyError as e:
+            return {"kind": e.kind, "msg": e.msg, "output": ""}
+        deadline = time.monotonic() + self.timeout_s
+        _send(self._w, {"op": "init", "mode": "script", "source": self.source, "args": self.args,
+                        "state": self.state, "cap": self._cap})
+        while True:
+            try:
+                msg = _recv(self._r, deadline)
+            except TimeoutError:
+                self.close()
+                return {"kind": "killed", "msg": f"timed out after {self.timeout_s:g} s; script killed", "output": ""}
+            except (OSError, ValueError) as e:
+                msg, err = None, e
+            else:
+                err = None
+            if msg is None:
+                return {"kind": "died", "msg": f"script process died: {self._death(err)}", "output": ""}
+            if not isinstance(msg, dict):
+                self.close()
+                return {"kind": "bad", "msg": "bad message from the script process", "output": ""}
+            if msg.get("op") != "call":
+                self.close()
+                msg.setdefault("kind", "error" if "error" in msg else "done")
+                return msg
+            fn, kw = msg.get("fn"), msg.get("kw")
+            h = handlers.get(fn) if isinstance(fn, str) else None
+            try:
+                if h is None or not isinstance(kw, dict):
+                    raise ValueError(f"no api.{fn}()")
+                out = {"ok": h(kw, deadline)}
+            except ApiStop as e:
+                self.close()
+                return {"kind": "stopped", "msg": str(e), "output": "", "at": fn}
+            except Exception as e:  # the script sees it as an exception of its api call
+                out = {"error": f"{type(e).__name__}: {e}"[:500]}
+            try:
+                _send(self._w, out)
+            except OSError:
+                pass  # it died: the next _recv says so
 
 
 def _obj(o) -> dict:
@@ -411,21 +498,133 @@ class Ctx:
 
     def grid(self, x, y, w, h, rows, cols):
         """Mean BGR per cell of the frame region x,y,w,h split into rows x cols: (rows, cols, 3) float32."""
+        return _grid(self.frame, x, y, w, h, rows, cols)
+
+
+def _grid(frame, x, y, w, h, rows, cols):
+    import numpy as np
+    import cv2
+    x, y, w, h, rows, cols = (int(v) for v in (x, y, w, h, rows, cols))
+    if rows <= 0 or cols <= 0 or w <= 0 or h <= 0:
+        raise ValueError("grid needs positive w, h, rows, cols")
+    fh, fw = frame.shape[:2]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(fw, x + w), min(fh, y + h)
+    out = np.zeros((rows, cols, 3), np.float32)
+    if x1 <= x0 or y1 <= y0:
+        return out
+    region = np.zeros((h, w, 3), np.uint8)
+    region[y0 - y:y1 - y, x0 - x:x1 - x] = frame[y0:y1, x0:x1]
+    if h % rows == 0 and w % cols == 0:
+        return region.reshape(rows, h // rows, cols, w // cols, 3).mean(axis=(1, 3), dtype=np.float32)
+    return cv2.resize(region.astype(np.float32), (cols, rows), interpolation=cv2.INTER_AREA)
+
+
+def diff(a, b, tol: int = 24) -> dict:
+    """Where two frames differ: {"bbox": (x, y, w, h) or None, "fraction": changed share of pixels}.
+    A pixel changed when any channel moved by more than tol."""
+    import numpy as np
+    a, b = np.asarray(a), np.asarray(b)
+    if a.shape != b.shape:
+        raise ValueError(f"frames differ in shape: {a.shape} vs {b.shape}")
+    d = np.abs(a.astype(np.int16) - b.astype(np.int16))
+    m = (d.max(axis=2) if d.ndim == 3 else d) > tol
+    if not m.any():
+        return {"bbox": None, "fraction": 0.0}
+    ys, xs = np.nonzero(m.any(axis=1))[0], np.nonzero(m.any(axis=0))[0]
+    return {"bbox": (int(xs[0]), int(ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)),
+            "fraction": round(float(m.mean()), 6)}
+
+
+class Api:
+    """run()'s api object, in the child. Each call is served by the parent, which owns the display
+    and sends input with play's guards; coordinates are window coordinates."""
+    __slots__ = ("state", "args", "_call", "_mm", "_cap", "_memfd", "_shown")
+
+    def __init__(self, call, memfd, cap, state, args):
+        import mmap
+        self._call, self._memfd, self._cap = call, memfd, cap
+        self._mm = mmap.mmap(memfd, cap)
+        self.state, self.args, self._shown = state, args, False
+
+    def _read(self, rep):
+        import mmap
+        import numpy as np
+        if rep["cap"] != self._cap:  # the parent grew the buffer
+            self._mm, self._cap = mmap.mmap(self._memfd, rep["cap"]), rep["cap"]
+        shape = tuple(rep["shape"])
+        return np.frombuffer(self._mm, np.uint8, shape[0] * shape[1] * 3).reshape(shape).copy()
+
+    def frame(self):
+        """The window now: numpy (h, w, 3) uint8 BGR."""
+        return self._read(self._call("frame"))
+
+    def grid(self, x, y, w, h, rows, cols, frame=None):
+        """Mean BGR per cell of region x,y,w,h of frame (default: a fresh one): (rows, cols, 3)."""
+        return _grid(self.frame() if frame is None else frame, x, y, w, h, rows, cols)
+
+    def diff(self, a, b, tol=24):
+        """{"bbox": (x, y, w, h) or None, "fraction": share of pixels changed} between two frames."""
+        return diff(a, b, tol)
+
+    def ocr(self, region=None, find=None):
+        """[(x, y, text)] OCR'd lines (centres) in the window or region (x, y, w, h); find= filters."""
+        return [tuple(t) for t in self._call("ocr", region=list(region) if region else None, find=find)]
+
+    def keys(self, keys, gap_ms=60):
+        """Press each space-separated key in turn, gap_ms apart (each held 60% of the gap, <= 50 ms)."""
+        return self._call("keys", keys=str(keys), gap_ms=float(gap_ms))
+
+    def tap(self, key, ms=60):
+        return self._call("tap", key=str(key), ms=float(ms))
+
+    def down(self, key):
+        return self._call("down", key=str(key))
+
+    def up(self, key):
+        return self._call("up", key=str(key))
+
+    def click(self, x, y):
+        return self._call("click", x=float(x), y=float(y))
+
+    def wait(self, ms):
+        return self._call("wait", ms=float(ms))
+
+    def wait_until(self, cond, text=None, timeout=5, quiet_ms=300, threshold=0.001, region=None):
+        """Block until cond: "change" (pixels in region, default the window, change by > threshold
+        of the area) | "stable" (no change for quiet_ms) | "title" / "text" (window title / OCR shows
+        text=). Returns {"ok", "ms", ...}; ok False on timeout (no exception)."""
+        return self._call("wait_until", cond=str(cond), text=text, timeout=float(timeout),
+                          quiet_ms=float(quiet_ms), threshold=float(threshold),
+                          region=list(region) if region else None)
+
+    def title(self):
+        """The window's title now."""
+        return self._call("title")
+
+    def track_look(self):
+        """Objects track() learned for this window, on a fresh frame (.name .x .y .w .h .vx .vy)."""
+        return [_Obj(d) for d in self._call("track_look")]
+
+    def show(self, img, max_side=512):
+        """Attach ONE small image (a frame or a crop) to run()'s result; shrunk to max_side px."""
         import numpy as np
         import cv2
-        x, y, w, h, rows, cols = (int(v) for v in (x, y, w, h, rows, cols))
-        if rows <= 0 or cols <= 0 or w <= 0 or h <= 0:
-            raise ValueError("grid needs positive w, h, rows, cols")
-        fh, fw = self.frame.shape[:2]
-        x0, y0, x1, y1 = max(0, x), max(0, y), min(fw, x + w), min(fh, y + h)
-        out = np.zeros((rows, cols, 3), np.float32)
-        if x1 <= x0 or y1 <= y0:
-            return out
-        region = np.zeros((h, w, 3), np.uint8)
-        region[y0 - y:y1 - y, x0 - x:x1 - x] = self.frame[y0:y1, x0:x1]
-        if h % rows == 0 and w % cols == 0:
-            return region.reshape(rows, h // rows, cols, w // cols, 3).mean(axis=(1, 3), dtype=np.float32)
-        return cv2.resize(region.astype(np.float32), (cols, rows), interpolation=cv2.INTER_AREA)
+        if self._shown:
+            raise RuntimeError("api.show() works once per run()")
+        a = np.asarray(img)
+        if a.ndim == 2:
+            a = np.repeat(a[:, :, None], 3, axis=2)
+        if a.ndim != 3 or a.shape[2] != 3 or not a.size:
+            raise ValueError(f"show() takes an (h, w, 3) image, not {a.shape}")
+        side = max(16, min(int(max_side), Script.SHOW_MAX))
+        k = side / max(a.shape[:2])
+        if k < 1:
+            a = cv2.resize(a, (max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))),
+                           interpolation=cv2.INTER_AREA)
+        a = np.ascontiguousarray(a, dtype=np.uint8)
+        np.frombuffer(self._mm, np.uint8, a.nbytes)[:] = a.reshape(-1)
+        self._shown = True
+        return self._call("show", shape=list(a.shape))
 
 
 class _Obj:
@@ -439,7 +638,7 @@ class _Obj:
         return f"{self.name}#{self.id} {self.x},{self.y}"
 
 
-def _safe_builtins(mods: dict, ctx: Ctx) -> dict:
+def _safe_builtins(mods: dict, log) -> dict:
     import builtins
 
     def _name_ok(name):
@@ -477,7 +676,7 @@ def _safe_builtins(mods: dict, ctx: Ctx) -> dict:
         return mods[name.split(".")[0]]
 
     def s_print(*a, sep=" ", end="\n", file=None, flush=False):
-        ctx.log(sep.join(str(x) for x in a))
+        log(sep.join(str(x) for x in a), end)
 
     b = {k: v for k, v in builtins.__dict__.items() if not k.startswith("_") or k == "__build_class__"}
     for k in ("open", "exec", "eval", "compile", "input", "breakpoint", "globals", "locals", "vars", "help",
@@ -501,9 +700,9 @@ def _jsonable(o):
 
 def _tb(e: BaseException) -> str:
     import traceback
-    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == "<policy>"]
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename in ("<policy>", "<script>")]
     lines = traceback.format_list(frames) + traceback.format_exception_only(type(e), e)
-    return "Traceback (policy frames):\n" + "".join(lines)
+    return "Traceback (most recent call last):\n" + "".join(lines)
 
 
 def _norm_actions(acts) -> list:
@@ -563,10 +762,12 @@ def _child_main(argv: list[str]) -> None:
     state = init.get("state") or {}
     ctx = Ctx(state, init.get("args"))
     _lockdown(cpu_s)
+    if init.get("mode") == "script":
+        _child_script(init, r, w, memfd, mods, linecache)
     mm, cap = None, 0
     src = init["source"]
     linecache.cache["<policy>"] = (len(src), None, src.splitlines(True), "<policy>")
-    g = {"__builtins__": _safe_builtins(mods, ctx), "__name__": "policy"}
+    g = {"__builtins__": _safe_builtins(mods, lambda m, end="": ctx.log(m)), "__name__": "policy"}
     try:
         check(src)
         exec(compile(src, "<policy>", "exec"), g)
@@ -611,6 +812,74 @@ def _child_main(argv: list[str]) -> None:
             _send(w, rep)
         except OSError:
             os._exit(0)
+
+
+OUTPUT_MAX = 4096  # characters of a run() script's print() output returned
+
+
+class _Out:
+    def __init__(self):
+        self.parts, self.n, self.dropped = [], 0, 0
+
+    def write(self, text: str, end: str = "\n") -> None:
+        text = f"{text}{end}"
+        room = OUTPUT_MAX - self.n
+        if room > 0:
+            self.parts.append(text[:room])
+        self.n += min(len(text), max(room, 0))
+        self.dropped += max(0, len(text) - max(room, 0))
+
+    def text(self) -> str:
+        return "".join(self.parts) + (f"\n… output capped at {OUTPUT_MAX} chars ({self.dropped} more not shown)"
+                                      if self.dropped else "")
+
+
+def _child_script(init, r, w, memfd, mods, linecache) -> None:
+    """run(): execute the script once; its last expression (if any) is the result. Exits."""
+    out = _Out()
+
+    def call(fn, **kw):
+        _send(w, {"op": "call", "fn": fn, "kw": kw})
+        rep = _recv(r)
+        if rep is None:
+            os._exit(0)
+        if "error" in rep:
+            raise RuntimeError(rep["error"])
+        return rep.get("ok")
+    src = init["source"]
+    linecache.cache["<script>"] = (len(src), None, src.splitlines(True), "<script>")
+    api = Api(call, memfd, init["cap"], init.get("state") or {}, init.get("args"))
+    g = {"__builtins__": _safe_builtins(mods, out.write), "__name__": "script", "api": api}
+    rep = {}
+    try:
+        tree = check(src, need_step=False)
+        if tree.body and isinstance(tree.body[-1], ast.Expr):  # a trailing expression is the result
+            tree.body[-1] = ast.copy_location(ast.Assign(targets=[ast.Name("__result__", ast.Store())],
+                                                         value=tree.body[-1].value), tree.body[-1])
+            ast.fix_missing_locations(tree)
+        exec(compile(tree, "<script>", "exec"), g)
+        res = g.get("__result__")
+        if res is not None:
+            try:
+                rep["result"] = json.dumps(res, default=_jsonable)[:2000]
+            except (TypeError, ValueError):
+                rep["result"] = repr(res)[:2000]
+    except BaseException as e:  # noqa: BLE001
+        rep.update(error=_tb(e), msg=f"{type(e).__name__}: {e}"[:500])
+    rep["output"] = out.text()
+    try:
+        data = json.dumps(api.state, default=_jsonable)
+        if len(data) <= STATE_MAX:
+            rep["state"] = json.loads(data)
+        else:
+            rep["state_error"] = f"api.state is {len(data)} bytes of JSON, over {STATE_MAX}"
+    except (TypeError, ValueError) as e:
+        rep["state_error"] = str(e)
+    rep["done"] = True
+    try:
+        _send(w, rep)
+    finally:
+        os._exit(0)
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--child"]:
