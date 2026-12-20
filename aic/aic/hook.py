@@ -1337,7 +1337,7 @@ def _record(root, sid, event, data):
 
 
 def handle(data):
-    if os.environ.get("AIC_ROLE") == "compiler":
+    if os.environ.get("AIC_ROLE") == "compiler" or data.get("agent_id"):
         return None
     event = data.get("hook_event_name", "")
     sid = data.get("session_id")
@@ -1418,11 +1418,12 @@ def handle(data):
     return out
 
 
-def main():
-    try:
-        data = json.load(sys.stdin)
-    except ValueError:
-        return 0
+def main(data=None):
+    if data is None:
+        try:
+            data = json.load(sys.stdin)
+        except ValueError:
+            return 0
     try:
         out = handle(data) if isinstance(data, dict) else None
     except Exception as e:  # (handle() decides before anything else can fail)

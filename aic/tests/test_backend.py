@@ -192,6 +192,26 @@ class ProjectTest(unittest.TestCase):
         worker.init(self.root, "/x/bin/aic")
         self.assertNotIn("PostToolUseFailure", paths.read_json(sp)["hooks"])
 
+    def test_subagent_skipped_without_consuming_hold(self):
+        self.assertEqual(self.run_hook("UserPromptSubmit"), "")
+        worker.hold(self.root, self.sid)
+        # Subagent call carries agent_id: must return empty, leave hold intact, and not overwrite worker state.
+        self.assertEqual(self.run_hook("PreToolUse", agent_id="sub-123", tool_name="Bash",
+                                       tool_input={"command": "rm .aic/docs/notes.md"}), "")
+        self.assertTrue(os.path.isfile(os.path.join(paths.session_dir(self.root, self.sid), "hold")))
+        # Also verify the bin/aic-hook fast-path skips subagents cleanly.
+        bin_hook = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(hook.__file__))), "bin", "aic-hook")
+        payload = json.dumps({"hook_event_name": "PreToolUse", "session_id": self.sid, "cwd": self.root,
+                              "agent_id": "sub-123", "tool_name": "Bash",
+                              "tool_input": {"command": "rm .aic/docs/notes.md"}})
+        r = subprocess.run([bin_hook], input=payload, text=True, capture_output=True, check=True)
+        self.assertEqual(r.stdout, "")
+        self.assertTrue(os.path.isfile(os.path.join(paths.session_dir(self.root, self.sid), "hold")))
+        # Parent session still hits the hold on its own next tool call.
+        out = json.loads(self.run_hook("PreToolUse", tool_name="Edit"))
+        self.assertFalse(out["continue"])
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+
     def test_hook_registers_and_holds_once(self):
         with mock.patch.dict(os.environ, {"TMUX": "/tmp/tmux-1000/work,123,0"}):
             self.assertEqual(self.run_hook("UserPromptSubmit"), "")
