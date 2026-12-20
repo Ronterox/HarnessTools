@@ -138,7 +138,8 @@ Read those first. Open project files only if a snippet is unclear.
 - Bash runs only bun commands here: anything else, cat/heredocs and mkdir included, is denied. Write the script and any object.json with the Write tool (Edit to append scenes), never through Bash, even where the skill shows a heredoc.
 - Run each bun command on its own from this directory (no cd, no pipes, no &&); give \`bun video\` a 600000 ms timeout.
 - Do NOT run xdg-open or open the video, and skip the hand-over report.
-- When the video is rendered and checked, print only the absolute path of the final mp4, nothing else."
+- When the video is rendered and checked, do the skill's \"Note what the tool made hard\" step: if anything failed, was denied or needed a re-run, write docs/tool-flaws/$id.md with the Write tool, in the format under \"Tool flaws\".
+- Then print only the absolute path of the final mp4, nothing else."
 
   local cmd=(claude -p --model "${VIDHOOK_MODEL:-sonnet}"
     --output-format stream-json --verbose
