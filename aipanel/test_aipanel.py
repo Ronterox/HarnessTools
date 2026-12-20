@@ -927,6 +927,104 @@ class GpuAdoptDetached(unittest.TestCase):
             self.assertEqual(ps.environ(30), {"CLAUDE_PID": "20"})   # pid reused: read again
             self.assertEqual(ps.environ(999), {})
 
+class SubGpuAttribution(unittest.TestCase):
+    """A subagent has no process of its own: the shell of its Bash call (a child of the claude pid
+    whose cmdline carries the command) is matched with its transcript, and its subtree is its."""
+
+    def shell(self, d, pid, cmd):
+        quoted = cmd.replace("'", "'\"'\"'")
+        with open(os.path.join(d, str(pid), "cmdline"), "wb") as f:
+            f.write(("/bin/bash\0-c\0source /s.sh 2>/dev/null || true && \\builtin shopt -u extglob && eval '"
+                     + quoted + "' && pwd -P >| /tmp/claude-cwd\0").encode())
+
+    def shell_env(self, d, pid, cmd):
+        """The other wrapper form: cmdline is just an eval of $__CLAUDE_CC_COMMAND_TEXT."""
+        with open(os.path.join(d, str(pid), "cmdline"), "wb") as f:
+            f.write(b'/bin/bash\0-c\0\\eval "\\builtin unset -v __CLAUDE_CC_COMMAND_TEXT; ${__CLAUDE_CC_COMMAND_TEXT?}"\0')
+        with open(os.path.join(d, str(pid), "environ"), "wb") as f:
+            f.write(b"A=1\0__CLAUDE_CC_COMMAND_TEXT=source /s.sh && eval '" + cmd.encode()
+                    + b"' && pwd -P >| /tmp/c\0B=2\0")
+
+    def tiles(self, sub_cmds=("gpu-cli  embed\n--big",), main_cmds=("ls",), other_cmds=()):
+        bash = lambda cmds: [("tool", "Bash", " ".join(c.split()), f"t{i}", "running") for i, c in enumerate(cmds)]
+        main = g.Tile("s:m", "main", "m", "busy", "%0", pid=10, tx=bash(main_cmds))
+        sub = g.Tile("a:s", "sub", "s", "busy", "%0", parent="s:m", events=bash(sub_cmds))
+        other = g.Tile("a:o", "sub", "o", "busy", "%0", parent="s:m", events=bash(other_cmds))
+        return main, sub, other
+
+    def rig(self, d):
+        fp, clk = FakeProc(d), Clock()
+        fp.machine(0, 0)
+        fp.write(10, 1)
+        fp.write(11, 10); self.shell(d, 11, "gpu-cli  embed\n--big")   # subagent's command
+        fp.write(21, 11)                                              # its GPU process
+        fp.write(12, 10); self.shell(d, 12, "ls")                     # the main's own command
+        fp.write(22, 12)
+        fp.write(13, 10); self.shell(d, 13, "mystery")                # in no transcript
+        fp.write(23, 13)
+        gpu = g.GpuSampler(cmd="/nonexistent")
+        gpu.data = {"util": 10, "used": 100, "total": 6144,
+                    "procs": {21: (30.0, 134.0), 22: (5.0, 1.0), 23: (2.0, 3.0)}}
+        return fp, g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), gpu)
+
+    def test_sub_command_lands_on_sub(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, m = self.rig(d)
+            main, sub, other = self.tiles()
+            m.update([main, sub, other])
+            self.assertEqual(sub.gpu, (30.0, 134.0))
+            self.assertEqual(main.gpu, (7.0, 4.0))                # its own ls (22) and the unknown (23)
+            self.assertIsNone(other.gpu)                          # nothing attributed: stays "·"
+            self.assertIsNone(other.cpu)
+
+    def test_environ_wrapper_form(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, m = self.rig(d)
+            self.shell_env(d, 11, "gpu-cli  embed\n--big")
+            main, sub, other = self.tiles()
+            m.update([main, sub, other])
+            self.assertEqual(sub.gpu, (30.0, 134.0))
+
+    def test_command_in_both_transcripts_stays_on_main(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, m = self.rig(d)
+            main, sub, other = self.tiles(main_cmds=("ls", "gpu-cli embed --big"))
+            m.update([main, sub, other])
+            self.assertIsNone(sub.gpu)
+            self.assertEqual(main.gpu, (37.0, 138.0))
+            main, sub, other = self.tiles(other_cmds=("gpu-cli embed --big",))   # two subagents ran it
+            m.update([main, sub, other])
+            self.assertIsNone(sub.gpu)
+            self.assertIsNone(other.gpu)
+
+    def test_quotes_and_sticky_owner_after_detach(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp, m = self.rig(d)
+            cmd = "echo 'hi' && nohup srv &"
+            self.shell(d, 11, cmd)
+            main, sub, other = self.tiles(sub_cmds=(cmd,))
+            m.update([main, sub, other])
+            self.assertEqual(sub.gpu, (30.0, 134.0))
+            fp.write(21, 1)                                       # detached: reparented to init
+            with open(os.path.join(d, "21", "environ"), "wb") as f:
+                f.write(b"CLAUDE_PID=10\0")
+            fp.write(11, 1)                                       # the shell is gone from the tree
+            m.update([main, sub, other])
+            self.assertEqual(sub.gpu, (30.0, 134.0))              # still the subagent's
+            self.assertEqual(main.gpu, (7.0, 4.0))
+
+    def test_worktree_rule_kept(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as wt:
+            fp, m = self.rig(d)
+            fp.write(23, 13, cwd=wt + "/x")
+            main, sub, other = self.tiles()
+            other.worktree = wt
+            m.update([main, sub, other])
+            self.assertEqual(other.gpu, (2.0, 3.0))
+            self.assertEqual(sub.gpu, (30.0, 134.0))
+            self.assertEqual(main.gpu, (5.0, 1.0))
+
+
 class Context(unittest.TestCase):
     def test_usage(self):
         self.assertEqual(g.usage_tokens({"usage": {"input_tokens": 2, "cache_read_input_tokens": 100,

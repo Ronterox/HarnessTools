@@ -2987,11 +2987,67 @@ def adopt_detached(proc, gd, mains):
 class Metrics:
     """Attach cpu / gpu numbers to tiles: a main session owns its claude pid and all descendants,
     except processes whose cwd is inside one of its subagents' worktrees (those belong to that
-    subagent). Other subagents run inside the parent process: their CPU is not measurable."""
+    subagent). Subagents run inside the parent process, so the rest are told apart by their Bash
+    calls: the shell Claude spawns for a command (a child of the claude pid, its command text in
+    the cmdline or, for the other wrapper form, the environ) is matched with the Bash tool_use of exactly one subagent transcript, and its
+    whole subtree is that subagent's. The match is kept per (pid, start time), so a process
+    that detaches later stays with the subagent."""
 
     def __init__(self, proc=None, gpu=None):
         self.proc = proc or ProcSampler()
         self.gpu = gpu
+        self._cmds = {}                       # (pid, start) -> Bash command text of a claude-spawned shell
+        self._owner = {}                      # (pid, start) -> id of the subagent tile it belongs to
+        self._shelled = set()                 # subagent tile ids that have owned a process
+
+    _SHELL_RE = re.compile(r"&& eval '(.*)' && pwd -P >\|", re.S)
+
+    def _shell_command(self, pid, start):
+        """The command a Claude Bash wrapper shell (/bin/bash -c ... eval '<command>') runs, as
+        the transcript shows it (quotes undone, whitespace collapsed); None for other processes."""
+        key = (pid, start)
+        if key not in self._cmds:
+            try:
+                with open(os.path.join(self.proc.root, str(pid), "cmdline"), errors="replace") as f:
+                    text = f.read()
+                if "__CLAUDE_CC_COMMAND_TEXT" in text:    # the other wrapper form: the text is in the environ
+                    with open(os.path.join(self.proc.root, str(pid), "environ"), errors="replace") as f:
+                        text = f.read()
+                mt = self._SHELL_RE.search(text)
+            except OSError:
+                return None                   # gone, or unreadable: ask again next tick
+            self._cmds[key] = " ".join(mt.group(1).replace("'\"'\"'", "'").split()) if mt else None
+        return self._cmds[key]
+
+    def _owned(self, m, subs, pids):
+        """{sub tile id: its pids}: processes of pids that a subagent's Bash call started. A
+        command also found in the main transcript, or in two subagents', stays unattributed."""
+        cur = self.proc.cur
+        self._owner = {k: v for k, v in self._owner.items() if k[0] in cur and cur[k[0]][2] == k[1]}
+        self._cmds = {k: v for k, v in self._cmds.items() if k[0] in cur and cur[k[0]][2] == k[1]}
+        bash = lambda t: {e[2] for e in t.tx or () if e[0] == "tool" and e[1] == "Bash"}
+        theirs = None
+        for c in self.proc.children.get(m.pid, []):
+            key = (c, cur[c][2])
+            owner = self._owner.get(key)
+            if owner is None:
+                cmd = self._shell_command(*key)
+                if cmd is None:
+                    continue
+                if theirs is None:
+                    theirs = {s.id: bash(s) for s in subs}, bash(m)
+                hit = [i for i, cmds in theirs[0].items() if cmd in cmds]
+                if len(hit) != 1 or cmd in theirs[1]:
+                    continue
+                owner = hit[0]
+            for p in self.proc.tree(c):
+                self._owner[(p, cur[p][2])] = owner
+        out = {}
+        for p in pids:
+            owner = self._owner.get((p, cur[p][2])) if p in cur else None
+            if owner:
+                out.setdefault(owner, set()).add(p)
+        return out
 
     def update(self, tiles, sample=True):
         """sample=False: the caller already ran self.proc.sample() this tick."""
@@ -3001,7 +3057,7 @@ class Metrics:
         gd = self.gpu.data if self.gpu else None
         subs = {}
         for t in tiles:
-            if t.kind == "sub" and t.worktree:
+            if t.kind == "sub":
                 subs.setdefault(t.parent, []).append(t)
         mains = {t.id: t for t in tiles if t.kind == "main"}
         for t in tiles:
@@ -3011,16 +3067,21 @@ class Metrics:
             if not isinstance(m.pid, int):
                 continue
             pids = self.proc.tree(m.pid) | adopted.get(tid, set())
+            owned = self._owned(m, subs.get(tid, []), pids)
             for sub in subs.get(tid, []):
-                root = sub.worktree.rstrip("/") + "/"
-                mine = set()
-                for p in pids - {m.pid}:
-                    c = self.proc.cwd(p)
-                    if c and (c + "/").startswith(root):
-                        mine |= self.proc.tree(p)
+                mine = set(owned.get(sub.id, ()))
+                if sub.worktree:
+                    root = sub.worktree.rstrip("/") + "/"
+                    for p in pids - {m.pid}:
+                        c = self.proc.cwd(p)
+                        if c and (c + "/").startswith(root):
+                            mine |= self.proc.tree(p)
                 mine &= pids
                 pids = pids - mine
-                sub.cpu, sub.gpu = self.proc.pct(mine), gpu_of(gd, mine)
+                if mine:
+                    self._shelled.add(sub.id)
+                if sub.worktree or sub.id in self._shelled:
+                    sub.cpu, sub.gpu = self.proc.pct(mine), gpu_of(gd, mine)
             m.cpu, m.gpu = self.proc.pct(pids), gpu_of(gd, pids)
         self.cost = time.perf_counter() - t0
         return self.cost
