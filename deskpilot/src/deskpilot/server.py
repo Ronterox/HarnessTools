@@ -35,7 +35,8 @@ Everyday tasks, one call per step:
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion; play(window, policy="def step(ctx): ...", save_as=) acts every frame (fix
 with policy_name= + policy_patch=); track(learn) + play(rules=[...]) for simple reflexes. Results end
-with '· t+N s' since start."""
+with '· t+N s' since start.
+In Code Mode/scripts, pass format='json' (windows, ui, act, read_screen, track, clip, wait, run): compact JSON, "t" = seconds since start."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
@@ -116,18 +117,47 @@ def _stamp(out):
     return out
 
 
+def _secs() -> int:
+    _clock()
+    return round(time.monotonic() - _T0[0])
+
+
+def _json(d: dict) -> str:
+    return json.dumps({**d, "t": _secs()}, separators=(",", ":"), ensure_ascii=False, default=str)
+
+
+def _stamp_json(out):
+    """format='json': compact JSON with stable keys and the clock as "t"; an image stays a second part."""
+    if isinstance(out, dict):
+        return _json(out)
+    if isinstance(out, list) and out and isinstance(out[0], dict):
+        return [_json(out[0])] + out[1:]
+    if isinstance(out, list) and out and isinstance(out[0], str):
+        return [_json({"ok": True, "text": out[0]})] + out[1:]
+    return _json({"ok": True, "text": out if isinstance(out, str) else str(out)})
+
+
 def _register(fn, locked: bool):
     @functools.wraps(fn)
     def wrapper(*a, **kw):
         _clock()  # the first call starts the clock
+        js = kw.get("format") == "json"
         try:
+            if kw.get("format", "text") not in ("text", "json"):
+                raise RuntimeError("format must be 'text' or 'json'")
             if locked:
                 with _control():
-                    return _stamp(fn(*a, **kw))
-            return _stamp(fn(*a, **kw))
+                    out = fn(*a, **kw)
+            else:
+                out = fn(*a, **kw)
+            return _stamp_json(out) if js else _stamp(out)
         except ToolError as e:
+            if js:
+                return _json({"ok": False, "error": str(e)})
             raise ToolError(f"{e} {_clock()}") from e
         except Exception as e:  # surface our own error messages to the model, not a generic one
+            if js:
+                return _json({"ok": False, "error": f"{type(e).__name__}: {e}"})
             raise ToolError(f"{type(e).__name__}: {e} {_clock()}") from e
     return mcp.tool()(wrapper)
 
@@ -217,33 +247,53 @@ def _pick(frames: list, n: int, t0: float, t1: float) -> list:
     return [frames[i] for i in sorted(used)]
 
 
-def motion_text(picked: list, ref_t: float, win_size, label: str = "") -> str:
-    """Per frame pair: changed bbox (window px) and fraction; tracked objects' moves first -> last."""
+def motion_data(picked: list, ref_t: float) -> dict:
+    """Per frame pair: changed box (window px) and share; tracked objects first -> last frame."""
     from . import policy as pol
-    lines = [label] if label else []
+    pairs = []
     for (ta, fa, ka, _), (tb, fb, kb, _) in zip(picked, picked[1:]):
-        span = f"{ta - ref_t:+.1f}→{tb - ref_t:+.1f} s"
+        p = {"from": round(ta - ref_t, 2), "to": round(tb - ref_t, 2)}
         if fa.shape != fb.shape:
-            lines.append(f"{span}: window resized")
+            pairs.append({**p, "resized": True, "fraction": None, "box": None})
             continue
         d = pol.diff(fa, fb)
-        if d["bbox"] is None:
-            lines.append(f"{span}: no change")
-        else:
-            x, y, w, h = (round(v / kb) for v in d["bbox"])
-            lines.append(f"{span}: {d['fraction'] * 100:.1f}% changed, box x{x}-{x + w} y{y}-{y + h}")
+        box = None if d["bbox"] is None else [round(v / kb) for v in d["bbox"]]
+        pairs.append({**p, "resized": False, "fraction": d["fraction"], "box": box})
     objs = [p[3] for p in picked if p[3] is not None]
+    moves = None
     if len(objs) >= 2:
         first = {(o.name, o.id): o for o in objs[0]}
         last = {(o.name, o.id): o for o in objs[-1]}
+        moves = [{"name": k[0], "id": k[1], "from": [first[k].x, first[k].y] if k in first else None,
+                  "to": [o.x, o.y]} for k, o in last.items()]
+        moves += [{"name": k[0], "id": k[1], "from": [a.x, a.y], "to": None} for k, a in first.items() if k not in last]
+    return {"frames": [round(t - ref_t, 2) for t, *_ in picked], "pairs": pairs, "objects": moves}
+
+
+def motion_text(picked: list, ref_t: float, win_size, label: str = "") -> str:
+    """Per frame pair: changed bbox (window px) and fraction; tracked objects' moves first -> last."""
+    d = motion_data(picked, ref_t)
+    lines = [label] if label else []
+    for p in d["pairs"]:
+        span = f"{p['from']:+.1f}→{p['to']:+.1f} s"
+        if p["resized"]:
+            lines.append(f"{span}: window resized")
+        elif p["box"] is None:
+            lines.append(f"{span}: no change")
+        else:
+            x, y, w, h = p["box"]
+            lines.append(f"{span}: {p['fraction'] * 100:.1f}% changed, box x{x}-{x + w} y{y}-{y + h}")
+    if d["objects"] is not None:
         moves = []
-        for k, o in last.items():
-            a = first.get(k)
-            if a is None:
-                moves.append(f"{k[0]}#{k[1]} appeared at {o.x},{o.y}")
-            elif (a.x, a.y) != (o.x, o.y):
-                moves.append(f"{k[0]}#{k[1]} {a.x},{a.y}→{o.x},{o.y} ({o.x - a.x:+d},{o.y - a.y:+d})")
-        moves += [f"{k[0]}#{k[1]} gone (was {a.x},{a.y})" for k, a in first.items() if k not in last]
+        for m in d["objects"]:
+            tag = f"{m['name']}#{m['id']}"
+            if m["from"] is None:
+                moves.append(f"{tag} appeared at {m['to'][0]},{m['to'][1]}")
+            elif m["to"] is None:
+                moves.append(f"{tag} gone (was {m['from'][0]},{m['from'][1]})")
+            elif m["from"] != m["to"]:
+                (ax, ay), (bx, by) = m["from"], m["to"]
+                moves.append(f"{tag} {ax},{ay}→{bx},{by} ({bx - ax:+d},{by - ay:+d})")
         lines.append("objects: " + ("; ".join(moves[:20]) if moves else "none moved"))
     return "\n".join(lines)
 
@@ -272,17 +322,23 @@ def _clip_frames(win: xutil.Win, seconds: float, frames: int, since, after: bool
 
 @look_tool
 def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, since: float | None = None,
-         after: bool = False, image: bool = True) -> list:
+         after: bool = False, image: bool = True, format: str = "text") -> list:
     """Motion clip: what the window did over the last `seconds` (default 2), as ONE strip of `frames`
     small frames labelled with their time offset (-1.6 s ...) plus a text motion summary (changed box
     and share per frame pair; tracked objects' moves if track() learned kinds). deskpilot records each
     window you drive (input/play/run/track) at ~10 fps for the last 10 s, so this costs no extra call.
     after=True: record the NEXT `seconds` instead (send keys, then clip(after=True) = what moved).
-    since=N: from t+N s (the clock on every result) to now. image=False: the text only (cheapest)."""
+    since=N: from t+N s (the clock on every result) to now. image=False: the text only (cheapest).
+    format='json': {"frames": [offsets], "pairs": [{from, to, fraction, box}], "objects": [{name, id,
+    from, to}]} (window px), the image (if any) as a second part."""
     win = xutil.resolve_window(window)
     picked, ref, rec = _clip_frames(win, seconds, frames, since, after)
     span = f"{picked[0][0] - ref:+.1f}…{picked[-1][0] - ref:+.1f} s"
-    text = motion_text(picked, ref, (win.w, win.h),
+    if format == "json":
+        text = {"ok": True, "window": win.hex, "fps": rec.fps, "recorder_cpu": round(rec.cpu, 4),
+                **motion_data(picked, ref)}
+    else:
+        text = motion_text(picked, ref, (win.w, win.h),
                        f"clip of {win.hex} {win.title!r}: {len(picked)} frames {span} (recorder "
                        f"{rec.fps:g} fps, {rec.cpu * 100:.1f}% CPU); window px")
     if not image:
@@ -290,6 +346,8 @@ def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, 
     from PIL import Image as PILImage
     imgs = [PILImage.fromarray(f[:, :, ::-1]) for _, f, _, _ in picked]
     data, note = vision.strip(imgs, [f"{t - ref:+.1f} s" for t, _, _, _ in picked], max_side=max_side)
+    if isinstance(text, dict):
+        return [{**text, "image": note}, Image(data=data, format="jpeg")]
     return [text + "\n" + note, Image(data=data, format="jpeg")]
 
 
@@ -336,15 +394,26 @@ def _rect(window: str | None, region: str | None) -> tuple[int, int, int, int]:
 
 
 @look_tool
-def windows() -> str:
-    """List open windows (id, workspace, app, geometry, title) and monitors. '*' marks the active window."""
+def windows(format: str = "text") -> str:
+    """List open windows (id, workspace, app, geometry, title) and monitors. '*' marks the active window.
+    format='json': {"monitors": [...], "workspace", "active", "windows": [{id, app, title, x, y, w, h, ...}]}."""
     aid = xutil.active_window_id()
-    lines = ["monitors: " + ", ".join(f"{n} {w}x{h}+{x}+{y}" for n, x, y, w, h in xutil.monitors())]
+    mons = xutil.monitors()
+    lines = ["monitors: " + ", ".join(f"{n} {w}x{h}+{x}+{y}" for n, x, y, w, h in mons)]
+    cur = None
     try:
         cur = xutil.run("xdotool", "get_desktop").strip()
         lines.append(f"current workspace: {cur}")
     except Exception:
         pass
+    if format == "json":
+        return {"ok": True, "display": xutil.current_display() or "desktop",
+                "monitors": [{"name": n, "x": x, "y": y, "w": w, "h": h} for n, x, y, w, h in mons],
+                "workspace": int(cur) if cur and cur.lstrip("-").isdigit() else None,
+                "active": f"0x{aid:08x}" if aid else None,
+                "windows": [{"id": w.hex, "workspace": w.desktop, "app": w.app, "title": w.title, "pid": w.pid,
+                             "x": w.x, "y": w.y, "w": w.w, "h": w.h, "active": w.id == aid}
+                            for w in xutil.list_windows()]}
     for w in xutil.list_windows():
         star = "*" if w.id == aid else " "
         lines.append(f"{star}{w.hex} ws{w.desktop} {w.app:<14} {w.w}x{w.h}+{w.x}+{w.y}  "
@@ -405,6 +474,7 @@ def window(action: str, target: str | None = None, x: int | None = None, y: int 
         return (f"launched pid {p.pid}{where}; no window of its own after {timeout:g}s (single-instance apps "
                 f"hand off to an existing window; check windows()). log {p.log}")
     win = xutil.resolve_window(target)
+    _refuse_viewer(win)
     hx = win.hex
     if a in ("focus", "activate", "raise"):
         xutil.focus_window(win)
@@ -449,14 +519,37 @@ def window(action: str, target: str | None = None, x: int | None = None, y: int 
 @look_tool
 def ui(window: str | None = None, query: str | None = None, root: str | None = None,
        interactive_only: bool = False, coords: bool = False, max_lines: int = 250,
-       depth: int | None = None, text_limit: int = 120) -> str:
+       depth: int | None = None, text_limit: int = 120, format: str = "text") -> str:
     """Accessibility tree of a window (and its app's open popups/menus/dialogs) as compact text:
     [ref] role "name" value=… (states); plain lines are text, '# ' headings. Refs last while the element does.
     query: case-insensitive search -> flat matches with @x,y centers (@? = no real position). root: a ref
     to expand only that subtree. interactive_only: just controls. coords: append @x,y. To click by
-    name, act(text=) is one call; no tree (games, canvas): read_screen / screenshot(marks=True)."""
+    name, act(text=) is one call; no tree (games, canvas): read_screen / screenshot(marks=True).
+    format='json' with query=: {"matches": [{ref, role, name, x, y, states, in, where}]}; without query:
+    {"tree": <the text>}."""
     with _A11Y_LOCK:
-        return _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit)
+        if format == "json" and query:
+            return _ui_matches(window, query, root)
+        out = _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit)
+        return {"ok": True, "tree": out} if format == "json" else out
+
+
+def _ui_matches(window, query, root) -> dict:
+    if root:
+        acc, wid = a11y.REFS.get(root)
+        return {"ok": True, "matches": [{**m, "where": "subtree"} for m in a11y.search(acc, wid, query, items=True)]}
+    win = xutil.resolve_window(window)
+    frame = a11y.find_frame(win)
+    if frame is None:
+        return {"ok": False, "error": f"no accessibility tree for {win.app!r} window {win.title!r} ({win.hex}); "
+                                      "use read_screen() or screenshot(marks=True)", "window": win.hex}
+    modals = a11y.modal_dialogs(frame, win.id)
+    roots = [frame] + modals + [p for p in a11y.popups(frame) if p not in modals]
+    out = []
+    for i, r in enumerate(roots):
+        where = "window" if i == 0 else "dialog" if r in modals else "popup"
+        out += [{**m, "where": where} for m in a11y.search(r, win.id, query, items=True)]
+    return {"ok": True, "window": win.hex, "matches": out}
 
 
 def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit) -> str:
@@ -496,7 +589,8 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
 
 @tool
 def act(ref: str | None = None, action: str = "click", text: str | None = None, value: str | None = None,
-        role: str | None = None, window: str | None = None, mark: int | None = None, verify: bool = True) -> str:
+        role: str | None = None, window: str | None = None, mark: int | None = None, verify: bool = True,
+        format: str = "text") -> str:
     """Do something to ONE element, found by text= (its name/label), by mark= (a number from
     screenshot(marks=True)) or by ref= (from ui()). act(text='Login') clicks the control named Login:
     accessibility tree first (exact name, else a unique partial match; role='button'/'link'/'entry'/
@@ -508,9 +602,10 @@ def act(ref: str | None = None, action: str = "click", text: str | None = None, 
     taken as the value (old form act(ref, 'set_text', text)).
     It then waits for the window to settle (<= 3 s) and returns AFTER: the title, the focused element and
     the elements that appeared/disappeared, with refs. Check the result there instead of screenshotting.
-    verify=False: return at once, no AFTER."""
+    verify=False: return at once, no AFTER. format='json': {"ok", "did", "title", "title_was", "focused",
+    "appeared": [{ref, role, name}], "gone": [...], "after_s"}."""
     with _A11Y_LOCK:
-        return _act_any(ref, action, text, value, role, window, mark, verify)
+        return _act_any(ref, action, text, value, role, window, mark, verify, js=format == "json")
 
 
 _LOOKS = ("read", "text", "actions")
@@ -544,6 +639,7 @@ def _point_act(win: xutil.Win, x: int, y: int, a: str, value: str | None, what: 
     """A mouse (and keyboard) action at screen x,y on win: for OCR'd text and marks without a tree."""
     if a in _TYPES and value is None:
         raise RuntimeError(f"{a} needs value=")
+    _refuse_viewer(win)
     if a not in ("click", "mouse_click", "left_click", "double_click", "right_click", "hover", "focus") + _TYPES:
         raise RuntimeError(f"{a} needs an accessibility element (ref= or a tree match); on OCR text and "
                            "marks: click, double_click, right_click, hover, focus, set_text, type")
@@ -572,7 +668,7 @@ def _point_act(win: xutil.Win, x: int, y: int, a: str, value: str | None, what: 
     return f"mouse {btn}x{n} at {x},{y}"
 
 
-def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float = 3.0) -> str:
+def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float = 3.0, js: bool = False):
     a = action.lower().replace("-", "_")
     if sum(v is not None for v in (ref, mark)) > 1 or (ref is None and mark is None and not text):
         raise RuntimeError("act needs one of text= (a name), mark= (screenshot(marks=True)) or ref= (ui())")
@@ -580,12 +676,14 @@ def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float 
     before: list | None = None
     if ref is not None:
         if a in _LOOKS:
-            return _act(ref, a, content)
+            res = _act(ref, a, content)
+            return {"ok": True, "did": a, "result": res} if js else res
         _, wid = a11y.REFS.get(ref)
         win = _win_of(wid)
         if verify:
             before = _elements(win)
         title0 = xutil.window_name(win.id)
+        _refuse_viewer(win)
         res = _act(ref, a, content)
     elif mark is not None:
         win, m = _mark(mark, window)
@@ -595,6 +693,7 @@ def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float 
         live = m.get("ref") and _ref_alive(m["ref"])
         what = f"mark {mark} {m['role']} {m['name']!r}"
         if live:
+            _refuse_viewer(win)
             res = f"{what}: " + _act(m["ref"], a, content)
         elif a in _LOOKS:
             raise RuntimeError(f"mark {mark} has no accessibility element to {a}")
@@ -608,9 +707,10 @@ def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float 
         title0 = xutil.window_name(win.id)
         el = a11y.resolve(before, text, role, editable=a in _TYPES) if before else None
         if el is not None:
+            _refuse_viewer(win)
             res = f"{el.short} {el.name[:60]!r}: " + _act(el.ref(), a, content)
             if a in _LOOKS:
-                return res
+                return {"ok": True, "did": a, "result": res} if js else res
         elif a in _LOOKS:
             raise RuntimeError(f"no accessibility element matches {text!r}" + (f" with role {role!r}" if role else ""))
         else:
@@ -621,8 +721,9 @@ def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float 
             res = f"OCR text {txt!r}: " + _point_act(win, x, y, a, content, repr(txt))
     if not verify:
         time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
-        return f"{res}; {_status()}"
-    return f"{res}\n{_after(win, before, title0, cap_s)}"
+        return {"ok": True, "did": res, "status": _status()} if js else f"{res}; {_status()}"
+    d = _after_data(win, before, title0, cap_s)
+    return _after_json(res, d) if js else f"{res}\n{_after_text(d)}"
 
 
 def _ref_alive(ref: str) -> bool:
@@ -637,7 +738,7 @@ def _ref_alive(ref: str) -> bool:
 AFTER_LIMIT = 15
 
 
-def _after(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -> str:
+def _after_data(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -> dict:
     """Wait until win settles, then: title, focused element, what appeared/disappeared in the tree."""
     t0 = time.monotonic()
     after: list = []
@@ -653,31 +754,58 @@ def _after(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -> str
         try:
             win = _win_of(win.id)
         except Exception:
-            return f"AFTER {time.monotonic() - t0:.1f}s: window {win.hex} closed; {_status()}"
+            return {"after_s": round(time.monotonic() - t0, 1), "closed": True, "window": win.hex,
+                    "status": _status()}
         after = _elements(win)
         appeared, gone = a11y.diff(before or [], after)
         if appeared or gone or xutil.window_name(win.id) != title0 or before is None:
             break
-    title = xutil.window_name(win.id)
-    lines = [f"AFTER {time.monotonic() - t0:.1f}s: title {title!r}" + (f" (was {title0!r})" if title != title0 else "")]
     focus = [e for e in after if e.focused]
-    if focus:
-        lines[0] += f"; focus {focus[-1].short} {focus[-1].name[:60]!r}"
-    if xutil.active_window_id() != win.id:
-        lines[0] += f"; {_status()}"
-    if before is None:
+    d = {"after_s": round(time.monotonic() - t0, 1), "closed": False, "title": xutil.window_name(win.id),
+         "title_was": title0,
+         "focused": ({"ref": focus[-1].ref(), "role": focus[-1].short, "name": focus[-1].name[:60]} if focus else None),
+         "status": _status() if xutil.active_window_id() != win.id else None, "tree": before is not None}
+    if before is not None:
+        d["appeared"] = [{"ref": e.ref(), "role": e.short, "name": e.name[:60], "line": e.line(at=False)}
+                         for e in appeared]
+        d["gone"] = [{"role": e.short, "name": e.name[:40]} for e in gone]
+    return d
+
+
+def _after_text(d: dict) -> str:
+    if d["closed"]:
+        return f"AFTER {d['after_s']:.1f}s: window {d['window']} closed; {d['status']}"
+    title, title0 = d["title"], d["title_was"]
+    lines = [f"AFTER {d['after_s']:.1f}s: title {title!r}" + (f" (was {title0!r})" if title != title0 else "")]
+    if d["focused"]:
+        lines[0] += f"; focus {d['focused']['role']} {d['focused']['name']!r}"
+    if d["status"]:
+        lines[0] += f"; {d['status']}"
+    if not d["tree"]:
         return lines[0]
+    appeared, gone = d["appeared"], d["gone"]
     if not appeared and not gone:
         lines.append("no change in the accessibility tree")
     if appeared:
         lines.append(f"appeared ({len(appeared)}):")
-        lines += ["  " + e.line(at=False) for e in appeared[:AFTER_LIMIT]]
+        lines += ["  " + e["line"] for e in appeared[:AFTER_LIMIT]]
         if len(appeared) > AFTER_LIMIT:
             lines.append(f"  … {len(appeared) - AFTER_LIMIT} more (ui(query=) to search them)")
     if gone:
-        shown = ", ".join(f"{e.short} {e.name[:40]!r}" for e in gone[:10])
+        shown = ", ".join(f"{e['role']} {e['name']!r}" for e in gone[:10])
         lines.append(f"gone ({len(gone)}): {shown}" + (" …" if len(gone) > 10 else ""))
     return "\n".join(lines)
+
+
+def _after(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -> str:
+    return _after_text(_after_data(win, before, title0, cap_s))
+
+
+def _after_json(did: str, d: dict) -> dict:
+    out = {"ok": True, "did": did, **{k: v for k, v in d.items() if k != "tree"}}
+    for e in out.get("appeared", []):
+        e.pop("line", None)
+    return out
 
 
 def _point(target: xutil.Win | None, x: int | None, y: int | None, coords: str) -> tuple[int | None, int | None]:
@@ -827,6 +955,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
             x, y = target.x + target.w // 2, target.y + target.h // 2
     elif x is not None and y is not None:
         target = xutil.window_at(x, y)  # current workspace only; pass window= to be sure
+    _refuse_viewer(target)
     if target is not None and a != "move":
         xutil.focus_window(target)  # switches workspace if needed, verifies focus
     if (window or mark is not None) and pointer and target is not None:
@@ -905,6 +1034,53 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     return f"{out}; {_status()}"
 
 
+_VIEWER: list = []  # the open viewer.Viewer, if any
+_VIEWER_LOCK = threading.Lock()
+
+
+def _refuse_viewer(win) -> None:
+    """deskpilot never drives its own live view window."""
+    if win is None:
+        return
+    v = _VIEWER[0] if _VIEWER else None
+    title = getattr(win, "title", "") or ""
+    if (v is not None and win.pid and win.pid == v.pid) or (title.startswith("deskpilot sandbox :")
+                                                            and title.endswith("(view only)")):
+        raise RuntimeError("refusing: that is deskpilot's view-only mirror of the sandbox; target the app "
+                           "itself (on the sandbox display)")
+
+
+def _viewer_show(view_display: str | None = None) -> str:
+    from . import viewer
+    sb = procs.SANDBOX
+    if sb is None or sb.popen.poll() is not None:
+        raise RuntimeError("no sandbox is running: display(action='sandbox') first")
+    with _VIEWER_LOCK:
+        v = _VIEWER[0] if _VIEWER else None
+        if v is not None and v.alive and v.src == sb.display:
+            return f"the live view of {sb.display} is already open ({v.frames} frames shown)"
+        if v is not None:
+            v.stop("replaced")
+        w, h = (int(n) for n in sb.size.split("x"))
+        desk = view_display or os.environ.get("DISPLAY", "")
+        v = viewer.Viewer(sb.display, (w, h), view_display=desk)
+        _VIEWER[:] = [v]
+    return (f"live view of sandbox {sb.display} open on your desktop as {viewer.TITLE.format(disp=sb.display)!r}: "
+            f"{v.out[0]}x{v.out[1]} at ~{v.fps:g} fps, view only (it never takes focus; deskpilot never "
+            "drives it). display(action='hide') closes it.")
+
+
+def _viewer_hide(why: str) -> str:
+    with _VIEWER_LOCK:
+        v = _VIEWER.pop() if _VIEWER else None
+    if v is None:
+        return "no live view open"
+    c = v.cpu()
+    v.stop(why)
+    return (f"live view closed after {v.frames} frames; it used {c['total'] * 100:.0f}% of one core "
+            f"(grab {c['grab_thread'] * 100:.0f}%, window {c['viewer_process'] * 100:.0f}%)")
+
+
 def _switch_display(display: str) -> str:
     d = display.lower()
     if d == "sandbox":
@@ -924,6 +1100,9 @@ def display(action: str = "status", size: str | None = None, visible: bool = Fal
       input/OCR/screenshots stay off the user's desktop; size WxH, default 1600x900 or the running
       sandbox's; visible=True shows it as a window on the desktop, needs Xephyr) | desktop (back to the user's screen; the sandbox keeps running) |
       stop (kill the sandbox, its private D-Bus session bus and the apps launched in it).
+    show: a small view-only window on your real desktop mirroring the sandbox live (~12 fps, <= 960 px
+      wide; it never takes focus and deskpilot never sends it input); works mid-play/run | hide: close it
+      (it also closes when the sandbox stops).
     A sandbox has no window manager: windows get no frames, minimize/maximize aren't available. Apps
     launched there get their own D-Bus session bus and X11-only settings (see window(launch)); ui()/act()
     still work. The result says so if the private bus couldn't start."""
@@ -931,14 +1110,21 @@ def display(action: str = "status", size: str | None = None, visible: bool = Fal
     if a == "status":
         sb = procs.SANDBOX
         cur = xutil.current_display()
+        v = _VIEWER[0] if _VIEWER and _VIEWER[0].alive else None
         return (f"driving {'sandbox ' + cur if cur else 'the desktop'}; sandbox: "
-                + (sb.describe() if sb and sb.popen.poll() is None else "none"))
+                + (sb.describe() if sb and sb.popen.poll() is None else "none")
+                + (f"; live view open ({v.frames} frames)" if v else ""))
+    if a == "show":  # look-only: fine mid-play/run
+        return _viewer_show()
+    if a == "hide":
+        return _viewer_hide("hidden")
     with _control():  # switching displays under a running call would retarget its input
         return _display(a, action, size, visible)
 
 
 def _display(a: str, action: str, size: str | None, visible: bool) -> str:
     if a == "stop":
+        _viewer_hide("sandbox stopped")
         return procs.stop_sandbox()
     if a == "sandbox":
         sb = procs.SANDBOX
@@ -1058,15 +1244,20 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
 
 @look_tool
 def wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
-         timeout: float = 10, quiet_ms: float = 300) -> str:
+         timeout: float = 10, quiet_ms: float = 300, format: str = "text") -> str:
     """Block until a condition holds; returns as soon as it does (use instead of fixed sleeps). until:
     window (target: id/'pid:N'/title appears) | gone (target window closes, or 'pid:N' exits) |
     title (window='s title contains text=, any case: the fastest check that a browser page loaded) |
     stable (window='s pixels stop changing for quiet_ms, default 300; a caret/spinner doesn't count:
       page finished loading/rendering) |
     text (OCR finds text= in window=, or the whole screen) | no_text (it disappears).
-    window/gone/title poll every ~30 ms, text/stable every new frame. Errors once timeout seconds pass."""
-    return f"{_wait(until, target, text, window, timeout, quiet_ms)}; {_status()}"
+    window/gone/title poll every ~30 ms, text/stable every new frame. Errors once timeout seconds pass.
+    format='json': {"ok", "until", "what", "after_s"} ({"ok": false, "error"} on timeout)."""
+    got = _wait(until, target, text, window, timeout, quiet_ms)
+    if format == "json":
+        what, _, secs = got.rpartition(" after ")
+        return {"ok": True, "until": until.lower(), "what": what, "after_s": float(secs.rstrip("s") or 0)}
+    return f"{got}; {_status()}"
 
 
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
@@ -1146,13 +1337,20 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
 
 
 @look_tool
-def read_screen(window: str | None = None, region: str | None = None, find: str | None = None) -> str:
+def read_screen(window: str | None = None, region: str | None = None, find: str | None = None,
+                format: str = "text") -> str:
     """OCR fallback for apps without an accessibility tree (games, Electron, canvas, remote desktops).
     Returns lines 'x,y  text' where x,y is the text's center in screen coords — clickable via input().
     window: id/title/app (default active). region: 'x,y,w,h' | monitor name | 'screen' (overrides window).
-    find: only return lines containing this text."""
+    find: only return lines containing this text. format='json': {"lines": [{"x", "y", "text"}], "region"}."""
     osd.hide()
-    return vision.ocr(_rect(window, region), find=find)
+    rect = _rect(window, region)
+    if format == "json":
+        lines = vision.ocr_lines(rect)
+        if find:
+            lines = vision.match(lines, find)
+        return {"ok": True, "region": list(rect), "lines": [{"x": x, "y": y, "text": t} for x, y, t in lines]}
+    return vision.ocr(rect, find=find)
 
 
 @look_tool
@@ -1274,13 +1472,14 @@ def _bgr(color: str) -> tuple[int, int, int]:
 
 @look_tool
 def track(action: str, window: str, name: str | None = None, region: str | None = None,
-          color: str | None = None, tol: int = 30, threshold: float = 0.8) -> str:
+          color: str | None = None, tol: int = 30, threshold: float = 0.8, format: str = "text") -> str:
     """Game mode, step 1: teach what to find in window= every frame (then play() reacts to it). action:
     learn (name=, used in rules as name.x; plus region='x,y,w,h' in screen px tightly around one sprite
       = a template, matched at threshold=; or color='#rrggbb' or 'r,g,b' (RGB) with tol= = every blob of
       that colour. Learning a name again replaces it) |
     list | forget (name=, or everything) |
-    look (one frame: objects as 'name#id x,y v=vx,vy' in screen px, and how long a frame takes)."""
+    look (one frame: objects as 'name#id x,y v=vx,vy' in screen px, and how long a frame takes;
+      format='json': {"objects": [{name, id, x, y, w, h, vx, vy}], "grab_ms", "detect_ms", "note"})."""
     from . import capture, track as trk
     win = xutil.resolve_window(window)
     key = (xutil.current_display(), win.id)
@@ -1309,6 +1508,12 @@ def track(action: str, window: str, name: str | None = None, region: str | None 
                 "play(..., ref='<your kind>')")
     elif not any(o.name == "player" for o in objs):
         note = "\nnote: no 'player' in this frame: .dx/.dy conditions would be false now"
+    if format == "json":
+        return {"ok": True, "window": win.hex, "coords": "screen",
+                "objects": [{"name": o.name, "id": o.id, "x": o.x + win.x, "y": o.y + win.y, "w": o.w, "h": o.h,
+                             "vx": round(o.vx, 1), "vy": round(o.vy, 1)} for o in objs],
+                "grab_ms": round((t1 - t0) * 1000, 2), "detect_ms": round((t2 - t1) * 1000, 2),
+                "note": note.strip() or None}
     return (f"{trk.describe(objs, win.x, win.y) or 'nothing found'}\n(grab {(t1 - t0) * 1000:.1f} ms + detect "
             f"{(t2 - t1) * 1000:.1f} ms: up to ~{1 / max(t2 - t0, 1e-4):.0f} fps){note}")
 
@@ -1368,6 +1573,7 @@ def _modifier_codes() -> set[int]:
 
 def _play_target(window: str) -> xutil.Win:
     win = xutil.resolve_window(window)
+    _refuse_viewer(win)
     if xutil.is_own_terminal(win.id):
         raise RuntimeError("refusing: that window is the terminal running Claude itself")
     return win
@@ -1573,7 +1779,7 @@ def _policy_source(win: xutil.Win, policy, name, patches, save_as) -> tuple[str,
 @look_tool
 def run(window: str, code: str | None = None, timeout_s: float = 10,
         args: dict | list | str | int | float | None = None, save_as: str | None = None,
-        script_name: str | None = None, patch: list[dict] | None = None) -> list:
+        script_name: str | None = None, patch: list[dict] | None = None, format: str = "text") -> list:
     """FAST PATH: run a Python script ONCE against window=, in one call, instead of one tool call per step.
     A whole form or web flow: api.act("Email", "set_text", "me@x.com"); api.act("Login"); print(api.act(
     "Profile")) (raises if a name is missing or ambiguous). Games: press keys, diff frames, print AS TEXT.
@@ -1601,6 +1807,8 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
       script_name="name" runs the saved one; script_name= + patch=[{"old": ..., "new": ...}] applies
       exact-text edits first (each old must occur exactly once) and saves the result.
     Returns print() output (up to 4 KB), the value of a final expression, and the traceback on error.
+    format='json': {"ok", "kind" (done|error|stopped|killed|died), "output", "result" (parsed if JSON),
+    "error", "inputs", "elapsed_s", "saved", "look_only"}.
     timeout_s (max 120) kills the script. While a play() runs, run() still works but only looks
     (frame/ocr/diff/wait...; its input calls fail): use it to watch your policy play."""
     from PIL import Image as PILImage
@@ -1695,6 +1903,22 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
     if busy is None and isinstance(res.get("state"), dict):
         _POLICY_STATE[key] = res["state"]
     kind = res.get("kind", "done")
+    if format == "json":
+        result = res.get("result")
+        if result is not None:
+            try:
+                result = json.loads(result)
+            except (TypeError, ValueError):
+                pass
+        d = {"ok": kind == "done", "kind": kind, "msg": res.get("msg") if kind != "done" else None,
+             "output": res.get("output") or "", "result": result, "error": res.get("error"),
+             "inputs": api.inputs, "elapsed_s": round(time.monotonic() - t0, 2), "saved": saved_note or None,
+             "look_only": busy, "state_error": res.get("state_error")}
+        if api.image is None:
+            return [d]
+        buf = io.BytesIO()
+        PILImage.fromarray(api.image[:, :, ::-1]).save(buf, "JPEG", quality=70)
+        return [{**d, "image": list(api.image.shape[1::-1])}, Image(data=buf.getvalue(), format="jpeg")]
     head = {"done": "ok", "error": "error", "stopped": "stopped", "killed": "killed", "died": "died"}.get(kind, kind)
     out = ([saved_note] if saved_note else []) + [
            f"{head} in {time.monotonic() - t0:.2f}s" + (f": {res.get('msg')}" if kind != "done" else "")

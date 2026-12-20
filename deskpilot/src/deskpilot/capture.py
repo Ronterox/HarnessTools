@@ -113,12 +113,12 @@ class Grabber:
     """Grabs one screen rectangle again and again. grab() returns a (h, w, 3) uint8 BGR array that
     is reused: valid until the next grab(). Parts of the rect off the screen come back black."""
 
-    def __init__(self, rect: tuple[int, int, int, int]):
+    def __init__(self, rect: tuple[int, int, int, int], display: str | None = None):
         self._xcb, self._shm_lib, self._libc = _load()
         self._lock = threading.Lock()
         self._c = None
         self._shmid, self._addr, self._seg, self._shm_size = -1, None, 0, 0
-        name = xutil.current_display() or os.environ.get("DISPLAY", "")
+        name = display or xutil.current_display() or os.environ.get("DISPLAY", "")
         c = self._xcb.xcb_connect(name.encode(), None)
         if not c or self._xcb.xcb_connection_has_error(c):
             if c:

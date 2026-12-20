@@ -594,10 +594,12 @@ def snapshot(root, wid: int, *, max_lines=250, depth=None, interactive_only=Fals
     return s
 
 
-def search(root, wid: int, query: str, *, limit=40, coords=True) -> str:
-    """Flat list of showing nodes whose name/text/role matches query (case-insensitive)."""
+def search(root, wid: int, query: str, *, limit=40, coords=True, items: bool = False):
+    """Flat list of showing nodes whose name/text/role matches query (case-insensitive). items=True:
+    a list of dicts (ref, role, name, x, y, states, in) instead of text."""
     q = query.lower()
     hits: list[str] = []
+    found: list[dict] = []
     stack = [(root, "", 0)]
     visited = 0
     while stack and len(hits) < limit:
@@ -620,17 +622,25 @@ def search(root, wid: int, query: str, *, limit=40, coords=True) -> str:
         hay = f"{name} {text}".lower()
         if q in hay or q == ROLE_SHORT.get(role, role):
             r = REFS.ref(acc, wid)
-            at = _at(_extents(acc)) if coords else ""
+            box = _extents(acc)
+            at = _at(box) if coords else ""
             shown = _clean(name or text, 100)
             c = f"  in \"{_clean(ctx, 40)}\"" if ctx else ""
-            hits.append(f"[{r}] {ROLE_SHORT.get(role, role)} \"{shown}\"{at}"
-                        f"{_flags(acc, role, st, role in INTERACTIVE)}{c}")
+            flags = _flags(acc, role, st, role in INTERACTIVE)
+            hits.append(f"[{r}] {ROLE_SHORT.get(role, role)} \"{shown}\"{at}{flags}{c}")
+            cx = cy = None
+            if box and valid_box(box):
+                cx, cy = box[0] + box[2] // 2, box[1] + box[3] // 2
+            found.append({"ref": r, "role": ROLE_SHORT.get(role, role), "name": shown, "x": cx, "y": cy,
+                          "states": flags.strip(" ()"), "in": _clean(ctx, 40) if ctx else None})
             if role in TEXTUAL:
                 continue  # don't also report its text leaves
         kids, _ = _children(acc)
         newctx = name if name and role not in TEXTUAL else ctx
         for k in reversed(kids):
             stack.append((k, newctx, level + 1))
+    if items:
+        return found
     if not hits:
         return f"no showing element matches {query!r}"
     more = " (limit reached)" if len(hits) >= limit else ""
