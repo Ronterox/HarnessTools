@@ -1420,7 +1420,7 @@ class Bars(unittest.TestCase):
         app.refresh()
         bar = app.status_bar(160)
         p = g.strip_ansi(bar)
-        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ←↓↑→ move  ⏎ jump  tab zoom  p prompt  a ask  A asks  f filter  t tree  m files  S stash  q quit ──"), p)
+        self.assertTrue(p.startswith("── grid ── All ── 1 main · 0 sub ── ⏎ jump  tab zoom  p prompt  a ask  A asks  f filter  t tree  m files  S stash  q quit  ? keys ──"), p)
         self.assertRegex(p, r"─ \d\d:\d\d:\d\d$")
         self.assertIn(g.MODE_C + "grid", bar)
         self.assertIn("\x1b[38;5;214mAll", bar)                           # filter in busy orange
@@ -1428,7 +1428,8 @@ class Bars(unittest.TestCase):
         self.assertNotIn("\x1b[48", bar)
         narrow = g.strip_ansi(app.status_bar(136))
         self.assertNotRegex(narrow, r"\d\d:\d\d")                         # the clock goes first
-        self.assertIn("q quit", narrow)
+        self.assertIn("q quit  ? keys", narrow)
+        self.assertNotIn("…", narrow)                                      # everything fits: nothing hidden
         app.say("jump to %3 failed: no server", True)
         p = app.status_bar(160)
         self.assertIn("\x1b[38;5;203mjump to %3 failed", p)
@@ -2599,6 +2600,140 @@ class AskApp(unittest.TestCase):
                 self.assertEqual([t.id for t in g.Source(d, NO_TMUX).tiles(capture=False)], ["s:ME"])
             finally:
                 p.kill(); p.wait()
+
+class HelpPanel(unittest.TestCase):
+    def app(self, n=11, view="grid"):
+        app = g.App(FakeSource([T(f"s:{i}") for i in range(n)]), NO_TMUX, None, view)
+        app.refresh(); app.frame(130, 30)
+        return app
+
+    def text(self, app, W=130, H=30):
+        return [g.strip_ansi(r) for r in app.frame(W, H)]
+
+    def test_no_move_hint_in_any_bar(self):
+        app = self.app()
+        for W in (200, 130):
+            self.assertNotIn("move", g.strip_ansi(app.status_bar(W)))
+        app.key("tree")
+        self.assertNotIn("move", g.strip_ansi(app.status_bar(200)))
+        app.key("asks")
+        self.assertNotIn("move", g.strip_ansi(app.status_bar(200)))
+        app.key("asks"); app.key("stash")
+        self.assertNotIn("move", g.strip_ansi(app.status_bar(200)))
+        app.key("stash"); app.key("tree"); app.key("tab")
+        self.assertIn("prev/next", g.strip_ansi(app.status_bar(200)))      # real navigation stays
+
+    def test_ellipsis_only_when_hints_were_dropped(self):
+        app = self.app()
+        full = g.strip_ansi(app.status_bar(200))
+        self.assertIn("S stash  q quit  ? keys", full)
+        self.assertNotIn("…", full)
+        cut = g.strip_ansi(app.frame(130, 30)[-1])
+        self.assertIn("S stash  …  ? keys", cut)
+        self.assertNotIn("q quit", cut)
+        self.assertEqual(g.dwidth(app.frame(130, 30)[-1]), 130)
+        for W in range(40, 200, 7):                                        # ? keys is the last hint to go
+            bar = g.strip_ansi(app.status_bar(W))
+            if "jump" in bar:
+                self.assertIn("? keys", bar)
+        tiny = g.strip_ansi(app.status_bar(70))
+        self.assertIn("tab zoom  …  ? keys", tiny)
+        self.assertIn(g.DIM + "…" + g.RESET, app.status_bar(130))
+
+    def test_question_mark_key(self):
+        self.assertEqual(g.parse_keys(b"?"), (["help"], b""))
+
+    def test_opens_panel_over_the_grid(self):
+        app = self.app()
+        self.assertNotIn(" keys ", "\n".join(self.text(app)[:-1]))
+        self.assertIsNone(app.key("help"))
+        rows = self.text(app)
+        body = "\n".join(rows[:-1])
+        self.assertIn("┏━ keys ━", body)
+        self.assertIn("stash", body)
+        self.assertIn("quit aipanel", body)
+        self.assertIn("p     write a prompt to the selected agent", body)
+        self.assertIn("a     ask a side question (read-only fork)", body)
+        self.assertIn("\x1b[38;5;51mp" + g.RESET, "\n".join(app.frame(130, 30)))   # keys coloured like the bar
+        self.assertTrue(all(g.dwidth(r) == 130 for r in app.frame(130, 30)))
+        self.assertIn("s:0", body)                                          # drawn over the grid, not instead of it
+
+    def test_panel_lists_every_key_the_bar_shows(self):
+        app = self.app()
+        for setup in (lambda: None, lambda: app.key("tab"), lambda: (app.key("tab"), app.key("tree")),
+                      lambda: app.key("tree")):
+            setup()
+            mode, entries = app.key_help()
+            bar = g.strip_ansi(app.status_bar(300))
+            for k, word, desc in entries:
+                self.assertTrue(desc)
+                if word:
+                    self.assertIn(f"{k} {word}", bar)
+
+    def test_q_closes_panel_without_quitting(self):
+        app = self.app()
+        app.key("help")
+        self.assertIsNone(app.key("quit"))
+        self.assertIsNone(app.help)
+        self.assertEqual(app.key("quit"), "quit")                           # now it quits as before
+
+    def test_esc_and_question_mark_close(self):
+        app = self.app()
+        app.key("help"); self.assertIsNone(app.key("esc")); self.assertIsNone(app.help)
+        app.key("help"); self.assertIsNone(app.key("help")); self.assertIsNone(app.help)
+        self.assertNotIn(" keys ", "\n".join(self.text(app)[:-1]))
+
+    def test_other_keys_are_swallowed(self):
+        app = self.app()
+        app.key("help")
+        sel = app.sel
+        for k in ("right", "tab", "tree", "filter", "stash", "asks", "files", "prompt", "a", "enter"):
+            self.assertIsNone(app.key(k))
+        self.assertIsNotNone(app.help)
+        self.assertEqual((app.sel, app.zoom, app.view, app.picker, app.stash_open, app.asks_open),
+                         (sel, None, "grid", None, None, None))
+
+    def test_panel_in_stash_mode_lists_its_keys(self):
+        app = self.app()
+        app.key("stash"); app.frame(130, 30)
+        app.key("help")
+        rows = self.text(app)
+        body = "\n".join(rows[:-1])
+        self.assertIn("┏━ keys ━", body)
+        self.assertIn("edit the stashed prompt", body)
+        self.assertIn("delete the stashed prompt", body)
+        self.assertIn("a     send it to the agent that was selected", body)
+        self.assertNotIn("zoom the selected", body)                         # not the grid's list
+        self.assertIsNone(app.key("quit"))
+        self.assertIsNotNone(app.stash_open)                                # q closed the panel only
+        app.key("help"); app.key("esc")
+        self.assertIsNotNone(app.stash_open)
+
+    def test_panel_mode_is_the_one_active_when_opened(self):
+        app = self.app()
+        app.key("asks"); app.key("help")
+        self.assertEqual(app.help[0], "asks")
+        app.key("help"); app.key("asks")
+        app.key("tab"); app.key("help")
+        self.assertEqual(app.help[0], "zoom")
+        self.assertIn("←→", [k for k, _, _ in app.help[1]])
+
+    def test_files_and_picker_and_answer_modes(self):
+        app = self.app()
+        app.files = {"tile": app.tiles[0], "mode": "flat", "reads": False, "sel": None, "pos": [], "model": None}
+        mode, entries = app.key_help()
+        self.assertEqual(mode, "files")
+        self.assertEqual({k for k, _, _ in entries}, {"←↓↑→", "⏎", "t", "r", "p", "a", "A", "S", "m"})
+        self.assertIn(("t", "tree", "show the files as a tree"), entries)
+        app.files = None
+        app.key("filter")
+        self.assertEqual(app.key_help()[0], "filter")
+        self.assertIn("c", [k for k, _, _ in app.key_help()[1]])
+        app.picker = None
+        app.ask_out = {"id": "x", "top": None, "n": 0, "h": 20}
+        mode, entries = app.key_help()
+        self.assertEqual((mode, [k for k, _, _ in entries]), ("answer", ["↑↓", "g/G", "o", "y", "x", "d", "esc"]))
+
 
 class ZoomTab(unittest.TestCase):
     def app(self, view="grid", n=3):

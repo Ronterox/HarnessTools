@@ -65,6 +65,7 @@ Flags:
 | `A` | the asks and their answers (see *Asking*) |
 | `f` | open the filter picker |
 | `t` | toggle between the tile grid and the tree view (the selection stays on the same agent) |
+| `?` | a floating panel with every key of the current view / overlay, with fuller descriptions; `?` / Esc / `q` close it (every other key is ignored while it is open) |
 | `q` / Esc / Ctrl-C | quit |
 
 In the filter picker: `↑` `↓` / `j` `k` move, Space ticks / unticks the filter under the
@@ -356,12 +357,13 @@ segments separated by `──`:
 
 ```
 ── CPU ▂▄▆▅▄ 38% ── GPU ▁▂▁▁▂ 20% 0.1/6 GB ── 10 agents · ctx 2.3M ── week ▰▰▰▰▰▰▱▱ 71% · fable 45% · resets 9h ───
-── tree ── Working ── 4 main · 2 sub ── ↑↓ move  ⏎ jump  f filter  t grid  m files  q quit ─────────────── 16:30:05
+── tree ── Working ── 4 main · 2 sub ── ⏎ jump  p prompt  a ask  f filter  t grid  m files  …  ? keys ──── 16:30:05
 ```
 
 - Bottom: the view (bold), the active filter (orange), the counts, then the keys (letters in
   cyan). Messages replace the clock at the right end: errors in red, information in green.
-  When narrow the clock goes first, then key hints from the right.
+  When narrow the clock goes first, then key hints from the right; a dim `…` before the
+  always-last `? keys` shows that some hints are hidden (`?` lists them all).
 - Top: when narrow it drops, in order, the usage bucket list, the reset time, the GPU memory,
   the sparklines, then whole segments from the right.
 - **Weekly usage** is only read from files (no API calls, no credentials), at most every

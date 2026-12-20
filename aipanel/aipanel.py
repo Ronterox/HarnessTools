@@ -4414,7 +4414,7 @@ def parse_keys(buf):
               b"q": "quit", b"Q": "quit", b"\x03": "ctrl-c", b"f": "filter", b"t": "tree",
               b"m": "files", b"r": "reads", b"p": "prompt", b"S": "stash", b"s": "s", b"e": "e",
               b"a": "a", b"d": "d", b"y": "y", b"n": "n", b" ": "space", b"c": "c", b"A": "asks",
-              b"g": "g", b"G": "G", b"o": "o", b"x": "x", b"\t": "tab"}
+              b"g": "g", b"G": "G", b"o": "o", b"x": "x", b"\t": "tab", b"?": "help"}
     while i < len(buf):
         if buf[i:i + 1] == b"\x1b":
             if i + 1 == len(buf):
@@ -4471,6 +4471,7 @@ class App:
         self.msg, self.msg_err, self.msg_until = "", False, 0
         self.filter, self.filters, self.filter_err = ALL, [ALL], None
         self.picker = None                    # cursor index while the filter picker is open
+        self.help = None                      # (mode, entries) of the open `?` panel
         self.ticks = []                       # filter names ticked in the picker (in order)
         self.active = []                      # the applied filters (dicts); their merge is self.filter
         self.state_path = None                # remembered ticks (set by main)
@@ -4694,6 +4695,79 @@ class App:
                                                            ("^C", "discard")])]], W, msg)
         return None
 
+    def key_help(self):
+        """(mode, [(key, bar word or None, description)]) of the active mode: the single source of
+        the bottom bar's hints (those with a word, in order) and of the `?` panel (all of them)."""
+        if self.ask_out is not None:
+            return "answer", [
+                ("↑↓", "scroll", "scroll the answer (PgUp / PgDn a page)"),
+                ("g/G", "top/end", "jump to the top / follow the end"),
+                ("o", "pager", "open the answer in your pager"),
+                ("y", "copy", "copy the answer to the clipboard"),
+                ("x", "stop", "stop the ask if it is still running"),
+                ("d", "delete", "delete the ask (asks for y/n)"),
+                ("esc", "back", "back to the asks list (q too)")]
+        if self.zoom is not None and self.view == "grid" and self.files is None and self.picker is None \
+                and self.asks_open is None and self.stash_open is None:
+            return "zoom", [
+                ("tab", "grid", "back to the grid (esc too)"),
+                ("←→", "prev/next", "show the previous / next agent (↑↓ too)"),
+                ("⏎", "jump", "switch your tmux client to this agent's pane"),
+                ("p", "prompt", "write a prompt to this agent"),
+                ("a", "ask", "ask a side question (read-only fork)"),
+                ("A", "asks", "the asks and their answers"),
+                ("f", "filter", "choose which agents are shown"),
+                ("t", None, "switch to the tree view"),
+                ("m", "files", "files this agent touched"),
+                ("S", "stash", "the stashed prompts"),
+                ("q", "quit", "quit aipanel (ctrl-C too)")]
+        if self.asks_open is not None:
+            return "asks", [
+                ("←↓↑→", None, "move the selection (h j k l too)"),
+                ("⏎", "read", "read the answer"),
+                ("x", "stop", "stop the selected ask if it is running"),
+                ("d", "delete", "delete the selected ask (asks for y/n)"),
+                ("A", "back", "back to the agents (esc, q too)")]
+        if self.stash_open is not None:
+            return "stash", [
+                ("←↓↑→", None, "move the selection (h j k l too)"),
+                ("⏎", "edit", "edit the stashed prompt and send it to its session"),
+                ("a", "to selected agent", "send it to the agent that was selected, not its own session"),
+                ("d", "delete", "delete the stashed prompt (asks for y/n)"),
+                ("S", "back", "back to the agents (esc, q too)")]
+        if self.files is not None:
+            flat = self.files["mode"] == "flat"
+            return "files", [
+                ("←↓↑→", None, "move the selection (h j k l too)"),
+                ("⏎", "diff", "show the diff of the selected file in your pager"),
+                ("t", "tree" if flat else "flat", "show the files as a " + ("tree" if flat else "flat list")),
+                ("r", "reads", "show / hide the files only read, not edited"),
+                ("p", None, "write a prompt to this agent"),
+                ("a", None, "ask a side question (read-only fork)"),
+                ("A", None, "the asks and their answers"),
+                ("S", None, "the stashed prompts"),
+                ("m", "back", "back to the agents (esc, q too)")]
+        if self.picker is not None:
+            return "filter", [
+                ("↑↓", None, "move the cursor (j k too)"),
+                ("space", "tick", "tick / untick the filter; ticked ones combine"),
+                ("⏎", "apply", "apply the ticked filters (the one under the cursor if none)"),
+                ("c", "clear", "clear all ticks"),
+                ("esc", "close", "close the picker (f, q too)")]
+        tree = self.view == "tree"
+        return self.view, [
+            ("↑↓" if tree else "←↓↑→", None, "move the selection (" + ("j k" if tree else "h j k l") + " too)"),
+            ("⏎", "jump", "switch your tmux client to the agent's pane"),
+            *([] if tree else [("tab", "zoom", "zoom the selected agent to fill the screen")]),
+            ("p", "prompt", "write a prompt to the selected agent"),
+            ("a", "ask", "ask a side question (read-only fork)"),
+            ("A", "asks", "the asks and their answers"),
+            ("f", "filter", "choose which agents are shown"),
+            ("t", "grid" if tree else "tree", "switch to the " + ("tile grid" if tree else "tree view")),
+            ("m", "files", "files the selected agent touched"),
+            ("S", "stash", "the stashed prompts"),
+            ("q", "quit", "quit aipanel (esc, ctrl-C too)")]
+
     def status_bar(self, W):
         """── mode ── filter ── counts ── keys ───── clock (or a message)."""
         special = self.special_bar(W)
@@ -4703,35 +4777,8 @@ class App:
         counts = f"{nm} main · {len(self.tiles) - nm} sub"
         if len(self.tiles) != len(self.all):
             counts += f" (of {len(self.all)})"
-        if self.ask_out is not None:
-            mode = "answer"
-            keys = [("↑↓", "scroll"), ("g/G", "top/end"), ("o", "pager"), ("y", "copy"), ("x", "stop"),
-                    ("d", "delete"), ("esc", "back")]
-        elif self.zoom is not None and self.view == "grid" and self.files is None and self.picker is None \
-                and self.asks_open is None and self.stash_open is None:
-            mode = "zoom"
-            keys = [("tab", "grid"), ("←→", "prev/next"), ("⏎", "jump"), ("p", "prompt"), ("a", "ask"),
-                    ("A", "asks"), ("f", "filter"), ("m", "files"), ("S", "stash"), ("q", "quit")]
-        elif self.asks_open is not None:
-            mode = "asks"
-            keys = [("↑↓", "move"), ("⏎", "read"), ("x", "stop"), ("d", "delete"), ("A", "back")]
-        elif self.stash_open is not None:
-            mode = "stash"
-            keys = [("↑↓", "move"), ("⏎", "edit"), ("a", "to selected agent"), ("d", "delete"), ("S", "back")]
-        elif self.files is not None:
-            mode = "files"
-            keys = [("↑↓", "move"), ("⏎", "diff"), ("t", "tree" if self.files["mode"] == "flat" else "flat"),
-                    ("r", "reads"), ("m", "back")]
-        elif self.picker is not None:
-            mode = "filter"
-            keys = [("space", "tick"), ("⏎", "apply"), ("c", "clear"), ("esc", "close")]
-        else:
-            mode = self.view
-            keys = [("↑↓" if self.view == "tree" else "←↓↑→", "move"), ("⏎", "jump")]
-            if self.view == "grid":
-                keys.append(("tab", "zoom"))
-            keys += [("p", "prompt"), ("a", "ask"), ("A", "asks"), ("f", "filter"), ("t", "grid" if self.view == "tree" else "tree"),
-                    ("m", "files"), ("S", "stash"), ("q", "quit")]
+        mode, entries = self.key_help()
+        keys = [(k, w) for k, w, _ in entries if w]
         right = self._active_msg()
         clock_only = not right and not self.filter_err
         if not right:
@@ -4741,7 +4788,13 @@ class App:
         head = [MODE_C + mode + RESET, STATUS_COLOR["busy"] + filter_label(self.filter.get("names") or [],
                                                                            max(12, W // 4)) + RESET,
                 LABEL_C + counts + RESET]
-        variants = [head + [self._key_hints(keys[:n])] for n in range(len(keys), 0, -1)] + [head]
+
+        def hints(n):                         # keys[:n], a dim … if some were dropped, and ? keys last
+            h = [self._key_hints(keys[:n])] if n else []
+            if n < len(keys):
+                h.append(DIM + "…" + RESET)
+            return "  ".join(h + [self._key_hints([("?", "keys")])])
+        variants = [head + [hints(n)] for n in range(len(keys), -1, -1)] + [head]
         for v in variants:
             got = rule(v, W, right)
             if got is not None:
@@ -4789,7 +4842,38 @@ class App:
         lines.append(col + "┗" + "━" * iw + "┛" + RESET)
         return (W - w) // 2, (H - len(lines)) // 2, lines
 
+    def help_box(self, W, H):
+        """(x, y, lines) of the `?` panel, centered: every key of the mode it was opened in."""
+        mode, entries = self.help
+        kw = max(dwidth(k) for k, _, _ in entries)
+        w = min(W, max(30, kw + max(dwidth(d) for _, _, d in entries) + 6))
+        h = min(H, len(entries) + 4)
+        if w < 12 or h < 5:
+            return None
+        iw, col, key_c = w - 2, SEL_COLOR, SEL_COLOR.replace("1;", "")
+        title = " keys "
+        lines = [col + "┏━" + title + "━" * (iw - 1 - len(title)) + "┓" + RESET]
+        for k, _, d in entries[:h - 4]:
+            row = fit(f" {key_c}{k}{RESET}{' ' * (kw - dwidth(k))}  {d}", iw)
+            lines.append(col + "┃" + RESET + row + col + "┃" + RESET)
+        foot = fit(f" {GRAY}{mode} · ? / esc / q close{RESET}", iw)
+        lines.append(col + "┃" + RESET + fit(GRAY + "─" * iw + RESET, iw) + col + "┃" + RESET)
+        lines.append(col + "┃" + RESET + foot + col + "┃" + RESET)
+        lines.append(col + "┗" + "━" * iw + "┛" + RESET)
+        return (W - w) // 2, (H - len(lines)) // 2, lines
+
     def frame(self, W, H):
+        """The view's rows, with the `?` panel drawn over them while it is open."""
+        rows = self._frame(W, H)
+        hb = self.help_box(W, len(rows) - 1) if self.help is not None and len(rows) > 1 else None
+        if hb:
+            x, y, lines = hb
+            for k, l in enumerate(lines):
+                r = rows[y + k]
+                rows[y + k] = cells(r, 0, x) + l + cells(r, x + dwidth(l), W)
+        return rows
+
+    def _frame(self, W, H):
         if H <= 0:
             return []
         strip = []
@@ -5298,6 +5382,10 @@ class App:
 
     def key(self, k):
         """Handle one key; returns "quit" when the app should exit, ("pager", text) or ("edit", path)."""
+        if self.help is not None:             # the `?` panel swallows every key but its own
+            if k in ("help", "esc", "quit"):
+                self.help = None
+            return "quit" if k == "ctrl-c" else None
         if self.confirm:
             q, fn = self.confirm
             self.confirm = None
@@ -5306,6 +5394,9 @@ class App:
             return None
         if self.action:
             return self.action_key(k)
+        if k == "help":
+            self.help = self.key_help()
+            return None
         if self.stash_open is not None:
             return self.stash_key(k)
         if self.ask_out is not None:
