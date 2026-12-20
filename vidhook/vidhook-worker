@@ -9,12 +9,18 @@
 #
 # While claude runs, a card (notify/speak-popup.py) says so; closing it, or
 # VIDHOOK_HOTKEY (default Super+Shift+V), cancels the render.
+#
+# The prompt is a style part, <brief>.prompt if there is one, else
+# prompts/default.md, with {{agent}} {{project}} {{brief}} {{diff}} {{id}}
+# filled in, then a fixed technical part (inputs, script id, bun, no opening).
 
 cache=$HOME/.cache/vidhook
 lock=$cache/lock
 pending=$cache/pending
 repo=${VIDHOOK_REPO:-$HOME/Documents/Projects/AIProjects/VideoMaking}
-popup=$(readlink -f "$(dirname "$(readlink -f "$0")")/../notify/speak-popup.py")
+here=$(dirname "$(readlink -f "$0")")
+popup=$(readlink -f "$here/../notify/speak-popup.py")
+default_prompt=$here/prompts/default.md
 python=python3
 [[ -x /usr/bin/python3 ]] && python=/usr/bin/python3  # has GTK, like speak uses
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
@@ -95,6 +101,7 @@ fi
 
 render() {
   local brief=$1 id project joblog diff prompt out video job claude_pid card_pid='' who rc cancelled='' body spec result
+  local agent style psrc
   local stream=$cache/stream feed=$cache/feed feed_pid
   id=$(basename "$brief" .md)
   joblog=$cache/logs/$id.log
@@ -104,16 +111,30 @@ render() {
   [[ -f $diff ]] || diff="(none)"
   printf 'brief=%s\nlog=%s\nvideo=\nstatus=running\n' "$brief" "$joblog" >"$cache/last"
 
-  prompt="Use the explainer-video skill (.claude/skills/explainer-video/SKILL.md) to make a short narrated video that explains the code changes made in one Claude Code turn in the project \"$project\".
+  agent=$(sed -n 's/^Agent: //p' "$brief" | head -1)
+  agent=${agent:-Claude Code}
+  psrc=${brief%.md}.prompt
+  [[ -f $psrc ]] || psrc=$default_prompt
+  style=$(cat "$psrc" 2>>"$joblog")
+  if [[ -z ${style//[[:space:]]/} ]]; then
+    log "job $id: no prompt text in $psrc" >>"$joblog"
+    printf 'brief=%s\nlog=%s\nvideo=\nstatus=failed\n' "$brief" "$joblog" >"$cache/last"
+    notify-send -a "Claude Code" -u critical -i dialog-warning "Explainer failed — $project" "Log: $joblog" 9>&-
+    return
+  fi
+  # Quoted replacements: a & in a value stays a &.
+  style=${style//"{{agent}}"/"$agent"}
+  style=${style//"{{project}}"/"$project"}
+  style=${style//"{{brief}}"/"$brief"}
+  style=${style//"{{diff}}"/"$diff"}
+  style=${style//"{{id}}"/"$id"}
+  prompt="$style
 
 Everything you need is in the turn brief: $brief
 Full uncommitted diff of the edited files: $diff
 Read those first. Open project files only if a snippet is unclear.
 
-- Audience: the developer who ran the turn. Explain what changed and why, by idea, not file by file.
-- Under 60 seconds.
 - Script id: $id, written to stories/scripts/$id.json.
-- Ground every number shown or said in the brief or the diff. Invent no metrics.
 - Run each bun command on its own from this directory (no cd, no pipes); give \`bun video\` a 600000 ms timeout.
 - Do NOT run xdg-open or open the video, and skip the hand-over report.
 - When the video is rendered and checked, print only the absolute path of the final mp4, nothing else."
@@ -129,6 +150,7 @@ Read those first. Open project files only if a snippet is unclear.
     log "job $id"
     log "brief: $brief"
     log "repo: $repo"
+    log "prompt source: $psrc"
     job=$id-$$-$SRANDOM
     log "command (prompt on stdin): CLAUDE_VIDHOOK_CHILD=1 CLAUDE_SPEAK=0 CLAUDE_VIDHOOK_JOB=$job $(printf '%q ' "${cmd[@]}")"
     log "prompt:"

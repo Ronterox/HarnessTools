@@ -55,8 +55,9 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default;
   next. Each render runs, in the VideoMaking repo,
   `claude -p --output-format stream-json --verbose --settings '{"disableAllHooks":true}' --permission-mode dontAsk`
   with only `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill` and `Bash(bun:*)`
-  allowed, the prompt on stdin, and the session saved like any other (its transcript is under
-  `~/.claude/projects/` for the VideoMaking dir). The script id is
+  allowed, the prompt on stdin (see Prompts), and the session saved like any
+  other (its transcript is under `~/.claude/projects/` for the VideoMaking
+  dir). The script id is
   `auto-<project>-<yyyymmdd-hhmmss>-<4 hex digits>`, random so that two briefs
   in the same second differ. While it runs, a card at the top right
   (`notify/speak-popup.py`, found next to the worker's real path) shows
@@ -79,28 +80,56 @@ VideoMaking repo, with its `explainer-video` skill. It's off by default;
   It takes effect at the next Stop, with no restart. `status` prints on or
   off, whether a render is running, the pending brief, and the last video and
   log.
-- `vidhook run [--last] [SESSION]`: a video of one turn now, whether vidhook
-  is on or off. An fzf picker lists the running Claude Code sessions, found
-  as aipanel finds them: `~/.claude/sessions/*.json` whose pid is alive and
-  still has the recorded `procStart` (field 22 of `/proc/<pid>/stat`), with a
-  transcript under `~/.claude/projects/`. vidhook's own renders
-  (`CLAUDE_VIDHOOK_CHILD=1` in their environment) are left out. Each row has
-  the project (the cwd's name), the session name, its status (busy, idle,
-  shell), how long ago it last updated, and its latest prompt that isn't a
-  slash command, on one line, most recently updated first. `SESSION` (a
+- `vidhook run [--last] [--prompt NAME] [SESSION]`: a video of one turn now,
+  whether vidhook is on or off. An fzf picker lists the running Claude Code
+  sessions, found as aipanel finds them: `~/.claude/sessions/*.json` whose pid
+  is alive and still has the recorded `procStart` (field 22 of
+  `/proc/<pid>/stat`), with a transcript under `~/.claude/projects/`.
+  vidhook's own renders (`CLAUDE_VIDHOOK_CHILD=1` in their environment) are
+  left out. Each row has the project (the cwd's name), the session name, its
+  status (busy, idle, shell), how long ago it last updated, and its latest
+  prompt that isn't a slash command, on one line, most recently updated first. `SESSION` (a
   session id prefix, a pid, or part of the project name, case ignored) skips
   the picker when it matches one session, and narrows it when it matches
   several. A second picker lists the session's last 30 turns, newest first:
   the time, how many edits the turn made (main and subagents) and the prompt.
   Slash-command turns aren't listed. Enter on the first row takes the latest
   turn that isn't one; `--last` takes it without the picker. A turn with 0
-  edits can be picked; its brief says no files were edited. Then it writes the
+  edits can be picked; its brief says no files were edited. Without
+  `--prompt`, a third picker then offers the prompts (see Prompts): `default`,
+  the custom ones with their first line, and `+ new prompt…`, which asks for a
+  name and makes it as `vidhook prompt add` does. `--last` without `--prompt`
+  uses `default`. Then it writes the
   brief with `vidhook-brief`, starts the worker with `setsid -f` (with `HUP`
   ignored, so a terminal that closes at once doesn't take it along) and prints
   the brief's path. The rest is the hook's: the same pending slot, card,
   cancel key and auto-open. Esc in a picker exits 0 and does nothing. A
   picker needs `fzf` and a terminal; without them it stops with an error, so
-  give `SESSION` and `--last`.
+  give `SESSION` and `--last`. An unknown `--prompt` name is an error before
+  any brief is written.
+- `vidhook prompts`, `vidhook prompt add|edit|rm|show NAME`: the prompts a
+  render can use (see Prompts). `prompts` lists `default` and then the custom
+  ones, each with its first line. `add` starts from `prompts/default.md` and
+  opens `${VISUAL:-${EDITOR:-vi}}`. A file left empty after `add` or `edit`
+  is removed, and the command exits 1. `default` can be shown but not edited
+  or removed.
+
+## Prompts
+
+The worker's prompt is a style part followed by a fixed part. The style part
+is `<brief>.prompt` (the brief's path with `.prompt` for `.md`) if it exists,
+else `prompts/default.md`, found next to the worker's real path. The job log
+says which one it used. In it, `{{agent}}` (the brief's `Agent:` line, or
+"Claude Code"), `{{project}}`, `{{brief}}`, `{{diff}}` and `{{id}}` (the script
+id) are filled in. The fixed part, always appended, gives the brief and diff
+paths and says to read them first, the script id and its file, how to run
+`bun`, not to open the video, and to print only the mp4's path.
+
+Custom prompts are `${XDG_CONFIG_HOME:-~/.config}/vidhook/prompts/<name>.md`,
+with names of letters, digits, `.`, `_` and `-`; `default` is reserved for the
+shipped one. `vidhook run` copies the chosen prompt to `<brief>.prompt`, so
+editing or removing it later doesn't change a render that's still pending.
+`default` writes no copy. The hook always uses `default`.
 
 ## Why it can't touch the conversation
 
@@ -136,6 +165,15 @@ budget stop when there is no answer), `~/.cache/vidhook/worker.log` for
 anything else. The raw stream (which holds base64 images of the frames the
 child checks) is never logged; it and the feed are removed after each render.
 
+## Usage
+
+```
+vidhook on|off|status
+vidhook run [--last] [--prompt NAME] [SESSION]
+vidhook prompts
+vidhook prompt add|edit|rm|show NAME
+```
+
 ## Install
 
 ```sh
@@ -152,8 +190,9 @@ and add a Stop entry to `~/.claude/settings.json`:
 It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
 the VideoMaking repo, and `fzf` for `vidhook run`'s pickers; the card needs
 what speak's popup does (see `notify/`). The hook and `vidhook` find
-`vidhook-brief` and the worker next to their own real path, and the hook finds
-`bg-pending` in `~/.claude/hooks/`.
+`vidhook-brief` and the worker next to their own real path, the worker finds
+`prompts/default.md` next to its own, and the hook finds `bg-pending` in
+`~/.claude/hooks/`.
 
 ## Caveats
 
@@ -177,6 +216,6 @@ what speak's popup does (see `notify/`). The hook and `vidhook` find
   created and deleted by two different transcripts (the main one and a
   subagent) still counts.
 - The generated `stories/scripts/auto-*.json` scripts and `out/auto-*/`
-  folders pile up in VideoMaking, and the briefs and logs in
-  `~/.cache/vidhook/`. Nothing cleans them up.
+  folders pile up in VideoMaking, and the briefs, their `.prompt` copies and
+  the logs in `~/.cache/vidhook/`. Nothing cleans them up.
 - Briefs that pile up while a render runs are dropped except the latest.

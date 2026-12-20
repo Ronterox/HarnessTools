@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # vidhook on|off|status: toggle the explainer-video Stop hook (vidhook-hook.sh).
 # Takes effect at the next Stop; no restart needed.
-# vidhook run [--last] [SESSION]: make a video of one turn of a running
-# session now, on or off.
+# vidhook run [--last] [--prompt NAME] [SESSION]: make a video of one turn of
+# a running session now, on or off.
+# vidhook prompts / vidhook prompt add|edit|rm|show NAME: the style prompts a
+# render can use; `default` is prompts/default.md next to this script.
 
 flag=$HOME/.claude/vidhook.on
 cache=$HOME/.cache/vidhook
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+pdir=${XDG_CONFIG_HOME:-$HOME/.config}/vidhook/prompts
 usage="usage: vidhook on|off|status
-       vidhook run [--last] [SESSION]   SESSION: session id prefix, pid or project name"
+       vidhook run [--last] [--prompt NAME] [SESSION]
+         SESSION: session id prefix, pid or project name
+       vidhook prompts
+       vidhook prompt add|edit|rm|show NAME"
 
 die() { echo "vidhook: $*" >&2; exit 1; }
 
@@ -35,15 +41,77 @@ ago() { # seconds -> 45s, 12m, 3h, 2d
 }
 line() { tr -s '[:space:]' ' ' <<<"$1" | sed 's/^ //; s/ $//'; }
 
-run() {
-  local last='' query='' a
-  for a; do
-    case $a in
-      --last) last=1 ;;
-      -*) echo "$usage" >&2; exit 2 ;;
-      *) [[ -z $query ]] || { echo "$usage" >&2; exit 2; }; query=$a ;;
-    esac
+# Prompts: `default` is the shipped prompts/default.md; the others are
+# $pdir/<name>.md.
+prompt_file() { # NAME -> its file (which may not exist yet)
+  [[ $1 == default ]] && { echo "$here/prompts/default.md"; return; }
+  [[ $1 =~ ^[A-Za-z0-9._-]+$ ]] || die "bad prompt name '$1' (letters, digits, '.', '_', '-')"
+  echo "$pdir/$1.md"
+}
+first_line() { [[ -r $1 ]] && line "$(head -1 "$1")"; }
+edit_prompt() { # FILE [new]; an empty file afterwards is removed and aborts
+  local ed rc
+  read -ra ed <<<"${VISUAL:-${EDITOR:-vi}}"
+  if { : </dev/tty; } 2>/dev/null; then
+    "${ed[@]}" "$1" </dev/tty >/dev/tty; rc=$?
+  else
+    "${ed[@]}" "$1"; rc=$?
+  fi
+  if ((rc)); then
+    [[ -n ${2-} ]] && { rm -f "$1"; die "the editor failed; prompt not saved"; }
+    die "the editor failed; $1 is as it was left"
+  fi
+  if ! grep -q '[^[:space:]]' "$1" 2>/dev/null; then
+    rm -f "$1"
+    die "empty prompt; removed $1"
+  fi
+}
+prompt_add() { # NAME
+  local f
+  [[ $1 != default ]] || die "'default' is the shipped prompt; pick another name"
+  f=$(prompt_file "$1") || exit 1
+  [[ ! -e $f ]] || die "prompt '$1' exists; use: vidhook prompt edit $1"
+  { mkdir -p "$pdir" && cp "$here/prompts/default.md" "$f"; } || die "could not create $f"
+  edit_prompt "$f" new
+  echo "vidhook: saved prompt '$1' ($f)" >&2
+}
+prompt_cmd() { # add|edit|rm|show NAME
+  local f
+  (($# == 2)) || { echo "$usage" >&2; exit 2; }
+  f=$(prompt_file "$2") || exit 1
+  case $1 in
+    add) prompt_add "$2" ;;
+    show) [[ -r $f ]] || die "no prompt '$2'"; cat "$f" ;;
+    edit|rm)
+      [[ $2 != default ]] || die "'default' is the shipped prompt; copy it with: vidhook prompt add NAME"
+      [[ -e $f ]] || die "no prompt '$2'"
+      if [[ $1 == edit ]]; then edit_prompt "$f"; else rm -f "$f" && echo "vidhook: removed prompt '$2'"; fi ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+}
+prompts() { # default, then the custom ones, each with its first line
+  local f
+  printf '%-20s %s\n' default "$(first_line "$here/prompts/default.md")"
+  for f in "$pdir"/*.md; do
+    [[ -f $f ]] && printf '%-20s %s\n' "$(basename "$f" .md)" "$(first_line "$f")"
   done
+}
+
+run() {
+  local last='' query='' pname='' a
+  while (($#)); do
+    case $1 in
+      --last) last=1 ;;
+      --prompt) [[ -n ${2-} ]] || { echo "$usage" >&2; exit 2; }; pname=$2; shift ;;
+      -*) echo "$usage" >&2; exit 2 ;;
+      *) [[ -z $query ]] || { echo "$usage" >&2; exit 2; }; query=$1 ;;
+    esac
+    shift
+  done
+  if [[ -n $pname ]]; then
+    a=$(prompt_file "$pname") || exit 1
+    [[ -r $a ]] || die "no prompt '$pname' (vidhook prompts lists them)"
+  fi
 
   # Live sessions, as aipanel finds them: a session file whose pid still runs
   # the same process (field 22 of /proc/<pid>/stat is its procStart). vidhook's
@@ -106,16 +174,41 @@ run() {
         "$n edit$( ((n == 1)) || echo s)" "$f"
     done <<<"$turns" | pick turn "$(basename "$cwd")${name:+ · $name}: time · files edited · prompt") || exit 1
     [[ -n $turn ]] || exit 0
+
+    # The style prompt: default, a custom one, or a new one made here.
+    if [[ -z $pname ]]; then
+      pname=$({
+        printf 'default\tdefault               %s\n' "$(first_line "$here/prompts/default.md")"
+        for f in "$pdir"/*.md; do
+          [[ -f $f ]] && printf '%s\t%-20s  %s\n' "$(basename "$f" .md)" "$(basename "$f" .md)" "$(first_line "$f")"
+        done
+        printf '+\t+ new prompt…\n'
+      } | pick prompt "the video's prompt: name · first line (edit with: vidhook prompt edit NAME)") || exit 1
+      [[ -n $pname ]] || exit 0
+      if [[ $pname == + ]]; then
+        read -rp "name of the new prompt: " pname </dev/tty || exit 0
+        [[ -n $pname ]] || exit 0
+        prompt_add "$pname"
+      fi
+    fi
   fi
+  pname=${pname:-default}
 
   local brief running=''
   brief=$("$here/vidhook-brief" ${turn:+--turn "$turn"} "$tr") && [[ -n $brief ]] || die "could not write the brief"
+  # A copy, so editing or removing the prompt later doesn't change this render.
+  if [[ $pname == default ]]; then
+    rm -f "${brief%.md}.prompt"
+  else
+    cp "$(prompt_file "$pname")" "${brief%.md}.prompt" || die "could not copy prompt '$pname'"
+  fi
   mkdir -p "$cache"
   flock -n "$cache/lock" true || running=1
   # HUP ignored: a terminal that closes as we exit (a tmux popup, say) must not
   # take the worker with it before setsid has detached it.
   (trap '' HUP; setsid -f "$here/vidhook-worker" "$brief" >>"$cache/worker.log" 2>&1 </dev/null)
   echo "brief: $brief"
+  [[ $pname == default ]] || echo "prompt: $pname"
   if [[ -n $running ]]; then
     echo "a render is running; this one is next (it replaces any other pending brief)"
   else
@@ -142,5 +235,7 @@ case ${1:-status} in
     fi
     ;;
   run) shift; run "$@" ;;
+  prompts) prompts ;;
+  prompt) shift; prompt_cmd "$@" ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
