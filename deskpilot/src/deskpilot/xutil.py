@@ -634,6 +634,26 @@ def transients_of(wid: int) -> list[tuple[int, int, int, int]]:
     return out
 
 
+def popup_rects(win: Win) -> list[tuple[int, int, int, int]]:
+    """Screen boxes of the mapped override-redirect windows of win's process: open menus, dropdowns
+    and panels (extension popups) drawn outside the window itself. [] without python-xlib."""
+    if not win.pid:
+        return []
+
+    def q(d):
+        out = []
+        for wid, v, geom, a in _xscan(d, [c.id for c in d.screen().root.query_tree().children], attrs=True):
+            if a.map_state != X.IsViewable or not a.override_redirect or not geom or geom[2] < 8 or geom[3] < 8:
+                continue
+            if (_card(v["_NET_WM_PID"]) or xres_pid(wid)) == win.pid:
+                out.append(geom)
+        return out
+    try:
+        return _x(q)
+    except Exception:
+        return []
+
+
 def window_name(wid: int) -> str:
     """The window's title (xdotool getwindowname, stripped)."""
     try:

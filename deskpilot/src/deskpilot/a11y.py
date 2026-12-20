@@ -133,6 +133,19 @@ def _extents(acc):
         return None
 
 
+def valid_box(ext) -> bool:
+    """Real on-screen extents? Firefox reports (-1, -1, 0, 0)-like boxes for elements it hasn't laid
+    out yet (just after a page load) or that are hidden: clicking their "center" hits -2,-2."""
+    return bool(ext) and ext[0] >= 0 and ext[1] >= 0 and ext[2] > 1 and ext[3] > 1
+
+
+def _at(ext) -> str:
+    """' @x,y' (the center) for coords output; ' @?' when the extents are bogus."""
+    if not ext:
+        return ""
+    return f" @{ext[0] + ext[2] // 2},{ext[1] + ext[3] // 2}" if valid_box(ext) else " @?"
+
+
 def _clean(s: str, limit: int) -> str:
     s = " ".join(s.replace(OBJ, " ").split())
     return s if len(s) <= limit else s[: limit - 1] + "…"
@@ -236,6 +249,177 @@ def modal_dialogs(frame, wid: int | None = None) -> list:
         return e and any(abs(e[0] - g[0]) < 80 and abs(e[1] - g[1]) < 80 and abs(e[2] - g[2]) < 80
                          for g in geoms)
     return [f for f in out if near(f)]
+
+
+def popups(frame) -> list:
+    """Other showing top-levels of the frame's app that aren't app windows: menus, popups, panels and
+    dialogs that GTK/Qt draw as separate windows (Firefox keeps its popups inside the frame's tree)."""
+    try:
+        app = frame.getApplication()
+    except Exception:
+        return []
+    out = []
+    for f in _children(app)[0]:
+        if f == frame or _role(f) == "frame":  # another app window, not a popup of this one
+            continue
+        st = _states(f)
+        if st is not None and st.contains(STATE_SHOWING) and st.contains(STATE_VISIBLE):
+            out.append(f)
+    return out
+
+
+def roots_of(frame, wid: int) -> list:
+    """Everything of the window's app worth searching: the frame, its modal dialogs, its popups."""
+    out = [frame]
+    for r in modal_dialogs(frame, wid) + popups(frame):
+        if r not in out:
+            out.append(r)
+    return out
+
+
+# ---------------------------------------------------------------- flat elements (act by text, diffs)
+
+_UNSET = object()
+
+
+class El:
+    """One showing element of a flat walk: role (AT-SPI name), name (or its text), flags."""
+    __slots__ = ("acc", "wid", "role", "name", "interactive", "editable", "focused", "depth", "_box")
+
+    def __init__(self, acc, wid, role, name, interactive=False, editable=False, focused=False, depth=0,
+                 box=_UNSET):
+        self.acc, self.wid, self.role, self.name = acc, wid, role, name
+        self.interactive, self.editable, self.focused, self.depth, self._box = interactive, editable, focused, depth, box
+
+    @property
+    def box(self):
+        if self._box is _UNSET:
+            self._box = _extents(self.acc)
+        return self._box
+
+    @property
+    def short(self) -> str:
+        return ROLE_SHORT.get(self.role, self.role)
+
+    def ref(self) -> str:
+        return REFS.ref(self.acc, self.wid)
+
+    def line(self, at: bool = True) -> str:
+        return f'[{self.ref()}] {self.short} "{_clean(self.name, 60)}"' + (_at(self.box) if at else "")
+
+
+# Roles whose names are titles or whole areas, not things on the page: left out of diffs and matches.
+_NOT_TARGETS = {"frame", "window", "document web", "document frame", "internal frame", "scroll pane",
+                "filler", "panel", "section", "redundant object", "application", "unknown", "?"}
+
+
+def elements(roots, wid: int, limit: int = 4000) -> list:
+    """Showing, named elements under roots (depth-first, the order ui() prints them): what act(text=)
+    resolves against, the after-action diff compares, and marks number."""
+    out: list = []
+    stack = [(r, 0) for r in reversed(roots)]
+    seen = 0
+    while stack and seen < limit:
+        acc, level = stack.pop()
+        seen += 1
+        st = _states(acc)
+        role = _role(acc)
+        vis = SHOW if level == 0 else _visibility(st, role)
+        if vis == SKIP:
+            continue
+        kids, _ = _children(acc)
+        if vis == SHOW and role not in _NOT_TARGETS:
+            name = _name(acc)
+            editable = _is_editable(role, st)
+            if not name and role in TEXTUAL and not editable:
+                name = _clean(_text(acc, 300), 200)  # embedded links etc. become spaces
+            interactive = role in INTERACTIVE or editable
+            if name or interactive:
+                out.append(El(acc, wid, role, " ".join(name.split()), interactive, editable,
+                              bool(st and st.contains(STATE_FOCUSED)), level))
+        for k in reversed(kids):
+            stack.append((k, level + 1))
+    return out
+
+
+class Ambiguous(RuntimeError):
+    def __init__(self, text: str, cands: list):
+        self.cands = cands
+        lines = "\n".join("  " + c.line() for c in cands[:8])
+        more = f"\n  … {len(cands) - 8} more" if len(cands) > 8 else ""
+        super().__init__(f"{text!r} matches {len(cands)} elements; nothing done. Pass ref=, role= or the "
+                         f"whole name:\n{lines}{more}")
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.casefold().split()).strip(" :*…").replace("…", "")
+
+
+def _role_ok(e, role: str) -> bool:
+    r = role.lower().strip()
+    return r in (e.role, e.short) or (r == "button" and e.role in ("toggle button", "push button menu")) \
+        or (r in ("textbox", "field", "input") and e.editable) or (r == "menuitem" and e.role.endswith("menu item"))
+
+
+def _dedupe(cands: list) -> list:
+    """Nested copies of one control (a button and its same-named child, both with one box) count once:
+    the deepest is kept."""
+    out: list = []
+    for c in sorted(cands, key=lambda e: -e.depth):
+        b = c.box
+        if valid_box(b) and any(valid_box(o.box) and all(abs(p - q) <= 3 for p, q in zip(b, o.box)) for o in out):
+            continue
+        out.append(c)
+    return sorted(out, key=cands.index)
+
+
+def resolve(els: list, text: str, role: str | None = None, editable: bool = False):
+    """The one element text= means, or None when nothing matches; raises Ambiguous when several do.
+    Order: exact name, then contains (only if unique); in each, an editable field first when
+    typing, then controls, then any named element. A tier with 2+ distinct matches refuses."""
+    q = _norm(text)
+    if not q:
+        raise RuntimeError("text= is empty")
+    pool = [e for e in els if role is None or _role_ok(e, role)]
+    exact = [e for e in pool if _norm(e.name) == q]
+    part = [e for e in pool if q in _norm(e.name) and e not in exact]
+    tiers = ([lambda e: e.editable] if editable else []) + [lambda e: e.interactive, lambda e: True]
+    for keep in tiers:
+        for group in (exact, part):
+            c = _dedupe([e for e in group if keep(e)])
+            if len(c) == 1:
+                return c[0]
+            if len(c) > 1:
+                raise Ambiguous(text, c)
+    return None
+
+
+def diff(before: list, after: list) -> tuple[list, list]:
+    """(appeared, gone): after's elements whose (role, name) occurs more often than before (in tree
+    order, controls first), and before's (role, name) pairs that went away. Keyed by role and name,
+    not object: a re-rendered page has new objects for the same things."""
+    from collections import Counter
+    key = lambda e: (e.short, e.name)  # noqa: E731
+    before = [e for e in before if e.name or e.editable]  # unnamed wrappers (menu "") say nothing
+    after = [e for e in after if e.name or e.editable]
+    left, extra = Counter(map(key, before)), Counter(map(key, after))
+    appeared = []
+    for e in after:
+        k = key(e)
+        if left[k] > 0:
+            left[k] -= 1
+        else:
+            appeared.append(e)
+    gone = []
+    for e in before:
+        k = key(e)
+        if extra[k] > 0:
+            extra[k] -= 1
+        else:
+            gone.append(e)
+    appeared.sort(key=lambda e: not e.interactive)
+    gone.sort(key=lambda e: not e.interactive)
+    return appeared, gone
 
 
 # ---------------------------------------------------------------- snapshot
@@ -365,8 +549,8 @@ def _walk(acc, wid: int, out: _Out, depth: int, indent: int, parent_label: str, 
             desc = f'"{inl or _clean(text, tl)}"'
             if inl:
                 kids = []
-        if opts["coords"] and (ext := _extents(acc)):
-            extra += f" @{ext[0] + ext[2] // 2},{ext[1] + ext[3] // 2}"
+        if opts["coords"]:
+            extra += _at(_extents(acc))
         line = f"{pad}[{r}] {short} {desc}{extra}{_flags(acc, role, st, interactive)}".rstrip()
     elif textual and (name or text.strip()):
         content = name or text
@@ -436,8 +620,7 @@ def search(root, wid: int, query: str, *, limit=40, coords=True) -> str:
         hay = f"{name} {text}".lower()
         if q in hay or q == ROLE_SHORT.get(role, role):
             r = REFS.ref(acc, wid)
-            ext = _extents(acc) if coords else None
-            at = f" @{ext[0] + ext[2] // 2},{ext[1] + ext[3] // 2}" if ext else ""
+            at = _at(_extents(acc)) if coords else ""
             shown = _clean(name or text, 100)
             c = f"  in \"{_clean(ctx, 40)}\"" if ctx else ""
             hits.append(f"[{r}] {ROLE_SHORT.get(role, role)} \"{shown}\"{at}"
@@ -501,9 +684,59 @@ def full_text(acc, limit: int = 20000) -> str:
 
 def _center(acc):
     ext = _extents(acc)
-    if not ext or ext[2] <= 0 or ext[3] <= 0:
+    if not valid_box(ext):
         return None
     return ext[0] + ext[2] // 2, ext[1] + ext[3] // 2
+
+
+def _name(acc) -> str:
+    try:
+        return (acc.name or "").strip()
+    except Exception:
+        return ""
+
+
+def locate_point(acc):
+    """Where to put the mouse for acc, even when its extents are bogus: its own center; else, after
+    a moment (Firefox lays out just-loaded pages late), again; else its name found by OCR inside its
+    parent's box (or the parent's window); else the parent's center if the parent wraps only it.
+    None when nothing is trustworthy (never -2,-2)."""
+    c = _center(acc)
+    if c:
+        return c
+    time.sleep(0.15)
+    c = _center(acc)
+    if c:
+        return c
+    name = _name(acc) or _clean(_text(acc, 200), 80)
+    try:
+        parent = acc.parent
+    except Exception:
+        parent = None
+    box = None
+    p = parent
+    for _ in range(4):  # the nearest ancestor with a real box
+        if p is None:
+            break
+        e = _extents(p)
+        if valid_box(e):
+            box = e
+            break
+        try:
+            p = p.parent
+        except Exception:
+            break
+    if name and box:
+        from . import osd, vision
+        osd.hide()  # the indicator must not cover the name being read
+        try:
+            x, y, _ = vision.locate(vision.ocr_lines(box), name)
+            return x, y
+        except RuntimeError:
+            pass
+    if box and parent is not None and p is parent and _children(parent)[1] == 1:
+        return box[0] + box[2] // 2, box[1] + box[3] // 2
+    return None
 
 
 def _ensure_window(wid: int):
@@ -555,9 +788,10 @@ def list_actions(acc) -> list[str]:
 
 def mouse_on(acc, wid: int, button="left", count=1) -> str:
     _scroll_into_view(acc)
-    c = _center(acc)
+    c = locate_point(acc)
     if not c:
-        raise RuntimeError("element has no on-screen geometry; try screenshot/read_screen instead")
+        raise RuntimeError("element has no on-screen position (bogus extents, and OCR can't find its name); "
+                           "nothing clicked: try screenshot(marks=True)")
     _ensure_window(wid)
     xutil.click(c[0], c[1], button, count)
     return f"mouse {button}x{count} at {c[0]},{c[1]}"
@@ -587,7 +821,7 @@ def act(ref: str, action: str, text: str | None) -> str:
         return mouse_on(acc, wid, button="right")
     if action == "hover":
         _scroll_into_view(acc)
-        c = _center(acc)
+        c = locate_point(acc)
         if not c:
             raise RuntimeError("element has no on-screen geometry")
         xutil.move(*c)
@@ -603,8 +837,8 @@ def act(ref: str, action: str, text: str | None) -> str:
     if action in ("set_text", "fill"):
         if text is None:
             raise RuntimeError("set_text needs text=")
-        try:
-            if acc.queryEditableText().setTextContents(text):
+        try:  # Firefox answers True and changes nothing: trust it only if the field reads back right
+            if acc.queryEditableText().setTextContents(text) and _text(acc) == text:
                 return "text set via a11y"
         except Exception:
             pass
@@ -617,6 +851,14 @@ def act(ref: str, action: str, text: str | None) -> str:
         xutil.key("ctrl+a")
         xutil.key("BackSpace")
         xutil.type_text(text)
+        got = _text(acc)
+        for _ in range(8):  # the tree catches up with typed text a moment later
+            if got == text or role == "password text" or "\n" in text:
+                break
+            time.sleep(0.05)
+            got = _text(acc)
+        if role != "password text" and got != text and "\n" not in text:
+            return f"typed via keyboard, but the field reads {_clean(got, 60)!r}"
         return "text replaced via keyboard"
     if action == "type":
         if text is None:
