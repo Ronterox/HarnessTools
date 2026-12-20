@@ -1,6 +1,7 @@
 """deskpilot MCP server: drive the whole Linux/X11 desktop with text-first, token-cheap tools."""
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import threading
@@ -10,6 +11,7 @@ import functools
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from PIL import ImageChops
 
 from . import a11y, osd, procs, vision, xutil
 
@@ -22,7 +24,9 @@ Coordinates are absolute screen pixels (input/sequence take coords='window' for 
 Windows are targeted by id (0x...), 'pid:N' (a launched process), or title/app substring; omitted = active.
 input() is raw keyboard/mouse (presses are held 60 ms so per-frame-polling apps see them);
 input(click, find='text') clicks OCR'd text. sequence() runs timed steps + snapshots in one call;
-wait() blocks until a window/text appears or goes. Testing your own GUI app? Launch it with
+wait() blocks until a window/text appears or goes, a title matches, or the window stops changing.
+Prefer until= waits to fixed ms waits: after Enter in a browser, wait until="title" (text=) or
+until="stable"; key/type already wait for focus. Testing your own GUI app? Launch it with
 window(launch, display='sandbox'): a private X display, nothing touches the user's desktop."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
@@ -51,7 +55,7 @@ def tool(fn):
 def _status() -> str:
     try:
         wid = xutil.active_window_id()
-        return f"active window: {xutil.run('xdotool', 'getwindowname', str(wid)).strip()!r} (0x{wid:08x})"
+        return f"active window: {xutil.window_name(wid)!r} (0x{wid:08x})"
     except Exception:
         return "active window: ?"
 
@@ -237,7 +241,7 @@ def act(ref: str, action: str = "click", text: str | None = None) -> str:
     verb = {"set_text": "filling", "type": "typing into", "click": "clicking"}.get(action.lower(), action)
     osd.show(f"{verb} {what}", cx, cy)
     res = a11y.act(ref, action, text)
-    time.sleep(0.35)
+    time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
     return f"{res}; {_status()}"
 
 
@@ -259,17 +263,43 @@ def _find_on(target: xutil.Win | None, find: str) -> tuple[int, int, str]:
         raise RuntimeError("find= on the desktop needs window= (the whole screen includes Claude's own "
                            "terminal); nothing sent")
     if target is not None:
+        raised = xutil.active_window_id() != target.id
         xutil.focus_window(target)
-        time.sleep(0.15)  # let it repaint once raised
+        if raised:
+            time.sleep(0.15)  # let it repaint once raised
     osd.hide()
     rect = (target.x, target.y, target.w, target.h) if target else _rect(None, "screen")
     return vision.locate(vision.ocr_lines(rect), find)
 
 
+_MODIFIERS = ("Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Meta_L", "Meta_R",
+              "Super_L", "Super_R", "ISO_Level3_Shift")
+
+
+_XCONN: dict = {}  # display name -> python-xlib connection, for _held_modifiers()
+
+
+def _held_modifiers() -> list[str]:
+    """Modifier keys down on the current X display now. Ours are always released before an input
+    call returns, so any held one is stuck or someone else's, and would turn our keys and clicks
+    into shortcuts (ctrl+l + Alt = ctrl+alt+l: typed text lost)."""
+    name = xutil.env().get("DISPLAY", "")
+    try:
+        from Xlib import XK, display as xdisplay
+        d = _XCONN.get(name) or _XCONN.setdefault(name, xdisplay.Display(name))
+        keys = d.query_keymap()
+        codes = {n: d.keysym_to_keycode(XK.string_to_keysym(n)) for n in _MODIFIERS}
+    except Exception:
+        _XCONN.pop(name, None)  # no python-xlib, or the display went away: no check this time
+        return []
+    return [n for n, c in codes.items() if c and keys[c // 8] >> (c % 8) & 1]
+
+
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
               count=1, direction="down", amount=3, window=None, hold_ms=xutil.HOLD_MS,
-              coords="screen", find=None) -> str:
-    """One raw input action with every safety check; shared by input() and sequence()."""
+              coords="screen", find=None, win: xutil.Win | None = None) -> str:
+    """One raw input action with every safety check; shared by input() and sequence().
+    win: window= already resolved (sequence() resolves it once for all its steps)."""
     if a == "mouse":
         mx, my = xutil.mouse_location()
         return f"pointer at {mx},{my}; {_status()}"
@@ -277,7 +307,10 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         raise RuntimeError(f"unknown input action {a!r}")
 
     pointer = a in ("click", "scroll", "drag", "move")
-    target = xutil.resolve_window(window) if window else None
+    if win is not None:
+        target, window = win, window or win.hex
+    else:
+        target = xutil.resolve_window(window) if window else None
     found = ""
     if find:
         if a not in ("click", "move"):
@@ -306,6 +339,13 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         if xutil.is_own_terminal(aid):
             raise RuntimeError("refusing: the focused window is the terminal running Claude itself"
                                + ("" if window else "; pass window= to target the app you mean"))
+    stuck = _held_modifiers() if a != "move" else []
+    if stuck and not xutil.current_display():
+        raise RuntimeError(f"{'+'.join(stuck)} is held down on the desktop (it would turn this input "
+                           "into a shortcut); nothing sent, try again")
+    if stuck:  # sandbox: a modifier no one is pressing (Xephyr can pick one up from the host).
+        # An unbound key first: releasing a lone Alt would open the app's menu bar.
+        xutil.run("xdotool", "key", "F24", *(w for k in stuck for w in ("keyup", k)))
 
     px, py = (x, y) if x is not None else (target.x + target.w // 2, target.y) if target else (None, None)
     if a == "key":
@@ -355,7 +395,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     out = _do_input(action.lower(), keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
                     coords=coords, find=find)
-    time.sleep(0.3)
+    time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
     return f"{out}; {_status()}"
 
 
@@ -425,64 +465,101 @@ def process(action: str = "list", pid: int | None = None, lines: int = 40) -> st
     raise RuntimeError(f"unknown process action {action!r}")
 
 
-def _wait_check(until: str, target: str | None, text: str | None, window: str | None) -> str | None:
-    """None while the condition doesn't hold yet; a description once it does."""
-    if until == "window":
-        try:
-            w = xutil.resolve_window(target)
-            return f"window {w.hex} {w.title!r}"
-        except RuntimeError:
-            return None
-    if until == "gone":
-        if target and target.lower().startswith("pid:"):
-            p = procs.PROCS.get(int(target[4:]))
-            if p and p.popen.poll() is not None:
-                return f"pid {p.pid} {p.status()}"
-        try:
-            xutil.resolve_window(target)
-            return None
-        except RuntimeError:
-            return f"no window matches {target!r}"
-    if until in ("text", "no_text"):
-        win = xutil.resolve_window(window) if window else None
-        osd.hide()
-        rect = (win.x, win.y, win.w, win.h) if win else _rect(None, "screen")
-        hits = vision.match(vision.ocr_lines(rect), text or "")
-        if until == "text":
-            return f"{text!r} at {hits[0][0]},{hits[0][1]}" if hits else None
-        return None if hits else f"{text!r} gone"
-    raise RuntimeError("until must be window | gone | text | no_text")
+def _frame(window: str | None):
+    """(rect, pixels) of window= now, or of the whole screen."""
+    win = xutil.resolve_window(window) if window else None
+    rect = (win.x, win.y, win.w, win.h) if win else _rect(None, "screen")
+    return rect, vision.grab(rect)
+
+
+def _changed_cells(a, b) -> int:
+    """8x8-pixel cells that differ visibly between two reduced frames."""
+    return ImageChops.difference(a, b).point(lambda p: 255 if p > 12 else 0).histogram()[255]
 
 
 def _wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
-          timeout: float = 10) -> str:
+          timeout: float = 10, quiet_ms: float = 300) -> str:
     u = until.lower()
-    if u in ("text", "no_text") and not text:
+    if u in ("text", "no_text", "title") and not text:
         raise RuntimeError(f"until={u} needs text=")
     if u in ("window", "gone") and not target:
         raise RuntimeError(f"until={u} needs target=")
-    t0 = time.time()
+    if u not in ("window", "gone", "text", "no_text", "title", "stable"):
+        raise RuntimeError("until must be window | gone | title | text | no_text | stable")
+    if u in ("text", "no_text", "stable"):
+        osd.hide()  # once: nothing shows it again while we wait (calls run one at a time)
+    t0 = time.monotonic()
+    deadline = t0 + timeout
+    seen = None  # text: the last OCR'd frame (rect, digest); stable: (rect, reduced frame, since)
     while True:
-        got = _wait_check(u, target, text, window)
+        now = time.monotonic()
+        got = None
+        if u == "window":
+            try:
+                w = xutil.resolve_window(target)
+                got = f"window {w.hex} {w.title!r}"
+            except RuntimeError:
+                pass
+        elif u == "gone":
+            p = procs.PROCS.get(int(target[4:])) if target.lower().startswith("pid:") else None
+            if p and p.popen.poll() is not None:
+                got = f"pid {p.pid} {p.status()}"
+            else:
+                try:
+                    xutil.resolve_window(target)
+                except RuntimeError:
+                    got = f"no window matches {target!r}"
+        elif u == "title":
+            try:
+                w = xutil.resolve_window(window or target)
+                if text.lower() in w.title.lower():
+                    got = f"title {w.title!r}"
+            except RuntimeError:
+                pass
+        elif u in ("text", "no_text"):
+            rect, img = _frame(window)
+            sig = (rect, hashlib.blake2b(img.tobytes(), digest_size=16).digest())
+            if sig != seen:  # unchanged pixels can't change the answer: OCR only new frames
+                seen = sig
+                hits = vision.match(vision.ocr_lines(rect, img=img), text)
+                if u == "text" and hits:
+                    got = f"{text!r} at {hits[0][0]},{hits[0][1]}"
+                elif u == "no_text" and not hits:
+                    got = f"{text!r} gone"
+        else:  # stable: pixels within a small tolerance of where the quiet period began
+            rect, img = _frame(window)
+            small = img.convert("L").reduce(8)
+            # A caret, spinner or small looping animation stays under the tolerance (0.25% of
+            # the area, at least 8 cells of 8x8 px); anything bigger restarts the quiet period.
+            if (seen is None or seen[0] != rect
+                    or _changed_cells(seen[1], small) > max(8, small.width * small.height // 400)):
+                seen = (rect, small, now)
+            elif now - seen[2] >= quiet_ms / 1000:
+                got = f"no change for {quiet_ms:g}ms"
         if got:
-            return f"{got} after {time.time() - t0:.1f}s"
-        if time.time() - t0 > timeout:
-            raise RuntimeError(f"timed out after {timeout:g}s waiting for {u} {target or text!r}")
-        time.sleep(0.3)
+            return f"{got} after {now - t0:.2f}s"
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise RuntimeError(f"timed out after {timeout:g}s waiting for {u} {target or text or ''!r}")
+        time.sleep(min(0.02 if u in ("text", "no_text") else 0.03, left))
 
 
 @tool
 def wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
-         timeout: float = 10) -> str:
-    """Block until a condition holds (instead of guessing sleeps), polling every ~0.3 s. until:
+         timeout: float = 10, quiet_ms: float = 300) -> str:
+    """Block until a condition holds; returns as soon as it does (use instead of fixed sleeps). until:
     window (target: id/'pid:N'/title appears) | gone (target window closes, or 'pid:N' exits) |
+    title (window='s title contains text=, any case: the fastest check that a browser page loaded) |
+    stable (window='s pixels stop changing for quiet_ms, default 300; a caret/spinner doesn't count:
+      page finished loading/rendering) |
     text (OCR finds text= in window=, or the whole screen) | no_text (it disappears).
-    Errors after timeout seconds."""
-    return f"{_wait(until, target, text, window, timeout)}; {_status()}"
+    window/gone/title poll every ~30 ms, text/stable every new frame. Errors once timeout seconds pass."""
+    return f"{_wait(until, target, text, window, timeout, quiet_ms)}; {_status()}"
 
 
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
               "find", "coords"}
+_WAIT_KEYS = {"ms", "until", "target", "text", "timeout", "quiet_ms"}
 
 
 @tool
@@ -495,26 +572,35 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
       {"do": "click", "x": 200, "y": 300} | {"do": "click", "find": "Save"} |
       {"do": "key", "keys": "Escape"} | {"do": "type", "text": "hi"} | {"do": "scroll", ...} |
       {"do": "drag", ...} | {"do": "move", ...} |
-      {"do": "wait", "ms": 500} | {"do": "wait", "until": "text", "text": "Done", "timeout": 5} |
+      {"do": "wait", "until": "title", "text": "Results"} | {"do": "wait", "until": "stable"} |
+      {"do": "wait", "until": "text", "text": "Done", "timeout": 5} | {"do": "wait", "ms": 500} |
       {"do": "shot", "label": "after click"} (snapshot of the window, or the screen) |
       {"do": "check"} (fail unless the window still exists, and is the same window).
+    Prefer until= waits to fixed ms: they return the moment the condition holds (wait() lists them;
+    after Enter in a browser: until "title" or "stable"). key/type steps already wait for focus.
     Returns the step log and the strip."""
     log, frames, labels = [], [], []
     failed = None
     win0 = xutil.resolve_window(window) if window else None
+    wid = win0.hex if win0 else None  # waits and shots follow this exact window
     for i, st in enumerate(steps):
         do = str(st.get("do", "")).lower()
+        t_step = time.perf_counter()
         try:
             if do == "wait":
+                extra = set(st) - _WAIT_KEYS - {"do", "label"}
+                if extra:
+                    raise RuntimeError(f"unknown keys {sorted(extra)}")
                 if "until" in st:
-                    got = _wait(st["until"], st.get("target"), st.get("text"), window, st.get("timeout", 10))
+                    got = _wait(st["until"], st.get("target"), st.get("text"), wid, st.get("timeout", 10),
+                                st.get("quiet_ms", 300))
                     log.append(f"{i}: wait {got}")
                 else:
                     time.sleep(float(st.get("ms", 300)) / 1000)
                     log.append(f"{i}: wait {st.get('ms', 300)}ms")
             elif do == "shot":
                 osd.hide()
-                w = xutil.resolve_window(window) if window else None
+                w = xutil.resolve_window(wid) if wid else None
                 rect = (w.x, w.y, w.w, w.h) if w else _rect(None, "screen")
                 img = vision.grab(rect)
                 img.thumbnail((shot_side, shot_side))
@@ -532,12 +618,13 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
                     raise RuntimeError(f"unknown keys {sorted(extra)}")
                 kw = {k: v for k, v in st.items() if k in _STEP_KEYS}
                 kw.setdefault("coords", coords)
-                log.append(f"{i}: " + _do_input(do, window=window, **kw))
-                time.sleep(0.15)  # let the app draw before the next step
+                log.append(f"{i}: " + _do_input(do, window=window, win=win0, **kw))
+                time.sleep(0.02)  # let the app take the input before the next step
         except Exception as e:
             failed = f"{i}: {do} FAILED: {e}"
             log.append(failed)
             break
+        log[-1] += f" [{(time.perf_counter() - t_step) * 1000:.0f} ms]"
     head = (f"stopped at step {failed}" if failed else f"all {len(steps)} steps ok") + "; " + _status()
     out: list = [head + "\n" + "\n".join(log)]
     if frames:

@@ -1,9 +1,14 @@
 """Pixel fallbacks: OCR (text + click coords, cheap) and downscaled screenshots (images, pricier)."""
 from __future__ import annotations
 
-import difflib
+import ctypes
+import ctypes.util
+import hashlib
 import io
+import os
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageDraw, ImageFont, ImageGrab, ImageOps
 
@@ -69,38 +74,124 @@ def ocr(rect, *, find: str | None = None, min_conf: int = 40, upscale: float = 2
 
 
 def match(lines: list[tuple[int, int, str]], find: str) -> list[tuple[int, int, str]]:
-    """Lines containing find (case-insensitive), the closest to an exact match first."""
+    """Lines containing find (case-insensitive), the closest to an exact match first. Only when none
+    does: lines containing it up to OCR look-alikes (see _canon), for finds of 4+ characters."""
     fl = find.lower().strip()
     hits = [t for t in lines if fl in t[2].lower()]
-    if hits:
-        return sorted(hits, key=lambda t: (t[2].lower().strip() != fl, len(t[2])))
-    # OCR misreads small UI text ("git" -> "gil"): fall back to the closest same-length stretch.
-    scored = []
-    for t in lines:
-        s, n = t[2].lower(), len(fl)
-        best = max((difflib.SequenceMatcher(None, fl, s[i:i + n]).ratio()
-                    for i in range(max(1, len(s) - n + 1))), default=0)
-        if best >= 0.8:
-            scored.append((-best, len(t[2]), t))
-    return [t for _, _, t in sorted(scored)]
+    if not hits:
+        cf = _canon(fl)
+        if len(cf.replace(" ", "")) >= 4:
+            hits = [t for t in lines if cf in _canon(t[2])]
+    return sorted(hits, key=lambda t: (t[2].lower().strip() != fl, len(t[2])))
 
 
-def ocr_lines(rect, *, min_conf: int = 40, upscale: float = 2.0) -> list[tuple[int, int, str]]:
-    """OCR'd text lines as (x, y, text), x,y = line center in screen coords, in reading order."""
-    x0, y0, w, h = rect
-    img = ImageOps.grayscale(grab(rect))
-    # Tesseract wants dark text on light background; invert dark themes.
-    if sum(img.resize((32, 32)).getdata()) / 1024 < 110:
-        img = ImageOps.invert(img)
-    if upscale != 1:
-        img = img.resize((int(w * upscale), int(h * upscale)), Image.LANCZOS)
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "11", "tsv"], input=buf.getvalue(),
-                       capture_output=True, timeout=60)
-    if r.returncode != 0:
-        raise RuntimeError("tesseract failed: " + r.stderr.decode(errors="replace")[-300:])
-    rows = r.stdout.decode(errors="replace").splitlines()[1:]
+# Characters OCR confuses with each other, each class mapped to one member: l/1/I/i/|/!/t, O/0,
+# S/5, B/8, Z/2 (after lowercasing). Different letters or digits never become equal.
+_CONFUSE = str.maketrans("1i|!t0582", "lllllosbz")
+_CONFUSE_SEQ = (("rn", "m"), ("cl", "d"), ("vv", "w"))
+
+
+def _canon(s: str) -> str:
+    """s with OCR look-alikes made equal ("C1ose" and "Close", "rnodule" and "module"), case and
+    punctuation dropped, spaces kept."""
+    s = s.lower().translate(_CONFUSE)
+    for a, b in _CONFUSE_SEQ:
+        s = s.replace(a, b)
+    s = "".join(ch for ch in s if ch.isalnum() or ch == " ")
+    return " ".join(s.split())
+
+
+_WORKERS = min(8, os.cpu_count() or 4)  # each keeps a ~40 MB tesseract engine
+_POOL = ThreadPoolExecutor(max_workers=_WORKERS, thread_name_prefix="ocr")
+BAND_H = 180  # screen px of text per OCR band (bands are OCR'd in parallel)
+BAND_OVERLAP = 40  # px each band reaches into its neighbours: lines up to 2x this tall are whole in one
+_LIB_LOCK = threading.Lock()
+_LIB = None  # libtesseract via ctypes; False = unavailable, use the CLI
+_TLS = threading.local()  # one tesseract engine per OCR thread
+_CACHE: dict = {}  # (band pixels digest, size, upscale) -> tesseract rows: unchanged bands aren't re-OCR'd
+_CACHE_LOCK = threading.Lock()
+
+
+def _lib():
+    """libtesseract loaded in-process: a tesseract process spends ~130 ms starting and loading its
+    model on every call; an engine kept per thread doesn't."""
+    global _LIB
+    with _LIB_LOCK:
+        if _LIB is None:
+            _LIB = False
+            path = ctypes.util.find_library("tesseract")
+            # One OpenMP thread per engine (read when libgomp loads): we run several engines at once.
+            prev = os.environ.get("OMP_THREAD_LIMIT")
+            os.environ["OMP_THREAD_LIMIT"] = "1"
+            try:
+                lib = ctypes.CDLL(path) if path else None
+            except OSError:
+                lib = None
+            finally:
+                if prev is None:
+                    os.environ.pop("OMP_THREAD_LIMIT")
+                else:
+                    os.environ["OMP_THREAD_LIMIT"] = prev
+            if lib is not None:
+                vp, cp, i = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
+                lib.TessBaseAPICreate.restype = vp
+                lib.TessBaseAPIInit3.argtypes = [vp, cp, cp]
+                lib.TessBaseAPISetVariable.argtypes = [vp, cp, cp]
+                lib.TessBaseAPISetPageSegMode.argtypes = [vp, i]
+                lib.TessBaseAPISetImage.argtypes = [vp, cp, i, i, i, i]
+                lib.TessBaseAPIGetTsvText.argtypes = [vp, i]
+                lib.TessBaseAPIGetTsvText.restype = vp
+                lib.TessDeleteText.argtypes = [vp]
+                _LIB = lib
+    return _LIB or None
+
+
+def _tesseract(img: Image.Image) -> list[str]:
+    """TSV rows of `tesseract --psm 11` (sparse text) on a grayscale image."""
+    lib = _lib()
+    if lib is None:
+        buf = io.BytesIO()
+        img.save(buf, "PPM")  # raw PGM: no compression cost
+        r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "11", "tsv"], input=buf.getvalue(),
+                           capture_output=True, timeout=60,
+                           env={**os.environ, "OMP_THREAD_LIMIT": "1"})
+        if r.returncode != 0:
+            raise RuntimeError("tesseract failed: " + r.stderr.decode(errors="replace")[-300:])
+        return r.stdout.decode(errors="replace").splitlines()
+    api = getattr(_TLS, "api", None)
+    if api is None:
+        api = lib.TessBaseAPICreate()
+        if lib.TessBaseAPIInit3(api, None, b"eng") != 0:
+            raise RuntimeError("tesseract failed: could not load its 'eng' model")
+        lib.TessBaseAPISetVariable(api, b"debug_file", b"/dev/null")  # no chatter on our stderr
+        lib.TessBaseAPISetPageSegMode(api, 11)
+        _TLS.api = api
+    lib.TessBaseAPISetImage(api, img.tobytes(), img.width, img.height, 1, img.width)
+    p = lib.TessBaseAPIGetTsvText(api, 0)
+    if not p:
+        raise RuntimeError("tesseract failed to recognize the image")
+    try:
+        return ctypes.string_at(p).decode(errors="replace").splitlines()
+    finally:
+        lib.TessDeleteText(p)
+
+
+def _ocr_band(img: Image.Image, top: int, bottom: int, h: int, upscale: float, min_conf: int) -> list:
+    """OCR rows top..bottom of img (+ overlap). Returns line groups [(gy1, gy2, words)] in upscaled
+    whole-image coords, dropping lines cut by an inner band edge (the neighbour band has them whole)."""
+    t, b = max(0, top - BAND_OVERLAP), min(h, bottom + BAND_OVERLAP)
+    band = img.crop((0, t, img.width, b))
+    digest = (hashlib.blake2b(band.tobytes(), digest_size=16).digest(), band.size, upscale)
+    rows = _CACHE.get(digest)
+    if rows is None:
+        if upscale != 1:
+            band = band.resize((int(img.width * upscale), int((b - t) * upscale)), Image.LANCZOS)
+        rows = _tesseract(band)
+        with _CACHE_LOCK:
+            if len(_CACHE) >= 256:
+                del _CACHE[next(iter(_CACHE))]
+            _CACHE[digest] = rows
+    off = int(t * upscale)
     lines: dict[tuple, list] = {}
     for row in rows:
         c = row.split("\t")
@@ -114,7 +205,9 @@ def ocr_lines(rect, *, min_conf: int = 40, upscale: float = 2.0) -> list[tuple[i
             continue
         key = (int(c[2]), int(c[3]), int(c[4]))  # block, paragraph, line
         lx, ly, lw, lh = (int(v) for v in c[6:10])
-        lines.setdefault(key, []).append((lx, ly, lw, lh, c[11]))
+        lines.setdefault(key, []).append((lx, ly + off, lw, lh, c[11]))
+    lo = off + 3 if t > 0 else -1  # inner edges, in upscaled whole-image coords
+    hi = int(b * upscale) - 3 if b < h else 1 << 30
     out = []
     for words in lines.values():
         # Split a tesseract "line" where there are big horizontal gaps (separate UI elements).
@@ -128,13 +221,42 @@ def ocr_lines(rect, *, min_conf: int = 40, upscale: float = 2.0) -> list[tuple[i
                 cur.append(wd)
         groups.append(cur)
         for g in groups:
-            text = " ".join(wd[4] for wd in g)
-            gx1 = min(wd[0] for wd in g); gy1 = min(wd[1] for wd in g)
-            gx2 = max(wd[0] + wd[2] for wd in g); gy2 = max(wd[1] + wd[3] for wd in g)
-            cx = x0 + int((gx1 + gx2) / 2 / upscale); cy = y0 + int((gy1 + gy2) / 2 / upscale)
-            boxes = [(x0 + wd[0] / upscale, y0 + wd[1] / upscale, wd[2] / upscale, wd[3] / upscale, wd[4])
-                     for wd in g]
-            out.append((cy, cx, text, boxes))
+            gy1 = min(wd[1] for wd in g); gy2 = max(wd[1] + wd[3] for wd in g)
+            if gy1 > lo and gy2 < hi:
+                out.append((gy1, gy2, g))
+    return out
+
+
+def ocr_lines(rect, *, min_conf: int = 40, upscale: float = 2.0,
+              img: Image.Image | None = None) -> list[tuple[int, int, str]]:
+    """OCR'd text lines as (x, y, text), x,y = line center in screen coords, in reading order.
+    img: an already grabbed frame of rect (else it is grabbed now). The region is cut into
+    overlapping horizontal bands OCR'd in parallel; a line seen whole in two bands is kept once."""
+    x0, y0, w, h = rect
+    img = ImageOps.grayscale(img if img is not None else grab(rect))
+    # Tesseract wants dark text on light background; invert dark themes.
+    if sum(img.resize((32, 32)).getdata()) / 1024 < 110:
+        img = ImageOps.invert(img)
+    n = max(1, min(_WORKERS, round(h / BAND_H)))
+    cuts = [h * i // n for i in range(n + 1)]
+    jobs = [_POOL.submit(_ocr_band, img, cuts[i], cuts[i + 1], h, upscale, min_conf) for i in range(n)]
+    kept: list = []  # (gy1, gy2, gx1, gx2, words)
+    for k, job in enumerate(jobs):
+        for gy1, gy2, g in job.result():
+            gx1 = min(wd[0] for wd in g); gx2 = max(wd[0] + wd[2] for wd in g)
+            # Seen whole in the previous band too (the overlap)? Keep the first copy.
+            if k and any(min(gy2, y2) - max(gy1, y1) > 0.5 * min(gy2 - gy1, y2 - y1)
+                         and min(gx2, x2) - max(gx1, x1) > 0.5 * min(gx2 - gx1, x2 - x1)
+                         for y1, y2, x1, x2, _ in kept if y2 > gy1 and y1 < gy2):
+                continue
+            kept.append((gy1, gy2, gx1, gx2, g))
+    out = []
+    for gy1, gy2, gx1, gx2, g in kept:
+        text = " ".join(wd[4] for wd in g)
+        cx = x0 + int((gx1 + gx2) / 2 / upscale); cy = y0 + int((gy1 + gy2) / 2 / upscale)
+        boxes = [(x0 + wd[0] / upscale, y0 + wd[1] / upscale, wd[2] / upscale, wd[3] / upscale, wd[4])
+                 for wd in g]
+        out.append((cy, cx, text, boxes))
     out.sort(key=lambda t: (t[0] // 8, t[1]))  # reading order, tolerant to small y jitter
     global _last_words
     _last_words = {(cx, cy, text): boxes for cy, cx, text, boxes in out}
@@ -161,12 +283,10 @@ def _labels(words: list) -> list[list]:
 
 
 def _misread(a: str, b: str) -> bool:
-    """b looks like an OCR misread of a ("gil status" for "git status"): 5+ chars, the same length
-    (a few chars of slack only for long text, since misreads swap characters rather than add them),
-    80% similar. "Delete" never matches "Deleted"."""
-    if len(a) < 5 or abs(len(a) - len(b)) > (len(a) // 8 if len(a) >= 8 else 0):
-        return False
-    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+    """b looks like an OCR misread of a: equal once OCR look-alikes are (see _canon): "gil status"
+    for "git status", "5ave" for "save"; 4+ chars. "Delete" never matches "Deleted", "quokka2x" never
+    "quokka1x"."""
+    return len(a) >= 4 and a != b and _canon(a) == _canon(b)
 
 
 def _hit(span: list) -> tuple[int, int, str]:

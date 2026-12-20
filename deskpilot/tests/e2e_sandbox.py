@@ -1,6 +1,7 @@
 """End-to-end test over MCP stdio, entirely on a sandbox X display (nothing touches your desktop):
 launch by pid with a log, wait for text, held clicks and keys, click by OCR'd text, window-relative
-coords, a timed sequence with one image strip, process log/kill, sandbox stop.
+coords, a timed sequence with one image strip, until=stable/title waits and how fast waits react,
+process log/kill, sandbox stop.
 
 Run: .venv/bin/python tests/e2e_sandbox.py
 """
@@ -9,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -104,6 +106,45 @@ async def main():
 
             await call("process", action="kill", pid=pid)
             await call("wait", until="gone", target=win, timeout=5)
+
+            # until=title / until=stable, and how soon waits return after the change (anim_app logs
+            # each change with its monotonic time, the same clock as ours).
+            _, out = await call("window", action="launch", target=f"{sys.executable} {HERE}/anim_app.py")
+            apid = int(re.search(r"pid (\d+)", out).group(1))
+            awin = f"pid:{apid}"
+            await call("wait", until="title", text="ANIM app", window=awin, timeout=5)
+            # A blinking dot (caret, spinner) alone doesn't keep the window from being stable.
+            t = time.monotonic()
+            await call("wait", until="stable", window=awin, timeout=3)
+            assert time.monotonic() - t < 1.5, time.monotonic() - t
+            # A big area repainting for 800 ms does: stable only once it has been quiet for quiet_ms.
+            _, out = await call("sequence", window=awin, steps=[
+                {"do": "key", "keys": "l"},
+                {"do": "wait", "until": "stable", "quiet_ms": 300, "timeout": 5}])
+            assert "all 2 steps ok" in out, out
+            stable_ret = time.monotonic() * 1000
+            await call("input", action="key", keys="t", window=awin)
+            await call("wait", until="title", text="anim DONE", window=awin, timeout=5)
+            title_ret = time.monotonic() * 1000
+            await call("input", action="key", keys="x", window=awin)
+            await call("wait", until="text", text="arrived", window=awin, timeout=5)
+            text_ret = time.monotonic() * 1000
+            # The timeout is a deadline: an OCR wait gives up about on time, not seconds late.
+            t = time.monotonic()
+            res = await s.call_tool("wait", {"until": "text", "text": "never shown", "window": awin, "timeout": 1})
+            late = time.monotonic() - t - 1
+            assert res.is_error and "timed out" in text_of(res), text_of(res)
+            _, log = await call("process", action="log", pid=apid, lines=200)
+            at = {e["ev"]: e["t"] for e in events(log)}
+            print(f"stable returned {stable_ret - at['loaded']:.0f} ms after the repainting stopped "
+                  f"(quiet_ms 300); title wait {title_ret - at['titled']:.0f} ms after the title changed; "
+                  f"text wait {text_ret - at['arrived']:.0f} ms after the text appeared; "
+                  f"timeout overshoot {late * 1000:.0f} ms")
+            assert 300 <= stable_ret - at["loaded"] < 1500, stable_ret - at["loaded"]
+            assert title_ret - at["titled"] < 300, title_ret - at["titled"]
+            assert text_ret - at["arrived"] < 1500, text_ret - at["arrived"]
+            assert late < 0.8, late
+            await call("process", action="kill", pid=apid)
             await call("process", action="list")
         finally:
             await call("display", action="stop")
