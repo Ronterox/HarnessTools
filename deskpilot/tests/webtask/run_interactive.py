@@ -8,7 +8,8 @@
 Same flags as run_bench.sh / run_r4.sh (empty cwd, --setting-sources "", --strict-mcp-config, only the deskpilot MCP,
 built-in tools disabled, bypassPermissions) except: each session is an interactive `claude` inside a PRIVATE tmux
 server (always `tmux -L dp-bench`; no other server or socket is ever touched), the prompt is the positional argument,
-CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 and `--tools REPL` (--no-code-mode: no env var and `--tools ""`, the control).
+CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 and `--tools REPL,WaitForMcpServers` (--no-code-mode: no env var and
+`--tools WaitForMcpServers`, the control). Both set ENABLE_TOOL_SEARCH=false: MCP tools load upfront.
 
 Per session: the pane is read to answer the first-run dialogs (each answered only with its one expected choice, every
 dialog logged to dialogs.jsonl) and to confirm "Code Mode (experimental) is on" (anything else = run INVALID).
@@ -125,12 +126,14 @@ def answer_dialog(d, name, choice, text, log):
 
 
 def launch(d, cwd, model, effort, prompt, mcp, sid, code_mode):
-    tools = "REPL" if code_mode else ""
+    # WaitForMcpServers: an interactive session starts before deskpilot has connected, and with tool search off
+    # (all MCP tools loaded upfront, so Code Mode needn't look each one up) that is how Claude waits for it.
+    tools = "REPL,WaitForMcpServers" if code_mode else "WaitForMcpServers"
     cmd = " ".join(["claude", shlex.quote(prompt), "--model", model, "--effort", effort, "--setting-sources", "''",
                     "--strict-mcp-config", "--mcp-config", shlex.quote(mcp), "--tools", shlex.quote(tools),
                     "--disallowedTools", shlex.quote(DISALLOWED), "--permission-mode", "bypassPermissions",
                     "--session-id", sid])
-    env = ["-e", "MCP_TIMEOUT=120000"] + (["-e", "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"] if code_mode else [])
+    env = ["-e", "MCP_TIMEOUT=120000", "-e", "ENABLE_TOOL_SEARCH=false"] + (["-e", "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"] if code_mode else [])
     r = tmux("new-session", "-d", "-s", SESSION, "-x", "200", "-y", "50", "-c", cwd, *env, cmd)
     if r.returncode:
         raise RuntimeError("tmux new-session failed: " + r.stderr.strip())

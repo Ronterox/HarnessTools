@@ -3,4 +3,5 @@
 # Code Mode lets Claude write JavaScript that makes many deskpilot calls in one step. Other sessions are unaffected.
 # Note: a Code Mode session can only be resumed with Code Mode on, so resume it with claude-dp too.
 here=$(dirname "$(readlink -f "$0")")
-CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 exec claude --mcp-config "$here/../deskpilot.mcp.json" "$@"
+# Tool search off: deskpilot's ~20 tools load upfront, so code calls them without looking each one up.
+CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 ENABLE_TOOL_SEARCH=false exec claude --mcp-config "$here/../deskpilot.mcp.json" "$@"
