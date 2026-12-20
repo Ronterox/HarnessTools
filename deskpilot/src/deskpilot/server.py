@@ -386,6 +386,18 @@ def _held_modifiers() -> list[str]:
     return [n for n, c in codes.items() if c and c not in ours and keys[c // 8] >> (c % 8) & 1]
 
 
+def _clear_stuck_modifiers() -> None:
+    """Before sending input: a held modifier would turn it into a shortcut (Alt+p, ctrl+alt+l).
+    On the desktop someone is holding it: refuse. On a sandbox no one is (Xephyr can pick one up
+    from the host): release it, after an unbound key, since a lone Alt release opens menu bars."""
+    stuck = _held_modifiers()
+    if stuck and not xutil.current_display():
+        raise RuntimeError(f"{'+'.join(stuck)} is held down on the desktop (it would turn this input "
+                           "into a shortcut); nothing sent, try again")
+    if stuck:
+        xutil.run("xdotool", "key", "F24", *(w for k in stuck for w in ("keyup", k)))
+
+
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
               count=1, direction="down", amount=3, window=None, hold_ms=xutil.HOLD_MS,
               coords="screen", find=None, win: xutil.Win | None = None) -> str:
@@ -436,13 +448,8 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         if xutil.is_own_terminal(aid):
             raise RuntimeError("refusing: the focused window is the terminal running Claude itself"
                                + ("" if window else "; pass window= to target the app you mean"))
-    stuck = _held_modifiers() if a != "move" else []
-    if stuck and not xutil.current_display():
-        raise RuntimeError(f"{'+'.join(stuck)} is held down on the desktop (it would turn this input "
-                           "into a shortcut); nothing sent, try again")
-    if stuck:  # sandbox: a modifier no one is pressing (Xephyr can pick one up from the host).
-        # An unbound key first: releasing a lone Alt would open the app's menu bar.
-        xutil.run("xdotool", "key", "F24", *(w for k in stuck for w in ("keyup", k)))
+    if a != "move":
+        _clear_stuck_modifiers()
 
     px, py = (x, y) if x is not None else (target.x + target.w // 2, target.y) if target else (None, None)
     if a == "key":
@@ -901,6 +908,7 @@ def _play_guard(win: xutil.Win):
     """Focus win, start play's safety guard; (guard, send) for react.run / run_policy."""
     xutil.focus_window(win)
     osd.hide()
+    _clear_stuck_modifiers()  # play()/run() keys must not arrive as Alt+key
     guard = react.Guard(win.id, active=xutil.active_window_id, rect=lambda: xutil.geometry(win.id),
                         probe=_input_probe, own_terminal=xutil.is_own_terminal, codes_of=_keycodes,
                         # Xephyr can pick up modifiers from the host: not someone playing the sandbox
@@ -908,6 +916,8 @@ def _play_guard(win: xutil.Win):
     guard.start()
 
     def send(action, arg):
+        if action != "keyup" and xutil.current_display():
+            _clear_stuck_modifiers()  # the sandbox can pick one up mid-run (desktop: the guard stops)
         if action == "keydown":
             xutil.key_down(arg)
         elif action == "keyup":
