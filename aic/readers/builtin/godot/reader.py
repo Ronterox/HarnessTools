@@ -45,10 +45,10 @@ def _scene(text):
     return ext, nodes, root, conns
 
 
-def _res_root(rel, paths):
-    """The directory of the project.godot above `rel` ('' when none: the project's root)."""
+def _res_root(rel, marks):
+    """The directory of the project.godot above `rel` ('' when none: the project's root); marks: the directories
+    holding one."""
     d = posixpath.dirname(rel)
-    marks = {posixpath.dirname(p) for p in paths if posixpath.basename(p) == "project.godot"}
     while True:
         if d in marks:
             return d
@@ -64,7 +64,7 @@ def _rel(res, base):
 
 
 def facts(files, found, ctx):
-    parsed = {}
+    parsed, marks = {}, {posixpath.dirname(p) for p in ctx.paths if posixpath.basename(p) == "project.godot"}
 
     def scene(rel):
         if rel not in parsed:
@@ -77,7 +77,7 @@ def facts(files, found, ctx):
         n = nodes.get(root if node == "." else node)
         if not n or depth > 4:
             return None
-        base = _res_root(rel, ctx.paths)
+        base = _res_root(rel, marks)
         if n["script"] and n["script"] in ext:
             return _rel(ext[n["script"]], base)
         if n["instance"] and n["instance"] in ext:

@@ -56,6 +56,7 @@ LINKS = {"template", "file", "url_for", "form"}
 PARTS = {"route.path": ("route.method", "route.handler"), "entry": ("entry.label",), "link.form": ("link.form.method",)}
 SINGLE = {"call", "ref", "test", "error.code", "error.abort", "asset", "asset.css_var"}
 BASE_ONLY = re.compile(r"(definition|reference)(\..*)?\Z|name\Z")
+SCALARS = (str, int, float, bool)  # (a fact's values that are never shared: copied as they are)
 
 
 def clean(text):
@@ -101,11 +102,15 @@ class Ctx:
     def memo(self, rel):
         """A dict this reader keeps for file `rel` between runs while the file and the readers are the same
         (what a file alone says, so an edit re-reads that file only). JSON only: put lists, dicts, strings,
-        numbers in it (a value that is not is dropped)."""
+        numbers in it (a value that is not is dropped). Set its keys to change it: a change made inside a value
+        already there is not saved."""
         key = "%s %s %s" % (self._reader.get("name"), self._e.readers_key, rel)
         key += " " + hashlib.sha1(self._e.files.get(rel, "").encode("utf-8", "replace")).hexdigest()
         self._e.memo_used.add(key)
-        return self._e.memo.setdefault(key, {})
+        m = self._e.memo.get(key)
+        if m is None or isinstance(m, dict) and not isinstance(m, Memo):
+            m = self._e.memo[key] = Memo(m or {})
+        return m
 
     @property
     def shared(self):
@@ -133,6 +138,47 @@ class Ctx:
         return fact
 
 
+class Memo(dict):
+    """One file's Ctx.memo: `dirty` once a key of it is set or removed (then the memo is saved again)."""
+    dirty = False
+
+    def _set(self):
+        self.dirty = True
+
+    def __setitem__(self, k, v):
+        self._set()
+        dict.__setitem__(self, k, v)
+
+    def __delitem__(self, k):
+        self._set()
+        dict.__delitem__(self, k)
+
+    def __ior__(self, other):
+        self._set()
+        return dict.__ior__(self, other)
+
+    def setdefault(self, k, default=None):
+        if k not in self:
+            self._set()
+        return dict.setdefault(self, k, default)
+
+    def update(self, *a, **kw):
+        self._set()
+        dict.update(self, *a, **kw)
+
+    def pop(self, *a):
+        self._set()
+        return dict.pop(self, *a)
+
+    def popitem(self):
+        self._set()
+        return dict.popitem(self)
+
+    def clear(self):
+        self._set()
+        dict.clear(self)
+
+
 class Engine:
     def __init__(self, req):
         self.files = {str(k): v for k, v in (req.get("files") or {}).items() if isinstance(v, str)}
@@ -147,6 +193,8 @@ class Engine:
             )).hexdigest()[:12]
         split.OVERRIDE.clear()
         split.TREES.clear()
+        split.KEEP.clear()  # (the trees split keeps: of the languages a reader reads)
+        split.KEEP.update(str(g) for rd in self.readers for g in rd.get("languages") or [])
         split.OVERRIDE.update({str(k): str(v) for k, v in (req.get("langs") or {}).items() if k in self.files})
 
     def tree(self, rel):
@@ -202,13 +250,15 @@ class Engine:
                     self.errors.append({"reader": name, "error": "%s: unknown capture @%s%s" % (
                         "+".join(n for n, _ in src), cap,
                         " (units come from the base layer)" if BASE_ONLY.match(cap) else "")})
-            p = split._parser(lang)
+            at = {}  # pattern -> its file:line
             for rel in mine:
-                if self.langs.get(rel) != lang or p is None:
+                root = self.tree(rel) if self.langs.get(rel) == lang else None  # (the base layer's, or parsed once)
+                if root is None:
                     continue
-                root = p.parse(self.files[rel].encode("utf-8")).root_node
                 for pi, caps in split.QueryCursor(q).matches(root):
-                    facts += self.match(name, rel, caps, split.where(src, q, pi))
+                    if pi not in at:
+                        at[pi] = split.where(src, q, pi)
+                    facts += self.match(name, rel, caps, at[pi])
         if rd.get("python"):
             facts = self.python(rd, name, mine, facts)
         return facts
@@ -287,7 +337,8 @@ class Engine:
             fn = mod.get("facts")
             if not callable(fn):
                 raise RuntimeError("reader.py has no facts(files, found, ctx)")
-            work = copy.deepcopy(found)
+            work = [{k: v if v is None or isinstance(v, SCALARS) else copy.deepcopy(v) for k, v in f.items()}
+                    if isinstance(f, dict) else copy.deepcopy(f) for f in found]  # (its own: a failed half changes none)
             got = fn({r: self.files[r] for r in mine}, work, ctx)
             got = work if got is None else got
             if not isinstance(got, list):
@@ -355,7 +406,7 @@ class Engine:
             fs = per.get(uid, [])
             calls, refs, guessed, data, codes, aborts, links, opn, why = set(), set(), set(), set(), set(), set(), \
                 [], [], []
-            errs, uses = set(), set()
+            errs, uses, seen = set(), set(), set()  # (seen: the links, facts and whys so far)
             entry = None
             for f in fs:
                 k, v = f["kind"], f["value"]
@@ -387,17 +438,24 @@ class Engine:
                     x = {"kind": str(f.get("link") or "file"), "value": v}
                     if f.get("method"):
                         x["method"] = str(f["method"]).upper()
-                    if x not in links:
+                    if ("link", x["kind"], v, x.get("method")) not in seen:
+                        seen.add(("link", x["kind"], v, x.get("method")))
                         links.append(x)
                     shown = "link %s %s" % (x["kind"], v)
                 elif k == "fact":
                     x = {"kind": str(f.get("name") or "fact"), "value": v}
-                    if x not in opn:
+                    if ("fact", x["kind"], v) not in seen:
+                        seen.add(("fact", x["kind"], v))
                         opn.append(x)
                     shown = "%s: %s" % (x["kind"], v)
                 if shown:
                     w = {"fact": shown, "by": f.get("by"), "at": f.get("at")}
-                    if w not in why:
+                    try:
+                        new = ("why", shown, w["by"], w["at"]) not in seen
+                        seen.add(("why", shown, w["by"], w["at"]))
+                    except TypeError:  # (a by / at a Python half gave that is no string)
+                        new = w not in why
+                    if new:
                         why.append(w)
             rec["calls"], rec["refs"] = sorted(calls), sorted(refs)
             if errs:
@@ -463,17 +521,39 @@ def _json(v):
         return False
 
 
+def _touch(path):
+    """A cache kept as it is still counts as used (aic prunes the ones untouched for days)."""
+    try:
+        if os.utime in os.supports_follow_symlinks:
+            os.utime(path, follow_symlinks=False)
+        else:
+            os.utime(path)
+    except OSError:
+        pass
+
+
+def split_keys(files):
+    """The split cache's keys of `files` ({rel: text}): what save_cache keeps of it."""
+    return {"%s %s %s" % (split.CACHE_TAG, rel, hashlib.sha1(t.encode("utf-8", "replace")).hexdigest())
+            for rel, t in files.items()}
+
+
 def save_cache(path, version, cache, files):
-    """Save `cache` (a split cache: only the keys of `files`; files None: every key, a memo)."""
-    keep = {"%s %s %s" % (split.CACHE_TAG, rel, hashlib.sha1(t.encode("utf-8", "replace")).hexdigest())
-            for rel, t in files.items()} if files is not None else set(cache)
+    """Save `cache` (a split cache: only the keys of `files`; files None: every key, a memo; a value that is not
+    JSON is left out)."""
+    keep = split_keys(files) if files is not None else set(cache)
+    got = {k: v for k, v in cache.items() if k in keep}
+    try:
+        text = json.dumps({"version": version, "files": got})
+        # (dumps, not dump: json.dump encodes in Python, dumps in C; seconds on a big project's memo)
+    except (TypeError, ValueError):  # (once, then key by key: a reader's memo may hold what JSON cannot)
+        text = json.dumps({"version": version, "files": {k: v for k, v in got.items() if _json(v)}})
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-readers-")  # (0600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(json.dumps({"version": version, "files": {k: v for k, v in cache.items() if k in keep}}))
-            # (dumps, not dump: json.dump encodes in Python, dumps in C; seconds on a big project's memo)
+            f.write(text)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -486,14 +566,23 @@ def main():
     root = req.get("root")
     path = req.get("cache")
     cache = load_cache(path, req.get("version"), root) if path else {}
+    had = set(cache)
     eng = Engine(req)
     eng.memo = load_cache(path + ".memo", req.get("version"), root) if path else {}
+    had_memo = set(eng.memo)
     doc = eng.run(cache)
     if path and not (root and _inside(path, root)):
-        try:
-            save_cache(path, req.get("version"), cache, eng.files)
-            memo = {k: v for k, v in eng.memo.items() if k in eng.memo_used and v and _json(v)}
-            save_cache(path + ".memo", req.get("version"), memo, None)
+        try:  # (only what changed is written again: a new split, a file gone, a memo set)
+            keep = split_keys(eng.files)
+            if {k for k in cache if k in keep} != had:
+                save_cache(path, req.get("version"), cache, eng.files)
+            else:
+                _touch(path)
+            memo = {k: v for k, v in eng.memo.items() if k in eng.memo_used and v}
+            if set(memo) != had_memo or any(getattr(v, "dirty", False) for v in memo.values()):
+                save_cache(path + ".memo", req.get("version"), memo, None)
+            else:
+                _touch(path + ".memo")
         except OSError:
             pass
     doc["seconds"] = round(time.time() - t0, 2)

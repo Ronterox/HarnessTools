@@ -15,8 +15,8 @@ running another language, `python foo.py` / `.venv/bin/python -m pkg.mod` / `nod
 entry (`<module>`), which then becomes an `entry` root of its own (analyze() reads the `tops` link() returns).
 Paths resolve through literals, variables assigned a literal at top level, `$0` / `${BASH_SOURCE[0]}` and the
 script-dir idioms (`$(dirname "$0")`, `$(cd "$(dirname "$0")/.." && pwd)`, `${0%/*}`), relative to the directory a
-top-level `cd` went to, else to the script's directory, then to the snapshot root. A path that resolves to no
-snapshot module is unresolved when it has a code extension, else external (a binary, `./build/app`).
+top-level `cd` went to, else to the script's directory, then to the snapshot root (a path that resolves to no
+snapshot module is no call: a binary, `./build/app`).
 Wrappers (`exec env nohup time timeout nice sudo command builtin setsid stdbuf`, `uv / poetry / pipenv run`) are
 looked through; `trap f EXIT` and a command argument naming one of the script's functions are deferred calls.
 Data: environment variables are `env:X`: exported (`export X=`, `declare -x`), set for one command (`X=1 cmd`), or
@@ -24,40 +24,18 @@ read (`$X`, `${X}`) when the script never assigns X, or reads it with a default 
 positional and bash-internal variables never are. Redirections (`> out.log`, `< in.txt`) and the file arguments of
 cat / head / tail / tee / cp / rm ... are `file:<path>`; every argument naming a snapshot file is a `ref`.
 Errors: `exit N` / `return N` with a literal N != 0, and a `||` tail that exits (`|| exit`, `|| return`,
-`|| die "..."`, `|| { ...; exit 1; }`) count in `errors`; calls in such a tail, or in an `if` branch that ends in
-one, are on the error path. Builtins and common external commands never count as unresolved.
+`|| die "..."`, `|| { ...; exit 1; }`) are error exits; calls in such a tail, or in an `if` branch that ends in
+one, are on the error path.
 """
-import re, hashlib, posixpath
-from tree_sitter import Parser
-from tree_sitter_language_pack import get_language
+import re, posixpath
 
-_SH = Parser(get_language('bash'))
+from . import parser, text as _text
+
 EXTS = ('.sh', '.bash', '.bats')
 # bats: `@test "name" {` opens a test, a function to bash (parsed as `__bats_test_N() {`, its unit `<test name>`)
 BATS_TEST = re.compile(r'''^([ \t]*)@test[ \t]+(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)')[ \t]*\{''', re.M)
 SHEBANG = re.compile(r'#![ \t]*(?:/\S*/)?(?:env[ \t]+(?:-\S+[ \t]+)*)?(?:ba|da)?sh(?:[ \t]|$)')
 
-BUILTINS = frozenset('''
-. : [ [[ alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo
-enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile popd printf
-pushd pwd read readarray readonly return set shift shopt source suspend test times trap true type typeset ulimit
-umask unalias unset wait
-'''.split())
-# common commands outside the snapshot: never the app's own, never unresolved (unless a script defines them)
-EXTERNAL = BUILTINS | frozenset('''
-ls cat tac head tail cp mv rm mkdir rmdir ln touch chmod chown chgrp stat du df find xargs grep egrep fgrep rg ag sed
-awk gawk mawk cut tr sort uniq wc tee diff cmp comm paste join split fold fmt nl od hexdump xxd base64 md5sum sha1sum
-sha256sum sha512sum shasum cksum date sleep basename dirname realpath readlink mktemp env printenv which whereis
-whoami id uname hostname tty yes seq expr bc dc true false timeout nohup nice renice time watch killall pkill pgrep
-ps top htop free uptime tar gzip gunzip zcat bzip2 bunzip2 xz unxz zstd zip unzip curl wget ssh scp rsync sftp git
-gh make cmake ninja meson cc gcc clang ld ar nm objdump strip gdb lldb valgrind python python3 pip pip3 uv pipx
-poetry pipenv pytest node npm npx yarn pnpm bun deno tsc tsx go cargo rustc java javac mvn gradle ruby gem perl php
-lua luajit docker podman kubectl helm systemctl journalctl service sudo su doas apt dpkg yum dnf pacman brew snap
-flatpak tmux screen nvim vim vi nano emacs less more file jq yq sqlite3 psql mysql openssl gpg tput stty clear reset
-logger open pbcopy xclip xsel convert ffmpeg nproc lsof netstat ss ip ifconfig ping dig nslookup host nc socat
-strace ltrace install patch iconv locale getopt flock setsid script column numfmt shuf rev truncate sync mount
-umount dd crontab claude Xvfb Xephyr xdotool wmctrl xrandr xset stdbuf unbuffer parallel entr fzf bat fd
-'''.split())
 WRAPPERS = frozenset({'exec', 'command', 'builtin', 'env', 'nohup', 'time', 'nice', 'sudo', 'doas', 'timeout',
                       'setsid', 'stdbuf'})
 RUNNERS = frozenset({'uv', 'poetry', 'pipenv'})              # `uv run cmd ...`
@@ -76,8 +54,6 @@ SHELLOPTS COLUMNS LINES COMP_WORDS COMP_CWORD COMPREPLY'''.split())
 BATS_VARS = frozenset({'output', 'status', 'lines', 'stderr', 'stderr_lines'})   # what bats' `run` sets
 DEFAULT_OPS = frozenset({':-', '-', ':=', '=', ':?', '?', ':+', '+'})
 ERROR_CALLEE = re.compile(r'(?:[\w-]*[_-])?(?:die|fatal|panic|error|err|fail|abort|bail)')   # die, log_error; not failover
-BRANCH_TYPES = frozenset({'if_statement', 'elif_clause', 'for_statement', 'c_style_for_statement',
-                          'while_statement', 'case_item'})
 PATH = re.compile(r'[\w.@+~-]+(?:/[\w.@+~-]+)*/?')
 HERE = '\x01'            # a value that is a path in the snapshot: HERE + path relative to the root ('' = the root)
 
@@ -87,14 +63,6 @@ def modname(rel):
     stem, ext = posixpath.splitext(parts[-1])
     parts[-1] = stem.replace('.', '_') + '_' + ext[1:] if ext in EXTS else parts[-1].replace('.', '_') + '_sh'
     return '.'.join([p.replace('.', '_') for p in parts[:-1]] + [parts[-1]])
-
-
-def _text(n, src):
-    return src[n.start_byte:n.end_byte].decode('utf-8', 'replace')
-
-
-def _hash(s):
-    return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
 def _norm(p):
@@ -107,7 +75,6 @@ def _norm(p):
 
 class ShLang:
     name, ctor, module_types = 'sh', '__init__', False
-    builtins = stdlib = EXTERNAL
 
     def __init__(self, Func, lang_for, path_index, match_path):
         self.Func, self.lang_for, self.path_index, self.match_path = Func, lang_for, path_index, match_path
@@ -136,9 +103,8 @@ class ShLang:
 
     def link(self, mods, funcs, class_keys):
         """alias: `<module>.<name>` import targets -> the function a command names (own script first, then the
-        scripts it sources, transitively, then the one script sourcing it that defines it), or -> `ext:<name>` for
-        builtins / known commands; `<module>.__run<k>__` -> the `<module>` entry of the script or module that command
-        runs (`ext:run` when it names no snapshot code and has no code extension). tops: the modules whose
+        scripts it sources, transitively, then the one script sourcing it that defines it); `<module>.__run<k>__` ->
+        the `<module>` entry (with top-level code) of the script or module that command runs. tops: the modules whose
         `<module>` is an entry: every script, and the modules of other languages a script runs."""
         file_mod = {f.file: f.module for f in funcs.values() if f.name == '<module>' and f.file}
         sh_of = {info['file']: m for m, info in mods.items()}
@@ -162,14 +128,12 @@ class ShLang:
 
         alias, tops = {}, set(mods)
         for m, info in mods.items():
-            for key, (cands, count) in info.get('runs', {}).items():
+            for key, cands in info.get('runs', {}).items():
                 q = next((f'{file_mod[p]}.<module>' for p in cands if p in file_mod and
                           f'{file_mod[p]}.<module>' in funcs), None)
-                if q and funcs[q].lines:
+                if q and funcs[q].lines:      # (a library without top-level code runs nothing)
                     alias[f'{m}.{key}'] = q
                     tops.add(funcs[q].module)
-                elif q or not count:          # a library without top-level code runs nothing; a binary is not ours
-                    alias[f'{m}.{key}'] = 'ext:run'
             down = None
             for name, tgt in info['imports'].items():
                 if name in info.get('runs', ()) or tgt in funcs:
@@ -182,8 +146,6 @@ class ShLang:
                     q = up[0] if len(up) == 1 else None
                 if q:
                     alias[tgt] = q
-                elif name in EXTERNAL:
-                    alias[tgt] = 'ext:' + name
         return {'alias': alias, 'tops': tops}
 
     def entry(self, ms, mods, imported, closure, is_test, files):
@@ -191,27 +153,6 @@ class ShLang:
 
     def route_of(self, f, extra, ctx):
         return (posixpath.basename(f.file), 'entry') if f.name == '<module>' else None
-
-    def snippet(self, f):
-        """Up to 3 lines: error exits and effects first (exit / return N, || die, >&2, rm, curl, exec), then the
-        rest minus comments, braces and bare declarations."""
-        lines, body = [], f.body.splitlines()
-        if f.name != '<module>' and body:
-            first = body[0].split('{', 1)
-            body = ([first[1]] if len(first) > 1 else []) + body[1:]
-        for raw in body:
-            l = raw.strip()
-            if not l or l.startswith('#') or re.fullmatch(r'[{}();&|]+|then|do|done|fi|esac|else|;;', l):
-                continue
-            lines.append(l)
-
-        def tier(l):
-            if re.search(r'\b(?:exit|return)\s+[1-9]|\|\|\s*(?:exit|return|\w*(?:die|fail|fatal|err))\b|>&2|'
-                         r'\b(?:rm|curl|wget|exec|kill|mv)\s', l):
-                return 0
-            return 3 if re.fullmatch(r'(?:local|declare|typeset|readonly)\s+[\w\s-]+', l) else 2
-        best = sorted(range(len(lines)), key=lambda i: (tier(lines[i]), i))
-        return [lines[i] for i in sorted(i for i in best[:3] if tier(lines[i]) < 3)]
 
     def extra_refs(self, f, others, ctx):
         """(literal, snapshot file) for each argument / redirection of f naming a non-code file: its first
@@ -242,12 +183,11 @@ class _Module:
                 return '%s%s() {' % (m.group(1), name)
             text = BATS_TEST.sub(test, text)
         self.src = src = text.encode('utf-8', 'surrogateescape')    # merge3 texts may carry escaped bytes
-        root = _SH.parse(src).root_node
+        root = parser('bash').parse(src).root_node
         self.mod = mod = modname(rel)
         self.dir = posixpath.dirname(rel)
         self.info = info = {'name': mod, 'file': rel, 'imports': {}, 'funcs': [], 'globals': set(), 'classes': set(),
-                            'blueprints': set(), 'framework': set(), 'lines': text.count('\n') + 1,
-                            'entry_like': False, 'deps': [], 'global_tables': {}, 'class_attrs': {},
+                            'framework': set(), 'entry_like': False, 'deps': [], 'global_tables': {},
                             'runs': {}, 'sources': []}
         self.cwd = None           # directory of a top-level `cd` (relative to the root); None unknown, False outside
         self.vals = {}            # variable -> its value (a top-level literal assignment); None: not one value
@@ -257,7 +197,7 @@ class _Module:
         self.seen = set()
         self.fnames = {_text(n.child_by_field_name('name'), src) for n in self.defs(root)
                        if n.child_by_field_name('name') is not None}
-        top = self.Func(mod, '<module>', root, src)
+        top = self.Func(mod, '<module>', root)
         self.new(top)
         stmts = []
         for c in root.named_children:
@@ -267,8 +207,6 @@ class _Module:
                 stmts.append(c)
             self.stmt(c, top, False)
         top.lines = sum(n.end_point[0] - n.start_point[0] + 1 for n in stmts)
-        top.body = '\n'.join(_text(n, src) for n in stmts)
-        top.hash = _hash(top.body)
         info['top'] = top
         for f in [top] + info['funcs']:
             for name, dflt in self.reads.get(f, ()):
@@ -400,8 +338,6 @@ class _Module:
         if t == 'function_definition':
             self.function(n)
             return
-        if t in BRANCH_TYPES:
-            f.branches += 1
         if t == 'list':
             self.list(n, f, err)
             return
@@ -444,7 +380,7 @@ class _Module:
         if not name or name in self.seen:       # a second definition (if / else twins): the first one
             return
         self.seen.add(name)
-        f = self.Func(self.mod, self.tests.get(name, name), n, self.src)
+        f = self.Func(self.mod, self.tests.get(name, name), n)
         self.new(f)
         saved = (self.cwd, dict(self.vals))
         body = n.child_by_field_name('body')
@@ -475,14 +411,11 @@ class _Module:
         prev = None
         for c in n.children:
             if c.type in ('&&', '||'):
-                f.branches += 1
                 prev = c.type
                 continue
             if not c.is_named or c.type == 'comment':
                 continue
             tail = prev == '||' and self.exits(c, True)
-            if tail and not self.hard_exit(c):
-                f.errors += 1
             self.stmt(c, f, err or tail)
 
     def branches(self, n, f, err):
@@ -501,7 +434,6 @@ class _Module:
                     body.append(c)
         self.block(body, f, err)
         for c in inner:
-            f.branches += c.type == 'elif_clause'
             self.branches(c, f, err)
 
     def case_item(self, n, f, err):
@@ -603,19 +535,6 @@ class _Module:
             return tail
         return bool(name) and bool(ERROR_CALLEE.fullmatch(name))
 
-    def hard_exit(self, n):
-        """exit / return with a literal non-zero status (counted where it stands)."""
-        if n.type in ('compound_statement', 'subshell'):
-            kids = [c for c in n.named_children if c.type != 'comment']
-            return bool(kids) and self.hard_exit(kids[-1])
-        if n.type == 'redirected_statement':
-            b = n.child_by_field_name('body')
-            return b is not None and self.hard_exit(b)
-        if self.cmd_name(n) in ('exit', 'return'):
-            args = self.args(n)
-            return bool(args) and args[0].type == 'number' and _text(args[0], self.src) != '0'
-        return False
-
     def normal_exit(self, n):
         if self.cmd_name(n) in ('exit', 'return'):
             return not self.exits(n)
@@ -675,7 +594,7 @@ class _Module:
                         dep = modname(p)
                         if dep != self.mod and dep not in self.info['deps']:
                             self.info['deps'].append(dep)
-                    self.runs(c, True, f, err)
+                    self.runs(c, f, err)
                     self.path(rest[0], f)
                     for a in rest[1:]:
                         self.path(a, f)
@@ -686,7 +605,7 @@ class _Module:
                 return
             if '/' in name or name.startswith(HERE) or (self.lang.lang_for(name) is not None and '.' in name):
                 c = self.cands(name if name.startswith(HERE) or '/' in name else './' + name)
-                self.runs(c, self.lang.lang_for(c[0] if c else name) is not None, f, err)
+                self.runs(c, f, err)
                 for a in rest:
                     self.path(a, f)
                 return
@@ -724,7 +643,7 @@ class _Module:
                 if m and re.fullmatch(r'[\w.]+', m):
                     stem = m.replace('.', '/')
                     c = [p for s in (stem + '.py', stem + '/__main__.py') for p in self.cands('./' + s)]
-                    self.runs(c, False, f, err)
+                    self.runs(c, f, err)
                 return
             if t.startswith('-'):
                 i += 1 + (t in VALUE_FLAGS[kind])
@@ -732,7 +651,7 @@ class _Module:
             v = self.value(rest[i])
             if v is not None:
                 c = self.cands(v if v.startswith(HERE) or '/' in v else './' + v)
-                self.runs(c, self.lang.lang_for(v[1:] if v.startswith(HERE) else v) is not None, f, err)
+                self.runs(c, f, err)
             for a in rest[i:]:
                 self.path(a, f)
             return
@@ -753,20 +672,18 @@ class _Module:
         else:
             self.cwd = None if self.cwd is None else False
 
-    def runs(self, cands, count, f, err):
+    def runs(self, cands, f, err):
         """A call to the entry of the script / module at the first of cands that is one (link() decides)."""
         if not cands:
             return                                      # a path made at run time: nothing to place
         key = f'__run{len(self.info["runs"])}__'       # a name no script uses (dots or `@` would never count)
-        self.info['runs'][key] = (cands, count)
+        self.info['runs'][key] = cands
         self.info['imports'][key] = f'{self.mod}.{key}'
         f.calls.append((key, err, 'call'))
 
     def call(self, name, rest, f, err):
         src = self.src
         if name in ('exit', 'return'):
-            if rest and rest[0].type == 'number' and _text(rest[0], self.src) != '0':
-                f.errors += 1
             return
         if name == 'trap' and rest:                    # trap 'cleanup' EXIT: cleanup runs later
             v = self.value(rest[0])

@@ -11,7 +11,7 @@ key's alias: the qual it names (package-wide for bare names, `pkg.F` through the
 from params, receivers, `var x T`, `x := T{}` / `&T{}` / `new(T)` / `NewT()` results, struct fields, range
 elements, else the one method of that name the caller can see), `ext:go` when it is not the program's (stdlib,
 third-party, builtins, conversions, func values, interface calls with several implementations), or no alias:
-a name that should be program code and is not there, which analyze() counts as unresolved.
+a name that should be program code and is not there (unresolved).
 
 Roots: `func main` of package main is the entry (merged with the file's package-level code; the file's
 `init`s join it, another package main's main is an entry of its own); `init` elsewhere is a `hook`; routes
@@ -20,11 +20,9 @@ carved out as `<GET /p>`), `X.Use(mw)` hooks, cobra / urfave-cli commands; `_tes
 `tests/` / `test/` are a tests blob each. Data symbols are found per file (static, see SCHEMA.md), never from
 another file's declarations.
 """
-import re, hashlib, posixpath, fnmatch, collections
-from tree_sitter import Parser
-from tree_sitter_language_pack import get_language
+import re, posixpath, fnmatch, collections
 
-_GO = Parser(get_language('go'))
+from . import parser, text as _text
 
 BUILTIN_FUNCS = frozenset('append cap clear close complex copy delete imag len make max min new panic print println '
                           'real recover'.split())
@@ -64,7 +62,6 @@ FILE_CALLS = frozenset({'Open', 'OpenFile', 'Create', 'ReadFile', 'WriteFile', '
                         'Mkdir', 'MkdirAll', 'Stat', 'Lstat', 'Truncate', 'Chmod'})
 SCOPES = {'block', 'if_statement', 'for_statement', 'expression_switch_statement', 'type_switch_statement',
           'select_statement', 'expression_case', 'type_case', 'communication_case', 'default_case'}
-BRANCH_TYPES = {'if_statement', 'for_statement', 'expression_case', 'type_case', 'communication_case'}
 TYPE_NODES = {'slice_type', 'array_type', 'map_type', 'channel_type', 'pointer_type', 'function_type',
               'interface_type', 'struct_type', 'qualified_type', 'type_identifier', 'generic_type'}
 SKIP_TYPES = TYPE_NODES | {'comment', 'field_identifier', 'package_identifier', 'label_name', 'type_parameter_list',
@@ -77,23 +74,6 @@ ECHO = 'github.com/labstack/echo'
 ROUTERS = ('github.com/gin-gonic/gin', 'github.com/go-chi/chi', 'github.com/gorilla/mux', 'github.com/gofiber/fiber',
            'github.com/julienschmidt/httprouter')
 EXT, DYN, MISS, FUNCT = ('ext',), ('dyn',), ('miss',), ('F', (), None)
-
-
-def _text(n, src):
-    return src[n.start_byte:n.end_byte].decode('utf-8', 'replace')
-
-
-def _hash(s):
-    return hashlib.sha1(s.encode()).hexdigest()[:10]
-
-
-def _cut(src, start, end, carved):
-    parts, pos = [], start
-    for s, e, _ in sorted(carved):
-        if s >= start and e <= end and s >= pos:
-            parts.append(src[pos:s]); pos = e
-    parts.append(src[pos:end])
-    return b''.join(parts).decode('utf-8', 'replace')
 
 
 def _strval(n, src):
@@ -271,7 +251,6 @@ def _is_error_call(n, src, http_alias):
 
 class GoLang:
     name, ctor, module_types = 'go', '__init__', False
-    builtins = stdlib = BUILTIN_FUNCS | BUILTIN_TYPES
 
     def __init__(self, Func):
         self.Func = Func
@@ -291,8 +270,8 @@ class GoLang:
         if posixpath.basename(rel) == 'go.mod':
             m = re.search(r'^\s*module\s+"?([^\s"]+)"?', text, re.M)
             return {'name': modname(rel), 'file': rel, 'imports': {}, 'funcs': [], 'globals': set(), 'classes': set(),
-                    'blueprints': set(), 'framework': set(), 'lines': text.count('\n') + 1, 'entry_like': False,
-                    'deps': [], 'global_tables': {}, 'class_attrs': {}, 'top': None, 'has_main': False,
+                    'framework': set(), 'entry_like': False, 'deps': [], 'global_tables': {}, 'top': None,
+                    'has_main': False,
                     'gomod': m.group(1) if m else '', 'go': {'dir': posixpath.dirname(rel)}}
         return _Module(self, rel, text).info
 
@@ -325,30 +304,6 @@ class GoLang:
         if getattr(f, 'goinit', False):
             return ('init', 'hook')
         return None
-
-    def snippet(self, f):
-        """Up to 3 lines: error exits and effects first, then returns, then the rest minus `if err != nil {`."""
-        lines, body = [], f.body.splitlines()
-        if f.name != '<module>':
-            for i, raw in enumerate(body):
-                if '{' in raw:
-                    body = [raw.split('{', 1)[1]] + body[i + 1:]
-                    break
-        for raw in body:
-            l = raw.strip()
-            if not l or re.fullmatch(r'[{}()\[\];,]+', l) or l.startswith(('//', '/*', '*')):
-                continue
-            lines.append(l)
-        def tier(l):
-            if re.search(r'\breturn\b.*\berr\w*$|\bhttp\.Error\(|\bpanic\(|\blog\.Fatal|\bos\.Exit\(|\.JSON\(|'
-                         r'\.AbortWith|\.WriteHeader\(|\.(Exec|Query|QueryRow|Execute|ExecuteTemplate)\w*\(|'
-                         r'\.Encode\(|\bw\.Write\(', l):
-                return 0
-            if re.match(r'return\b', l):
-                return 1
-            return 3 if re.fullmatch(r'if err != nil \{|\} else \{|var \w+ [\w.*\[\]]+|defer \w+\.Close\(\)', l) else 2
-        best = sorted(range(len(lines)), key=lambda i: (tier(lines[i]), i))
-        return [lines[i] for i in sorted(i for i in best[:3] if tier(lines[i]) < 3)]
 
     def extra_refs(self, f, others, ctx):
         """Glob literals (ParseGlob, LoadHTMLGlob, //go:embed) -> every file they match; http.Dir / Static
@@ -726,11 +681,11 @@ class _Module:
     def __init__(self, lang, rel, text):
         self.Func, self.rel = lang.Func, rel
         self.src = src = text.encode('utf-8')
-        root = _GO.parse(src).root_node
+        root = parser('go').parse(src).root_node
         self.mod = mod = modname(rel)
         self.info = info = {'name': mod, 'file': rel, 'imports': {}, 'funcs': [], 'globals': set(), 'classes': set(),
-                            'blueprints': set(), 'framework': set(), 'lines': text.count('\n') + 1,
-                            'entry_like': False, 'deps': [], 'global_tables': {}, 'class_attrs': {}, 'has_main': False}
+                            'framework': set(), 'entry_like': False, 'deps': [], 'global_tables': {},
+                            'has_main': False}
         self.pkg = ''
         self.imports, self.dots = {}, []      # alias -> import path; dot-imported paths
         self.ffuncs, self.ftypes, self.fvars, self.fconsts = set(), {}, {}, set()
@@ -752,7 +707,7 @@ class _Module:
         info['go'] = {'pkg': self.pkg, 'dir': posixpath.dirname(rel), 'imports': self.imports, 'dots': self.dots,
                            'funcs': {}, 'methods': {}, 'types': self.ftypes, 'vars': self.fvars,
                            'consts': self.fconsts, 'sites': self.sites}
-        top = self.Func(mod, '<module>', root, src)
+        top = self.Func(mod, '<module>', root)
         top.golocals, top.goprefix = {}, {}
         self.top = top
         decls = []
@@ -785,8 +740,6 @@ class _Module:
         for name, pats in self.embeds.items():
             top.goglobs = getattr(top, 'goglobs', []) + pats
         top.lines = sum(d.end_point[0] - d.start_point[0] + 1 for d in decls)
-        top.body = '\n'.join(_cut(src, d.start_byte, d.end_byte, top.carved) for d in decls)
-        top.hash = _hash(top.body)
         top.file = rel
         top.locals = set(top.golocals)
         info['top'] = top
@@ -917,9 +870,8 @@ class _Module:
         elif (cls, name) in seen:
             return None                               # duplicate definition: the first one
         seen.add((cls, name))
-        f = self.Func(self.mod, name, n, src, cls)
+        f = self.Func(self.mod, name, n, cls)
         f.golocals, f.goprefix = {}, {}
-        f._node = (n.start_byte, n.end_byte)
         for tp in self.descendants(n.child_by_field_name('type_parameters'), 'type_parameter_declaration') \
                 if n.child_by_field_name('type_parameters') is not None else ():
             for nm in tp.children_by_field_name('name'):
@@ -968,11 +920,6 @@ class _Module:
             f.locals.add(name)
 
     def add(self, f):
-        start, end = f.__dict__.pop('_node')
-        if f.carved:
-            f.body = _cut(self.src, start, end, f.carved)
-            f.lines -= sum(n for _, _, n in f.carved)
-            f.hash = _hash(f.body)
         f.file = self.rel
         self.info['funcs'].append(f)
 
@@ -980,12 +927,10 @@ class _Module:
         """An inline func literal carved out of parent into a Func `<label>` (a route / hook / command)."""
         k = self.names.get(label, 0) + 1
         self.names[label] = k
-        g = self.Func(self.mod, f'<{label}>' if k == 1 else f'<{label} #{k}>', lit, self.src)
+        g = self.Func(self.mod, f'<{label}>' if k == 1 else f'<{label} #{k}>', lit)
         # Go closures see the names declared before them; their own parameters shadow those
         g.golocals, g.goprefix, g.locals = dict(parent.golocals), parent.goprefix, set(parent.locals)
         g.route, g.cmd = route, cmd
-        g._node = (lit.start_byte, lit.end_byte)
-        parent.carved.append((lit.start_byte, lit.end_byte, lit.end_point[0] - lit.start_point[0] + 1))
         self.params(lit.child_by_field_name('parameters'), g, True)
         body = lit.child_by_field_name('body')
         if body is not None:
@@ -1052,13 +997,7 @@ class _Module:
         src, t = self.src, n.type
         if t in SKIP_TYPES or n.id in self.skip:
             return
-        if t in BRANCH_TYPES:
-            f.branches += 1
-        if t == 'binary_expression':
-            op = n.child_by_field_name('operator')
-            if op is not None and op.type in ('&&', '||'):
-                f.branches += 1
-        elif t == 'if_statement':
+        if t == 'if_statement':
             for i, c in enumerate(n.children):
                 fld = n.field_name_for_child(i)
                 if fld in ('consequence', 'alternative') and c.type == 'block':
@@ -1204,9 +1143,6 @@ class _Module:
         normally are on the error path (only the branch's last statement decides)."""
         if not stmts or not self.is_error_exit(stmts):
             return set()
-        last = stmts[-1]
-        if not self.fatal_stmt(last):                  # fatal calls count in call()
-            f.errors += 1
         start = max((i + 1 for i in range(len(stmts) - 1) if self.has_normal_exit(stmts[i])), default=0)
         return set(range(start, len(stmts)))
 
@@ -1227,10 +1163,6 @@ class _Module:
             return op.type == 'identifier' and self.imports.get(_text(op, src)) == 'os' and \
                 not (a and _text(a[0], src) == '0')
         return False
-
-    def fatal_stmt(self, s):
-        c = self.stmt_call(s)
-        return c is not None and self.fatal_call(c)
 
     def is_error_exit(self, stmts):
         s = stmts[-1]
@@ -1350,8 +1282,6 @@ class _Module:
             op = fn.child_by_field_name('operand')
             if op.type == 'identifier' and _text(op, src) not in f.golocals:
                 head = self.imports.get(_text(op, src))
-        if self.fatal_call(n):
-            f.errors += 1
         e = err or bool(ERROR_NAME.fullmatch(last)) or self.fatal_call(n)
         ed = expr_desc(fn, src)
         if fn.type == 'identifier':

@@ -12,13 +12,10 @@ Synthetic functions (Func.route set), carved out of the code that holds them:
   if (req.method === 'GET' && pathname === '/p') { … }  (plain node:http) -> `<GET /p>` route
   test('name', () => …) / it / before…  -> `<test name>` in a test module
 """
-import re, json, hashlib, posixpath
-from tree_sitter import Parser
-from tree_sitter_language_pack import get_language
+import re, json, posixpath
 
-_JS = Parser(get_language('javascript'))
-_TS = Parser(get_language('typescript'))
-_TSX = Parser(get_language('tsx'))
+from . import parser, text as _text
+
 EXTS = ('.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx')
 SFC_EXTS = ('.vue', '.svelte', '.astro')  # components: their <script> blocks (Astro's frontmatter too) are JS/TS
 SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script\s*>', re.S | re.I)
@@ -32,30 +29,15 @@ ENTRY_NAMES = {'server', 'index', 'app', 'main'}
 FUNC_TYPES = {'arrow_function', 'function_expression', 'function', 'generator_function'}
 DECL_FUNC_TYPES = {'function_declaration', 'generator_function_declaration'}
 CLASS_TYPES = {'class_declaration', 'abstract_class_declaration', 'class'}
-BRANCH_TYPES = {'if_statement', 'for_statement', 'for_in_statement', 'while_statement', 'do_statement', 'try_statement',
-                'catch_clause', 'ternary_expression', 'switch_case'}
 ERROR_CALLEES = {'error', 'warn', 'fatal', 'fail'}
 STATUS_CALLEE = re.compile(r'(status|sendStatus|writeHead|send\w*|respond\w*|reply\w*|json|end|fail\w*|\w*[Ee]rror)$')
 ROUTER_OBJ = re.compile(r'(app|api|server|router|\w*Router|\w*router|routes)$')
 FRAMEWORK = re.compile(r'(?:\w+\.)*(?:express|Router|createServer|createApp|Koa|fastify)\(')
-COLLECTION = re.compile(r'(Map|Set|WeakMap|WeakSet|Array|Object)$')
 COLLECTION_CALL = re.compile(r'(?:Object\.(?:create|assign|fromEntries)|Array\.from|structuredClone)\(')
 SESSION_WHOLE = {'destroy', 'regenerate', 'save', 'reload', 'touch'}
 STORAGE_KEY = {'getItem', 'setItem', 'removeItem'}
 PATH_LIT = re.compile(r'''(['"`])([\w.@+~-]+(?:/[\w.@+~-]+)*/?)\1''')
 VIEW_EXTS = ('ejs', 'pug', 'jade', 'hbs', 'handlebars', 'html', 'njk', 'mustache', 'twig')
-GLOBALS = frozenset('''console JSON Math Object Array String Number Boolean Date Promise Error TypeError RangeError SyntaxError
-    Map Set WeakMap WeakSet Symbol RegExp BigInt Reflect Proxy Intl parseInt parseFloat isNaN isFinite setTimeout setInterval
-    clearTimeout clearInterval setImmediate clearImmediate queueMicrotask structuredClone fetch require process Buffer URL
-    URLSearchParams encodeURIComponent decodeURIComponent encodeURI decodeURI globalThis AbortController TextEncoder TextDecoder
-    crypto performance document window localStorage sessionStorage alert confirm prompt module exports __dirname __filename
-    super import eval atob btoa Response Request Headers FormData Blob File Event EventTarget CustomEvent navigator location
-    history describe it test expect before after beforeEach afterEach beforeAll afterAll jest vi Function undefined NaN
-    Infinity arguments this'''.split())
-
-def _text(n, src):
-    return src[n.start_byte:n.end_byte].decode('utf-8', 'replace')
-
 def _norm(callee):
     """Callee text as the resolver reads it: `this.` is `self.`, `?.` is `.`, no whitespace."""
     c = re.sub(r'\s+', '', callee).replace('?.', '.')
@@ -100,17 +82,6 @@ def _params(fn):
         return [c for c in p.named_children if c.type != 'comment']
     p = fn.child_by_field_name('parameter')       # x => …
     return [p] if p is not None else []
-
-def _cut(src, start, end, carved):
-    parts, pos = [], start
-    for s, e, _ in sorted(carved):
-        if s >= start and e <= end and s >= pos:
-            parts.append(src[pos:s]); pos = e
-    parts.append(src[pos:end])
-    return b''.join(parts).decode('utf-8', 'replace')
-
-def _hash(s):
-    return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 def _status(n, src):
     """A literal 4xx / 5xx argument of an HTTP-reply-looking call in n's member chain -> the code text."""
@@ -167,7 +138,6 @@ def resolve_spec(rel, spec):
 
 class JSLang:
     name, ctor, module_types = 'js', 'constructor', True
-    builtins = stdlib = GLOBALS
 
     def __init__(self, Func, sql_tables):
         self.Func, self.sql_tables = Func, sql_tables     # analyze.sql_tables: one SQL rule for every language
@@ -268,28 +238,6 @@ class JSLang:
         meth = (meth or '').upper()
         return ((meth + ' ' if meth and meth != 'GET' else '') + (full or '/'), 'route')
 
-    def snippet(self, f):
-        """Up to 3 lines: replies, throws and next(err) first, then returns, then the rest minus requires."""
-        lines = []
-        body = f.body.splitlines()
-        for i, raw in enumerate(body):
-            l = raw.strip()
-            if i == 0 and getattr(f, 'is_fn', False):     # signature line: keep what follows `=> {` / `) {`
-                m = re.match(r'.*(?:=>|\))\s*\{?\s*(.*)$', l)
-                l = m.group(1).strip() if m else ''
-            if not l or re.fullmatch(r'[{}()\[\];,]+', l) or l.startswith(('//', '/*', '*')) or l == 'try {':
-                continue
-            lines.append(l)
-        def tier(l):
-            if re.search(r'\bthrow\b|\bres\.(status|json|send|render|redirect|sendFile|sendStatus|end)\b|\bnext\(\w|'
-                         r'\bsend\w*\(|\bquery\(|\bexec\w*\(|\breject\(', l):
-                return 0
-            if re.match(r'return\b', l):
-                return 1
-            return 3 if re.search(r'\brequire\(|^import\b', l) else 2
-        best = sorted(range(len(lines)), key=lambda i: (tier(lines[i]), i))
-        return [lines[i] for i in sorted(i for i in best[:3] if tier(lines[i]) < 3)]
-
     def extra_refs(self, f, others, ctx):
         """res.render('view') -> the one template it names; express.static('public') -> every file below public/."""
         out = []
@@ -315,20 +263,17 @@ class _Module:
         if rel.endswith(SFC_EXTS):
             text, ts = sfc_code(rel, text)
         self.src = src = text.encode('utf-8')
-        parser = _TSX if rel.endswith('.tsx') else _TS if ts else _JS
-        root = parser.parse(src).root_node
+        root = parser('tsx' if rel.endswith('.tsx') else 'typescript' if ts else 'javascript').parse(src).root_node
         self.mod = mod = modname(rel)
         self.test = lang.is_test(mod, rel)
         base = posixpath.splitext(rel.rsplit('/', 1)[-1])[0]
         self.info = info = {'name': mod, 'file': rel, 'imports': {}, 'funcs': [], 'globals': set(), 'classes': set(),
-                            'blueprints': set(), 'framework': set(), 'lines': text.count('\n') + 1,
-                            'entry_like': base in ENTRY_NAMES, 'deps': [], 'global_tables': {},
+                            'framework': set(), 'entry_like': base in ENTRY_NAMES, 'deps': [], 'global_tables': {},
                             'class_attrs': {}, 'exports': {}, 'mounts': []}
         self.names = {}            # synthetic names used so far -> count (unique quals)
         self.chain_hooks = []      # (named verb handler, hooks of its route chain) for the end of the module
         self.skip = set()          # node ids of functions / classes that are Funcs of their own (the top walk skips them)
-        top = self.Func(mod, '<module>', root, src)
-        top.is_fn = False
+        top = self.Func(mod, '<module>', root)
         self.top = top
         stmts = []
         for n in root.named_children:
@@ -348,9 +293,6 @@ class _Module:
             info['imports'].setdefault(k, v)
         top.locals -= info['globals']      # module code reads and mutates its own state like every handler does
         top.lines = len(stmts)
-        cuts = top.carved + [(n.start_byte, n.end_byte, 0) for n in self._skipped(root)]
-        top.body = '\n'.join(_cut(src, n.start_byte, n.end_byte, cuts) for n in stmts)
-        top.hash = _hash(top.body)
         top.file = rel
         info['deps'].extend(top.deps)
         info['top'] = top
@@ -362,16 +304,6 @@ class _Module:
         if d is None:
             d = next((c for c in n.named_children if c.type in DECL_FUNC_TYPES | CLASS_TYPES | FUNC_TYPES), None)
         return d
-
-    def _skipped(self, root):
-        out, stack = [], [root]
-        while stack:
-            n = stack.pop()
-            if n.id in self.skip:
-                out.append(n)
-            else:
-                stack.extend(n.children)
-        return out
 
     # ------------------------------------------------------------ module level declarations
 
@@ -453,25 +385,16 @@ class _Module:
         self.func(n, n, name, cls)
 
     def func(self, outer, fn, name, cls=None):
-        f = self.Func(self.mod, name, outer, self.src, cls)
-        f.is_fn = True
+        f = self.Func(self.mod, name, outer, cls)
         self.walk_fn(fn, f, False)
         self.add(f)
         return f
 
     def add(self, f):
-        if f.carved:
-            node_start = f.__dict__.pop('_node')
-            f.body = _cut(self.src, node_start[0], node_start[1], f.carved)
-            f.lines -= sum(n for _, _, n in f.carved)
-            f.hash = _hash(f.body)
-        else:
-            f.__dict__.pop('_node', None)
         f.file = self.rel
         self.info['funcs'].append(f)
 
     def walk_fn(self, fn, f, err):
-        f._node = (fn.start_byte, fn.end_byte) if not hasattr(f, '_node') else f._node
         params = _params(fn)
         f.nparams = getattr(f, 'nparams', 0) or len(params)
         for p in params:
@@ -671,12 +594,10 @@ class _Module:
         closure: it sees (and binds into) the parent's names, like the code around it."""
         n = self.names.get(label, 0) + 1
         self.names[label] = n
-        f = self.Func(self.mod, f'<{label}>' if n == 1 else f'<{label} #{n}>', node, self.src)
-        f.route, f.is_fn = route, fn is not None
+        f = self.Func(self.mod, f'<{label}>' if n == 1 else f'<{label} #{n}>', node)
+        f.route = route
         if closure:
             f.locals, f.nested, f.imports, f.origins = parent.locals, parent.nested, parent.imports, parent.origins
-        f._node = (node.start_byte, node.end_byte)
-        parent.carved.append((node.start_byte, node.end_byte, node.end_point[0] - node.start_point[0] + 1))
         return f
 
     def handler_args(self, f, n, label, route, err):
@@ -697,18 +618,13 @@ class _Module:
                     body = a.child_by_field_name('body')
                     if body is not None:
                         self.walk(body, g, err)
-                    f.carved.append((a.start_byte, a.end_byte, a.end_point[0] - a.start_point[0] + 1))
             elif a.type in ('identifier', 'member_expression'):
                 g.calls.append((_norm(_text(a, self.src)), err, 'deferred'))
             else:
                 self.walk(a, f, err)
         self.walk_fn(fns[-1], g, err)
         if len(fns) > 1:              # inline middleware before the handler: one Func spans them all
-            g.body = _text(n, self.src)
             g.start, g.end = fns[0].start_point[0] + 1, fns[-1].end_point[0] + 1
-            g.lines = g.end - g.start + 1
-            g.hash = _hash(g.body)
-            g._node = (n.start_byte, n.end_byte)
         self.add(g)
         return g
 
@@ -839,12 +755,6 @@ class _Module:
         src, t = self.src, n.type
         if n.id in self.skip:
             return
-        if t in BRANCH_TYPES:
-            f.branches += 1
-        elif t == 'binary_expression':
-            op = n.child_by_field_name('operator')
-            if op is not None and _text(op, src) in ('&&', '||', '??'):
-                f.branches += 1
         if t == 'if_statement':
             cons = n.child_by_field_name('consequence')
             hb = self.http_branch(n.child_by_field_name('condition'))
@@ -865,7 +775,6 @@ class _Module:
                 self.walk(c, f, True)
             return
         if t == 'throw_statement':
-            f.errors += 1
             err = True
         if t == 'call_expression':
             if self.registration(f, n, err):
@@ -930,9 +839,6 @@ class _Module:
             return
         elif t == 'for_in_statement':
             self.bind(n.child_by_field_name('left'), f)
-        elif t == 'return_statement' and n.named_children:
-            if n.named_children[0].type in ('object', 'array', 'call_expression'):
-                f.returns_data = True
         for c in n.children:
             self.walk(c, f, err)
 
@@ -991,23 +897,14 @@ class _Module:
         callee = _norm(_text(fn, src))
         if callee == 'await':          # `await (x)` parses as a call to `await`
             return
-        how = 'unplaced' if self.dynamic_route(fn, n) else 'call'     # app[method]('/p', h): never resolves, counts as unresolved
         last = callee.rsplit('.', 1)[-1]
         code = _status(n, src)
         p = n.parent
         outer = p is not None and p.type == 'member_expression' and p.child_by_field_name('object') == n and \
             p.parent is not None and p.parent.type == 'call_expression'     # res.status(404) inside res.status(404).json()
-        is_err = False
-        if code is not None and not outer:
-            f.errors += 1
-            is_err = True
-            if code.startswith('5'):
-                f.aborts.append(None)
-        if _is_next_err(n, src, f):
-            f.errors += 1
-            f.aborts.append(None)
-            is_err = True
-        f.calls.append((callee, err or is_err or last in ERROR_CALLEES, how))
+        is_err = code is not None and not outer or bool(_is_next_err(n, src, f))
+        if not self.dynamic_route(fn, n):     # app[method]('/p', h): a registration whose verb is a variable
+            f.calls.append((callee, err or is_err or last in ERROR_CALLEES, 'call'))
         if f is self.top and (last == 'listen' or callee == 'process.on'):
             self.info['entry_like'] = True
         args = _args(n)

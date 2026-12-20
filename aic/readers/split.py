@@ -110,9 +110,10 @@ ASM_END = re.compile(r"\s*(?:%endmacro|\.endm(?:acro)?)\b|\s*[A-Za-z_$?@][\w$?@]
 ASM_SECTION = re.compile(r"\s*(?:(?i:section|segment)\b|\.(?:section|text|data|bss|rodata)\b)")
 ASM_CALL = re.compile(r"(?i:call[lqw]?|bl|blx|jal|jsr|bsr)\s+([A-Za-z_$?@][\w$?@.]*)\s*(?:\Z|[;#,])")
 ASM_COMMENT = re.compile(r"\s*(?:;|#|//).*\Z")
-_parsers, _queries, _langs, _sources = {}, {}, [], {}
+_parsers, _queries, _langs, _sources, _wheres = {}, {}, [], {}, {}
 OVERRIDE = {}  # {rel: grammar} of files whose extension does not say (a script with a python shebang)
-TREES = {}  # {rel: root node} of the Python files split parsed in this run (the python extension reads them too)
+TREES = {}  # {rel: root node} of the files split parsed in this run (the engine's extensions read them too)
+KEEP = set()  # the grammars whose trees TREES keeps besides Python's (those a reader reads: engine.py)
 
 
 def languages():
@@ -175,6 +176,14 @@ def where(sources, q, pattern):
             return "%s:%d" % (name, text.count("\n", 0, at) + 1)
         at -= len(text) + 1
     return sources[-1][0] if sources else "?"
+
+
+def _where(lang, pattern):
+    """where() of a pattern of the language's own query, worked out once."""
+    w = _wheres.setdefault(lang, {})
+    if pattern not in w:
+        w[pattern] = where(_sources[lang], _queries[lang], pattern)
+    return w[pattern]
 
 
 def _text(n):
@@ -665,6 +674,8 @@ def split(rel, text):
         if p is None:
             return None
         root = p.parse(text.encode("utf-8")).root_node
+        if lang in KEEP:
+            TREES[rel] = root
         q = _query(lang)
         found, refs = _from_tags(q, root) if q is not None else _from_types(root)
         defs = _definitions(found)
@@ -698,7 +709,7 @@ def split(rel, text):
         m = LAST.search(_text(nm)[-200:])
         if m:
             recv, nargs = _call_shape(src, nm) if how == "call" else (None, None)
-            at = where(_sources[lang], _queries[lang], pi) if pi is not None else RULE_CALL
+            at = _where(lang, pi) if pi is not None else RULE_CALL
             calls.append((owner.get(nm.start_point[0] + 1, ""), m.group(1), how, recv, nargs, at))
     return lang, units, calls, entries, arity, {str(k): v for k, v in owner.items()}, {}
 
@@ -736,9 +747,9 @@ def cut(files, cache=None):
         key = "%s %s %s" % (CACHE_TAG, rel, hashlib.sha1(text.encode("utf-8", "replace")).hexdigest())
         hit = cache.get(key) if cache is not None else None
         if not (isinstance(hit, list) and len(hit) == 1):
-            hit = [split(rel, text)]
+            hit = [split(rel, text)]  # (JSON as it is: string keys; the engine saves it as it is)
             if cache is not None:
-                cache[key] = json.loads(json.dumps(hit))  # (as a reload would give it: lists, string keys)
+                cache[key] = hit
         if hit[0] is not None:
             got[rel] = hit[0]
     return got

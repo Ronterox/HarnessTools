@@ -2,11 +2,10 @@
 javascript, c, go, shell and their frameworks express, go-http, go-cli) of JS/TS, C, Go and shell code.
 
 Moved from aiblob/export_graph.py (VERSION 2) with the analyzer it reads (analyze.py, lang_*.py), so the ids,
-pieces and facts are what aiblob gave aic (aic/tests/test_golden_foreign.py). Per function: a record as
-export_graph wrote it, {id, file, symbol, qual, lang, pieces, calls, error_calls, deferred, data, refs, errors,
-[entry], [also], [ambiguous]}. A line belongs to one function only: the first that starts there (two C functions
-on one line are one unit, the other listed in `also`; calls to it go to it). analyze() keeps one module per name,
-so files sharing a module name (a.js and a.ts, main.c and main.go) get no calls, data or refs, and calls into
+pieces and facts are what aiblob gave aic (aic/tests/test_golden_foreign.py). Per function: a record
+{id, file, symbol, lang, pieces, calls, error_calls, deferred, data, refs, [entry]}. A line belongs to one
+function only: the first that starts there (two C functions on one line are one unit; calls to the other go to
+it). analyze() keeps one module per name, so files sharing a module name (a.js and a.ts, main.c and main.go) get no calls, data or refs, and calls into
 them are dropped. A file's `<module>` is every line no function holds (blank ends cut).
 
 units(rel, text) is what the base layer cuts (one file alone); facts(files, found, ctx, reader) the facts of the
@@ -115,8 +114,7 @@ def _file(rel, text, lang, info, alias, funcs, facts_of):
         for a, b in pieces or ():
             for i in range(a, b + 1):
                 owner[i] = fid
-        rec = {"id": fid, "file": rel, "symbol": _display(f), "qual": f.qual, "lang": lang.name,
-               "pieces": pieces or []}
+        rec = {"id": fid, "file": rel, "symbol": _display(f), "lang": lang.name, "pieces": pieces or []}
         rec.update(facts_of(f, fid))
         key = alias.get(fid, fid)
         if key in funcs:  # same-named definitions, or functions sharing their lines: one unit, as in aic
@@ -125,12 +123,8 @@ def _file(rel, text, lang, info, alias, funcs, facts_of):
             for k in ("calls", "error_calls", "deferred", "data", "refs"):
                 if k in old:
                     old[k] = sorted(set(old[k]) | set(rec[k]))
-            if "errors" in old:
-                old["errors"] += rec["errors"]
             if rec.get("entry") and not old.get("entry"):
                 old["entry"] = rec["entry"]
-            if key != fid:
-                old["also"] = sorted(set(old.get("also", [])) | {fid})
         else:
             funcs[fid] = rec
 
@@ -154,8 +148,8 @@ def units(rel, text):
 
 
 def export(files):
-    """{rel: text} -> {"functions": [record], "ambiguous": {module: [files]}, "stats"} (export_graph.export; each
-    entry has `from`: the files that define or register its function)."""
+    """{rel: text} -> [record] (export_graph.export; each entry has `from`: the files that define or register its
+    function)."""
     res = analyze.analyze(files, PARSED)
     infos = {}
     for rel, text in files.items():
@@ -195,16 +189,13 @@ def export(files):
 
         def facts_of(f, fid, lang=lang, info=info):
             fd, blob = shown.get(f.qual, (None, None))
-            calls = fd["calls"] if fd else []
-            rec = {"calls": ids(c["to"] for c in calls if not c.get("error") and not c.get("deferred")),
-                   "error_calls": ids(c["to"] for c in calls if c.get("error") and not c.get("deferred")),
-                   "deferred": ids(c["to"] for c in calls if c.get("deferred")),
-                   "data": data(fd["data"] if fd else f.data), "refs": sorted(fd.get("refs", []) if fd else []),
-                   "errors": f.errors}
-            if info["name"] in ambiguous:
-                rec.update(calls=[], error_calls=[], deferred=[], data=[], refs=[],
-                           ambiguous="module %s is also %s" % (info["name"], ", ".join(
-                               r for r in ambiguous[info["name"]] if r != rel)))
+            calls = fd["calls"] if fd else []     # [(qual, is_error, deferred)]
+            rec = {"calls": ids(t for t, err, d in calls if not err and not d),
+                   "error_calls": ids(t for t, err, d in calls if err and not d),
+                   "deferred": ids(t for t, err, d in calls if d),
+                   "data": data(fd["data"] if fd else f.data), "refs": fd["refs"] if fd else []}
+            if info["name"] in ambiguous:     # (one module per name in analyze(): its facts may be the other's)
+                rec.update(calls=[], error_calls=[], deferred=[], data=[], refs=[])
             entry = _entry(f, lang, roots, blob, info)
             if entry:
                 entry["from"] = sorted({rel} | set(registered.get(f.qual, ())))
@@ -214,14 +205,12 @@ def export(files):
     for rec in funcs.values():  # calls to a function merged into another: to that one
         for k in ("calls", "error_calls", "deferred"):
             rec[k] = sorted({alias.get(t, t) for t in rec[k]} - {rec["id"]})
-    return {"functions": [funcs[k] for k in sorted(funcs)],
-            "ambiguous": {m: rels for m, rels in sorted(ambiguous.items())},
-            "stats": {"calls": res["stats"]["calls"], "unresolved": res["stats"]["unresolved"]}}
+    return [funcs[k] for k in sorted(funcs)]
 
 
 def _entry(f, lang, roots, blob, info):
     b = roots.get(f.qual)
-    if b is not None and not (b["kind"] == "command" and lang.name == "c"):  # (C: main's callees, for the map)
+    if b is not None:
         return {"kind": b["kind"], "label": b["name"]}
     tests = blob is not None and blob["kind"] == "tests"
     if lang.name == "c" and f.name == "main" and not f.cls:  # (a C test is a program: its main runs it)
@@ -262,8 +251,7 @@ def pack(o):
     """A parsed module (analyze.load_module: dicts, lists, tuples, sets, Funcs; never changed once parsed) as JSON,
     for ctx.memo; unpack() gives it back. A Func, or a container met more than once (Go's types share their parts),
     is kept once and named by its number (else a shared tree would be written out once per path to it: Go's grow
-    exponentially). A Func is kept without its `body` (its source text: only snippets read it, which aic does not use).
-    Raises TypeError (a value of another type, or a cycle of containers): then the module is not kept."""
+    exponentially). Raises TypeError (a value of another type, or a cycle of containers): then the module is not kept."""
     seen, stack = {}, [o]
     while stack:  # how often each container / Func is met (its parts walked once)
         x = stack.pop()
@@ -271,7 +259,7 @@ def pack(o):
             seen[id(x)] = seen.get(id(x), 0) + 1
             if seen[id(x)] == 1:  # (keys and values themselves: a temporary (k, v) pair's id is reused)
                 stack.extend([y for kv in x.items() for y in kv] if isinstance(x, dict) else
-                             [v for k, v in x.__dict__.items() if k != "body"] if isinstance(x, analyze.Func) else x)
+                             x.__dict__.values() if isinstance(x, analyze.Func) else x)
     refs, table, busy = {}, [], set()
 
     def p(x):
@@ -295,7 +283,7 @@ def pack(o):
         elif isinstance(x, dict):
             out = {"d": [[p(k), p(v)] for k, v in x.items()]}
         elif isinstance(x, analyze.Func):
-            out = {"F": p({k: v for k, v in x.__dict__.items() if k != "body"})}
+            out = {"F": p(x.__dict__)}
         else:
             raise TypeError("cannot keep a %s" % type(x).__name__)
         if shared:
@@ -314,7 +302,6 @@ def unpack(doc):
             x = table[i]
             if isinstance(x, dict) and set(x) == {"F"}:  # (a Func exists before its parts: they may name it)
                 f = done[i] = analyze.Func.__new__(analyze.Func)
-                f.body = ""
                 f.__dict__.update(un(x["F"]))
             else:
                 done[i] = un(x)
@@ -357,7 +344,11 @@ def _project(ctx):
                 except (KeyError, TypeError, ValueError, IndexError, AttributeError):
                     pass
         files.update(ctx.context)
-        doc = export(dict(sorted(files.items())))
+        analyze.PY.tree = ctx.tree  # (Python: the engine's tree, parsed once per run)
+        try:
+            recs = export(dict(sorted(files.items())))
+        finally:
+            analyze.PY.tree = None
         for rel, m in memos.items():
             key = (rel, hashlib.sha1(files[rel].encode("utf-8", "replace")).hexdigest())
             if "module" not in m and key in PARSED:
@@ -365,7 +356,7 @@ def _project(ctx):
                     m["module"] = pack(PARSED[key])
                 except TypeError:
                     pass
-        got = ctx.shared["analyzer"] = {r["id"]: r for r in doc["functions"]}
+        got = ctx.shared["analyzer"] = {r["id"]: r for r in recs}
     return got
 
 
