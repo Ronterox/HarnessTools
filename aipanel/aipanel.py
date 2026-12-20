@@ -2798,6 +2798,7 @@ class ProcSampler:
         self.total = None                     # whole machine, 0..100
         self.hist = collections.deque(maxlen=8)
         self._cwd = {}
+        self._env = {}                        # {pid: (start, env)}
 
     def sample(self):
         now = self.clock()
@@ -2859,6 +2860,23 @@ class ProcSampler:
         if pid not in self._cwd:
             self._cwd[pid] = proc_cwd(pid, self.root)
         return self._cwd[pid]
+
+    def environ(self, pid):
+        """CLAUDE_PID / CLAUDE_CODE_SESSION_ID of a process's environment ({} if unreadable or not sampled);
+        cached per (pid, start time), so a reused pid is read again."""
+        cur = self.cur.get(pid)
+        if not cur:
+            return {}
+        hit = self._env.get(pid)
+        if hit and hit[0] == cur[2]:
+            return hit[1]
+        env = {}
+        for item in _read_environ(pid, self.root):
+            k, sep, v = item.partition(b"=")
+            if sep and k in (b"CLAUDE_PID", b"CLAUDE_CODE_SESSION_ID"):
+                env[k.decode()] = v.decode("utf-8", "replace")
+        self._env[pid] = (cur[2], env)
+        return env
 
     def pct(self, pids):
         """CPU % of one core used by pids since the previous sample (None before two samples)."""
@@ -2945,6 +2963,27 @@ class GpuSampler:
         self.thread.start()
 
 
+def adopt_detached(proc, gd, mains):
+    """GPU processes that left their agent's process tree (nohup / setsid / daemonized, reparented to
+    init) still carry CLAUDE_PID / CLAUDE_CODE_SESSION_ID: {main tile id: pids} of their whole subtrees."""
+    out = {}
+    if not gd:
+        return out
+    owned = set()
+    for m in mains.values():
+        if isinstance(m.pid, int):
+            owned |= proc.tree(m.pid)
+    for pid in gd["procs"]:
+        if pid in owned:
+            continue
+        env = proc.environ(pid)
+        for tid, m in mains.items():
+            if str(m.pid) == env.get("CLAUDE_PID") or (m.sid and m.sid == env.get("CLAUDE_CODE_SESSION_ID")):
+                out.setdefault(tid, set()).update(proc.tree(pid))
+                break
+    return out
+
+
 class Metrics:
     """Attach cpu / gpu numbers to tiles: a main session owns its claude pid and all descendants,
     except processes whose cwd is inside one of its subagents' worktrees (those belong to that
@@ -2967,10 +3006,11 @@ class Metrics:
         mains = {t.id: t for t in tiles if t.kind == "main"}
         for t in tiles:
             t.cpu, t.gpu = None, None
+        adopted = adopt_detached(self.proc, gd, mains)
         for tid, m in mains.items():
             if not isinstance(m.pid, int):
                 continue
-            pids = self.proc.tree(m.pid)
+            pids = self.proc.tree(m.pid) | adopted.get(tid, set())
             for sub in subs.get(tid, []):
                 root = sub.worktree.rstrip("/") + "/"
                 mine = set()

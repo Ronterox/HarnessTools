@@ -867,6 +867,66 @@ class Gpu(unittest.TestCase):
         self.assertIsNone(gs.data)
 
 
+class GpuAdoptDetached(unittest.TestCase):
+    """A GPU process an agent started detached (reparented to init) still counts on its card."""
+
+    def run_case(self, env, pid=30, unreadable=False):
+        with tempfile.TemporaryDirectory() as d:
+            fp, clk = FakeProc(d), Clock()
+            fp.machine(0, 0)
+            fp.write(10, 1); fp.write(11, 10); fp.write(20, 1); fp.write(pid, 1)
+            fp.write(31, pid)                                 # child of the detached process
+            if not unreadable:
+                with open(os.path.join(d, str(pid), "environ"), "wb") as f:
+                    f.write(b"\0".join(f"{k}={v}".encode() for k, v in env.items()) + b"\0")
+            gpu = g.GpuSampler(cmd="/nonexistent")
+            gpu.data = {"util": 10, "used": 100, "total": 6144,
+                        "procs": {11: (3.0, 10.0), pid: (0.0, 134.0), 31: (7.0, 20.0)}}
+            m = g.Metrics(g.ProcSampler(root=d, clk=100, clock=clk), gpu)
+            main = g.Tile("s:m", "main", "m", "busy", "%0", pid=10, sid="SESS")
+            other = g.Tile("s:o", "main", "o", "busy", "%1", pid=20, sid="OTHER")
+            m.update([main, other])
+            return main, other
+
+    def test_claude_pid(self):
+        main, other = self.run_case({"HOME": "/h", "CLAUDE_PID": "10"})
+        self.assertEqual(main.gpu, (10.0, 164.0))             # 11 + detached 30 and its child 31
+        self.assertEqual(other.gpu, (0.0, 0.0))
+
+    def test_session_id_fallback(self):
+        main, other = self.run_case({"CLAUDE_PID": "999", "CLAUDE_CODE_SESSION_ID": "SESS"})
+        self.assertEqual(main.gpu, (10.0, 164.0))
+        self.assertEqual(other.gpu, (0.0, 0.0))
+
+    def test_no_match(self):
+        main, other = self.run_case({"CLAUDE_PID": "999", "CLAUDE_CODE_SESSION_ID": "ZZZ"})
+        self.assertEqual(main.gpu, (3.0, 10.0))
+        self.assertEqual(other.gpu, (0.0, 0.0))
+
+    def test_unreadable_environ(self):
+        main, other = self.run_case({}, unreadable=True)
+        self.assertEqual(main.gpu, (3.0, 10.0))
+
+    def test_environ_cache_follows_start_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            fp = FakeProc(d)
+
+            def put(val, start):
+                fp.write(30, 1, start=start)
+                with open(os.path.join(d, "30", "environ"), "wb") as f:
+                    f.write(b"CLAUDE_PID=" + val + b"\0")
+            put(b"10", 5)
+            ps = g.ProcSampler(root=d, clk=100)
+            ps.sample()
+            self.assertEqual(ps.environ(30), {"CLAUDE_PID": "10"})
+            put(b"20", 5)
+            ps.sample()
+            self.assertEqual(ps.environ(30), {"CLAUDE_PID": "10"})   # same process: cached
+            put(b"20", 6)
+            ps.sample()
+            self.assertEqual(ps.environ(30), {"CLAUDE_PID": "20"})   # pid reused: read again
+            self.assertEqual(ps.environ(999), {})
+
 class Context(unittest.TestCase):
     def test_usage(self):
         self.assertEqual(g.usage_tokens({"usage": {"input_tokens": 2, "cache_read_input_tokens": 100,
