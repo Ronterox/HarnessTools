@@ -33,10 +33,11 @@ def _font(size: int):
     return ImageFont.load_default()
 
 
-def screenshot(rect, *, max_side=1024, gray=False, grid=0, quality=70) -> tuple[bytes, str]:
-    """Returns (jpeg bytes, note). Grid lines/labels are in absolute SCREEN coordinates."""
+def screenshot(rect, *, max_side=1024, gray=False, grid=0, quality=70, marks=None, img=None) -> tuple[bytes, str]:
+    """Returns (jpeg bytes, note). Grid lines/labels are in absolute SCREEN coordinates.
+    marks: [{"n", "box": (x, y, w, h) screen, "src"}] drawn as numbered boxes. img: rect already grabbed."""
     x0, y0, w, h = rect
-    img = grab(rect)
+    img = img if img is not None else grab(rect)
     scale = min(1.0, max_side / max(w, h))
     if scale < 1:
         img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.LANCZOS)
@@ -55,12 +56,95 @@ def screenshot(rect, *, max_side=1024, gray=False, grid=0, quality=70) -> tuple[
             py = int((gy - y0) * scale)
             d.line([(0, py), (img.width, py)], fill=(0, 255, 255), width=1)
             d.text((2, py + 2), str(gy), fill=(0, 255, 255), font=f, stroke_width=2, stroke_fill=(0, 0, 0))
+    if marks:
+        _draw_marks(img, marks, x0, y0, scale)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=quality, optimize=True)
     toks = int(img.width * img.height * TOKENS_PER_PIXEL)
     note = (f"image {img.width}x{img.height} (~{toks} tok) of screen region x={x0} y={y0} w={w} h={h}; "
             f"screen_x = {x0} + img_x / {scale:.3f}, screen_y = {y0} + img_y / {scale:.3f}")
     return buf.getvalue(), note
+
+
+MARK_COLORS = {"a11y": (230, 0, 160), "ocr": (255, 120, 0)}
+
+
+def _draw_marks(img: Image.Image, marks: list, x0: int, y0: int, scale: float) -> None:
+    """Each mark's box outlined, its number on a filled tag at the top-left corner (inside the box
+    when the box touches the image top)."""
+    d = ImageDraw.Draw(img)
+    f = _font(max(10, int(14 * max(scale, 0.7))))
+    for m in marks:
+        x, y, w, h = m["box"]
+        col = MARK_COLORS.get(m.get("src", "a11y"), MARK_COLORS["a11y"])
+        bx, by = (x - x0) * scale, (y - y0) * scale
+        d.rectangle([bx, by, bx + max(2, w * scale), by + max(2, h * scale)], outline=col, width=2)
+        tag = str(m["n"])
+        tw, th = d.textbbox((0, 0), tag, font=f)[2:]
+        ty = by - th - 2 if by - th - 2 >= 0 else by
+        d.rectangle([bx, ty, bx + tw + 4, ty + th + 2], fill=col)
+        d.text((bx + 2, ty), tag, fill=(255, 255, 255), font=f)
+
+
+def number_marks(items: list, labels: list, rect, max_marks: int = 150) -> list[dict]:
+    """Numbered click targets for screenshot(marks=True), in reading order.
+    items: accessibility elements as dicts {"box", "role", "name", "ref", "interactive"} (box None or
+      bogus allowed); labels: OCR labels [(x, y, w, h, text)] in screen px.
+    Marks: every interactive element with a real box inside rect (one per box); an interactive element
+    with a bogus box whose name OCR finds, at that label (ref kept); then each OCR label no named
+    element's box covers (text the tree lacks: canvas, extension popups, apps without a tree)."""
+    rx, ry, rw, rh = rect
+    area = rw * rh
+
+    def ok(b):
+        return bool(b) and b[0] >= 0 and b[1] >= 0 and b[2] > 1 and b[3] > 1
+
+    def inside(b):
+        cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+        return rx <= cx < rx + rw and ry <= cy < ry + rh
+
+    def same(a, b):
+        return all(abs(p - q) <= 3 for p, q in zip(a, b))
+    out: list[dict] = []
+    used: set[int] = set()
+    for it in items:
+        if not it.get("interactive"):
+            continue
+        b = it.get("box")
+        if ok(b):
+            if inside(b) and b[2] * b[3] <= area / 2 and not any(same(b, m["box"]) for m in out):
+                out.append({**it, "box": tuple(b), "src": "a11y"})
+        elif it.get("name"):
+            want = " ".join(_norm(w) for w in it["name"].split() if _norm(w))
+            for i, lab in enumerate(labels):
+                if i not in used and " ".join(_norm(w) for w in lab[4].split() if _norm(w)) == want:
+                    used.add(i)
+                    out.append({**it, "box": tuple(int(v) for v in lab[:4]), "src": "a11y"})
+                    break
+    cover = [tuple(it["box"]) for it in items if ok(it.get("box")) and it["box"][2] * it["box"][3] <= area / 2]
+    for i, (x, y, w, h, text) in enumerate(labels):
+        if i in used or not any(ch.isalnum() for ch in text):
+            continue
+        cx, cy = x + w / 2, y + h / 2
+        if not any(b[0] <= cx < b[0] + b[2] and b[1] <= cy < b[1] + b[3] for b in cover):
+            out.append({"box": (int(x), int(y), int(w), int(h)), "role": "text", "name": text, "ref": None,
+                        "src": "ocr"})
+    out.sort(key=lambda m: (m["box"][1] // 10, m["box"][0]))
+    out = out[:max_marks]
+    for n, m in enumerate(out, 1):
+        m["n"] = n
+    return out
+
+
+def ocr_labels(lines: list[tuple[int, int, str]]) -> list[tuple[float, float, float, float, str]]:
+    """The labels (see _labels) of lines from the last ocr_lines(), as (x, y, w, h, text) screen boxes."""
+    out = []
+    for line in lines:
+        for lab in _labels(_last_words.get(line) or []):
+            x1 = min(w[0] for w in lab); y1 = min(w[1] for w in lab)
+            x2 = max(w[0] + w[2] for w in lab); y2 = max(w[1] + w[3] for w in lab)
+            out.append((x1, y1, x2 - x1, y2 - y1, " ".join(w[4] for w in lab)))
+    return out
 
 
 def ocr(rect, *, find: str | None = None, min_conf: int = 40, upscale: float = 2.0) -> str:
