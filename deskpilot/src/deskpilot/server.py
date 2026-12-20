@@ -36,7 +36,7 @@ Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr
 the last seconds of motion; play(window, policy="def step(ctx): ...", save_as=) acts every frame (fix
 with policy_name= + policy_patch=); track(learn) + play(rules=[...]) for simple reflexes. Results end
 with '· t+N s' since start.
-In Code Mode/scripts, pass format='json' (windows, ui, act, read_screen, track, clip, wait, run): compact JSON, "t" = seconds since start."""
+For results a program reads, pass format='json' (windows, ui, act, read_screen, track, clip, wait, run): compact JSON, "t" = seconds since start."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 

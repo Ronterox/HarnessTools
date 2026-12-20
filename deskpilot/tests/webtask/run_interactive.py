@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Interactive-session benchmark runner (Code Mode needs an interactive `claude`; `claude -p` cannot run it).
+"""Interactive-session benchmark runner: each session is an interactive `claude`, as a person runs it.
 
   python3 tests/webtask/run_interactive.py [--models claude-haiku-5-5:low,claude-sonnet-5-5:medium] [--tasks a,b,c,d]
-        [--mcp-config FILE] [--out DIR] [--timeout SEC] [--popup random|always|never] [--code-mode | --no-code-mode]
+        [--mcp-config FILE] [--out DIR] [--timeout SEC] [--popup random|always|never]
   game:  ... --prompt-file PROMPT.txt --game-log LOG.jsonl     ({log} in the prompt text = the session's game log)
 
 Same flags as run_bench.sh / run_r4.sh (empty cwd, --setting-sources "", --strict-mcp-config, only the deskpilot MCP,
 built-in tools disabled, bypassPermissions) except: each session is an interactive `claude` inside a PRIVATE tmux
 server (always `tmux -L dp-bench`; no other server or socket is ever touched), the prompt is the positional argument,
-CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 and `--tools REPL,WaitForMcpServers` (--no-code-mode: no env var and
-`--tools WaitForMcpServers`, the control). Both set ENABLE_TOOL_SEARCH=false: MCP tools load upfront.
+`--tools WaitForMcpServers` (an interactive session starts before deskpilot has connected; this is how Claude waits
+for it) and ENABLE_TOOL_SEARCH=false (deskpilot's tools load upfront).
 
 Per session: the pane is read to answer the first-run dialogs (each answered only with its one expected choice, every
-dialog logged to dialogs.jsonl) and to confirm "Code Mode (experimental) is on" (anything else = run INVALID).
+dialog logged to dialogs.jsonl).
 The end is read from the transcript (~/.claude/projects/<cwd-slug>/<session>.jsonl): last assistant message has
 stop_reason end_turn and the file has not changed for 5 s; then /exit. --timeout is a hard cap per session.
 Output per session dir: transcript.jsonl, stream.jsonl (transcript rows + a synthesized `result` event, so score.py
-reads it unchanged), meta.json, interactive.json (calls by name, REPL runs, calls made inside code, images, tokens,
+reads it unchanged), meta.json, interactive.json (calls by name, images, tokens,
 cost), dialogs.jsonl, pane-*.txt, site.jsonl (web tasks). Webtask scores come from score.py, game scores from the game log.
 """
 import argparse
@@ -38,10 +38,8 @@ SOCKET = "dp-bench"
 SESSION = "bench"
 SETTLE_S = 5.0
 DISALLOWED = "Bash,Read,Write,Edit,Glob,Grep,NotebookEdit,WebFetch,WebSearch,Agent,Task,Skill"
-BANNER = re.compile(r"Code Mode \(experimental\)\s*(\S[^\n]*)")
 # (name, text identifying the dialog, the one choice we answer it with)
 DIALOGS = [("trust", "Trust this folder?", "Yes, I trust this folder"),
-           ("code_mode", "Yes, turn on Code Mode", "Yes, turn on Code Mode"),
            ("bypass", "Claude Code running in Bypass Permissions mode", "Yes, I accept")]
 # A child claude must not think it is nested in the orchestrating session; auth variables are kept.
 _DROP = re.compile(r"^(TMUX|TMUX_PANE|CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_CODE_(?!.*(OAUTH|AUTH|API|USE_|CONFIG)).*)$")
@@ -125,15 +123,15 @@ def answer_dialog(d, name, choice, text, log):
     return False
 
 
-def launch(d, cwd, model, effort, prompt, mcp, sid, code_mode):
+def launch(d, cwd, model, effort, prompt, mcp, sid):
     # WaitForMcpServers: an interactive session starts before deskpilot has connected, and with tool search off
-    # (all MCP tools loaded upfront, so Code Mode needn't look each one up) that is how Claude waits for it.
-    tools = "REPL,WaitForMcpServers" if code_mode else "WaitForMcpServers"
+    # (all MCP tools loaded upfront) that is how Claude waits for it.
+    tools = "WaitForMcpServers"
     cmd = " ".join(["claude", shlex.quote(prompt), "--model", model, "--effort", effort, "--setting-sources", "''",
                     "--strict-mcp-config", "--mcp-config", shlex.quote(mcp), "--tools", shlex.quote(tools),
                     "--disallowedTools", shlex.quote(DISALLOWED), "--permission-mode", "bypassPermissions",
                     "--session-id", sid])
-    env = ["-e", "MCP_TIMEOUT=120000", "-e", "ENABLE_TOOL_SEARCH=false"] + (["-e", "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1"] if code_mode else [])
+    env = ["-e", "MCP_TIMEOUT=120000", "-e", "ENABLE_TOOL_SEARCH=false"]
     r = tmux("new-session", "-d", "-s", SESSION, "-x", "200", "-y", "50", "-c", cwd, *env, cmd)
     if r.returncode:
         raise RuntimeError("tmux new-session failed: " + r.stderr.strip())
@@ -156,8 +154,8 @@ def stop_session():
             tmux("kill-session", "-t", SESSION)
 
 
-def drive(d, cwd, args_timeout, code_mode, sid):
-    """Run the dialogs / banner / end-detection loop. Returns (status, invalid_reason, banner_line, transcript_path)."""
+def drive(d, cwd, args_timeout, sid):
+    """Run the dialogs / end-detection loop. Returns (status, invalid_reason, banner_line, transcript_path)."""
     t0 = time.time()
     banner, invalid, tr, ready_at = None, None, None, None
     log = open(os.path.join(d, "dialogs.jsonl"), "a")
@@ -182,18 +180,9 @@ def drive(d, cwd, args_timeout, code_mode, sid):
                 return "invalid", f"could not put the cursor on '{choice}' in the {name} dialog", banner, tr
             time.sleep(0.5)
             continue
-        if banner is None:
-            lines = [m.group(0).strip(" ⚠") for m in BANNER.finditer(pane(full=True)) if m.group(1).strip()]
-            lines = [l for l in lines if l != "Code Mode (experimental)"]
-            if lines:
-                banner = lines[0]
-                if code_mode and "is on" not in banner:
-                    return "invalid", banner, banner, tr
         tr = tr if tr and os.path.exists(tr) else transcript_path(cwd, sid)
         if ready_at is None and ("bypass permissions on" in text or tr):
             ready_at = time.time()
-        if code_mode and banner is None and ready_at and time.time() - ready_at > 8:
-            return "invalid", "no 'Code Mode (experimental) is on' line on screen", banner, tr
         if tr and is_done(tr):
             return "done", invalid, banner, tr
         time.sleep(1)
@@ -211,13 +200,13 @@ def walk(o):
 
 def summarize(rows, sid):
     """Transcript -> metrics. Messages are deduped by id (a message is written once per content block)."""
-    direct, code, repl, images, ids = Counter(), Counter(), 0, 0, {}
+    direct, images, ids = Counter(), 0, {}
     last_text, ts = "", []
     for r in rows:
         if r.get("timestamp"):
             ts.append(r["timestamp"])
         m = r.get("message") or {}
-        if r.get("type") == "assistant" and str(m.get("id", "")).startswith("msg_"):  # rows for calls made from code carry no API message
+        if r.get("type") == "assistant" and str(m.get("id", "")).startswith("msg_"):
             u = m.get("usage") or {}
             cur = ids.setdefault(m["id"], {"in": 0, "cr": 0, "cc": 0, "out": 0})
             if not cur["in"] + cur["cr"] + cur["cc"]:
@@ -230,16 +219,10 @@ def summarize(rows, sid):
         if r.get("type") in ("assistant", "user"):
             for b in walk(r.get("message")):
                 if b.get("type") == "tool_use":
-                    name = b["name"].split("__")[-1]
-                    if str(b.get("id", "")).startswith(("repl_", "toolu_cc_")):
-                        code[name] += 1
-                    elif name == "REPL":
-                        repl += 1
-                    else:
-                        direct[name] += 1
+                    direct[b["name"].split("__")[-1]] += 1
                 elif b.get("type") == "image":
                     images += 1
-    return {"direct_calls": dict(direct), "repl_runs": repl, "code_calls": dict(code), "images": images, "turns": len(ids),
+    return {"direct_calls": dict(direct), "images": images, "turns": len(ids),
             "input_tokens": sum(v["in"] + v["cr"] + v["cc"] for v in ids.values()),
             "cached_input_tokens": sum(v["cr"] + v["cc"] for v in ids.values()),
             "fresh_input_tokens": sum(v["in"] for v in ids.values()), "output_tokens": sum(v["out"] for v in ids.values()),
@@ -317,8 +300,8 @@ def run_session(a, model, effort, task, scorer, mcp, prompt_text, game_log):
     t0 = time.time()
     status, invalid, banner, tr = "error", None, None, None
     try:
-        launch(d, cwd, model, effort, prompt, cfg, sid, a.code_mode)
-        status, invalid, banner, tr = drive(d, cwd, a.timeout, a.code_mode, sid)
+        launch(d, cwd, model, effort, prompt, cfg, sid)
+        status, invalid, banner, tr = drive(d, cwd, a.timeout, sid)
         for name, full in (("final", False), ("full", True)):
             open(os.path.join(d, f"pane-{name}.txt"), "w").write(pane(full))
     finally:
@@ -344,7 +327,7 @@ def run_session(a, model, effort, task, scorer, mcp, prompt_text, game_log):
                 f.write(json.dumps(r) + "\n")
         f.write(json.dumps(result) + "\n")
     meta = {"model": model, "effort": effort, "task": task, "t_start": t_start, "t_end": t_end, "exit": 0 if finished else 1,
-            "code_mode": a.code_mode, "banner": banner, "status": status, "invalid": invalid, "session_id": sid}
+            "banner": banner, "status": status, "invalid": invalid, "session_id": sid}
     json.dump(meta, open(os.path.join(d, "meta.json"), "w"))
     json.dump({**{k: v for k, v in s.items() if k not in ("usage", "answer")}, "cost_usd": cost, "wall_s": round(t_end - t_start, 1),
                "status": status, "invalid": invalid, "banner": banner}, open(os.path.join(d, "interactive.json"), "w"), indent=1)
@@ -355,21 +338,20 @@ def run_session(a, model, effort, task, scorer, mcp, prompt_text, game_log):
         verdict = f"{'PASS' if r['passed'] else 'FAIL'} {r['notes'] if r['notes'] else ''}"
     cost_s = f"${cost:.3f}" if cost is not None else "n/a"
     tag_s = "INVALID(" + invalid + ")" if invalid else ("ok" if finished else status.upper())
-    line = (f"{tag:<34} {tag_s}  wall {t_end - t_start:6.1f}s  turns {s['turns']}  REPL {s['repl_runs']}  direct {s['direct_calls']}  "
-            f"in-code {s['code_calls']}  img {s['images']}  in {s['input_tokens']} out {s['output_tokens']}  {cost_s}  banner={banner!r}  -> {verdict}")
+    line = (f"{tag:<34} {tag_s}  wall {t_end - t_start:6.1f}s  turns {s['turns']}  calls {s['direct_calls']}  "
+            f"img {s['images']}  in {s['input_tokens']} out {s['output_tokens']}  {cost_s}  -> {verdict}")
     print(line, flush=True)
     return line
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Interactive Claude Code (Code Mode) benchmark runner")
+    ap = argparse.ArgumentParser(description="Interactive Claude Code benchmark runner")
     ap.add_argument("--models", default="claude-haiku-5-5:low,claude-sonnet-5-5:medium")
     ap.add_argument("--tasks", default="a,b,c,d")
     ap.add_argument("--mcp-config", default=os.path.join(REPO, "deskpilot.mcp.json"))
     ap.add_argument("--out", default=os.path.join(HERE, "runs", "i" + time.strftime("%Y%m%d-%H%M%S")))
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--popup", default="random", choices=["random", "always", "never"])
-    ap.add_argument("--code-mode", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--prompt-file", help="game mode: the prompt text ({log} = the session's game log)")
     ap.add_argument("--game-log", help="game mode: where the game writes its log (scored from it)")
     a = ap.parse_args()
@@ -380,7 +362,7 @@ def main():
     a.out = os.path.realpath(a.out)
     a.mcp_config = os.path.realpath(a.mcp_config)
     os.makedirs(a.out, exist_ok=True)
-    print(f"results in {a.out}  (code mode {'on' if a.code_mode else 'off'}, tmux -L {SOCKET})", flush=True)
+    print(f"results in {a.out}  (tmux -L {SOCKET})", flush=True)
     scorer = load_module("webtask_score", "score.py")
     models = [(m.split(":")[0], m.split(":")[1] if ":" in m else "medium") for m in a.models.split(",")]
     tasks = a.tasks.split(",")

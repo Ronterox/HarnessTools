@@ -1,4 +1,4 @@
-"""format='json' results (Code Mode): stable keys, errors as JSON, the clock as "t". No X: fakes."""
+"""format='json' results: stable keys, errors as JSON, the clock as "t". No X: fakes."""
 import json
 import time
 
