@@ -18,28 +18,24 @@ from PIL import ImageChops
 
 from . import a11y, osd, procs, react, vision, xutil
 
-INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop. Cheapest first:
-1. ui(window) -> accessibility tree as text with refs like [e12]; then act(ref, 'click'|'set_text'|...).
-   Works for GTK/GNOME apps, Firefox, Qt (with a11y), LibreOffice. Use query= to search instead of dumping.
-2. read_screen(window, find=) -> OCR text lines with screen coords; then input('click', x=, y=).
-3. screenshot(window|region, grid=100) -> downscaled JPEG (~300-800 tokens). Use only when layout/visuals matter.
-Coordinates are absolute screen pixels (input/sequence take coords='window' for window-relative).
-Windows are targeted by id (0x...), 'pid:N' (a launched process), or title/app substring; omitted = active.
-input() is raw keyboard/mouse (presses are held 60 ms so per-frame-polling apps see them);
-input(click, find='text') clicks OCR'd text. sequence() runs timed steps + snapshots in one call;
-wait() blocks until a window/text appears or goes, a title matches, or the window stops changing.
-Prefer until= waits to fixed ms waits: after Enter in a browser, wait until="title" (text=) or
-until="stable"; key/type already wait for focus. Testing your own GUI app? Launch it with
-window(launch, display='sandbox'): a private X display, nothing touches the user's desktop.
-FAST PATH: run(window, code) runs a Python script ONCE with api.frame()/ocr()/keys()/click()/wait_until()
-/diff(): do a whole exploration in one call (press each key, diff frames, print what changed as text).
-Prefer printed text to images (api.show() only if you must see it). What just moved: clip(window)
-= the last 2 s as one strip + text (image=False: text only; after=True: the next seconds; save code
-you resend with save_as= and fix it with patch=). Anything real-time: play(window,
-policy="def step(ctx): ...", save_as="name") runs your code every frame; fix it with play(policy_name=
-"name", policy_patch=[{"old": ..., "new": ...}]) instead of resending it. Simple reflexes on sprites
-taught with track(learn, window, name=, region=|color=): play(rules=[{"if": "enemy.dx < 120", "tap": "space"}])
-(.dx/.dy are relative to the kind named 'player', or pass ref=). Results end with '· t+N s' since start."""
+INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop: GTK/GNOME, Firefox, Chrome, Qt, LibreOffice.
+Everyday tasks, one call per step:
+- act(text='Go To Dashboard', window='firefox') clicks by name: accessibility tree first (menus,
+  popups, dialogs included), else OCR. Fields: act(text='Email', action='set_text', value='me@x.com').
+  Ambiguous names are refused with candidates: add role='button'|'link'|'menuitem'... or pass ref=.
+- Verify from act's AFTER summary (title, focus, what appeared/went, with refs), not screenshots.
+- ui(window, query=) finds refs; read_screen() is OCR text with coords.
+- screenshot(window, marks=True) numbers what the tree misses (extension popups, canvas) or places
+  wrongly: then act(mark=12). Plain screenshots only for layout/visuals.
+- Several steps in ONE call: run(window, code) with api.act('Login'), api.act('Email', 'set_text',
+  'me@x.com'), api.ui(q), api.screenshot_marks(); or sequence() for raw timed input.
+- input() is raw keys/mouse (input('key', keys='ctrl+l', window=...)); wait(until='title'|'stable'|
+  'text') instead of sleeps. Windows: id (0x...), 'pid:N', or title/app substring; omitted = active.
+  Coordinates are screen px. Test your own GUI apps on window(launch, display='sandbox').
+Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
+the last seconds of motion; play(window, policy="def step(ctx): ...", save_as=) acts every frame (fix
+with policy_name= + policy_patch=); track(learn) + play(rules=[...]) for simple reflexes. Results end
+with '· t+N s' since start."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
 
@@ -454,11 +450,11 @@ def window(action: str, target: str | None = None, x: int | None = None, y: int 
 def ui(window: str | None = None, query: str | None = None, root: str | None = None,
        interactive_only: bool = False, coords: bool = False, max_lines: int = 250,
        depth: int | None = None, text_limit: int = 120) -> str:
-    """Accessibility-tree snapshot of a window as compact text. Lines: [ref] role "name" value=… (states).
-    Plain lines are visible text; '# ' marks headings. Refs stay valid across calls while the element lives.
-    query: case-insensitive search of names/text/roles -> flat matches with @x,y centers (cheapest way to
-      locate one thing). root: a ref to expand only that subtree. interactive_only: just controls.
-    coords: append @x,y element centers. If an app has no tree, use read_screen/screenshot instead."""
+    """Accessibility tree of a window (and its app's open popups/menus/dialogs) as compact text:
+    [ref] role "name" value=… (states); plain lines are text, '# ' headings. Refs last while the element does.
+    query: case-insensitive search -> flat matches with @x,y centers (@? = no real position). root: a ref
+    to expand only that subtree. interactive_only: just controls. coords: append @x,y. To click by
+    name, act(text=) is one call; no tree (games, canvas): read_screen / screenshot(marks=True)."""
     with _A11Y_LOCK:
         return _ui(window, query, root, interactive_only, coords, max_lines, depth, text_limit)
 
@@ -892,17 +888,16 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
           count: int = 1, direction: str = "down", amount: int = 3, window: str | None = None,
           hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None,
           mark: int | None = None) -> str:
-    """Raw keyboard/mouse. ALWAYS pass window= (id/'pid:N'/title): it is focused (switching workspace if
-    needed) and verified before anything is sent, and pointer coords must lie on it. scroll/move without
-    x,y use the window's center. Without window=, input goes to whatever is at x,y / focused now. Keys/text are refused if they would land in Claude's own terminal. action:
-    key (keys='ctrl+l', 'enter', 'alt+tab', several space-separated; count repeats) |
-    keydown / keyup (keys=; press and keep held until keyup, e.g. to walk right in a game) |
-    type (text=; types literally, \\n = Enter) | click (x,y or find=; button left/right/middle; count=2
-    double) | move (x,y or find=) | scroll (direction up/down/left/right, amount notches, optional x,y) |
-    drag (x,y -> x2,y2) | mouse (report pointer position).
-    hold_ms: how long keys/buttons stay down (default 60, so apps that poll input once per frame see
-    them; 0 = instant). coords='window': x,y (and x2,y2) relative to window='s top-left.
-    find='text': click/move on that text, located by OCR in window= (or the whole screen)."""
+    """Raw keyboard/mouse (to click a control by name, act(text=) is simpler). ALWAYS pass window=
+    (id/'pid:N'/title): it is focused and verified before anything is sent, and pointer coords must lie
+    on it. Keys/text are refused if they would land in Claude's own terminal. action:
+    key (keys='ctrl+l', 'enter', several space-separated; count repeats) | keydown / keyup (held until
+    keyup) | type (text=; \\n = Enter) | click (x,y, find= or mark=; button left/right/middle; count=2
+    double) | move | scroll (direction up/down/left/right, amount notches, optional x,y) | drag (x,y ->
+    x2,y2) | mouse (report pointer position).
+    find='Save': the element of that name in the tree (as act(text=)), else OCR'd text. mark=12: a
+    number from screenshot(marks=True). hold_ms: how long keys/buttons stay down (default 60, for apps
+    that poll per frame). coords='window': x,y relative to window='s top-left."""
     out = _do_input(action.lower(), keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
                     coords=coords, find=find, mark=mark)
@@ -1086,7 +1081,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     (far cheaper than a screenshot per step). Stops at the first failing step and reports it.
     window= (id/'pid:N'/title) is the target of every step, focused and verified as in input();
     coords='window' makes x,y window-relative. Each step is a dict with "do" plus input() params:
-      {"do": "click", "x": 200, "y": 300} | {"do": "click", "find": "Save"} |
+      {"do": "click", "x": 200, "y": 300} | {"do": "click", "find": "Save"} | {"do": "click", "mark": 12} |
       {"do": "key", "keys": "Escape"} | {"do": "type", "text": "hi"} | {"do": "scroll", ...} |
       {"do": "drag", ...} | {"do": "move", ...} |
       {"do": "wait", "until": "title", "text": "Results"} | {"do": "wait", "until": "stable"} |
@@ -1579,8 +1574,9 @@ def _policy_source(win: xutil.Win, policy, name, patches, save_as) -> tuple[str,
 def run(window: str, code: str | None = None, timeout_s: float = 10,
         args: dict | list | str | int | float | None = None, save_as: str | None = None,
         script_name: str | None = None, patch: list[dict] | None = None) -> list:
-    """FAST PATH: run a Python script ONCE against window=, in one call, instead of one tool call per look
-    or key. Explore a game or app this way: press each key, diff frames, print what changed AS TEXT.
+    """FAST PATH: run a Python script ONCE against window=, in one call, instead of one tool call per step.
+    A whole form or web flow: api.act("Email", "set_text", "me@x.com"); api.act("Login"); print(api.act(
+    "Profile")) (raises if a name is missing or ambiguous). Games: press keys, diff frames, print AS TEXT.
     The script runs in the same sandbox as play() policies (same imports, no files/network/processes);
     every api call is done by deskpilot with play()'s guards (focus kept, refuses Claude's terminal,
     stops if the user touches mouse/keyboard; keys released at the end). Window coordinates throughout.
@@ -1588,7 +1584,9 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
       per cell | api.diff(a, b[, tol]) -> {"bbox": (x, y, w, h) or None, "fraction"} | api.ocr(region=
       (x, y, w, h), find=) -> [(x, y, text)] | api.title() | api.track_look() -> objects track() learned |
       api.keys("Left Left space", gap_ms=60) | api.tap(key, ms=60) | api.down(key) | api.up(key) |
-      api.click(x, y) | api.wait(ms) | api.wait_until("change"|"stable"|"title"|"text", text=,
+      api.click(x, y) | api.act(ref|mark|text, action="click", text=None) -> act()'s result with AFTER |
+      api.ui(query) | api.screenshot_marks(show=False) -> legend | api.wait(ms) |
+      api.wait_until("change"|"stable"|"title"|"text", text=,
       timeout=5, quiet_ms=, threshold=, region=) -> {"ok", "ms", ...} | api.state: dict shared with this
       window's policies, kept across calls | api.args = args= | api.show(img, max_side=512): attach ONE
       small image (opt-in; text is cheaper).

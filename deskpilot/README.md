@@ -8,6 +8,14 @@ MCP server that lets Claude drive the whole Linux desktop (X11 / GNOME) — most
 | 2 | `read_screen` | OCR lines `x,y  text` (clickable coords) | 100–1k tokens |
 | 3 | `screenshot` | Cropped, downscaled JPEG, optional coordinate grid | ~130–800 tokens |
 
+Everyday clicks are one call by name: `act(text="Login", window="firefox")` finds the control in the
+accessibility tree (the app's menus, popups and dialogs included; OCR'd text if the tree lacks it), refuses
+ambiguous names with the candidates, acts, waits for the window to settle and answers with an **AFTER**
+summary: title, focused element, and the elements that appeared or went (with refs). Fields:
+`act(text="Email", action="set_text", value="me@x.com")`. What the tree misses (extension popups, canvas):
+`screenshot(window, marks=True)` numbers every clickable thing, then `act(mark=12)`. A whole flow fits in
+one `run()` script: `api.act("Email", "set_text", "me@x.com"); api.act("Login")`.
+
 Plus `windows`, `window` (focus/close/move/resize/launch), `input` (keys, typing, mouse, scroll, drag,
 click-by-text), `clipboard`, and for driving and testing apps: `sequence` (timed steps, one image strip),
 `wait` (for a window or text, instead of sleeps), `process` (launched apps: status, log, kill) and
@@ -111,6 +119,7 @@ Both open a throwaway window, drive it, and close it:
 .venv/bin/python tests/e2e_calculator.py [--sandbox] # over MCP stdio: 7 × 6 = 42 via a11y clicks, OCR, screenshot
 .venv/bin/python tests/e2e_editor.py [--sandbox]     # gedit: set_text, keys, typing, clipboard, save-dialog
 .venv/bin/python -m pytest tests/test_launch_env.py  # unit: sandbox launch env, profile rewrite, bus (no X)
+.venv/bin/python -m pytest tests/test_act.py         # unit: act(text=) resolution, AFTER diff, marks (no X)
 ```
 
 `--sandbox` (and `e2e_sandbox.py` always) runs on a private X display, so your desktop isn't touched.
