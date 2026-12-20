@@ -1,14 +1,26 @@
-"""X11 helpers: window listing/management and raw input via wmctrl + xdotool."""
+"""X11 helpers: window listing/management and raw input via wmctrl + xdotool.
+
+Queries (windows, geometry, focus, properties) go over one persistent python-xlib connection per
+display, a ~0.1 ms round trip instead of a ~5 ms tool spawn; the tools remain the fallback when
+python-xlib is missing or can't connect. Input always goes through xdotool."""
 from __future__ import annotations
 
 import ctypes
 import ctypes.util
 import os
 import re
+import select
 import socket
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
+
+try:  # pure Python: a dead X server raises here instead of exiting the process (libX11 would)
+    from Xlib import X, XK, display as _xdisplay, error as _xerror
+    from Xlib.protocol import display as _xproto, request as _xreq
+except Exception:  # no python-xlib: every query uses the X tools instead
+    _xdisplay = None
 
 
 # The X display every command targets: None = the user's desktop ($DISPLAY), else e.g. ":91" (a
@@ -20,6 +32,9 @@ _has_wm: dict[str | None, bool] = {}
 def use_display(display: str | None) -> None:
     global _display
     _display = display
+    with _xlock:  # keep the desktop's connection and the new display's; drop a left sandbox's
+        for name in [n for n in _xconns if n not in (_xname_of(None), _xname_of(display))]:
+            _xdrop(name)
 
 
 def current_display() -> str | None:
@@ -39,6 +54,227 @@ def run(*args: str, input: str | None = None, timeout: float = 15) -> str:
     if r.returncode != 0:
         raise RuntimeError(f"{args[0]} failed: {r.stderr.strip() or r.returncode}")
     return r.stdout
+
+
+# ---------------------------------------------------------------- persistent X connection
+
+_xlock = threading.RLock()  # one request/reply exchange at a time on a connection
+_xconns: dict[str, object] = {}  # display name -> Xlib Display
+
+
+class _NoXlib(Exception):
+    """python-xlib can't be used for this display: take the subprocess path."""
+
+
+# A frozen (not dead) X server must not hang us: python-xlib waits in select() with no timeout, so
+# its module gets a select() that gives up at _x's deadline. Outside _x (no deadline) it is plain.
+_X_TIMEOUT = 5.0
+_xdeadline: float | None = None
+
+
+class _XTimeout(Exception):
+    pass
+
+
+class _BoundedSelect:
+    error = select.error
+
+    @staticmethod
+    def select(r, w, x, timeout=None):
+        if _xdeadline is None:
+            return select.select(r, w, x, timeout)
+        left = max(0.0, _xdeadline - time.monotonic())
+        res = select.select(r, w, x, left if timeout is None else min(timeout, left))
+        if not any(res) and (timeout is None or timeout > left):
+            raise _XTimeout
+        return res
+
+
+if _xdisplay is not None:
+    _xproto.select = _BoundedSelect
+
+
+def _xname_of(display: str | None) -> str:
+    return display or os.environ.get("DISPLAY", "")
+
+
+def _xdrop(name: str) -> None:
+    d = _xconns.pop(name, None)
+    if d is not None:
+        try:
+            d.display.close_internal("client")  # no flush: the server may be frozen
+        except Exception:
+            pass
+
+
+def _x(fn):
+    """fn(d) on the current display's persistent connection. Raises _NoXlib when python-xlib is
+    missing or can't connect (callers then run the X tools); an X error (say, a window that just
+    vanished) is a RuntimeError, as a failing tool would be. A connection whose server went away (a
+    stopped sandbox, maybe since restarted on the same number) is reopened once. A server that
+    doesn't answer within _X_TIMEOUT s (frozen) costs the connection and is a RuntimeError; the
+    next call connects afresh."""
+    global _xdeadline
+    if _xdisplay is None:
+        raise _NoXlib
+    name = _xname_of(_display)
+    with _xlock:
+        _xdeadline = time.monotonic() + _X_TIMEOUT
+        try:
+            for _ in range(2):
+                d = _xconns.get(name)
+                if d is None:
+                    try:
+                        d = _xconns[name] = _xdisplay.Display(name)
+                    except _XTimeout:
+                        raise
+                    except Exception as e:
+                        raise _NoXlib from e
+                try:
+                    _xdrain(d)
+                    return fn(d)
+                except _xerror.XError as e:
+                    raise RuntimeError(f"X request failed: {e}") from e
+                except (_xerror.ConnectionClosedError, OSError):
+                    _xdrop(name)
+            raise _NoXlib
+        except _XTimeout:
+            _xdrop(name)
+            raise RuntimeError(f"X server {name} did not answer within {_X_TIMEOUT:g} s") from None
+        finally:
+            _xdeadline = None
+
+
+def _xdrain(d) -> None:
+    """Read queued events. We select none, but MappingNotify reaches every client (xdotool remaps a
+    key for each non-ASCII character it types): keeps the keymap cache current, the queue short."""
+    while d.pending_events():
+        e = d.next_event()
+        if e.type == X.MappingNotify and e.request == X.MappingKeyboard:
+            d.refresh_keyboard_mapping(e)
+
+
+def _xprop_req(d, wid: int, name: str):
+    """A GetProperty request sent without waiting: many are answered in one round trip."""
+    return _xreq.GetProperty(display=d.display, defer=1, delete=0, window=wid, property=d.get_atom(name),
+                             type=X.AnyPropertyType, long_offset=0, long_length=1 << 24)
+
+
+def _xval(r):
+    """A property request's value (bytes for 8-bit data, an int array else); None when unset.
+    Raises the request's X error."""
+    r.reply()
+    return r.value[1] if r.property_type else None
+
+
+def _xget(d, wid: int, name: str):
+    return _xval(_xprop_req(d, wid, name))
+
+
+def _card(v) -> int | None:
+    """First CARDINAL of a property value, signed like wmctrl prints it (0xFFFFFFFF = -1)."""
+    if not v:
+        return None
+    return v[0] - (1 << 32) if v[0] >= 1 << 31 else v[0]
+
+
+def _title(net, wm) -> str | None:
+    """_NET_WM_NAME, else WM_NAME (as xdotool and wmctrl read them); None when neither is set."""
+    if net:
+        return net.decode("utf-8", "replace")
+    if wm is not None:
+        return wm.decode("latin-1")
+    return None if net is None else ""
+
+
+def _wm_class(v) -> str | None:
+    """WM_CLASS as 'instance.class' (wmctrl -x); None when unset."""
+    if v is None:
+        return None
+    return ".".join(p.decode("utf-8", "replace") for p in v.rstrip(b"\0").split(b"\0")[:2])
+
+
+def _xtitle(d, wid: int) -> str | None:
+    net = _xget(d, wid, "_NET_WM_NAME")
+    return _title(net, None if net else _xget(d, wid, "WM_NAME"))
+
+
+def _xgeom(d, wid: int) -> tuple[int, int, int, int]:
+    """As xwininfo reports it: the outer corner (inside any border) translated to the root, and the
+    window's own size."""
+    w = d.create_resource_object("window", wid)
+    g = w.get_geometry()
+    t = g.root.translate_coords(w, -g.border_width, -g.border_width)
+    return t.x, t.y, g.width, g.height
+
+
+_SCAN_PROPS = ("_NET_WM_DESKTOP", "_NET_WM_PID", "WM_CLASS", "_NET_WM_NAME")
+
+
+def _xscan(d, wids, attrs: bool = False) -> list[tuple[int, dict, tuple | None, object]]:
+    """Properties, geometry (as _xgeom) and optionally attributes of many windows in two round
+    trips: deferred requests go out together, then their replies are read. The props dict has
+    _SCAN_PROPS, plus the fallbacks the first answers call for: WM_NAME (no _NET_WM_NAME),
+    _WIN_WORKSPACE (no _NET_WM_DESKTOP), _NET_WM_WINDOW_TYPE (on all desktops: maybe a desktop or
+    dock). Windows gone meanwhile are left out; geometry is None when only it failed."""
+    root = _xroot(d)
+    sent = [(wid, [_xprop_req(d, wid, n) for n in _SCAN_PROPS],
+             _xreq.GetGeometry(display=d.display, defer=1, drawable=wid),
+             _xreq.GetWindowAttributes(display=d.display, defer=1, window=wid) if attrs else None)
+            for wid in wids]
+    got = []
+    for wid, props, g, a in sent:
+        try:
+            vals = {n: _xval(r) for n, r in zip(_SCAN_PROPS, props)}
+            if a is not None:
+                a.reply()
+        except _xerror.XError:
+            continue
+        more = {n: None for n in ("WM_NAME", "_WIN_WORKSPACE", "_NET_WM_WINDOW_TYPE")}
+        if not vals["_NET_WM_NAME"]:
+            more["WM_NAME"] = _xprop_req(d, wid, "WM_NAME")
+        if vals["_NET_WM_DESKTOP"] is None:
+            more["_WIN_WORKSPACE"] = _xprop_req(d, wid, "_WIN_WORKSPACE")
+        elif _card(vals["_NET_WM_DESKTOP"]) == -1:
+            more["_NET_WM_WINDOW_TYPE"] = _xprop_req(d, wid, "_NET_WM_WINDOW_TYPE")
+        try:
+            g.reply()
+            t = _xreq.TranslateCoords(display=d.display, defer=1, src_wid=wid, dst_wid=root,
+                                      src_x=-g.border_width, src_y=-g.border_width)
+        except _xerror.XError:
+            g = t = None
+        got.append((wid, vals, more, (g, t), a))
+    out = []
+    for wid, vals, more, (g, t), a in got:
+        try:
+            vals.update({n: r and _xval(r) for n, r in more.items()})
+        except _xerror.XError:
+            continue
+        geom = None
+        if t is not None:
+            try:
+                t.reply()
+                geom = (t.x, t.y, g.width, g.height)
+            except _xerror.XError:
+                pass
+        out.append((wid, vals, geom, a))
+    return out
+
+
+def _xtoplevel(d, wid: int) -> int | None:
+    """The child of the root that holds wid; None for the root itself."""
+    for _ in range(32):
+        t = d.create_resource_object("window", wid).query_tree()
+        if not t.parent or t.parent.id == 0:
+            return None
+        if t.parent.id == t.root.id:
+            return wid
+        wid = t.parent.id
+    return wid
+
+
+def _xroot(d) -> int:
+    return d.screen().root.id
 
 
 @dataclass
@@ -79,8 +315,23 @@ def has_wm() -> bool:
 
 
 def active_window_id() -> int | None:
+    wm = has_wm()
+
+    def q(d):
+        if wm:
+            return _card(_xget(d, _xroot(d), "_NET_ACTIVE_WINDOW"))
+        f = d.get_input_focus().focus  # an int for None/PointerRoot
+        if isinstance(f, int) or f.id == _xroot(d):
+            return None
+        return _xtoplevel(d, f.id)
     try:
-        if not has_wm():
+        return _x(q)
+    except _NoXlib:
+        pass
+    except Exception:
+        return None
+    try:
+        if not wm:
             return _toplevel_of(int(run("xdotool", "getwindowfocus", "-f").strip()))
         return int(run("xdotool", "getactivewindow").strip())
     except Exception:
@@ -89,12 +340,23 @@ def active_window_id() -> int | None:
 
 def geometry(wid: int) -> tuple[int, int, int, int]:
     """Absolute client-area geometry (x, y, w, h) of a window."""
+    try:
+        return _x(lambda d: _xgeom(d, wid))
+    except _NoXlib:
+        pass
     out = run("xwininfo", "-id", str(wid))
     get = lambda k: int(re.search(rf"{k}:\s+(-?\d+)", out).group(1))
     return get("Absolute upper-left X"), get("Absolute upper-left Y"), get("Width"), get("Height")
 
 
 def _is_desktop_or_dock(wid: int) -> bool:
+    try:
+        return _x(lambda d: bool({d.get_atom("_NET_WM_WINDOW_TYPE_DESKTOP"), d.get_atom("_NET_WM_WINDOW_TYPE_DOCK")}
+                                 & set(_xget(d, wid, "_NET_WM_WINDOW_TYPE") or ())))
+    except _NoXlib:
+        pass
+    except Exception:
+        return False
     try:
         t = run("xprop", "-id", str(wid), "_NET_WM_WINDOW_TYPE")
     except Exception:
@@ -104,6 +366,13 @@ def _is_desktop_or_dock(wid: int) -> bool:
 
 def _toplevel_of(wid: int) -> int:
     """Without a WM, focus can sit on a subwindow: climb to the child of the root."""
+    try:
+        top = _x(lambda d: _xtoplevel(d, wid))
+        if top is None:
+            raise RuntimeError(f"0x{wid:x} is the root window")
+        return top
+    except _NoXlib:
+        pass
     root = None
     for _ in range(32):
         out = run("xwininfo", "-children", "-id", str(wid))
@@ -212,6 +481,23 @@ def _prop(wid: int, name: str) -> str:
 
 def _list_windows_plain() -> list[Win]:
     """Viewable top-level windows straight from the X server (no WM), in stacking order bottom->top."""
+    def q(d):
+        wins = []
+        for wid, v, geom, a in _xscan(d, [c.id for c in d.screen().root.query_tree().children], attrs=True):
+            if a.map_state != X.IsViewable or a.override_redirect:
+                continue
+            pid = _card(v["_NET_WM_PID"])
+            w = Win(wid, 0, pid if pid else xres_pid(wid), _wm_class(v["WM_CLASS"]) or "",
+                    _title(v["_NET_WM_NAME"], v["WM_NAME"]) or "")
+            if geom:
+                w.x, w.y, w.w, w.h = geom
+            if w.w > 1 and w.h > 1:
+                wins.append(w)
+        return wins
+    try:
+        return _x(q)
+    except _NoXlib:
+        pass
     wins = []
     out = run("xwininfo", "-root", "-children")
     for m in re.finditer(r"^\s+(0x[0-9a-f]+) (?:\"(.*?)\"|\(has no name\))", out, re.M):
@@ -234,9 +520,37 @@ def _list_windows_plain() -> list[Win]:
     return wins
 
 
+def _xlist_windows(d) -> list[Win]:
+    """wmctrl -lpx's view: _NET_CLIENT_LIST with each window's desktop, pid, class and title."""
+    root = _xroot(d)
+    ids = _xget(d, root, "_NET_CLIENT_LIST")
+    if ids is None:
+        ids = _xget(d, root, "_WIN_CLIENT_LIST")
+    if ids is None:
+        raise RuntimeError("wmctrl failed: Cannot get client list properties.")
+    skip = {d.get_atom("_NET_WM_WINDOW_TYPE_DESKTOP"), d.get_atom("_NET_WM_WINDOW_TYPE_DOCK")}
+    wins = []
+    for wid, v, geom, _ in _xscan(d, list(ids)):
+        desk = _card(v["_NET_WM_DESKTOP"])
+        if desk is None:
+            desk = _card(v["_WIN_WORKSPACE"]) or 0
+        if desk == -1 and skip & set(v["_NET_WM_WINDOW_TYPE"] or ()):
+            continue
+        pid, t = _card(v["_NET_WM_PID"]), _title(v["_NET_WM_NAME"], v["WM_NAME"])
+        w = Win(wid, desk, pid if pid else xres_pid(wid), _wm_class(v["WM_CLASS"]) or "N/A", "N/A" if t is None else t)
+        if geom:
+            w.x, w.y, w.w, w.h = geom
+        wins.append(w)
+    return wins
+
+
 def list_windows() -> list[Win]:
     if not has_wm():
         return _list_windows_plain()
+    try:
+        return _x(_xlist_windows)
+    except _NoXlib:
+        pass
     wins = []
     # WM_CLASS may contain spaces, so anchor on the client-machine column (hostname or N/A).
     host = re.escape(socket.gethostname())
@@ -268,7 +582,7 @@ def resolve_window(target: str | None) -> Win:
         if aid:
             # Active window not managed by wmctrl (e.g. a popup); synthesize one.
             x, y, ww, hh = geometry(aid)
-            return Win(aid, 0, 0, "", run("xdotool", "getwindowname", str(aid)).strip(), x, y, ww, hh)
+            return Win(aid, 0, 0, "", window_name(aid), x, y, ww, hh)
         raise RuntimeError("no active window")
     t = target.strip()
     if t.lower().startswith("pid:"):  # a process we (or anyone) started: its window or its children's
@@ -313,20 +627,58 @@ def transients_of(wid: int) -> list[tuple[int, int, int, int]]:
     return out
 
 
+def window_name(wid: int) -> str:
+    """The window's title (xdotool getwindowname, stripped)."""
+    try:
+        return (_x(lambda d: _xtitle(d, wid)) or "").strip()
+    except _NoXlib:
+        return run("xdotool", "getwindowname", str(wid)).strip()
+
+
 def _pid_of(wid: int) -> int:
-    return int(run("xdotool", "getwindowpid", str(wid)).strip())
+    """_NET_WM_PID; raises when the window doesn't set it."""
+    try:
+        pid = _x(lambda d: _card(_xget(d, wid, "_NET_WM_PID")))
+    except _NoXlib:
+        return int(run("xdotool", "getwindowpid", str(wid)).strip())
+    if pid is None:
+        raise RuntimeError(f"window 0x{wid:x} has no _NET_WM_PID")
+    return pid
+
+
+# The desktop's monitor layout (xrandr takes ~60 ms and the OSD asks on every action): kept for
+# _MON_TTL seconds, and only while the root window keeps its size.
+_MON_TTL = 10.0
+_mon_cache: tuple[object, float, list] | None = None
+
+
+def _root_size(d) -> tuple[int, int]:
+    g = d.screen().root.get_geometry()  # a round trip: the setup block's size is stale after xrandr
+    return g.width, g.height
 
 
 def monitors() -> list[tuple[str, int, int, int, int]]:
+    global _mon_cache
     if _display:  # a sandbox: one screen, xrandr may not be there
-        w, h = (int(v) for v in run("xdotool", "getdisplaygeometry").split())
+        try:
+            w, h = _x(_root_size)
+        except _NoXlib:
+            w, h = (int(v) for v in run("xdotool", "getdisplaygeometry").split())
         return [("sandbox", 0, 0, w, h)]
+    try:
+        size = _x(_root_size)
+    except Exception:
+        size = None
+    now = time.monotonic()
+    if size is not None and _mon_cache and _mon_cache[0] == size and now - _mon_cache[1] < _MON_TTL:
+        return list(_mon_cache[2])
     mons = []
     for line in run("xrandr", "--listmonitors").splitlines()[1:]:
         m = re.search(r"(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)\s+(\S+)", line)
         if m:
             w, h, x, y, name = m.groups()
             mons.append((name, int(x), int(y), int(w), int(h)))
+    _mon_cache = (size, now, list(mons)) if mons and size is not None else None
     return mons
 
 
@@ -351,26 +703,40 @@ def descendants(pid: int) -> set[int]:
     return out
 
 
+# Pause after a focus change before input is sent, so the app has handled its focus-in.
+FOCUS_SETTLE = 0.03
+
+
 def focus_window(w: Win) -> None:
     """Activate w (switching workspace if needed) and verify it really got focus; raise otherwise."""
     if active_window_id() == w.id:
         return
     if not has_wm():  # no WM to ask: raise it and set the X input focus ourselves
-        run("xdotool", "windowraise", str(w.id))
-        run("xdotool", "windowfocus", "--sync", str(w.id))
+        def q(d):  # what xdotool windowraise + windowfocus --sync do, without two spawns
+            win, err = d.create_resource_object("window", w.id), _xerror.CatchError()
+            win.configure(stack_mode=X.Above, onerror=err)
+            win.set_input_focus(X.RevertToParent, X.CurrentTime, onerror=err)
+            d.sync()
+            if err.get_error():
+                raise RuntimeError(f"could not focus {w.hex}: {err.get_error()}")
+        try:
+            _x(q)
+        except _NoXlib:
+            run("xdotool", "windowraise", str(w.id))
+            run("xdotool", "windowfocus", "--sync", str(w.id))
         if active_window_id() != w.id:
             raise RuntimeError(f"could not focus {w.hex} ({w.title!r}); input not sent")
-        time.sleep(0.05)
+        time.sleep(FOCUS_SETTLE)
         return
     for attempt in range(3):
         if attempt == 0:
             run("wmctrl", "-i", "-a", w.hex)
         else:
             run("xdotool", "windowactivate", str(w.id))
-        for _ in range(10):
-            time.sleep(0.05)
+        for _ in range(50):
+            time.sleep(0.01)
             if active_window_id() == w.id:
-                time.sleep(0.1)  # let the app process the focus-in before input arrives
+                time.sleep(FOCUS_SETTLE)  # let the app process the focus-in before input arrives
                 return
     raise RuntimeError(f"could not focus {w.hex} ({w.title!r}); input not sent")
 
@@ -383,9 +749,19 @@ def window_at(x: int, y: int) -> Win | None:
                 return w
         return None
     try:
-        stack = run("xprop", "-root", "_NET_CLIENT_LIST_STACKING").split("#", 1)[1]
-        order = [int(t.strip(), 16) for t in stack.split(",") if t.strip()]
-        cur = int(run("xdotool", "get_desktop").strip())
+        def q(d):
+            st, cd = (_xprop_req(d, _xroot(d), n) for n in ("_NET_CLIENT_LIST_STACKING", "_NET_CURRENT_DESKTOP"))
+            return list(_xval(st)), _card(_xval(cd))
+        order, cur = _x(q)
+        if cur is None:
+            return None
+    except _NoXlib:
+        try:
+            stack = run("xprop", "-root", "_NET_CLIENT_LIST_STACKING").split("#", 1)[1]
+            order = [int(t.strip(), 16) for t in stack.split(",") if t.strip()]
+            cur = int(run("xdotool", "get_desktop").strip())
+        except Exception:
+            return None
     except Exception:
         return None
     wins = {w.id: w for w in list_windows()}
@@ -408,17 +784,24 @@ def _ancestors(pid: int) -> set[int]:
     return pids
 
 
+_tmux_clients: tuple[float, list[int]] = (-1e9, [])  # (when asked, client pids): tmux is ~20 ms
+
+
 def _own_pids() -> set[int]:
     """Pids whose windows show this Claude session: our ancestors, plus (under tmux) the ancestors of
     every tmux client attached to our session, since the tmux server is not a child of the terminal."""
+    global _tmux_clients
     pids = _ancestors(os.getpid())
     if os.environ.get("TMUX"):
-        try:
-            sess = run("tmux", "display", "-p", "#{session_name}").strip()
-            for line in run("tmux", "list-clients", "-t", sess, "-F", "#{client_pid}").split():
-                pids |= _ancestors(int(line))
-        except Exception:
-            pass
+        if time.monotonic() - _tmux_clients[0] > 2:  # clients come and go: ask again every 2 s
+            try:
+                sess = run("tmux", "display", "-p", "#{session_name}").strip()
+                _tmux_clients = (time.monotonic(),
+                                 [int(p) for p in run("tmux", "list-clients", "-t", sess, "-F", "#{client_pid}").split()])
+            except Exception:
+                _tmux_clients = (-1e9, [])
+        for p in _tmux_clients[1]:
+            pids |= _ancestors(p)
     return pids
 
 
@@ -434,7 +817,7 @@ def is_own_terminal(wid: int | None) -> bool:
         pid = xres_pid(wid)
     if not pid:
         return True  # unknown owner: fail closed rather than maybe type into Claude
-    return pid in _own_pids()  # recomputed: tmux clients come and go
+    return pid in _own_pids()
 
 
 # ---------------------------------------------------------------- input
@@ -475,11 +858,74 @@ def normalize_keys(keys: str) -> list[str]:
 HOLD_MS = 60
 
 
+# Keys and plain ASCII text go as XTEST events over the persistent connection (~0.1 ms) instead of
+# an xdotool process (~50 ms to start). Only what XTEST sends exactly as xdotool would: keysyms on
+# level 1 or 2 (shift) of some keycode in the first group. Anything else goes to xdotool as before.
+_XTEST_NAMES = {"ctrl": "Control_L", "control": "Control_L", "alt": "Alt_L", "shift": "Shift_L",
+                "super": "Super_L", "meta": "Meta_L"}  # xdotool's own aliases
+
+
+def _xtest_ok(d, lock_ok: bool) -> bool:
+    """XTEST there, keyboard in its first group (else level-1/2 keycodes give the other layout's
+    symbols), and Caps Lock off unless lock_ok (xdotool --clearmodifiers would switch it off)."""
+    if not d.has_extension("XTEST"):
+        return False
+    mask = d.screen().root.query_pointer().mask
+    return not (mask >> 13) & 3 and (lock_ok or not mask & X.LockMask)
+
+
+def _xcodes(d, syms) -> list[int] | None:
+    """Keycodes to press, in order, to get keysyms syms held together (shift added before a
+    keysym on level 2); None if one isn't on level 1/2 of any keycode."""
+    shift = d.keysym_to_keycode(XK.XK_Shift_L)
+    codes: list[int] = []
+    for sym in syms:
+        hit = next(((c, i) for c, i in d.keysym_to_keycodes(sym) if i in (0, 1)), None) if sym else None
+        if hit is None or (hit[1] and not shift):
+            return None
+        for c in ([shift] if hit[1] else []) + [hit[0]]:
+            if c not in codes:
+                codes.append(c)
+    return codes
+
+
+def _xpress(codes: list[int], hold: float) -> None:
+    """Press codes in order, hold, release in reverse; released whatever happens."""
+    down: list[int] = []
+
+    def press(d):
+        for c in codes:
+            down.append(c)
+            d.xtest_fake_input(X.KeyPress, c)
+        d.sync()
+
+    def release(d):
+        for c in reversed(down):
+            d.xtest_fake_input(X.KeyRelease, c)
+        d.sync()
+    try:
+        _x(press)
+        if hold > 0:
+            time.sleep(hold)
+    finally:
+        if down:
+            _x(release)
+
+
 def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
     combos = normalize_keys(keys)
-    for _ in range(max(1, repeat)):
-        for c in combos:
-            if hold_ms <= 0:
+    try:  # with hold_ms <= 0 xdotool ran with --clearmodifiers: Caps Lock on then = its path
+        plan = _x(lambda d: [_xcodes(d, [XK.string_to_keysym(_XTEST_NAMES.get(p, p)) for p in c.split("+")])
+                             for c in combos] if _xtest_ok(d, lock_ok=hold_ms > 0) else None)
+    except _NoXlib:
+        plan = None
+    for r in range(max(1, repeat)):
+        for i, c in enumerate(combos):
+            if r or i:
+                time.sleep(0.01)
+            if plan and plan[i]:
+                _xpress(plan[i], hold_ms / 1000)
+            elif hold_ms <= 0:
                 run("xdotool", "key", "--clearmodifiers", c)
             else:
                 # Down, hold, up in ONE xdotool process, without --clearmodifiers: on keyup it would
@@ -492,16 +938,56 @@ def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
                     except Exception:
                         pass  # display gone: keep the original error
                     raise
-            time.sleep(0.04)
+
+
+# Per-keystroke delay of xdotool type, in ms. A character the keymap lacks (é, —, ✓ on a US map)
+# is typed by remapping a spare keycode first; with less than ~6 ms the app may read the key before
+# it sees the new mapping and drop it. Keymap characters go via XTEST, TYPE_GAP_S apart.
+TYPE_DELAY_MS, TYPE_DELAY_MS_NON_ASCII = 2, 6
+TYPE_GAP_S = 0.001
+
+
+def _xdotool_type(piece: str, delay: int) -> None:
+    for i in range(0, len(piece), 200):  # chunk to avoid dropped characters on long strings
+        run("xdotool", "type", "--clearmodifiers", "--delay", str(delay), "--", piece[i:i + 200], timeout=120)
 
 
 def type_text(text: str) -> None:
+    lines = text.split("\n")
+    chars = {ch for ch in text if "\x20" <= ch <= "\x7e" or ch == "\t"}
+
+    def plan(d):
+        if not _xtest_ok(d, lock_ok=False):
+            return {}
+        out = {ch: _xcodes(d, [XK.XK_Tab if ch == "\t" else ord(ch)]) for ch in chars}
+        out["\n"] = _xcodes(d, [XK.XK_Return])
+        return {ch: c for ch, c in out.items() if c}
+    try:
+        codes = _x(plan)
+    except _NoXlib:
+        codes = {}
+
+    def xtest(piece):
+        for n, ch in enumerate(piece):
+            if n:
+                time.sleep(TYPE_GAP_S)
+            _xpress(codes[ch], 0)
+
     # xdotool's own newline handling is unreliable, so press Return between lines explicitly.
-    for n, line in enumerate(text.split("\n")):
+    for n, line in enumerate(lines):
         if n:
-            run("xdotool", "key", "--clearmodifiers", "Return")
-        for i in range(0, len(line), 200):  # chunk to avoid dropped characters on long strings
-            run("xdotool", "type", "--clearmodifiers", "--delay", "6", "--", line[i:i + 200], timeout=120)
+            if "\n" in codes:
+                xtest("\n")
+            else:
+                run("xdotool", "key", "--clearmodifiers", "Return")
+        # Alternating pieces: odd ones are ASCII runs long enough to repay their own xdotool call (~5 ms).
+        for k, piece in enumerate(re.split(r"([\t\x20-\x7e]{8,})", line)):
+            if piece and all(ch in codes for ch in piece):
+                xtest(piece)
+            elif k % 2:
+                _xdotool_type(piece, TYPE_DELAY_MS)
+            else:  # non-ASCII, or short ASCII between it: exactly as before
+                _xdotool_type(piece, TYPE_DELAY_MS_NON_ASCII)
 
 
 _BUTTONS = {"left": "1", "middle": "2", "right": "3"}
