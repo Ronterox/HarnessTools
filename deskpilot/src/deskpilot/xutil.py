@@ -21,6 +21,8 @@ from dataclasses import dataclass
 try:  # pure Python: a dead X server raises here instead of exiting the process (libX11 would)
     from Xlib import X, XK, display as _xdisplay, error as _xerror
     from Xlib.protocol import display as _xproto, request as _xreq
+    for _g in ("xf86", "xkb", "latin2", "latin3", "latin4", "greek", "cyrillic", "technical", "special", "publishing"):
+        XK.load_keysym_group(_g)  # key names beyond latin1/miscellany (XF86AudioPlay, ISO_Level3_Shift...)
 except Exception:  # no python-xlib: every query uses the X tools instead
     _xdisplay = None
 
@@ -870,6 +872,15 @@ _XTEST_NAMES = {"ctrl": "Control_L", "control": "Control_L", "alt": "Alt_L", "sh
                 "super": "Super_L", "meta": "Meta_L"}  # xdotool's own aliases
 
 
+def _keysym(name: str) -> int:
+    """Keysym of an xdotool key name; 0 when unknown. python-xlib spells XF86AudioPlay XF86_AudioPlay."""
+    name = _XTEST_NAMES.get(name, name)
+    sym = XK.string_to_keysym(name)
+    if not sym and name.startswith("XF86"):
+        sym = XK.string_to_keysym("XF86_" + name[4:])
+    return sym
+
+
 def _xtest_ok(d, lock_ok: bool) -> bool:
     """XTEST there, keyboard in its first group (else level-1/2 keycodes give the other layout's
     symbols), and Caps Lock off unless lock_ok (xdotool --clearmodifiers would switch it off)."""
@@ -895,10 +906,17 @@ def _xcodes(d, syms) -> list[int] | None:
 
 
 def _xpress(codes: list[int], hold: float) -> None:
-    """Press codes in order, hold, release in reverse; released whatever happens."""
+    """Press codes in order, hold, release in reverse; released whatever happens. A hold is
+    reported to the keyguard, so a SIGKILL during it can't leave the key down."""
     down: list[int] = []
+    guarded: list[int] = []
+    disp = _display
 
     def press(d):
+        if hold > 0:
+            keys = d.query_keymap()  # keys already down aren't ours to release
+            guarded[:] = [c for c in codes if not keys[c // 8] >> (c % 8) & 1]
+            _guard_note("d", disp, guarded)
         for c in codes:
             down.append(c)
             d.xtest_fake_input(X.KeyPress, c)
@@ -915,12 +933,13 @@ def _xpress(codes: list[int], hold: float) -> None:
     finally:
         if down:
             _x(release)
+            _guard_note("u", disp, guarded)
 
 
 def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
     combos = normalize_keys(keys)
     try:  # with hold_ms <= 0 xdotool ran with --clearmodifiers: Caps Lock on then = its path
-        plan = _x(lambda d: [_xcodes(d, [XK.string_to_keysym(_XTEST_NAMES.get(p, p)) for p in c.split("+")])
+        plan = _x(lambda d: [_xcodes(d, [_keysym(p) for p in c.split("+")])
                              for c in combos] if _xtest_ok(d, lock_ok=hold_ms > 0) else None)
     except _NoXlib:
         plan = None
@@ -947,9 +966,9 @@ def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
 
 # ---------------------------------------------------------------- held keys (game mode)
 
-# combo -> (display it was pressed on, XTEST keycodes, or None when xdotool holds it). Keycodes are
+# combo -> (display it was pressed on, its XTEST keycodes). Keycodes are
 # reference-counted per display, so shift+a and shift+b held together share one Shift press.
-_held: dict[str, tuple[str | None, list[int] | None]] = {}
+_held: dict[str, tuple[str | None, list[int]]] = {}
 _held_codes: dict[tuple[str | None, int], int] = {}
 _held_lock = threading.RLock()
 
@@ -958,27 +977,35 @@ _held_lock = threading.RLock()
 # once our end of its pipe closes (which the kernel does on any death). Own session: a signal to
 # our process group doesn't take it down with us.
 _guard: subprocess.Popen | None = None
-_guarded: dict[tuple[int, str], None] = {}  # (keycode, display name) we pressed, in press order
+_guarded: dict[tuple[str, int, str], None] = {}  # (op of the press, code, display) held, in press order
+_guard_lock = threading.Lock()
 
 
 def _guard_note(op: str, disp: str | None, codes: list[int]) -> None:
-    """Tell the keyguard about keycodes pressed ("d") or released ("u"); best effort, never raises."""
+    """Tell the keyguard about keycodes pressed ("d") or released ("u"), or mouse buttons ("bd",
+    "bu"); best effort, never raises."""
+    if codes:
+        with _guard_lock:
+            _guard_send(op, _xname_of(disp), codes)
+
+
+def _guard_send(op: str, name: str, codes: list[int]) -> None:
     global _guard
-    name = _xname_of(disp)
+    down = op[:-1] + "d"
     for k in codes:
-        if op == "d":
-            _guarded[(k, name)] = None
+        if op == down:
+            _guarded[(down, k, name)] = None
         else:
-            _guarded.pop((k, name), None)
+            _guarded.pop((down, k, name), None)
     try:
         if _guard is None or _guard.poll() is not None:
-            if op == "u" and _guard is None:
+            if op != down and _guard is None:
                 return
             _guard = subprocess.Popen(
                 [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "keyguard.py"),
                  str(os.getpid())], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
-            lines = [f"d {k} {n}" for k, n in _guarded]  # a fresh guard learns everything held
+            lines = [f"{o} {k} {n}" for o, k, n in _guarded]  # a fresh guard learns everything held
         else:
             lines = [f"{op} {k} {name}" for k in codes]
         if lines:
@@ -996,26 +1023,25 @@ def _one_combo(combo: str) -> str:
 
 
 def key_down(combo: str) -> None:
-    """Press combo (e.g. "Right", "shift+a") and keep it down until key_up/release_all. XTEST when
-    the keymap has it on level 1/2, else xdotool keydown. Pressing a held combo again does nothing."""
+    """Press combo (e.g. "Right", "shift+a") and keep it down until key_up/release_all, via XTEST,
+    reported to the keyguard. Pressing a held combo again does nothing. Refused (RuntimeError) for a
+    key XTEST can't press as is: not on level 1/2 of the keymap's first layout, or no python-xlib.
+    (xdotool would hold it on a keycode it remaps for the moment and restores on exit, so nothing
+    could reliably release it later.)"""
     c = _one_combo(combo)
     with _held_lock:
         if c in _held:
             return
         disp = _display
         try:
-            codes = _x(lambda d: _xcodes(d, [XK.string_to_keysym(_XTEST_NAMES.get(p, p)) for p in c.split("+")])
+            codes = _x(lambda d: _xcodes(d, [_keysym(p) for p in c.split("+")])
                        if _xtest_ok(d, lock_ok=True) else None)
         except _NoXlib:
-            codes = None
-        _held[c] = (disp, codes)  # before pressing: if that fails halfway, release_all still tries
+            raise RuntimeError("key_down needs python-xlib and the XTEST extension") from None
         if codes is None:
-            try:
-                run("xdotool", "keydown", c)
-            except Exception:
-                _held.pop(c, None)
-                raise
-            return
+            raise RuntimeError(f"can't hold {c!r}: not a key name on this keyboard map's first two levels "
+                               "(or the keyboard is in a second layout); use key() for a press")
+        _held[c] = (disp, codes)  # before pressing: if that fails halfway, release_all still tries
         new = [k for k in codes if not _held_codes.get((disp, k))]
         for k in codes:
             _held_codes[(disp, k)] = _held_codes.get((disp, k), 0) + 1
@@ -1042,14 +1068,6 @@ def _release_held(c: str) -> None:
     if entry is None:
         return
     disp, codes = entry
-    if codes is None:
-        e = dict(os.environ)
-        if disp:
-            e["DISPLAY"] = disp
-        r = subprocess.run(["xdotool", "keyup", c], capture_output=True, text=True, timeout=5, env=e)
-        if r.returncode:
-            raise RuntimeError(f"xdotool failed: {r.stderr.strip() or r.returncode}")
-        return
     up = []
     for k in codes:
         n = _held_codes.get((disp, k), 0) - 1
@@ -1153,9 +1171,19 @@ def click(x: int, y: int, button: str = "left", count: int = 1, hold_ms: int = H
     if hold_ms <= 0:
         run("xdotool", "click", "--repeat", str(max(1, count)), "--delay", "80", b)
         return
-    # One xdotool process for all presses: exact timing, so a double-click (hold capped at 80 ms,
-    # 60 ms apart) stays inside even a short double-click interval.
+    # Hold capped at 80 ms and presses 60 ms apart for a double-click: inside even a short
+    # double-click interval.
     hold = (min(hold_ms, 80) if count > 1 else hold_ms) / 1000
+    if b.isdigit() and _xbutton(int(b), True) is not None:  # pressed the first time already
+        for i in range(max(1, count)):
+            if i:
+                time.sleep(0.06)
+                _xbutton(int(b), True)
+            try:
+                time.sleep(hold)
+            finally:
+                _xbutton(int(b), False)
+        return
     chain: list[str] = []
     for i in range(max(1, count)):
         chain += (["sleep", "0.06"] if i else []) + ["mousedown", b, "sleep", f"{hold:.3f}", "mouseup", b]
@@ -1182,14 +1210,46 @@ def scroll(direction: str, amount: int = 3, x: int | None = None, y: int | None 
     run("xdotool", "click", "--repeat", str(max(1, amount)), "--delay", "30", btn)
 
 
+def _xbutton(b: int, down: bool) -> bool | None:
+    """XTEST press or release of mouse button b; a press is reported to the keyguard unless the
+    button was already down (then it isn't ours to release). None when XTEST can't be used."""
+    disp = _display
+
+    def q(d):
+        if not d.has_extension("XTEST"):
+            return None
+        if down:
+            if 1 <= b <= 5 and not d.screen().root.query_pointer().mask & (X.Button1Mask << (b - 1)):
+                _guard_note("bd", disp, [b])
+            d.xtest_fake_input(X.ButtonPress, b)
+        else:
+            d.xtest_fake_input(X.ButtonRelease, b)
+        d.sync()
+        return True
+    try:
+        ok = _x(q)
+    except _NoXlib:
+        return None
+    if not down:
+        _guard_note("bu", disp, [b])
+    return ok
+
+
 def drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> None:
     b = _BUTTONS.get(button, button)
     move(x1, y1)
-    run("xdotool", "mousedown", b)
-    for i in range(1, 11):  # intermediate motion so apps register a drag
-        move(x1 + (x2 - x1) * i // 10, y1 + (y2 - y1) * i // 10)
-        time.sleep(0.02)
-    run("xdotool", "mouseup", b)
+    xt = b.isdigit() and _xbutton(int(b), True) is not None
+    if not xt:
+        run("xdotool", "mousedown", b)
+    try:
+        for i in range(1, 11):  # intermediate motion so apps register a drag
+            move(x1 + (x2 - x1) * i // 10, y1 + (y2 - y1) * i // 10)
+            time.sleep(0.02)
+    finally:
+        if xt:
+            _xbutton(int(b), False)
+        else:
+            run("xdotool", "mouseup", b)
 
 
 def mouse_location() -> tuple[int, int]:
