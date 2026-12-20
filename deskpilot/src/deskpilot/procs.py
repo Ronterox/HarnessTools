@@ -21,6 +21,7 @@ import signal
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from xml.sax.saxutils import escape as xml_escape
@@ -281,6 +282,7 @@ class Sandbox:
     bus_popen: subprocess.Popen | None = field(default=None, repr=False)
     bus_error: str = ""  # why there's no private bus
     sock: str = ""  # the bus's socket file
+    claim: str = ""  # our claim on the display number (see _claim_display); removed on stop
 
     def describe(self) -> str:
         s = f"{self.display} ({self.server}, {self.size})"
@@ -449,11 +451,69 @@ def _sweep_stale() -> None:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def _free_display() -> str:
-    for n in range(91, 200):
-        if not os.path.exists(f"/tmp/.X11-unix/X{n}") and not os.path.exists(f"/tmp/.X{n}-lock"):
-            return f":{n}"
-    raise RuntimeError("no free X display number in :91..:199")
+_X_SOCKS = "/tmp/.X11-unix"       # X{n}: a server's socket; also where display claims live
+_X_LOCK = "/tmp/.X{n}-lock"        # an X server's lock file: its pid, written when it binds
+
+
+def _x_taken(n: int) -> bool:
+    return os.path.exists(os.path.join(_X_SOCKS, f"X{n}")) or os.path.exists(_X_LOCK.format(n=n))
+
+
+_CLAIMS: dict = {}  # claim path -> the fd holding its flock (kept open while the sandbox lives)
+_CLAIMS_LOCK = threading.Lock()
+
+
+def _claim_display(first: int = 91, last: int = 199, skip=()) -> tuple[str, str]:
+    """Atomically claim a free display number: (":n", claim file). Picking a number that merely looks
+    free is a race (two deskpilot servers then start X on the same :n and drive each other's display).
+    A claim is an exclusive flock on a file next to the X sockets (so it holds across processes and
+    users); the kernel drops it when its holder dies, so a crashed server's claim is free again."""
+    import fcntl
+    for n in range(first, last + 1):
+        if n in skip or _x_taken(n):
+            continue
+        path = os.path.join(_X_SOCKS, f".deskpilot-X{n}.claim")
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o666)
+        except OSError:
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.stat(path).st_ino != os.fstat(fd).st_ino:  # released and unlinked meanwhile: not ours
+                raise BlockingIOError
+        except OSError:
+            os.close(fd)
+            continue
+        if _x_taken(n):  # an X server deskpilot didn't start took it meanwhile
+            os.close(fd)
+            continue
+        os.ftruncate(fd, 0)
+        os.write(fd, f"{os.getpid()}\n".encode())
+        with _CLAIMS_LOCK:
+            _CLAIMS[path] = fd
+        return f":{n}", path
+    raise RuntimeError(f"no free X display number in :{first}..:{last}")
+
+
+def _release_claim(path: str) -> None:
+    with _CLAIMS_LOCK:
+        fd = _CLAIMS.pop(path, None)
+    if fd is None:
+        return
+    try:
+        os.unlink(path)  # before unlocking: a waiter that opened this inode then sees it's stale
+    except OSError:
+        pass
+    os.close(fd)
+
+
+def _x_lock_pid(disp: str) -> int | None:
+    """The pid in the X server lock of display disp (the server that really owns it)."""
+    try:
+        with open(_X_LOCK.format(n=int(disp[1:]))) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
 
 
 def start_sandbox(size: str = "1600x900", visible: bool = False) -> Sandbox:
@@ -467,7 +527,26 @@ def start_sandbox(size: str = "1600x900", visible: bool = False) -> Sandbox:
     w, h = (int(v) for v in size.lower().split("x"))
     private_dir(LOG_DIR)
     _sweep_stale()
-    disp = _free_display()
+    tried: list[int] = []
+    for attempt in range(4):
+        disp, claim = _claim_display(skip=tried)
+        try:
+            SANDBOX = _start_server(disp, claim, w, h, visible)
+            return SANDBOX
+        except _DisplayLost:
+            _release_claim(claim)
+            tried.append(int(disp[1:]))  # someone else's X server got it after all: the next number
+        except BaseException:
+            _release_claim(claim)
+            raise
+    raise RuntimeError(f"could not get a free X display (tried {', '.join(f':{n}' for n in tried)})")
+
+
+class _DisplayLost(Exception):
+    """Our X server couldn't bind the claimed display (another server owns it)."""
+
+
+def _start_server(disp: str, claim: str, w: int, h: int, visible: bool) -> Sandbox:
     xvfb, xephyr = shutil.which("Xvfb"), shutil.which("Xephyr")
     if xvfb and not visible:
         cmd, server = [xvfb, disp, "-screen", "0", f"{w}x{h}x24", "-nolisten", "tcp"], "Xvfb"
@@ -492,10 +571,15 @@ def start_sandbox(size: str = "1600x900", visible: bool = False) -> Sandbox:
         deadline = time.time() + 10
         while time.time() < deadline:
             if p.poll() is not None:
+                if _x_taken(int(disp[1:])):
+                    raise _DisplayLost(disp)  # it exited because another server holds the number
                 raise RuntimeError(f"{server} exited with code {p.returncode}")
             r = subprocess.run(["xdotool", "getdisplaygeometry"], env={**os.environ, "DISPLAY": disp},
                                capture_output=True, timeout=5)
             if r.returncode == 0:
+                # Answering isn't enough: it must be OUR server answering, not another one on :n.
+                if _x_lock_pid(disp) != p.pid:
+                    raise _DisplayLost(disp)
                 break
             time.sleep(0.2)
         else:
@@ -519,8 +603,7 @@ def start_sandbox(size: str = "1600x900", visible: bool = False) -> Sandbox:
                 pass
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    SANDBOX = Sandbox(disp, server, f"{w}x{h}", p, tmp, bus, bus_p, bus_error, sock)
-    return SANDBOX
+    return Sandbox(disp, server, f"{w}x{h}", p, tmp, bus, bus_p, bus_error, sock, claim)
 
 
 def install_exit_cleanup() -> None:
@@ -589,6 +672,7 @@ def stop_sandbox() -> str:
             pass
     if SANDBOX.tmp:
         shutil.rmtree(SANDBOX.tmp, ignore_errors=True)
+    _release_claim(SANDBOX.claim)
     disp, SANDBOX = SANDBOX.display, None
     xutil._has_wm.pop(disp, None)  # the next sandbox may reuse the number
     if xutil.current_display() == disp:
