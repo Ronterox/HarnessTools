@@ -641,9 +641,10 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
 @tool
 def act(ref: str | None = None, action: str = "click", text: str | None = None, value: str | None = None,
         role: str | None = None, window: str | None = None, mark: int | None = None, verify: bool = True,
-        format: str = "text", after: str | None = None) -> str | list[str | Image]:
+        format: str = "text", after: str | None = None, target: str | None = None) -> str | list[str | Image]:
     """Do something to ONE element, found by text= (its name/label), by mark= (a number from
-    screenshot(marks=True)) or by ref= (from ui()). act(text='Login') clicks the control named Login:
+    screenshot(marks=True)), by ref= (from ui()) or by target= (an object from objects(), in plain
+    words: target='yellow button top right', 'GAME LOOP text', 'o12'; unsure = refused with candidates). act(text='Login') clicks the control named Login:
     accessibility tree first (exact name, else a unique partial match; role='button'/'link'/'entry'/
     'menuitem'… narrows it), then OCR'd text; several matches = refused with the candidates, nothing done.
     window= the app window (default active); the search covers its menus, popups and dialogs too.
@@ -662,13 +663,13 @@ def act(ref: str | None = None, action: str = "click", text: str | None = None, 
     js = format == "json"
     with _A11Y_LOCK:
         if not after:
-            return _act_any(ref, action, text, value, role, window, mark, verify, js=js)
+            return _act_any(ref, action, text, value, role, window, mark, verify, js=js, target=target)
         look = (_win_of(a11y.REFS.get(ref)[1]) if ref is not None else _mark(mark, window)[0] if mark is not None
                 else xutil.resolve_window(window))
         _refuse_viewer(look)
         xutil.focus_window(look)  # raised now, so the raise doesn't count as the action's change
         before = _grab_win(look)
-        out = _act_any(ref, action, text, value, role, window, mark, verify, js=js)
+        out = _act_any(ref, action, text, value, role, window, mark, verify, js=js, target=target)
     ch, line, mp, shot = _screen_after(look, before, after, settle=not verify)  # AFTER already waited
     if js:
         out = {**out, "screen": ch, **({"map": mp} if mp else {}), **({"shot": shot[0]} if shot else {})}
@@ -737,13 +738,32 @@ def _point_act(win: xutil.Win, x: int, y: int, a: str, value: str | None, what: 
     return f"mouse {btn}x{n} at {x},{y}"
 
 
-def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float = 3.0, js: bool = False):
+def _act_any(ref, action, text, value, role, window, mark, verify, cap_s: float = 3.0, js: bool = False,
+             target: str | None = None):
     a = action.lower().replace("-", "_")
-    if sum(v is not None for v in (ref, mark)) > 1 or (ref is None and mark is None and not text):
-        raise RuntimeError("act needs one of text= (a name), mark= (screenshot(marks=True)) or ref= (ui())")
-    content = value if value is not None else (text if ref is not None else None)
+    if sum(v is not None for v in (ref, mark, target)) > 1 or (ref is None and mark is None and target is None
+                                                               and not text):
+        raise RuntimeError("act needs one of text= (a name), target= (objects()), mark= (screenshot(marks=True)) "
+                           "or ref= (ui())")
+    content = value if value is not None else (text if ref is not None or target is not None else None)
     before: list | None = None
-    if ref is not None:
+    if target is not None:
+        win = xutil.resolve_window(window)
+        _touch(win)
+        before = _elements(win)
+        title0 = xutil.window_name(win.id)
+        o, conf = _target_obj(win, target, before)
+        what = _obj_what(o, win)
+        if o.ref and _ref_alive(o.ref):
+            _refuse_viewer(win)
+            res = f"{what} ({conf:.2f}): " + _act(o.ref, a, content)
+            if a in _LOOKS:
+                return {"ok": True, "did": a, "result": res} if js else res
+        elif a in _LOOKS:
+            raise RuntimeError(f"{what} has no accessibility element to {a}")
+        else:
+            res = f"{what} ({conf:.2f}): " + _point_act(win, *o.point, a, content, what)
+    elif ref is not None:
         if a in _LOOKS:
             res = _act(ref, a, content)
             return {"ok": True, "did": a, "result": res} if js else res
@@ -999,9 +1019,12 @@ def _clear_stuck_modifiers() -> None:
 
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
               count=1, direction="down", amount=3, window=None, hold_ms=xutil.HOLD_MS,
-              coords="screen", find=None, mark=None, win: xutil.Win | None = None) -> str:
+              coords="screen", find=None, mark=None, win: xutil.Win | None = None, target=None,
+              to=None) -> str:
     """One raw input action with every safety check; shared by input() and sequence().
-    win: window= already resolved (sequence() resolves it once for all its steps)."""
+    win: window= already resolved (sequence() resolves it once for all its steps).
+    target: an object (objects(), in words or 'o3'); to: where a drag ends (objects.parse_to)."""
+    want = target  # below, `target` is the window
     if a == "mouse":
         mx, my = xutil.mouse_location()
         return f"pointer at {mx},{my}; {_status()}"
@@ -1023,7 +1046,16 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     if target is not None:
         _touch(target)  # keep a running recorder alive; plain input never starts a 10 fps one
     found = ""
-    if mark is not None:
+    obj = None
+    if want is not None:
+        if a not in ("click", "move", "drag"):
+            raise RuntimeError("target= works with click, move and drag")
+        if target is None:
+            raise RuntimeError("target= needs window= (the window the object is on); nothing sent")
+        obj, conf = _target_obj(target, want)
+        x, y = obj.point
+        found = f" on {_obj_what(obj, target)} ({conf:.2f})"
+    elif mark is not None:
         if a not in ("click", "move"):
             raise RuntimeError("mark= works with click and move")
         mw, m = _mark(mark, window)
@@ -1040,6 +1072,14 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     else:
         x, y = _point(target, x, y, coords)
         x2, y2 = _point(target, x2, y2, coords)
+    if to is not None:
+        if a != "drag":
+            raise RuntimeError("to= is where a drag ends: input('drag', target=..., to='down 300')")
+        if target is None or x is None or y is None:
+            raise RuntimeError("to= needs window= and a start (target= or x,y)")
+        from . import objects as objlib
+        x2, y2, _how = objlib.parse_to(to, target, (x, y), src=obj, objs=objlib.last(target),
+                                       find=lambda q: _detect_objs(target))
     if a in ("click", "drag") and (x is None or y is None):
         raise RuntimeError(f"{a} needs x and y (or find= / mark=)")
     if target is not None:
@@ -1106,6 +1146,10 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     at = f" at {pointspec.fmt(x, y, target)}{found}" if a in ("click", "move") else ""
     if a == "drag":
         at = f" {pointspec.fmt(x, y, target)} -> {pointspec.fmt(x2, y2, target)}"
+        if obj is not None:  # its remembered box follows it, so its id keeps working
+            from . import objects as objlib
+            objlib.moved(target, obj, x2 - x, y2 - y)
+            at = f"{found}{at}"
     return f"{a}{at} ok{went}{note}"
 
 
@@ -1115,7 +1159,8 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
           button: str = "left",
           count: int = 1, direction: str = "down", amount: int = 3, window: str | None = None,
           hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None,
-          mark: int | None = None, after: str | None = None) -> str | list[str | Image]:
+          mark: int | None = None, after: str | None = None, target: str | None = None,
+          to: str | None = None) -> str | list[str | Image]:
     """Raw keyboard/mouse (to click a control by name, act(text=) is simpler). ALWAYS pass window=
     (id/'pid:N'/title): it is focused and verified before anything is sent, and pointer coords must lie
     on it. Keys/text are refused if they would land in Claude's own terminal. action:
@@ -1152,7 +1197,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
         before = _grab_win(look)
     out = _do_input(a, keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
-                    coords=coords, find=find, mark=mark, win=win)
+                    coords=coords, find=find, mark=mark, win=win, target=target, to=to)
     time.sleep(0.02)  # let the action land so _status() reports the window it leaves focused
     lines = []
     shot = None
@@ -1628,7 +1673,7 @@ def _expect_check(expect: str, wid: str | None, before) -> tuple[bool, str]:
 
 
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
-              "find", "coords", "mark"}
+              "find", "coords", "mark", "target", "to"}
 _WAIT_KEYS = {"ms", "until", "target", "text", "timeout", "quiet_ms"}
 
 
@@ -1642,7 +1687,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     (screen px). Each step is a dict with "do" plus input() params:
       {"do": "click", "x": 200, "y": 300} | {"do": "click", "find": "Save"} | {"do": "click", "mark": 12} |
       {"do": "key", "keys": "Escape"} | {"do": "type", "text": "hi"} | {"do": "scroll", ...} |
-      {"do": "drag", ...} | {"do": "move", ...} |
+      {"do": "drag", ...} | {"do": "move", ...} | {"do": "drag", "target": "GAME LOOP text", "to": "down 300"} |
       {"do": "wait", "until": "title", "text": "Results"} | {"do": "wait", "until": "stable"} |
       {"do": "wait", "until": "text", "text": "Done", "timeout": 5} | {"do": "wait", "ms": 500} |
       {"do": "shot", "label": "after click"} (snapshot of the window, or the screen) |
@@ -1793,6 +1838,93 @@ def screenshot(window: str | None = None, region: str | None = None, max_side: i
         note += (f"; window origin {rect[0]},{rect[1]}: w:x = screen_x - {rect[0]}, "
                  f"w:y = screen_y - {rect[1]} (pass 'w:..' or 's:..' strings to input)")
     return [note, Image(data=data, format="jpeg")]
+
+
+OBJECTS_LIMIT = 150  # objects() lines listed (query= finds the rest)
+
+
+@look_tool
+def objects(window: str | None = None, query: str | None = None, format: str = "text") -> str:
+    """Everything on a window as named objects, one line each:
+    'o3 shape "GAME LOOP" yellow  w:640,210 120x40  center' (id, kind, label, colour, centre in window
+    px, size, where in a 3x3 grid of the window). Merges the accessibility tree, OCR'd text blocks and
+    ink (shapes, notes, images, icons: what differs from the background); text inside a shape is its
+    label. Then act(target='o3') or input('drag', window=..., target='o3', to='down 300'); targets also
+    work in plain words without this call: target='yellow button top right', 'GAME LOOP text'.
+    Ids last until the window's next objects() (or a target= given in words, which detects afresh).
+    query='yellow button top right': how that target resolves (best + candidates with scores; under
+    0.6, or a runner-up within 0.1, a target= is refused). format='json': {"objects": [{id, kind, label,
+    color, box (screen px), at (w: point), where, source}]}."""
+    from . import objects as objlib
+    win = xutil.resolve_window(window)
+    t0 = time.perf_counter()
+    objs = _detect_objs(win)
+    ms = objlib.LAST_MS.get((xutil.current_display(), win.id), {})
+    ms = {**ms, "total": round((time.perf_counter() - t0) * 1000)}
+    hits = None
+    if query:
+        best, conf, runners = objlib.resolve(objs, query)
+        hits = [(conf, best)] + [(objlib.score_of(objs, query, o), o) for o in runners] if best else []
+    if format == "json":
+        def one(o, s=None):
+            return {"id": o.id, "kind": o.kind, "label": o.label, "color": o.color, "box": list(o.box),
+                    "at": objlib.wpt(*o.point, win), "where": o.where, "source": o.source,
+                    **({"score": s} if s is not None else {})}
+        return {"ok": True, "window": win.hex, "ms": ms,
+                "objects": [one(o, s) for s, o in hits] if hits is not None else [one(o) for o in objs]}
+    head = (f"{len(objs)} objects on {win.hex} {win.title!r} ({ms['total']} ms, OCR {ms.get('ocr', '?')}"
+            f"+{ms.get('ocr2', '?')}): "
+            f"act(target='o3') / input('drag', window=..., target='o3', to='down 300'); ids last until the "
+            "next objects() of this window")
+    if hits is not None:
+        if not hits:
+            return f"{head}\nno object matches {query!r}"
+        try:
+            objlib.choose(objs, query, win)
+            verdict = f"target={query!r} -> {hits[0][1].id}"
+        except RuntimeError:
+            verdict = f"target={query!r} would be refused (unsure): pass an id or more words"
+        return "\n".join([head, verdict] + [f"{s:.2f} {objlib.line(o, win)}" for s, o in hits])
+    lines = [objlib.line(o, win) for o in objs[:OBJECTS_LIMIT]]
+    if len(objs) > OBJECTS_LIMIT:
+        lines.append(f"… {len(objs) - OBJECTS_LIMIT} more (query= finds them)")
+    return "\n".join([head] + (lines or ["(nothing found)"]))
+
+
+def _detect_objs(win: xutil.Win, els: list | None = None, raise_: bool = False) -> list:
+    """objects.detect() of win now (one OCR pass). raise_: raise and focus it first, so what is read is
+    the window itself, not something covering it (before acting on what is found)."""
+    from . import objects as objlib
+    if raise_:
+        _refuse_viewer(win)
+        raised = xutil.active_window_id() != win.id
+        xutil.focus_window(win)
+        if raised:
+            time.sleep(0.15)  # let it repaint once raised
+    with _A11Y_LOCK:
+        if els is None:
+            els = _elements(win)
+        return objlib.detect(win, img=_grab_win(win), elements=els)
+
+
+def _target_obj(win: xutil.Win, want: str, els: list | None = None):
+    """(object, confidence) target= means on win; refused (RuntimeError with candidates) when unsure.
+    An id ('o3') is from win's last objects(); words detect afresh."""
+    from . import objects as objlib
+    if re.fullmatch(r"(?:the\s+)?o\d+", want.strip().lower()):
+        objs = objlib.last(win)
+        if objs is None:
+            raise RuntimeError(f"no objects() of {win.hex} yet: call objects(window) first, or name the object "
+                               "in words (target='yellow button top right'); nothing sent")
+        if xutil.active_window_id() != win.id:
+            xutil.focus_window(win)
+        return objlib.choose(objs, want, win)
+    return objlib.choose(_detect_objs(win, els, raise_=True), want, win)
+
+
+def _obj_what(o, win: xutil.Win) -> str:
+    """'o3 shape "GAME LOOP" yellow': what a target hit, for results."""
+    return f"{o.id} {o.kind}" + (f' "{o.label[:50]}"' if o.label else "") + f" {o.color}"
 
 
 _MARKS: dict = {}       # (display, window id) -> the marks of its last marked screenshot
