@@ -115,7 +115,7 @@ class Grabber:
 
     def __init__(self, rect: tuple[int, int, int, int], display: str | None = None):
         self._xcb, self._shm_lib, self._libc = _load()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # grab_small calls grab() while holding it
         self._c = None
         self._shmid, self._addr, self._seg, self._shm_size = -1, None, 0, 0
         name = display or xutil.current_display() or os.environ.get("DISPLAY", "")
