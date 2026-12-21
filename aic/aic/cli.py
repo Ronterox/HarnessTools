@@ -37,7 +37,7 @@ def _root():
 def _sid(root):
     sid = paths.attached(root)
     if not sid:
-        raise worker.WorkerError("no worker session found for %s; start `claude` there" % root)
+        raise worker.WorkerError("no worker session found for %s; start `claude` there, or `aic start`" % root)
     os.makedirs(paths.session_dir(root, sid), exist_ok=True)
     return sid
 
@@ -124,6 +124,8 @@ def main(argv=None):
     p = sub.add_parser("attach", help="pin a worker session (or --auto)")
     p.add_argument("sid", nargs="?")
     p.add_argument("--auto", action="store_true")
+    p = sub.add_parser("start", help="attach to the live worker here; none: start `claude` in a detached tmux window")
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("watch", help="tail worker transcript into the trace")
@@ -322,6 +324,13 @@ def main(argv=None):
                                                   .get(state, "dim"), state, 5), so("bold", _shown(s["title"]))))
         elif a.cmd == "attach":
             print(so.say("attached: %s" % worker.attach(root, None if a.auto else a.sid)))
+        elif a.cmd == "start":
+            r = worker.start(root)
+            if r["notice"] and not a.json:
+                sys.stderr.write("%s: %s\n" % (se("note", "note"), r["notice"]))
+            print(json.dumps(r) if a.json else so.say("%s: %s%s" % (
+                "started a worker" if r["started"] else "attached to the running worker", r["session_id"],
+                " (see it: %s)" % r["where"] if r["where"] else "")))
         elif a.cmd == "status":
             st = worker.status(root)
             print(json.dumps(st) if a.json else "\n".join(

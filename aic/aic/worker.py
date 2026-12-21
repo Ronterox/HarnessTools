@@ -1,4 +1,4 @@
-"""Worker-facing commands: init, sessions, attach, submit, hold, continue.
+"""Worker-facing commands: init, sessions, attach, start, submit, hold, continue.
 
 The human's words reach the worker as real user input, typed into the
 worker's tmux pane (recorded by the hook from $TMUX_PANE). Claude Code queues
@@ -9,9 +9,12 @@ Code's "send now" (ctrl+x ctrl+s), which interrupts the running tool.
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import time
+import uuid
 
 from . import docs, hook, paths, prompts, style, userstate
 
@@ -33,6 +36,11 @@ class WorkerError(Exception):
 
 
 # -- init ---------------------------------------------------------------------
+def _ours(h):
+    c = h.get("command") or ""
+    return c.endswith("/aic hook") or c.endswith("/aic-hook")
+
+
 def init(root, bin_path):
     d = paths.aic_dir(root)
     for sub in ("sessions", "workers"):
@@ -52,12 +60,8 @@ def init(root, bin_path):
     hooks = settings.setdefault("hooks", {})
     cmd = "%s-hook" % bin_path
 
-    def ours(h):
-        c = h.get("command") or ""
-        return c.endswith("/aic hook") or c.endswith("/aic-hook")
-
     for ev in HOOK_EVENTS:
-        groups = [g for g in hooks.get(ev, []) if not any(ours(h) for h in g.get("hooks", []))]
+        groups = [g for g in hooks.get(ev, []) if not any(_ours(h) for h in g.get("hooks", []))]
         entry = {"hooks": [{"type": "command", "command": cmd, "timeout": 10}]}
         if ev in HOOK_MATCHERS:
             entry["matcher"] = HOOK_MATCHERS[ev]
@@ -65,7 +69,7 @@ def init(root, bin_path):
         hooks[ev] = groups
     # Drop legacy PostToolUseFailure entries installed by earlier versions of aic.
     if "PostToolUseFailure" in hooks:
-        kept = [g for g in hooks["PostToolUseFailure"] if not any(ours(h) for h in g.get("hooks", []))]
+        kept = [g for g in hooks["PostToolUseFailure"] if not any(_ours(h) for h in g.get("hooks", []))]
         if kept:
             hooks["PostToolUseFailure"] = kept
         else:
@@ -133,6 +137,136 @@ def attach(root, sid):
         return paths.attached(root)
     paths.write_text(p, sid + "\n")
     return sid
+
+
+# -- start --------------------------------------------------------------------
+START_WAIT = 30  # seconds a new worker has to report through its hook
+# What a claude that has just started may ask before it works. aic never answers: it says where to.
+LOGIN = re.compile(r"Select login method|Not logged in|run /login", re.I)
+ASKS = ((re.compile(r"Trust this folder|Do you trust|trust the files"), "whether you trust this folder"),
+        (LOGIN, "you to log in"),
+        (re.compile(DIALOG.pattern + "|[Ee]nter to confirm"), "a question"))
+
+
+def live(root):
+    """The records of the workers whose Claude Code still runs, the one auto-attach prefers first."""
+    out = {}
+    for w in paths.workers(root):  # (newest first: of two records of one process, it is in the newer session now)
+        if w.get("state") != "ended" and w.get("tty") and paths.tty(w.get("pid")) == w["tty"]:
+            out.setdefault(w["pid"], w)
+    return sorted(out.values(), key=paths._auto_key, reverse=True)
+
+
+def _unrecorded(root):
+    """(pid, tty) of a claude in a terminal at the project root that never reported to aic (it waits at a
+    prompt, or it started before `aic init`), or None."""
+    known, here = {w.get("pid") for w in paths.workers(root)}, os.path.realpath(root)
+    for pid in (int(p) for p in (os.listdir("/proc") if os.path.isdir("/proc") else []) if p.isdigit()):
+        try:
+            if pid in known or os.readlink("/proc/%d/cwd" % pid) != here:
+                continue
+            with open("/proc/%d/cmdline" % pid, "rb") as f:
+                argv = f.read().decode("utf-8", "replace").split("\0")
+        except OSError:
+            continue
+        tty = paths.tty(pid)  # (a `claude -p` of aic's has a pipe there)
+        if tty and not {"-p", "--print"} & set(argv) \
+                and any({"claude", "claude-code"} & set(a.split("/")) for a in argv[:2]):
+            return pid, tty
+    return None
+
+
+def _hooked(root):
+    for name in ("settings.local.json", "settings.json"):
+        try:
+            groups = paths.read_json(os.path.join(root, ".claude", name), {})["hooks"]["SessionStart"]
+            if any(_ours(h) for g in groups for h in g["hooks"]):
+                return True
+        except (KeyError, TypeError, AttributeError):
+            pass
+    return False
+
+
+def _worker_cmd():
+    """The argv that starts a worker: `worker_cmd` of the user's own $XDG_CONFIG_HOME/aic/settings.json, default
+    `claude`. Never the project's: it is a command to run, and a project can come from anywhere."""
+    from . import readers
+    p = os.path.join(os.path.dirname(readers.user_dir()), "settings.json")
+    s = paths.read_json(p, {})
+    cmd = s.get("worker_cmd", "claude") if isinstance(s, dict) else "claude"
+    try:
+        words = shlex.split(cmd) if isinstance(cmd, str) else []
+    except ValueError:
+        words = []
+    if not words:
+        raise WorkerError("worker_cmd in %s is not a command line: %r" % (p, cmd))
+    exe = shutil.which(os.path.expanduser(words[0]))
+    if not exe:
+        raise WorkerError("`%s` not found on PATH: install Claude Code, or set worker_cmd in %s" % (words[0], p))
+    return [os.path.abspath(exe)] + words[1:]
+
+
+def _launch(root):
+    """A new claude in a detached tmux window (a detached session outside tmux) -> its worker record."""
+    if not _hooked(root):
+        raise WorkerError("aic's hooks are not in this project's .claude/settings.local.json: run `aic init` in %s, "
+                          "then try again" % root)
+    other = _unrecorded(root)
+    if other:
+        raise WorkerError("claude already runs here (pid %d on %s) but has not reported to aic: answer what it asks "
+                          "there, or restart it so it loads aic's hooks" % other)
+    cmd, sid = _worker_cmd(), str(uuid.uuid4())
+    if not shutil.which("tmux"):
+        raise WorkerError("tmux not found on PATH: aic needs it to reach a worker; install it")
+    # (-c is a tmux format: # doubled)
+    what = ["-P", "-F", "#{pane_id} #{window_id} #{socket_path}", "-n", "claude", "-c", root.replace("#", "##"),
+            "--"] + cmd + ["--session-id", sid]
+    if os.environ.get("TMUX"):
+        out = _tmux("new-window", "-d", *what)
+    else:
+        name = "aic-%s-%s" % (re.sub(r"[^\w-]", "_", os.path.basename(root)), sid[:4])
+        out = _tmux("new-session", "-d", "-s", name, "-x", "200", "-y", "50", *what)
+    pane, window, sock = out.strip().split(" ", 2)
+    where = "tmux window %s" % window if os.environ.get("TMUX") else "`tmux attach -t %s`" % name
+    end = time.time() + START_WAIT
+    while True:
+        w = paths.worker(root, sid)
+        ready = isinstance(w, dict) and bool(w.get("pid") and w.get("pane"))
+        try:
+            lines = _screen(pane, sock)
+        except WorkerError:
+            raise WorkerError("claude exited right after it started: run `%s` in %s to see why"
+                              % (shlex.join(cmd), root))
+        text = "\n".join(lines)
+        for rx, asks in ((LOGIN, "you to log in"),) if ready else ASKS:
+            if rx.search(text):
+                raise WorkerError("the new claude asks %s: answer it in %s, then try again" % (asks, where))
+        late = time.time() >= end
+        if ready and (late or any(l.lstrip().startswith("❯") for l in lines)):  # (its input box is there)
+            return w, where
+        if late:
+            raise WorkerError("claude started but aic's hook did not report in %d s: look at it in %s (`aic init` "
+                              "reinstalls the hooks)" % (START_WAIT, where))
+        time.sleep(0.2)
+
+
+def start(root):
+    """Attach to the project's live worker; when there is none, start one first. Calls take turns (a lock),
+    so two at once start one. -> {session_id, started, pane, where: how to see a new one (else None), notice: one
+    line for the human (else None)}"""
+    with paths.locked(os.path.join(paths.aic_dir(root), "start")):
+        found, att, where = live(root), paths.attached(root), None
+        w = next((x for x in found if x["session_id"] == att), found[0] if found else None)
+        started = w is None
+        if started:
+            w, where = _launch(root)
+        sid = w["session_id"]
+        if paths.attached(root) != sid:
+            attach(root, sid)
+    s = paths.read_json(prompts.settings_path(root), {})
+    notice = "worker_cmd in .aic/settings.json is ignored: only your own $XDG_CONFIG_HOME/aic/settings.json (default " \
+        "~/.config) sets it" if isinstance(s, dict) and "worker_cmd" in s else None
+    return {"session_id": sid, "started": started, "pane": w.get("pane"), "where": where, "notice": notice}
 
 
 def status(root):

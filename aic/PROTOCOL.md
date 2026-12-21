@@ -83,6 +83,29 @@ that process is alive, owns the pane's terminal and is in its foreground.
 `pane` becomes null on `SessionEnd`. Auto-attach prefers live workers with the
 latest `prompted` (prompt/session start), so tool calls don't flip it.
 
+### Starting a worker
+
+`aic start [--json]` prints `{"session_id", "started", "pane", "where",
+"notice"}` (`notice`: a line for the human, or null; without `--json` on stderr).
+
+- A live worker (a record not `ended` whose process still owns its terminal):
+  aic attaches to it and starts nothing (`started: false`, `where: null`).
+- None: it runs `worker_cmd` of the user's own
+  `${XDG_CONFIG_HOME:-~/.config}/aic/settings.json` (default `claude`) with
+  `--session-id <new uuid>` and no other flag, at the project root, in a new
+  window of the current tmux session that takes no focus, or outside tmux in a
+  new detached session `aic-<project>-<id>`. `where` says how to see it. Then
+  it waits, 30 s at most, for the hook's record and the input box, and attaches.
+- Calls take turns (`.aic/start.lock`): two at once start one.
+- It fails with one line that says what to do, and never types into that pane:
+  no hooks (`aic init`), no tmux, no `claude`, claude exited, claude asks
+  something (whether the folder is trusted, a login, any other question), no
+  report from the hook in time. A claude that runs at the root without a
+  record (it waits at such a question, or started before `aic init`) is an
+  error too, not a reason to start a second one.
+- A `worker_cmd` in the project's `.aic/settings.json` is never run (it may have
+  come with the repo): `notice` says it was ignored.
+
 ## trace.jsonl events
 
 The file is append-only and `seq` is stable across watcher restarts (it
@@ -1365,6 +1388,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic init` | create `.aic/`, install hooks into `.claude/settings.local.json`, set up the readers engine's venv when it is missing (downloads its pinned packages once) | message |
 | `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, attached}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
+| `aic start [--json]` | attach to the project's live worker; when there is none, start `claude` in a detached tmux window first (see Starting a worker) | one line / JSON |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
 | `aic watch [--no-auto-compile]` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Recompiles the concept docs after a worker's turn (Concepts, After a turn; not with `--no-auto-compile`). Exits when stdin closes or on SIGTERM (stopping those compiles). Writes watch.pid. | log lines |
 | `aic compile --after-turn SID` | (run by `aic watch`) every concept doc with an index, once, recording what the turn built (Concepts, After a turn) | one line per doc |
