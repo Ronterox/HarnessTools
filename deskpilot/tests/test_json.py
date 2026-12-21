@@ -127,6 +127,21 @@ def test_track_look_json(fake_x, monkeypatch):
     assert d["coords"] == "screen" and d["note"] is None and d["grab_ms"] >= 0
 
 
+def test_clipboard_takes_json_objects_lists_and_text(monkeypatch):
+    got = []
+    monkeypatch.setattr(xutil, "clipboard_set", got.append)
+    doc = {"type": "excalidraw/clipboard", "elements": [], "note": "café"}
+    assert server.clipboard(doc).startswith(f"clipboard set ({len(json.dumps(doc, ensure_ascii=False))} chars)")
+    assert server.clipboard([1, 2]).startswith("clipboard set (6 chars)")
+    assert server.clipboard("plain").startswith("clipboard set (5 chars)")
+    assert server.clipboard(True).startswith("clipboard set (4 chars)")
+    assert json.loads(got[0]) == doc and "café" in got[0] and got[1:] == ["[1, 2]", "plain", "true"]
+    # Claude Code turns a JSON-looking string into an object before calling: the schema must accept it
+    props = {t.name: t for t in server.mcp._tool_manager.list_tools()}["clipboard"].parameters["properties"]
+    kinds = {a.get("type") for a in props["text"]["anyOf"]}
+    assert {"string", "object", "array", "null"} <= kinds
+
+
 def test_clip_json(fake_x, monkeypatch):
     from test_motion import frames, FakeRec
     fr = frames()

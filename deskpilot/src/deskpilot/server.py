@@ -32,6 +32,9 @@ Everyday tasks, one call per step:
 - input() is raw keys/mouse (input('key', keys='ctrl+l', window=...)); wait(until='title'|'stable'|
   'text') instead of sleeps. Windows: id (0x...), 'pid:N', or title/app substring; omitted = active.
   Coordinates are screen px. Test your own GUI apps on window(launch, display='sandbox').
+- Canvas / raw-input apps (Excalidraw, drawing, forms driven by raw clicks/keys/paste): batch
+  click + key + wait + shot into ONE sequence() (or run()) call, not separate input/wait/screenshot
+  calls: every tool call costs a round trip. clipboard(text=) takes JSON objects/lists as-is.
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
 policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
@@ -1492,11 +1495,14 @@ def _mark(n: int, window: str | None) -> tuple[xutil.Win, dict]:
 
 
 @look_tool
-def clipboard(text: str | None = None) -> str:
-    """Get the clipboard (no args) or set it (text=). Paste with input('key', keys='ctrl+v')."""
+def clipboard(text: str | dict | list | int | float | bool | None = None) -> str:
+    """Get the clipboard (no args) or set it (text=). Paste with input('key', keys='ctrl+v').
+    A JSON object/list (e.g. Excalidraw clipboard JSON) can be passed as-is: it is stored as JSON text."""
     if text is None:
         c = xutil.clipboard_get()
         return c if len(c) < 20000 else c[:20000] + "\n… (truncated)"
+    if not isinstance(text, str):  # clients parse JSON-looking strings into objects before calling
+        text = json.dumps(text, ensure_ascii=False)
     xutil.clipboard_set(text)
     return f"clipboard set ({len(text)} chars)"
 
