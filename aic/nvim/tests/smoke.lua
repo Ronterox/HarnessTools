@@ -3332,9 +3332,20 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   -- hover: beside the cursor (the cursor stays), a second K enters, a move closes it
   vim.api.nvim_win_set_cursor(0, { 3, 8 })
   feed('K')
-  ok(wait(5000, function() return #other_wins() == 1 end), 'K: a hover opens')
+  ok(#other_wins() == 1, 'K: a hover opens at once (from the index)')
   local hw = other_wins()[1]
-  local hov = hw and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hw), 0, -1, false) or {}
+  local function tick() -- (what closes a hover is set up on the next tick)
+    wait(20, function() return false end)
+  end
+  local function hover_now()
+    return hw and vim.api.nvim_win_is_valid(hw) and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hw), 0, -1, false) or {}
+  end
+  local first = hover_now()
+  ok(first[1] == 'server_app/log_in/count_failures  mismatch' and vim.tbl_contains(first, '  server.py:11-12  failures')
+    and not vim.tbl_contains(first, 'server.py:failures'), 'with status and code, no graph yet: ' .. vim.inspect(first))
+  ok(wait(5000, function() return vim.tbl_contains(hover_now(), 'server.py:failures') end) and vim.deep_equal(other_wins(), { hw }),
+    'the CLI\'s answer adds the graph in the same window')
+  local hov = hover_now()
   local ht = table.concat(hov, '\n')
   ok(vim.api.nvim_get_current_buf() == docbuf, 'the cursor stays in the doc')
   ok(hov[1] == 'server_app/log_in/count_failures  mismatch' and hov[2] == 'pending build' and hov[3] == 'per `user`'
@@ -3357,9 +3368,12 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   -- a stale result is dropped
   vim.api.nvim_win_set_cursor(0, { 2, 8 })
   feed('K')
+  tick()
   vim.api.nvim_win_set_cursor(0, { 5, 4 })
+  vim.api.nvim_exec_autocmds('CursorMoved', {})
+  ok(wait(1000, function() return #other_wins() == 0 end), 'the cursor moved meanwhile: its hover closes')
   wait(3000, function() return #other_wins() > 0 end)
-  ok(#other_wins() == 0, 'the cursor moved meanwhile: its hover never opens')
+  ok(#other_wins() == 0, 'and the CLI\'s answer does not open it again')
   -- no code yet: comment, status, nothing else
   vim.api.nvim_win_set_cursor(0, { 6, 4 })
   feed('K')
@@ -3367,6 +3381,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   hov = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, -1, false)
   ok(vim.deep_equal(hov, { 'server_app/export_notes  to build', 'pending build', 'to come' }),
     'no code yet: status, pending build (the CLI\'s words) and comment only: ' .. vim.inspect(hov))
+  tick()
   vim.api.nvim_exec_autocmds('BufEnter', {})
   wait(500, function() return #other_wins() == 0 end)
   -- a new, unsaved line: its comment, and "not indexed yet"
@@ -3453,6 +3468,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
   hov = #other_wins() == 1 and vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(other_wins()[1]), 0, 4, false) or {}
   ok(vim.deep_equal(hov, { 'server_app/lock_screen  ok', 'first', 'second `x`', 'third]52;c;SGk=' }),
     'each line of it a line, control characters gone: ' .. vim.inspect(hov))
+  tick()
   vim.api.nvim_exec_autocmds('BufEnter', {})
   wait(500, function() return #other_wins() == 0 end)
   ok(#vim.api.nvim_list_bufs() == nbufs, 'no buffer left behind')
@@ -3469,6 +3485,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"","structu
     if x[4].conceal == ' ' then gap = txt end
   end
   ok(url == 'https://example.com/x' and gap == '](', 'a link shows its target, dimmed: ' .. tostring(url))
+  tick()
   vim.api.nvim_exec_autocmds('BufEnter', {})
   wait(500, function() return #other_wins() == 0 end)
   vim.cmd('silent edit!')

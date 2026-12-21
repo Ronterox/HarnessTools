@@ -198,7 +198,8 @@ first) and when nothing is pending. `plan` and `grill` may rewrite the doc
 In a concept doc, on a concept line:
 
   `K`               the concept at a glance: status, note, diagnostics, what
-                  changing it touches and its code graph
+                  changing it touches and its code graph (it opens at
+                  once; the graph follows in the same float)
   `gd`              its code, in this window
   `gt`              the tests that reach it (also in code files)
   `<leader>zT`      `:Aic touch`: what changing it touches: code, concepts

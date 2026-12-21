@@ -156,14 +156,17 @@ local function covering(root, rel)
 end
 
 local function indent(raw)
-  local n = 0
-  for c in (raw:match('^[ \t]*')):gmatch('.') do
+  local blank, n = raw:match('^[ \t]*'), 0
+  if not blank:find('\t', 1, true) then
+    return #blank
+  end
+  for c in blank:gmatch('.') do
     n = c == '\t' and (n + 4 - n % 4) or n + 1
   end
   return n
 end
 
--- A concept doc's concepts, as aic's concepts.tree() reads them: { line, key, name, parent (node),
+-- A concept doc's concepts, as aic's concepts.tree() reads them: { line, key, name, text, parent (node),
 -- comment = { the line's own // text, then its // lines } }.
 function M.tree(lines)
   local nodes, stack, seen = {}, {}, {}
@@ -185,13 +188,13 @@ function M.tree(lines)
         local parent = stack[#stack] and stack[#stack].node
         local name = s:match('^[-*+#>%s]*({.*})') or s:match('^[-*+#>%s]*([^%s/]+)') or s
         if name:sub(1, 1) ~= '{' then
-          name = name:gsub('[:,;%.]+$', '') ~= '' and name:gsub('[:,;%.]+$', '') or name
+          name = name:match('^(.*[^:,;%.])') or name
         end
         local path = (parent and parent.path .. '/' or '') .. name
         seen[path] = (seen[path] or 0) + 1
         local inline = s:match('//%s*(.-)%s*$')
         local n = { line = i, path = path, key = seen[path] == 1 and path or (path .. '#' .. seen[path]), name = name,
-          parent = parent, indent = ind, comment = { inline ~= '' and inline or nil } }
+          text = s, parent = parent, indent = ind, comment = { inline ~= '' and inline or nil } }
         table.insert(nodes, n)
         table.insert(stack, { indent = ind, node = n })
       end
@@ -297,8 +300,66 @@ local function pick_doc(c)
   return #cov == 1 and cov[1] or nil
 end
 
--- For other modules (expand): the concept at the cursor of a concept doc, the docs, the index.
-M.node_at, M.indexed, M.here, M.pick_doc = node_at, indexed, here, pick_doc
+-- The index's entry for concept `node` (of M.tree): the same key, else the only one whose line reads the same.
+function M.entry(idx, node)
+  local same, n = nil, 0
+  for _, c in ipairs(idx and idx.concepts or {}) do
+    if type(c) == 'table' then
+      if c.key == node.key then
+        return c
+      elseif c.text == node.text then
+        same, n = c, n + 1
+      end
+    end
+  end
+  return n == 1 and same or nil
+end
+
+-- What changing `entry`'s concept touches, from the index alone, as `aic touch` counts it: { code, tests: its
+-- branch's symbols; shared: the entries outside its branch and ancestors with some of that code }.
+function M.impact(idx, entry)
+  local syms, by_key, branch, up = {}, {}, { [entry.key or 0] = true }, {}
+  for _, s in ipairs(idx.symbols or {}) do
+    syms[s.id or 0] = s
+  end
+  for _, c in ipairs(idx.concepts or {}) do -- (a parent comes before its children)
+    by_key[c.key or 0] = c
+    branch[c.key or 0] = branch[c.key] or branch[c.parent_key] or nil
+  end
+  local p = by_key[entry.parent_key]
+  while p and not up[p.key] do
+    up[p.key] = true
+    p = by_key[p.parent_key]
+  end
+  local out, seen = { code = {}, tests = {}, shared = {} }, {}
+  local function add(to, ids)
+    for _, id in ipairs(ids or {}) do
+      if syms[id] and not seen[id] then
+        seen[id] = true
+        table.insert(to, syms[id])
+      end
+    end
+  end
+  add(out.code, entry.code)
+  add(out.tests, entry.tests)
+  for _, c in ipairs(idx.concepts or {}) do
+    if branch[c.key] then
+      add(out.code, c.code)
+      add(out.tests, c.tests)
+    end
+  end
+  for _, c in ipairs(idx.concepts or {}) do
+    if not branch[c.key] and not up[c.key] and vim.iter(c.code or {}):any(function(id)
+      return seen[id]
+    end) then
+      table.insert(out.shared, c)
+    end
+  end
+  return out
+end
+
+-- For other modules (expand, lsp): the concept at the cursor of a concept doc, the docs, the index.
+M.node_at, M.indexed, M.here, M.pick_doc, M.index, M.indent = node_at, indexed, here, pick_doc, index, indent
 
 ---------------------------------------------------------------------------
 -- tokens: what <CR>, t, r, gt, K and Q act on
@@ -875,6 +936,9 @@ function M.hover_lines(h, comment)
     table.insert(lines, c.pending)
     table.insert(marks, { #lines - 1, 0, #c.pending, 'AicExploreWarn' })
   end
+  if not comment and type(c.comment) == 'string' and c.comment ~= '' then
+    comment = { c.comment }
+  end
   local md = vim.list_extend({}, comment or {})
   if h.touch or (c.status ~= 'to-build' and not h.unknown) then -- (no code yet: its status says it all)
     vim.list_extend(md, c.messages or {})
@@ -926,14 +990,14 @@ local function quadrant(w, h)
   return x, y
 end
 
-local function open_hover(v, lines, marks, rules)
-  close_hover()
-  local maxw, maxh = math.floor(vim.o.columns * 0.75), math.floor(vim.o.lines * 0.5)
-  local w = 1
+-- The size hover `lines` need, `minw` columns or more, at most maxw x maxh (and 75% of the columns, 50% of
+-- the lines); the rules are drawn that wide.
+local function fit(lines, marks, rules, minw, maxw, maxh)
+  local w = minw
   for _, l in ipairs(lines) do
     w = math.max(w, vim.fn.strdisplaywidth(l))
   end
-  w = math.min(w, maxw)
+  w = math.max(minw, math.min(w, maxw, math.floor(vim.o.columns * 0.75)))
   for _, r in ipairs(rules) do
     lines[r] = ('─'):rep(w)
     table.insert(marks, { r - 1, 0, #lines[r], 'AicHoverRule' })
@@ -942,7 +1006,12 @@ local function open_hover(v, lines, marks, rules)
   for _, l in ipairs(lines) do
     h = h + math.max(1, math.ceil(vim.fn.strdisplaywidth(l) / w))
   end
-  h = math.min(h, maxh)
+  return w, math.max(1, math.min(h, maxh, math.floor(vim.o.lines * 0.5)))
+end
+
+local function open_hover(v, lines, marks, rules)
+  close_hover()
+  local w, h = fit(lines, marks, rules, 1, vim.o.columns, vim.o.lines)
   local b = { '╭', '─', '╮', '│', '╯', '─', '╰', '│' }
   local cfg = { relative = 'cursor', row = 1, col = 0, width = w, height = h, style = 'minimal',
     footer = { { '╼ ', 'FloatBorder' }, { 'λ aic', 'FloatBorder' }, { ' ╾', 'FloatBorder' } }, footer_pos = 'right' }
@@ -975,7 +1044,7 @@ local function open_hover(v, lines, marks, rules)
   end
   vim.bo[buf].modifiable = false
   local win = api.nvim_open_win(buf, false, cfg)
-  H.win, H.buf = win, buf
+  H.win, H.buf, H.up = win, buf, y == 'top'
   util.track_float(win)
   for o, val in pairs({ conceallevel = 3, concealcursor = 'n', wrap = true, linebreak = true, signcolumn = 'no',
     foldenable = false }) do
@@ -1009,9 +1078,14 @@ local function open_hover(v, lines, marks, rules)
   end
   on('q', close_hover, 'close')
   on('<Esc>', close_hover, 'close')
+  local from, at = api.nvim_get_current_win(), api.nvim_win_get_cursor(0)
   vim.schedule(function() -- (after this tick: the open itself is no cursor move)
     if H.win ~= win then
       return
+    end
+    local cur = api.nvim_get_current_win()
+    if cur ~= win and (cur ~= from or not vim.deep_equal(api.nvim_win_get_cursor(cur), at)) then
+      return close_hover() -- (`Kj` typed at once: moved before this tick)
     end
     local g = api.nvim_create_augroup('aic_hover', { clear = true })
     api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'BufEnter' }, { group = g, callback = function()
@@ -1028,7 +1102,96 @@ local function open_hover(v, lines, marks, rules)
   return win
 end
 
--- Hover of concept `q` (a key or L12) of `doc`; `key`: its key in the buffer (nil: look it up).
+-- Other text in the open hover, in place: its first line stays where it is and it grows down and to the right
+-- (one above the cursor grows up: down would cover the cursor's line).
+local function fill_hover(lines, marks, rules)
+  local pos, cfg = api.nvim_win_get_position(H.win), api.nvim_win_get_config(H.win)
+  local room = H.up and pos[1] + cfg.height or vim.o.lines - vim.o.cmdheight - pos[1] - 2
+  local w, h = fit(lines, marks, rules, cfg.width, vim.o.columns - pos[2] - 2, room)
+  local border = cfg.border
+  if w > cfg.width then -- (its right corner is not at the cursor any more)
+    border[3][1], border[5][1] = '╮', '╯'
+  end
+  put(H.buf, lines, marks)
+  api.nvim_win_set_config(H.win, { relative = cfg.relative, win = cfg.win, col = cfg.col, width = w, height = h,
+    row = H.up and cfg.row + cfg.height - h or cfg.row, border = border })
+end
+
+local function sgr(code, s)
+  return s ~= '' and ('\27[%sm%s\27[0m'):format(code, s) or ''
+end
+
+-- M.impact as concepts.py's touch_text writes it, in its colours (M.ansi reads them back).
+local function touch_text(im)
+  local out, own = {}, {}
+  local function section(name, items, none, fmt)
+    table.insert(out, sgr('1;36', name))
+    for _, x in ipairs(items) do
+      table.insert(out, '  ' .. fmt(x))
+    end
+    if #items == 0 then
+      table.insert(out, '  ' .. sgr('2', none))
+    end
+  end
+  local function span(s)
+    local symbol = s.symbol or ''
+    return sgr('38;5;173', s.file or s.id) .. sgr('36', (':%s-%s'):format(s.start or 1, s['end'] or s.start or 1))
+      .. (symbol ~= '' and '  ' .. sgr('1', symbol) or '')
+  end
+  local function unit(id) -- (`file:symbol`; a template piece's second word plain, as style.py leaves it)
+    local f, symbol, rest = id:match('^(.+):([%a_<][%w_.<>]*)(.*)$')
+    return f and sgr('38;5;173', f) .. sgr('2', ':') .. sgr('1', symbol) .. rest or sgr('38;5;173', id)
+  end
+  for _, s in ipairs(im.code) do
+    own[s.id] = true
+  end
+  section('code:', im.code, '(none)', span)
+  section('shares code with:', im.shared, '(nothing)', function(c)
+    local up, name = c.key:match('^(.*/)([^/]*)$')
+    local via = vim.tbl_map(unit, vim.tbl_filter(function(id)
+      return own[id]
+    end, c.code or {}))
+    return ('%s %s%s  %s %s'):format(sgr('36', 'L' .. (c.line or '?')), sgr('2', up or ''), sgr('1', name or c.key),
+      sgr('2', 'via'), table.concat(via, ', '))
+  end)
+  section('tests:', im.tests, '(none)', span)
+  return table.concat(out, '\n')
+end
+
+-- The hover of a concept from aic's files alone (no subprocess), as `aic hover --json` gives it but for the
+-- graph and what needs one. nil: the index does not have it.
+local function instant(root, doc, q, key)
+  local idx = index(root, doc)
+  local node, have = nil, {}
+  for _, n in ipairs(idx and M.tree(doc_lines(root, doc)) or {}) do
+    have[n.key] = true
+    if (key and n.key or 'L' .. n.line) == (key or q) then
+      node = n
+    end
+  end
+  local e = node and M.entry(idx, node)
+  if not e or (e.key ~= node.key and have[e.key]) then -- (a new line that reads like another one: not that one)
+    return nil
+  end
+  local d = cached_json(root .. '/.aic/concepts/diagnostics.' .. doc .. '.json')
+  local messages = {}
+  for _, it in ipairs(type(d) == 'table' and d.items or {}) do
+    if type(it) == 'table' and it.file == 'doc' and it.line == e.line and (it.message or '') ~= '' then
+      table.insert(messages, it.message)
+    end
+  end
+  local im = M.impact(idx, e)
+  local note = vim.trim((e.text or ''):match('//(.*)') or '')
+  return {
+    concept = { key = node.key, messages = messages, comment = vim.trim(note .. ' ' .. (e.note or '')),
+      status = e.status == 'ok' and e.judged == false and 'not checked' or e.status,
+      pending = (e.status == 'to-build' or e.status == 'mismatch') and 'pending build' or nil },
+    touch = #im.code > 0 and touch_text(im) or nil,
+  }
+end
+
+-- Hover of concept `q` (a key or L12) of `doc`; `key`: its key in the buffer (nil: look it up). What the index
+-- has opens at once; `aic hover` then fills in the rest (the graph), unless you moved on or entered it.
 function M.hover_concept(root, doc, q, key, comment)
   local req = { buf = api.nvim_get_current_buf(), win = api.nvim_get_current_win(),
     line = api.nvim_win_get_cursor(0)[1] }
@@ -1038,26 +1201,28 @@ function M.hover_concept(root, doc, q, key, comment)
     return H.req == req and api.nvim_get_current_win() == req.win and api.nvim_get_current_buf() == req.buf
       and api.nvim_win_get_cursor(0)[1] == req.line
   end
-  if key and not indexed(root, doc, key) then
+  local now = instant(root, doc, q, key)
+  if key and not now then
     return open_hover(v, M.hover_lines({ concept = { key = key }, unknown = true }, comment))
   end
+  local win = now and open_hover(v, M.hover_lines(now, comment))
   backend.run({ 'hover', '--json', '--color', 'always', '--doc=' .. doc, '--', q }, root, function(ok, out, err)
-    if not fresh() then
-      return -- (the cursor moved on meanwhile)
+    if not fresh() or (win and H.win ~= win) then
+      return -- (the cursor moved on, or into the hover, or the hover was closed meanwhile)
     end
     local h = ok and util.decode(out)
     if type(h) ~= 'table' then
       local msg = vim.trim(table.concat(M.ansi(err ~= '' and err or out), '\n'))
-      if msg:find('no concept', 1, true) and key then -- (in the buffer, not in the saved doc yet)
-        return open_hover(v, M.hover_lines({ concept = { key = key }, unknown = true }, comment))
+      if win and msg:find('no concept', 1, true) then -- (in the buffer, not in the saved doc yet)
+        return
       end
       return util.notify(util.oneline(msg), vim.log.levels.ERROR)
     end
-    if not comment then
-      local c = h.concept.comment
-      comment = (type(c) == 'string' and c ~= '') and { c } or {}
+    local lines, marks, rules = M.hover_lines(h, comment)
+    if win then
+      return fill_hover(lines, marks, rules)
     end
-    open_hover(v, M.hover_lines(h, comment))
+    open_hover(v, lines, marks, rules)
   end, ENV)
 end
 

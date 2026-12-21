@@ -550,8 +550,12 @@ cursor stays in the doc, a move closes it, a second `K` (in the doc or the float
 concept's path and status, its `// comment` and its diagnostics' messages as
 markdown (inline code, emphasis, lists, links with their target dimmed after
 them; markers concealed), then touch
-and the graph without the line that repeats the concept, ruled apart. One
-`aic hover` call, async; a result for a line the cursor left is dropped. A
+and the graph without the line that repeats the concept, ruled apart. It
+opens at once with what aic's index has: status, comment, messages, `code:`,
+`shares code with:` and `tests:`. One `aic hover` call, async, then adds the
+rest (the graph) in the same window, which grows down (up, when it is above the
+cursor). If you entered the hover or moved on meanwhile, the answer is dropped;
+if the call fails, what is shown stays. A
 pending concept (see [Build](#build)) has the CLI's `pending build[, sent
 HH:MM]` under its status. No code yet: its status, that line and its comment only. A new line: its comment and "not
 indexed yet, :w".
