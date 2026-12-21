@@ -1350,6 +1350,10 @@ def clipboard_set(text: str, timeout: float = 5) -> None:
                 raise RuntimeError(f"xclip did not take the clipboard within {timeout:g}s")
             time.sleep(0.005)
     except BaseException:
+        try:
+            p.stdin.close()  # a failed write left it open
+        except OSError:
+            pass
         if p.poll() is None:
             p.kill()
         p.wait()

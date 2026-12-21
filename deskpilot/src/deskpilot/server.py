@@ -35,13 +35,11 @@ Everyday tasks, one call per step:
 - Canvas / raw-input apps (Excalidraw, drawing, forms driven by raw clicks/keys/paste): batch
   click + key + wait + shot into ONE sequence() (or run()) call: every tool call costs a round trip.
 - Plan a fallback for every step up front: sequence step {"expect": "change"|"title:x"|"text:x",
-  "else": [steps]} or try/except in run(). input(after='change'|'shot'|'map') reports what changed
-  ('screen: changed WxH at X,Y' | 'no visible change'; shot = a JPEG of just that area) instead of a
-  separate screenshot. To paste: clipboard(text, paste=True, window=, x=, y=) clicks x,y, pastes,
-  checks the app read it and retries once (Firefox's Tridactyl eats the first ctrl+v): don't send
-  ctrl+v yourself, never type the text instead. type: a real newline = Enter; the two characters \\n
-  are typed literally. read_screen(window, map=True): one text grid of the layout (text in place,
-  [buttons] _fields_, # strokes, ░ fills/images, blank = free space, screen-px rulers).
+  "else": [steps]} (a ctrl+v step there is fine) or try/except in run(). input(after='change'|'shot'|
+  'map', window=) reports what changed (shot = a JPEG of just that area) instead of a screenshot.
+  Paste: clipboard(text, paste=True, window=, x=, y=) clicks x,y, pastes, checks the app read it,
+  retries once; never type the text instead. clipboard(text=) takes JSON objects/lists as-is.
+  type: a real newline = Enter, \\n is 2 characters. read_screen(window, map=True): layout as text.
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
 policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
@@ -149,6 +147,7 @@ def _stamp_json(out):
 
 _PRIMED = [False]  # the windows() overview went out with the first look/act text result (tests reset it)
 _PRIMER_TOOLS = {"act", "ui", "read_screen", "screenshot"}
+_PRIME_LOCK = threading.Lock()  # look tools run in parallel: only one of them gets the overview
 
 
 def _prime(out, name: str):
@@ -159,7 +158,10 @@ def _prime(out, name: str):
     i = next((k for k, p in enumerate(parts) if isinstance(p, str)), None)
     if i is None:
         return out  # image-only: wait for a text result
-    _PRIMED[0] = True
+    with _PRIME_LOCK:
+        if _PRIMED[0]:
+            return out
+        _PRIMED[0] = True
     try:
         over = windows.__wrapped__()
     except Exception:
@@ -650,6 +652,8 @@ def act(ref: str | None = None, action: str = "click", text: str | None = None, 
             return _act_any(ref, action, text, value, role, window, mark, verify, js=js)
         look = (_win_of(a11y.REFS.get(ref)[1]) if ref is not None else _mark(mark, window)[0] if mark is not None
                 else xutil.resolve_window(window))
+        _refuse_viewer(look)
+        xutil.focus_window(look)  # raised now, so the raise doesn't count as the action's change
         before = _grab_win(look)
         out = _act_any(ref, action, text, value, role, window, mark, verify, js=js)
     ch, line, mp, shot = _screen_after(look, before, after, settle=not verify)  # AFTER already waited
@@ -978,7 +982,8 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         mx, my = xutil.mouse_location()
         return f"pointer at {mx},{my}; {_status()}"
     if a not in ("key", "type", "click", "move", "scroll", "drag", "keydown", "keyup"):
-        raise RuntimeError(f"unknown input action {a!r}")
+        raise RuntimeError(f"unknown input action {a!r} (actions: key, type, click (count=2: double, "
+                           "button='right'), move, scroll, drag, keydown, keyup, mouse)")
     if a == "keyup":  # releasing never types anything: no focus needed, works if the window is gone
         if not keys:
             raise RuntimeError("keyup needs keys=")
@@ -1095,7 +1100,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     find='Save': the element of that name in the tree (as act(text=)), else OCR'd text. mark=12: a
     number from screenshot(marks=True). hold_ms: how long keys/buttons stay down (default 60, for apps
     that poll per frame). coords='window': x,y relative to window='s top-left.
-    after='change': wait for the window to settle (<= 3 s), then add 'screen: no visible change' or
+    after='change' (needs window=): wait for the window to settle (<= 3 s), then add 'screen: no visible change' or
     'screen: changed WxH at X,Y (N% of window)' | 'shot': that plus a small JPEG of just the changed
     area | 'map': that plus a text map of the window (instead of a screenshot to check the result)."""
     a = action.lower()
@@ -1104,7 +1109,12 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     win = xutil.resolve_window(window) if window and a not in ("mouse", "keyup") else None
     look = before = None
     if after and a not in ("mouse", "keyup"):
-        look = win or xutil.resolve_window(None)
+        if win is None:
+            raise RuntimeError("after= needs window= (the window to watch); nothing sent")
+        look = win
+        if a != "move":  # raised now (_do_input would anyway), so the raise isn't the change
+            _refuse_viewer(look)
+            xutil.focus_window(look)
         before = _grab_win(look)
     out = _do_input(a, keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
@@ -1116,7 +1126,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
         _, line, mp, shot = _screen_after(look, before, after)
         lines = [line] + ([mp] if mp else []) + ([shot[0]] if shot else [])
     # window= was focused and verified before anything was sent (move doesn't focus it)
-    notice = _focus_notice(win) if win is not None and a != "move" else ""
+    notice = _focus_notice(win, a) if win is not None and a != "move" else ""
     text_out = "\n".join([f"{out}; {_status()}{notice}"] + lines)
     return [text_out, shot[1]] if shot else text_out
 
@@ -1420,19 +1430,31 @@ def _screen_after(win: xutil.Win, before, after: str, settle: bool = True):
     return ch, line, mp, shot
 
 
-def _focus_notice(win: xutil.Win) -> str:
-    """'; focus moved to ...' when another app's window has focus instead of win, which deskpilot
-    focused (and verified) before sending anything: then nothing was typed there."""
+def _focus_elsewhere(win: xutil.Win, also: int | None = None) -> xutil.Win | None:
+    """Another app's window that has focus instead of win (win's own dialogs and new windows, and
+    window id `also`, don't count: the status line shows them), else None."""
     try:
         aid = xutil.active_window_id()
-        if not aid or aid == win.id:
-            return ""
+        if not aid or aid in (win.id, also):
+            return None
         w = _win_of(aid)
     except Exception:
-        return ""
+        return None
     if (w.pid == win.pid) if (w.pid and win.pid) else (bool(w.wm_class) and w.wm_class == win.wm_class):
-        return ""  # its own dialog or new window: the status line shows it
-    return f"; focus moved to {w.title!r} (not by deskpilot; nothing was typed there)"
+        return None
+    return w
+
+
+def _focus_notice(win: xutil.Win, a: str) -> str:
+    """input(): where focus is when it ended up on another app. Nothing says when it moved (type_text
+    doesn't recheck focus between keys, and our own key or click may have moved it: alt+tab, a link
+    opening another app, a file chooser), so the notice claims neither."""
+    w = _focus_elsewhere(win)
+    if w is None:
+        return ""
+    keys = ("; if it moved during the input, keys may have landed there"
+            if a in ("key", "type", "keydown") else "")
+    return f"; focus is now on {w.title!r} ({w.wm_class or '?'}), not on window={keys}"
 
 
 def _wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
@@ -1520,11 +1542,18 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
     if format == "json":
         what, _, secs = got.rpartition(" after ")
         return {"ok": True, "until": until.lower(), "what": what, "after_s": float(secs.rstrip("s") or 0)}
-    return f"{got}; {_status()}" + (_focus_notice(win) if win is not None else "")
+    # until=window: the window it waited for taking focus is the expected outcome, not news
+    also = int(got.split()[1], 16) if until.lower() == "window" else None
+    w = _focus_elsewhere(win, also) if win is not None else None
+    # wait() sends nothing; an input call running alongside reports where its own keys went
+    notice = (f"; focus moved to {w.title!r} ({w.wm_class or '?'}) during the wait (not by this wait: "
+              "it sends no input)") if w else ""
+    return f"{got}; {_status()}{notice}"
 
 
-def _expect_before(expect: str, wid: str | None):
-    """What a sequence step's expect needs captured before the step (the window pixels for 'change')."""
+def _expect_before(expect: str, wid: str | None, focus: bool = False):
+    """What a sequence step's expect needs captured before the step (the window pixels for 'change').
+    focus: the step will focus the window: do it first, so its raise isn't counted as the change."""
     kind = str(expect).split(":", 1)[0]
     if kind not in ("change", "title", "text") or (kind != "change" and ":" not in str(expect)):
         raise RuntimeError("expect must be 'change' | 'title:<text>' | 'text:<text>'")
@@ -1532,7 +1561,10 @@ def _expect_before(expect: str, wid: str | None):
         if not wid:
             raise RuntimeError("expect 'change' needs window=")
         w = xutil.resolve_window(wid)
-        return vision.grab((w.x, w.y, w.w, w.h))
+        if focus:
+            _refuse_viewer(w)
+            xutil.focus_window(w)
+        return _grab_win(w)  # without deskpilot's own indicator (osd), which the step shows
     return None
 
 
@@ -1545,7 +1577,7 @@ def _expect_check(expect: str, wid: str | None, before) -> tuple[bool, str]:
         except RuntimeError:
             pass  # still moving after 3 s: compare what is there
         w = xutil.resolve_window(wid)
-        ch = screen_change(w, before, vision.grab((w.x, w.y, w.w, w.h)))
+        ch = screen_change(w, before, _grab_win(w))
         if not ch:
             return False, "none"
         bx, by, bw, bh = ch["box"]
@@ -1555,6 +1587,7 @@ def _expect_check(expect: str, wid: str | None, before) -> tuple[bool, str]:
         return arg.lower() in t.lower(), f"title {t!r}"
     w = xutil.resolve_window(wid) if wid else None
     rect = (w.x, w.y, w.w, w.h) if w else _rect(None, "screen")
+    osd.hide()  # its "typing ..." text must not match
     hits = vision.match(vision.ocr_lines(rect), arg)
     return bool(hits), f"{arg!r} at {hits[0][0]},{hits[0][1]}" if hits else f"{arg!r} not found"
 
@@ -1640,7 +1673,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
                 if any(k in e for e in (alt or []) for k in ("expect", "else")):
                     raise RuntimeError("'else' steps are plain steps: no nested expect/else")
                 plain = {k: v for k, v in st.items() if k not in ("expect", "else")}
-                before = _expect_before(expect, wid)
+                before = _expect_before(expect, wid, focus=do not in ("wait", "shot", "check", "move"))
                 line = one(i, plain, do)
                 ok, what = _expect_check(expect, wid, before)
                 line += f"; expect {expect}: {what}"
@@ -1675,6 +1708,8 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
     map=True: instead a ~120-column text map of the layout (text where it is, [buttons] _fields_,
     # strokes/icons, ░ fills/images, blank = empty background, screen-px rulers): where things and free
     space are, without a screenshot. format='json': {"map", "region"}."""
+    if map and find:
+        raise RuntimeError("map=True shows the whole layout; find= is for the lines (pick one)")
     osd.hide()
     rect = _rect(window, region)
     if map:
@@ -1789,18 +1824,22 @@ def clipboard(text: str | dict | list | int | float | bool | None = None, paste:
     if paste:
         if text is None:
             raise RuntimeError("paste=True needs text= (what to paste)")
-        with _control():
+        with _control(), _CLIP_LOCK:
             return _paste(text, window, x, y, coords)
     if window is not None or x is not None or y is not None:
         raise RuntimeError("window=, x and y are for paste=True")
-    if text is None:
-        c = xutil.clipboard_get()
-        return c if len(c) < 20000 else c[:20000] + "\n… (truncated)"
-    xutil.clipboard_set(text)
+    with _CLIP_LOCK:
+        if text is None:
+            c = xutil.clipboard_get()
+            return c if len(c) < 20000 else c[:20000] + "\n… (truncated)"
+        xutil.clipboard_set(text)
     return f"clipboard set ({len(text)} chars)"
 
 
 PASTE_READ_S = 1.5  # clipboard(paste=True): how long the app gets to read the clipboard after ctrl+v
+# A paste counts the app's reads of the xclip it set: a get (a read too) or a set (a new xclip) from a
+# parallel clipboard() call would fake or hide them, so clipboard() calls take turns.
+_CLIP_LOCK = threading.Lock()
 
 
 def _paste(text: str, window: str | None, x: int | None, y: int | None, coords: str) -> str:
@@ -1808,7 +1847,17 @@ def _paste(text: str, window: str | None, x: int | None, y: int | None, coords: 
     or, when that can't be known (another client owns the clipboard now), a visible change."""
     if (x is None) != (y is None):
         raise RuntimeError("paste: give both x and y (where to click first), or neither")
-    win = xutil.resolve_window(window) if window else _win_of(xutil.active_window_id())
+    if window:
+        win = xutil.resolve_window(window)
+    else:
+        aid = xutil.active_window_id()
+        if not aid:
+            raise RuntimeError("paste: no window has focus; pass window=; nothing pasted")
+        win = _win_of(aid)
+    if x is None:  # raised now, so the raise isn't counted as the paste (a click focuses it anyway)
+        _refuse_viewer(win)
+        xutil.focus_window(win)
+
     def nl(s: str) -> str:  # xclip -o is read in text mode
         return re.sub(r"\r\n?", "\n", s)
     first = None

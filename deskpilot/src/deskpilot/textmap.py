@@ -32,6 +32,8 @@ def text_map(rect, *, img: Image.Image | None = None, ocr_lines: list | None = N
     vision.ocr_lines() of it (else OCR'd now). elements: a11y elements (.short, .name, .box) whose
     buttons and fields are drawn as [Name] / _Name_. Numbers are screen px of cell centres."""
     x0, y0, W, H = (int(v) for v in rect)
+    if W <= 0 or H <= 0:
+        raise ValueError(f"empty region {W}x{H} at {x0},{y0} (a minimized or unmapped window?)")
     if img is None:
         img = vision.grab(rect)
     if img.size != (W, H):

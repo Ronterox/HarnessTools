@@ -48,7 +48,8 @@ def fake(monkeypatch):
     monkeypatch.setattr(server, "_win_of", lambda wid: WIN)
     monkeypatch.setattr(server, "_do_input", do_input)
     monkeypatch.setattr(server, "_wait", lambda *a, **k: "stable")
-    monkeypatch.setattr(server, "_grab_win", lambda win: "img")
+    monkeypatch.setattr(server, "_grab_win", lambda win: st["calls"].append(("grab", {})) or "img")
+    monkeypatch.setattr(xutil, "focus_window", lambda w: st["calls"].append(("focus", {})))
     monkeypatch.setattr(server, "_screen_after", after)
     monkeypatch.setattr(server, "_status", lambda: "active window: 'Excalidraw' (0x00000005)")
     monkeypatch.setattr(server, "PASTE_READ_S", 0.05)
@@ -65,8 +66,8 @@ def test_paste_first_try(fake):
     assert out.startswith("pasted: changed 197x44 at 200,300"), out
     assert "the app read the clipboard" in out and "try 2" not in out
     assert fake["sets"] == 1 and fake["clip"] == "hello\nworld"
-    assert [a for a, _ in fake["calls"]] == ["click", "key"]
-    click, key = fake["calls"][0][1], fake["calls"][1][1]
+    assert [a for a, _ in fake["calls"] if a in ("click", "key")] == ["click", "key"]
+    click, key = [kw for a, kw in fake["calls"] if a in ("click", "key")]
     assert (click["x"], click["y"], click["coords"], click["window"]) == (190, 280, "window", WIN.hex)
     assert key["keys"] == "ctrl+v" and key["window"] == WIN.hex
 
@@ -78,7 +79,7 @@ def test_swallowed_ctrl_v_is_retried_once(fake):
     out = server.clipboard(text="story", paste=True, window="firefox", x=190, y=280)
     assert out.startswith("pasted: changed 197x44"), out
     assert "on try 2" in out and "Tridactyl" in out
-    assert fake["sets"] == 2 and [a for a, _ in fake["calls"]] == ["click", "key", "click", "key"]
+    assert fake["sets"] == 2 and [a for a, _ in fake["calls"] if a in ("click", "key")] == ["click", "key", "click", "key"]
 
 
 def test_not_read_after_two_tries_reports_and_never_types(fake):
@@ -86,7 +87,7 @@ def test_not_read_after_two_tries_reports_and_never_types(fake):
     out = server.clipboard(text="story", paste=True, window="firefox")
     assert out.startswith("paste: no visible change after 2 tries ("), out
     assert "never read the clipboard" in out and "still on the clipboard" in out
-    assert [a for a, _ in fake["calls"]] == ["key", "key"]  # no click without x,y; never 'type'
+    assert [a for a, _ in fake["calls"] if a in ("click", "key")] == ["key", "key"]  # no click without x,y; never 'type'
 
 
 def test_badge_only_change_is_not_a_paste(fake):
@@ -116,7 +117,7 @@ def test_readback_mismatch_sends_nothing(fake):
     fake["readback"] = "something else"
     with pytest.raises(Exception, match="didn't read back"):
         server.clipboard(text="story", paste=True, window="firefox")
-    assert fake["calls"] == []
+    assert [a for a, _ in fake["calls"] if a in ("click", "key")] == []
 
 
 def test_readback_ignores_crlf_translation(fake):
@@ -138,6 +139,31 @@ def test_argument_errors(fake):
     with pytest.raises(Exception, match="both x and y"):
         server.clipboard(text="x", paste=True, window="firefox", x=5)
     assert fake["calls"] == [] and fake["sets"] == 0
+
+
+def test_without_xy_the_window_is_focused_before_the_before_grab(fake):
+    """The raise that focusing does must not count as the paste."""
+    server.clipboard(text="story", paste=True, window="firefox")
+    assert [a for a, _ in fake["calls"]][:3] == ["focus", "grab", "key"]
+
+
+def test_paste_without_window_and_no_focus_is_a_clear_error(fake, monkeypatch):
+    monkeypatch.setattr(xutil, "active_window_id", lambda: 0)
+    with pytest.raises(Exception, match="no window has focus; pass window="):
+        server.clipboard(text="story", paste=True)
+    assert fake["sets"] == 0
+
+
+def test_plain_set_waits_for_a_paste_in_progress(fake):
+    """A parallel clipboard(text=) would swap the xclip whose reads the paste counts."""
+    import threading
+    done = threading.Event()
+    with server._CLIP_LOCK:  # a paste holds it
+        t = threading.Thread(target=lambda: (server.clipboard(text="other"), done.set()))
+        t.start()
+        assert not done.wait(0.2) and fake["sets"] == 0
+    t.join(2)
+    assert done.is_set() and fake["clip"] == "other"
 
 
 def test_plain_set_and_get_unchanged(fake):

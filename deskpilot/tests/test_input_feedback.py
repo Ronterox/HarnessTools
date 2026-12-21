@@ -221,6 +221,27 @@ def test_after_bad_value_is_refused_before_sending(env):
     assert env["typed"] == []
 
 
+def test_after_without_window_is_refused_before_sending(env):
+    with pytest.raises(Exception, match="after= needs window="):
+        server.input("click", x=520, y=370, after="change")
+    assert env["typed"] == []
+
+
+def test_after_focuses_the_window_before_the_before_grab(env, monkeypatch):
+    """The raise that focusing does must not count as the action's change."""
+    events = []
+    frames = [page(), page()]
+    monkeypatch.setattr(xutil, "focus_window", lambda w: events.append("focus"))
+    monkeypatch.setattr(server.vision, "grab", lambda rect: events.append("grab") or frames.pop(0))
+    server.input("key", keys="a", window="app", after="change")
+    assert events[:2] == ["focus", "grab"]
+    events.clear()
+    frames[:] = [page(), page()]
+    monkeypatch.setattr(server, "_act_any", lambda *a, **k: "done")
+    server.act(text="Go", window="app", after="change")
+    assert events[:2] == ["focus", "grab"]
+
+
 def test_act_after_change_adds_the_screen_line(env, monkeypatch):
     env["frames"] = [page(), page(button=True)]
     monkeypatch.setattr(server, "_act_any", lambda *a, **k: "OCR text 'Go': mouse leftx1 at 520,370\nAFTER 0.3s: title 'app'")
@@ -244,7 +265,18 @@ def test_focus_taken_by_another_app_is_reported(env, monkeypatch):
     # the user (or the WM) switches to their terminal once the text was sent
     monkeypatch.setattr(xutil, "type_text", lambda t: env.__setitem__("active", TERM.id))
     out = server.input("type", text="hi", window="app")
-    assert "focus moved to 'user@host: ~' (not by deskpilot; nothing was typed there)" in out
+    # type_text doesn't recheck focus between keys: never claim nothing landed there
+    assert ("focus is now on 'user@host: ~' (gnome-terminal), not on window=; if it moved during the "
+            "input, keys may have landed there") in out
+    assert "not by deskpilot" not in out and "nothing was typed" not in out
+
+
+def test_focus_moved_by_our_own_click_is_not_blamed_on_others(env, monkeypatch):
+    # a click on a link that opens another app: deskpilot's own input moved focus
+    monkeypatch.setattr(xutil, "click", lambda *a, **k: env.__setitem__("active", TERM.id))
+    out = server.input("click", x=200, y=200, window="app")
+    assert out.splitlines()[0].endswith("focus is now on 'user@host: ~' (gnome-terminal), not on window=")
+    assert "not by deskpilot" not in out
 
 
 def test_own_dialog_taking_focus_is_not_reported(env, monkeypatch):
@@ -262,7 +294,21 @@ def test_no_notice_without_window_or_for_move(env):
 def test_wait_reports_focus_moving_away(env, monkeypatch):
     monkeypatch.setattr(server, "_wait", lambda *a: env.__setitem__("active", TERM.id) or "no change for 300ms after 0.4s")
     out = server.wait("stable", window="app")
-    assert "focus moved to 'user@host: ~' (not by deskpilot; nothing was typed there)" in out
+    assert ("focus moved to 'user@host: ~' (gnome-terminal) during the wait (not by this wait: it sends "
+            "no input)") in out
+
+
+def test_wait_for_a_window_that_takes_focus_has_no_notice(env, monkeypatch):
+    def appears(*a):
+        env["active"] = TERM.id
+        return f"window {TERM.hex} {TERM.title!r} after 0.2s"
+    monkeypatch.setattr(server, "_wait", appears)
+    assert "focus moved" not in server.wait("window", target="host", window="app")
+    other = xutil.Win(0xB, 0, 555, "other.Other", "Other", 0, 0, 10, 10)
+    env["active"] = WIN.id  # another app takes focus while we wait for 'Other': still news
+    monkeypatch.setattr(server, "_wait", lambda *a: env.__setitem__("active", TERM.id)
+                        or f"window {other.hex} 'Other' after 0.2s")
+    assert "focus moved to 'user@host: ~'" in server.wait("window", target="Other", window="app")
 
 
 def test_wait_without_focus_change_has_no_notice(env, monkeypatch):
@@ -270,3 +316,14 @@ def test_wait_without_focus_change_has_no_notice(env, monkeypatch):
     assert "focus moved" not in server.wait("stable", window="app")
     env["active"] = TERM.id  # window= wasn't active to begin with: nothing moved during the wait
     assert "focus moved" not in server.wait("stable", window="app")
+
+
+def test_unknown_action_lists_the_actions(env):
+    with pytest.raises(Exception, match=r"unknown input action 'double_click' \(actions: key, type, click \(count=2"):
+        server.input("double_click", x=200, y=200, window="app")
+    assert env["typed"] == []
+
+
+def test_read_screen_map_with_find_is_refused():
+    with pytest.raises(Exception, match="map=True shows the whole layout; find="):
+        server.read_screen(window="app", map=True, find="Save")

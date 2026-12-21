@@ -135,3 +135,9 @@ def test_budget_busy_1080p():
     out = textmap.text_map(RECT, img=img, ocr_lines=lines)
     assert len(out.splitlines()) <= 2 + 34 and max(map(len, out.splitlines())) <= 200
     assert len(out) <= 4800, len(out)
+
+
+def test_empty_region_is_refused():
+    import pytest
+    with pytest.raises(ValueError, match="empty region 0x40"):
+        textmap.text_map((10, 10, 0, 40))
