@@ -1573,13 +1573,25 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
 
 @look_tool
 def read_screen(window: str | None = None, region: str | None = None, find: str | None = None,
-                format: str = "text") -> str:
+                format: str = "text", map: bool = False) -> str:
     """OCR fallback for apps without an accessibility tree (games, Electron, canvas, remote desktops).
     Returns lines 'x,y  text' where x,y is the text's center in screen coords — clickable via input().
     window: id/title/app (default active). region: 'x,y,w,h' | monitor name | 'screen' (overrides window).
-    find: only return lines containing this text. format='json': {"lines": [{"x", "y", "text"}], "region"}."""
+    find: only return lines containing this text. format='json': {"lines": [{"x", "y", "text"}], "region"}.
+    map=True: instead a ~120-column text map of the layout (text where it is, [buttons] _fields_,
+    # strokes/icons, ░ fills/images, blank = empty background, screen-px rulers): where things and free
+    space are, without a screenshot. format='json': {"map", "region"}."""
     osd.hide()
     rect = _rect(window, region)
+    if map:
+        from . import textmap
+        els = None
+        if not region:
+            with _A11Y_LOCK:
+                with contextlib.suppress(Exception):
+                    els = _elements(xutil.resolve_window(window))
+        text = textmap.text_map(rect, elements=els)
+        return {"ok": True, "region": list(rect), "map": text} if format == "json" else text
     if format == "json":
         lines = vision.ocr_lines(rect)
         if find:
