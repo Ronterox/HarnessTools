@@ -1638,7 +1638,8 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
 
 @look_tool
 def wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
-         timeout: float = 10, quiet_ms: float = 300, format: str = "text") -> str:
+         timeout: float = 10, quiet_ms: float = 300, format: str = "text",
+         after: str | None = None) -> str | list[str | Image]:
     """Block until a condition holds; returns as soon as it does (use instead of fixed sleeps). until:
     window (target: id/'pid:N'/title appears) | gone (target window closes, or 'pid:N' exits) |
     title (window='s title contains text=, any case: the fastest check that a browser page loaded) |
@@ -1646,7 +1647,16 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
       page finished loading/rendering) |
     text (OCR finds text= in window=, or the whole screen) | no_text (it disappears).
     window/gone/title poll every ~30 ms, text/stable every new frame. Errors once timeout seconds pass.
-    format='json': {"ok", "until", "what", "after_s"} ({"ok": false, "error"} on timeout)."""
+    format='json': {"ok", "until", "what", "after_s"} ({"ok": false, "error"} on timeout).
+    after='change'|'shot'|'map' (needs window=): as in input(), compared to when wait() started."""
+    if after not in _AFTER_MODES:
+        raise RuntimeError("after must be 'change', 'shot' or 'map'")
+    look = before = None
+    if after:
+        if not window:
+            raise RuntimeError("after= needs window= (the window to watch); nothing sent")
+        look = xutil.resolve_window(window)
+        before = _grab_win(look)
     win = None
     if window and format != "json":  # window= active now: say so if another app takes focus meanwhile
         try:
@@ -1655,16 +1665,21 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
         except Exception:
             win = None  # _wait reports a missing window itself
     got = _wait(until, target, text, window, timeout, quiet_ms)
+    ch, line, mp, shot = (_screen_after(look, before, after, settle=until.lower() != "stable")
+                          if look is not None else (None, None, None, None))
     if format == "json":
         what, _, secs = got.rpartition(" after ")
-        return {"ok": True, "until": until.lower(), "what": what, "after_s": float(secs.rstrip("s") or 0)}
+        out = {"ok": True, "until": until.lower(), "what": what, "after_s": float(secs.rstrip("s") or 0)}
+        return {**out, "screen": ch, **({"map": mp} if mp else {})} if look is not None else out
     # until=window: the window it waited for taking focus is the expected outcome, not news
     also = int(got.split()[1], 16) if until.lower() == "window" else None
     w = _focus_elsewhere(win, also) if win is not None else None
     # wait() sends nothing; an input call running alongside reports where its own keys went
     notice = (f"; focus moved to {w.title!r} ({w.wm_class or '?'}) during the wait (not by this wait: "
               "it sends no input)") if w else ""
-    return f"{got}; {_status()}{notice}"
+    lines = ([line] + ([mp] if mp else []) + ([shot[0]] if shot else [])) if look is not None else []
+    text_out = "\n".join([f"{got}; {_status()}{notice}"] + lines)
+    return [text_out, shot[1]] if shot else text_out
 
 
 def _expect_before(expect: str, wid: str | None, focus: bool = False):
@@ -1715,7 +1730,7 @@ _WAIT_KEYS = {"ms", "until", "target", "text", "timeout", "quiet_ms"}
 
 @tool
 def sequence(steps: list[dict], window: str | None = None, coords: str = "screen",
-             max_side: int = 1400, shot_side: int = 640) -> list:
+             max_side: int = 1400, shot_side: int = 640, after: str | None = None) -> list:
     """Run several steps in one call with exact timing, and get every snapshot back as ONE image strip
     (far cheaper than a screenshot per step). Stops at the first failing step and reports it.
     window= (id/'pid:N'/title) is the target of every step, focused and verified as in input();
@@ -1736,11 +1751,21 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
        "else": [{"do": "click", "x": 640, "y": 400}, {"do": "key", "keys": "ctrl+v"}]}
     Prefer until= waits to fixed ms: they return the moment the condition holds (wait() lists them;
     after Enter in a browser: until "title" or "stable"). key/type steps already wait for focus.
+    after='change'|'shot'|'map' (needs window=): as in input(), once at the end, even after a failed step.
     Returns the step log and the strip."""
+    if after not in _AFTER_MODES:
+        raise RuntimeError("after must be 'change', 'shot' or 'map'")
     log, frames, labels = [], [], []
     failed = None
     win0 = xutil.resolve_window(window) if window else None
     wid = win0.hex if win0 else None  # waits and shots follow this exact window
+    before = None
+    if after:
+        if win0 is None:
+            raise RuntimeError("after= needs window= (the window to watch); nothing sent")
+        _refuse_viewer(win0)
+        xutil.focus_window(win0)  # raised now, so the raise doesn't count as the change
+        before = _grab_win(win0)
 
     def one(i, st, do) -> str:
         """Run one plain step; its log line."""
@@ -1813,6 +1838,11 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     if frames:
         data, note = vision.strip(frames, labels, max_side=max_side)
         out += [note, Image(data=data, format="jpeg")]
+    if before is not None:
+        _, line, mp, shot = _screen_after(win0, before, after)
+        out[0] += "\n" + "\n".join([line] + ([mp] if mp else []) + ([shot[0]] if shot else []))
+        if shot:
+            out.append(shot[1])
     return out
 
 
