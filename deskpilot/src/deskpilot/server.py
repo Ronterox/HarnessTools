@@ -598,7 +598,7 @@ def _ui(window, query, root, interactive_only, coords, max_lines, depth, text_li
 @tool
 def act(ref: str | None = None, action: str = "click", text: str | None = None, value: str | None = None,
         role: str | None = None, window: str | None = None, mark: int | None = None, verify: bool = True,
-        format: str = "text") -> str:
+        format: str = "text", after: str | None = None) -> str | list[str | Image]:
     """Do something to ONE element, found by text= (its name/label), by mark= (a number from
     screenshot(marks=True)) or by ref= (from ui()). act(text='Login') clicks the control named Login:
     accessibility tree first (exact name, else a unique partial match; role='button'/'link'/'entry'/
@@ -611,9 +611,25 @@ def act(ref: str | None = None, action: str = "click", text: str | None = None, 
     It then waits for the window to settle (<= 3 s) and returns AFTER: the title, the focused element and
     the elements that appeared/disappeared, with refs. Check the result there instead of screenshotting.
     verify=False: return at once, no AFTER. format='json': {"ok", "did", "title", "title_was", "focused",
-    "appeared": [{ref, role, name}], "gone": [...], "after_s"}."""
+    "appeared": [{ref, role, name}], "gone": [...], "after_s"}.
+    after='change'|'shot'|'map' as in input(): adds a 'screen: ...' pixel-change line (the check for
+    windows without a tree), plus a JPEG of the changed area or a text map of the window."""
+    if after not in _AFTER_MODES:
+        raise RuntimeError("after must be 'change', 'shot' or 'map'")
+    js = format == "json"
     with _A11Y_LOCK:
-        return _act_any(ref, action, text, value, role, window, mark, verify, js=format == "json")
+        if not after:
+            return _act_any(ref, action, text, value, role, window, mark, verify, js=js)
+        look = (_win_of(a11y.REFS.get(ref)[1]) if ref is not None else _mark(mark, window)[0] if mark is not None
+                else xutil.resolve_window(window))
+        before = _grab_win(look)
+        out = _act_any(ref, action, text, value, role, window, mark, verify, js=js)
+    ch, line, mp, shot = _screen_after(look, before, after, settle=not verify)  # AFTER already waited
+    if js:
+        out = {**out, "screen": ch, **({"map": mp} if mp else {}), **({"shot": shot[0]} if shot else {})}
+    else:
+        out = "\n".join([out, line] + ([mp] if mp else []) + ([shot[0]] if shot else []))
+    return [out, shot[1]] if shot else out
 
 
 _LOOKS = ("read", "text", "actions")
@@ -886,6 +902,7 @@ _MODIFIERS = ("Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", 
 
 
 _XCONN: dict = {}  # display name -> python-xlib connection, for _held_modifiers()
+MODIFIER_WAIT_S = 1.0  # how long input waits for a modifier held on the desktop to be released
 
 
 def _held_modifiers() -> list[str]:
@@ -909,8 +926,14 @@ def _held_modifiers() -> list[str]:
 def _clear_stuck_modifiers() -> None:
     """Before sending input: a held modifier would turn it into a shortcut (Alt+p, ctrl+alt+l).
     On the desktop someone is holding it: refuse. On a sandbox no one is (Xephyr can pick one up
-    from the host): release it, after an unbound key, since a lone Alt release opens menu bars."""
+    from the host): release it, after an unbound key, since a lone Alt release opens menu bars.
+    The desktop gets up to MODIFIER_WAIT_S for the key to come up first (usually a shortcut ending)."""
     stuck = _held_modifiers()
+    if stuck and not xutil.current_display():
+        end = time.monotonic() + MODIFIER_WAIT_S
+        while stuck and time.monotonic() < end:
+            time.sleep(0.05)
+            stuck = _held_modifiers()
     if stuck and not xutil.current_display():
         raise RuntimeError(f"{'+'.join(stuck)} is held down on the desktop (it would turn this input "
                            "into a shortcut); nothing sent, try again")
@@ -987,6 +1010,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         _clear_stuck_modifiers()
 
     px, py = (x, y) if x is not None else (target.x + target.w // 2, target.y) if target else (None, None)
+    note = ""
     if a == "key":
         if not keys:
             raise RuntimeError("key needs keys=")
@@ -1005,6 +1029,9 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         preview = text if len(text) <= 40 else text[:37] + "…"
         osd.show(f"typing \"{preview}\"".replace("\n", "⏎"), px, py)
         xutil.type_text(text)
+        if "\\n" in text and "\n" not in text:  # typed as-is, but models often mean Enter by it
+            note = ("; note: text has a literal \\n (backslash, n), typed as 2 characters, not Enter; for "
+                    "Enter put a real newline in text or use key 'Return'")
     elif a == "click":
         osd.show(f"{'double-' if count == 2 else ''}{button} click at {x},{y}{found}", px, py)
         xutil.click(x, y, button, count, hold_ms)
@@ -1020,7 +1047,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         xutil.drag(x, y, x2, y2, button)
     went = f"; went to {target.title!r}" if target is not None and not window else ""
     at = f" at {x},{y}{found}" if a in ("click", "move") else ""
-    return f"{a}{at} ok{went}"
+    return f"{a}{at} ok{went}{note}"
 
 
 @tool
@@ -1028,22 +1055,42 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
           y: int | None = None, x2: int | None = None, y2: int | None = None, button: str = "left",
           count: int = 1, direction: str = "down", amount: int = 3, window: str | None = None,
           hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None,
-          mark: int | None = None) -> str:
+          mark: int | None = None, after: str | None = None) -> str | list[str | Image]:
     """Raw keyboard/mouse (to click a control by name, act(text=) is simpler). ALWAYS pass window=
     (id/'pid:N'/title): it is focused and verified before anything is sent, and pointer coords must lie
     on it. Keys/text are refused if they would land in Claude's own terminal. action:
     key (keys='ctrl+l', 'enter', several space-separated; count repeats) | keydown / keyup (held until
-    keyup) | type (text=; \\n = Enter) | click (x,y, find= or mark=; button left/right/middle; count=2
+    keyup) | type (text=; a real newline in text presses Enter, a backslash followed by n is typed as
+    those 2 characters) | click (x,y, find= or mark=; button left/right/middle; count=2
     double) | move | scroll (direction up/down/left/right, amount notches, optional x,y) | drag (x,y ->
     x2,y2) | mouse (report pointer position).
     find='Save': the element of that name in the tree (as act(text=)), else OCR'd text. mark=12: a
     number from screenshot(marks=True). hold_ms: how long keys/buttons stay down (default 60, for apps
-    that poll per frame). coords='window': x,y relative to window='s top-left."""
-    out = _do_input(action.lower(), keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
+    that poll per frame). coords='window': x,y relative to window='s top-left.
+    after='change': wait for the window to settle (<= 3 s), then add 'screen: no visible change' or
+    'screen: changed WxH at X,Y (N% of window)' | 'shot': that plus a small JPEG of just the changed
+    area | 'map': that plus a text map of the window (instead of a screenshot to check the result)."""
+    a = action.lower()
+    if after not in _AFTER_MODES:
+        raise RuntimeError("after must be 'change', 'shot' or 'map'")
+    win = xutil.resolve_window(window) if window and a not in ("mouse", "keyup") else None
+    look = before = None
+    if after and a not in ("mouse", "keyup"):
+        look = win or xutil.resolve_window(None)
+        before = _grab_win(look)
+    out = _do_input(a, keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
-                    coords=coords, find=find, mark=mark)
+                    coords=coords, find=find, mark=mark, win=win)
     time.sleep(0.02)  # let the action land so _status() reports the window it leaves focused
-    return f"{out}; {_status()}"
+    lines = []
+    shot = None
+    if look is not None:
+        _, line, mp, shot = _screen_after(look, before, after)
+        lines = [line] + ([mp] if mp else []) + ([shot[0]] if shot else [])
+    # window= was focused and verified before anything was sent (move doesn't focus it)
+    notice = _focus_notice(win) if win is not None and a != "move" else ""
+    text_out = "\n".join([f"{out}; {_status()}{notice}"] + lines)
+    return [text_out, shot[1]] if shot else text_out
 
 
 _VIEWER: list = []  # the open viewer.Viewer, if any
@@ -1240,6 +1287,126 @@ class _Stable:
         return now - self.since
 
 
+CHANGE_DIFF = 24  # screen_change: a pixel changed when a channel moved by more than this
+CHANGE_CELL = 16  # ... changed pixels are grouped by touching CHANGE_CELL-px cells
+
+
+def screen_change(win, before_img, after_img) -> dict | None:
+    """What changed in win between two grabs of it (before/after an action): {"box": [x, y, w, h] in
+    screen px around all of it, "frac": share of the window's 16x16-px cells that changed}, or None
+    for no visible change. Noise is no change: a blinking text caret (a patch <= 4 px thin and <= 40 px
+    long, far below 0.05% of a window) and specks of <= 4 pixels. Grabs of different sizes (the
+    window was resized) are a change of the whole window."""
+    import numpy as np
+    if before_img.size != after_img.size:
+        return {"box": [win.x, win.y, win.w, win.h], "frac": 1.0}
+    diff = np.abs(np.asarray(before_img.convert("RGB"), np.int16) - np.asarray(after_img.convert("RGB"), np.int16))
+    mask = diff.max(axis=2) > CHANGE_DIFF
+    if not mask.any():
+        return None
+    h, w = mask.shape
+    c = CHANGE_CELL
+    gh, gw = -(-h // c), -(-w // c)
+    full = np.zeros((gh * c, gw * c), bool)
+    full[:h, :w] = mask
+    cells = full.reshape(gh, c, gw, c).any(axis=(1, 3))
+    seen = np.zeros_like(cells)
+    keep = np.zeros_like(cells)
+    for r0, q0 in zip(*np.nonzero(cells)):  # each group of touching changed cells
+        if seen[r0, q0]:
+            continue
+        seen[r0, q0] = True
+        group, stack = [], [(r0, q0)]
+        while stack:
+            r, q = stack.pop()
+            group.append((r, q))
+            for rr in range(max(0, r - 1), min(gh, r + 2)):
+                for qq in range(max(0, q - 1), min(gw, q + 2)):
+                    if cells[rr, qq] and not seen[rr, qq]:
+                        seen[rr, qq] = True
+                        stack.append((rr, qq))
+        rs, qs = [g[0] for g in group], [g[1] for g in group]
+        ys, xs = np.nonzero(full[min(rs) * c:(max(rs) + 1) * c, min(qs) * c:(max(qs) + 1) * c])
+        bw, bh = int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1
+        if len(xs) <= 4 or (min(bw, bh) <= 4 and max(bw, bh) <= 40):
+            continue  # a speck or a caret
+        for g in group:
+            keep[g] = True
+    if not keep.any():
+        return None
+    ys, xs = np.nonzero((full & np.repeat(np.repeat(keep, c, 0), c, 1))[:h, :w])
+    x0, y0 = int(xs.min()), int(ys.min())
+    return {"box": [win.x + x0, win.y + y0, int(xs.max()) - x0 + 1, int(ys.max()) - y0 + 1],
+            "frac": round(float(keep.sum()) / cells.size, 4)}
+
+
+def _change_line(ch: dict | None) -> str:
+    if ch is None:
+        return "screen: no visible change"
+    x, y, w, h = ch["box"]
+    p = ch["frac"] * 100
+    pct = f"{p:.0f}" if p >= 10 else f"{p:.1f}" if p >= 0.1 else "<0.1"
+    return f"screen: changed {w}x{h} at {x},{y} ({pct}% of window)"
+
+
+_AFTER_MODES = (None, "change", "shot", "map")
+AFTER_PAD = 40  # after='shot': px of context around the changed box
+
+
+def _grab_win(win: xutil.Win):
+    osd.hide()  # the indicator must not count as a change
+    return vision.grab((win.x, win.y, win.w, win.h))
+
+
+def _screen_after(win: xutil.Win, before, after: str, settle: bool = True):
+    """after= of input()/act(): once win settled (<= 3 s), (change, 'screen: ...' line, text map or None,
+    (note, JPEG Image) or None) for after='change' | 'shot' | 'map'."""
+    if settle:
+        try:
+            _wait("stable", window=win.hex, timeout=3, quiet_ms=300)
+        except RuntimeError:
+            pass
+    try:
+        win = _win_of(win.id)
+    except Exception:
+        return None, "screen: the window closed", None, None
+    img = _grab_win(win)
+    ch = screen_change(win, before, img)
+    line, mp, shot = _change_line(ch), None, None
+    if after == "map":
+        try:
+            from . import textmap
+            mp = textmap.text_map((win.x, win.y, win.w, win.h), img=img)
+        except Exception as e:  # the input was sent: report, don't fail the call
+            mp = f"map: unavailable ({type(e).__name__}: {e})"
+    elif after == "shot":
+        rect = (win.x, win.y, win.w, win.h)
+        if ch is not None and ch["box"][2] * ch["box"][3] <= 0.6 * win.w * win.h:
+            bx, by, bw, bh = ch["box"]
+            x0, y0 = max(win.x, bx - AFTER_PAD), max(win.y, by - AFTER_PAD)
+            x1, y1 = min(win.x + win.w, bx + bw + AFTER_PAD), min(win.y + win.h, by + bh + AFTER_PAD)
+            rect = (x0, y0, x1 - x0, y1 - y0)
+            img = img.crop((x0 - win.x, y0 - win.y, x1 - win.x, y1 - win.y))
+        data, note = vision.screenshot(rect, max_side=640, img=img)
+        shot = (note, Image(data=data, format="jpeg"))
+    return ch, line, mp, shot
+
+
+def _focus_notice(win: xutil.Win) -> str:
+    """'; focus moved to ...' when another app's window has focus instead of win, which deskpilot
+    focused (and verified) before sending anything: then nothing was typed there."""
+    try:
+        aid = xutil.active_window_id()
+        if not aid or aid == win.id:
+            return ""
+        w = _win_of(aid)
+    except Exception:
+        return ""
+    if (w.pid == win.pid) if (w.pid and win.pid) else (bool(w.wm_class) and w.wm_class == win.wm_class):
+        return ""  # its own dialog or new window: the status line shows it
+    return f"; focus moved to {w.title!r} (not by deskpilot; nothing was typed there)"
+
+
 def _wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
           timeout: float = 10, quiet_ms: float = 300) -> str:
     u = until.lower()
@@ -1314,11 +1481,18 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
     text (OCR finds text= in window=, or the whole screen) | no_text (it disappears).
     window/gone/title poll every ~30 ms, text/stable every new frame. Errors once timeout seconds pass.
     format='json': {"ok", "until", "what", "after_s"} ({"ok": false, "error"} on timeout)."""
+    win = None
+    if window and format != "json":  # window= active now: say so if another app takes focus meanwhile
+        try:
+            win = xutil.resolve_window(window)
+            win = win if xutil.active_window_id() == win.id else None
+        except Exception:
+            win = None  # _wait reports a missing window itself
     got = _wait(until, target, text, window, timeout, quiet_ms)
     if format == "json":
         what, _, secs = got.rpartition(" after ")
         return {"ok": True, "until": until.lower(), "what": what, "after_s": float(secs.rstrip("s") or 0)}
-    return f"{got}; {_status()}"
+    return f"{got}; {_status()}" + (_focus_notice(win) if win is not None else "")
 
 
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
