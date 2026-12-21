@@ -164,6 +164,11 @@ local subs = {
     complete = function(lead, line) return require('aic.run').complete(lead, line) end,
     desc = "the start file's commands: pick one in a float, or run NAME [ARGS...]",
   },
+  turn = {
+    fn = function(o) aic().turn(o.args) end,
+    nargs = '?',
+    desc = 'what the AI did in its last turn (or turn N), by concept: pick one to go there and decide on it',
+  },
   help = {
     fn = function(o) aic().help(o.args) end,
     nargs = '?',
@@ -291,6 +296,7 @@ plug('next-unseen', '<Cmd>Aic next-unseen<CR>')
 plug('prev-unseen', '<Cmd>Aic prev-unseen<CR>')
 plug('next-touched', '<Cmd>Aic next-touched<CR>')
 plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
+plug('turn', '<Cmd>Aic turn<CR>')
 plug('usage', '<Cmd>Aic usage<CR>')
 plug('run', '<Cmd>Aic run<CR>')
 plug('touch', '<Cmd>Aic touch<CR>')

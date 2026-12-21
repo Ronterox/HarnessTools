@@ -176,7 +176,7 @@ local function search_symbol(sym)
   end
 end
 
-local function scratch(lines, ft)
+function M.scratch(lines, ft)
   local b = api.nvim_create_buf(false, true)
   vim.bo[b].buftype = 'nofile'
   vim.bo[b].bufhidden = 'wipe'
@@ -195,7 +195,7 @@ local function show_resolved(a)
       util.notify(util.oneline('aic: cannot resolve ' .. a.anchor .. ': ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
       return
     end
-    scratch(util.split((text:gsub('\n$', ''))), 'git')
+    M.scratch(util.split((text:gsub('\n$', ''))), 'git')
   end)
 end
 
@@ -220,7 +220,7 @@ local function show_diff(a)
         util.notify(util.oneline('aic: no changes for ' .. a.anchor))
         return
       end
-      scratch(lines, 'diff')
+      M.scratch(lines, 'diff')
     end)
   end)
 end

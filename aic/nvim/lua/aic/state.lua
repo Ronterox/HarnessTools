@@ -294,7 +294,8 @@ local function load_seen()
   end
 end
 
-local files = { 'trace.jsonl', 'seen.json', 'touched.json', 'agents.json', 'chat.md', 'hold', 'compiling', 'usage.json' }
+local files = { 'trace.jsonl', 'seen.json', 'touched.json', 'agents.json', 'chat.md', 'hold', 'compiling', 'usage.json',
+  'scopes.json', 'reviews.json' }
 
 -- The session files to stat: the fixed ones, every diagnostics.<doc>.json on
 -- disk, and those seen before (so a removed one is noticed).
@@ -343,6 +344,10 @@ function M.refresh(initial)
   end
   if changed['trace.jsonl'] ~= nil or changed['seen.json'] ~= nil or changed['agents.json'] ~= nil then
     M.emit('trace')
+  end
+  local decided = changed['scopes.json'] ~= nil or changed['reviews.json'] ~= nil
+  if decided or changed['trace.jsonl'] ~= nil or changed['agents.json'] ~= nil then
+    M.emit('turn', decided)
   end
   if changed['touched.json'] ~= nil then
     local t = util.read_json(M.dir .. '/touched.json')

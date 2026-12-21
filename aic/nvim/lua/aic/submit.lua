@@ -106,6 +106,11 @@ local function mark(buf, ctx)
     virt_lines = { { { ('── pasted below (%s)%s · :w sends · leave to cancel ──'):format(ctx.now and 'send now' or 'queued',
       tests), 'Comment' } } },
   })
+  if ctx.note then -- (why it is not sent, and what :w does now: see offer)
+    api.nvim_buf_set_extmark(buf, ns, 0, 0, { virt_lines = vim.tbl_map(function(l)
+      return { { l, 'WarningMsg' } }
+    end, require('aic.trace').wrap(('── not sent: %s ──'):format(ctx.note), vim.o.columns - 10)) })
+  end
   local problems = header_problems(h)
   for _, p in ipairs(problems) do
     if p.col then -- the offending character itself; non-ASCII ones (maybe invisible) get a ⟨U+…⟩ label
@@ -117,6 +122,116 @@ local function mark(buf, ctx)
   vim.diagnostic.set(ns, buf, vim.tbl_map(function(p)
     return { lnum = 0, col = p.col or 0, severity = vim.diagnostic.severity.ERROR, message = p.msg, source = 'aic' }
   end, problems))
+end
+
+-- Where a prompt goes: to the session it was written for (`receipt.sid`), or nowhere. When that one is gone, or
+-- one turns up where there was none, the preview stays and names another; only a second `:w` sends it there.
+
+local function name_of(s)
+  local id = s.session_id:sub(1, 8)
+  return type(s.title) == 'string' and s.title ~= '' and s.title ~= id and ('"%s" (%s)'):format(util.trunc(s.title, 40), id) or 'session ' .. id
+end
+
+-- Not sent: say `note`, whole in the preview (a notice may be cut to the screen).
+local function refuse(buf, ctx, note, level)
+  ctx.note = note
+  if api.nvim_buf_is_valid(buf) then
+    mark(buf, ctx)
+  end
+  util.notify(util.oneline('aic: not sent: ' .. note), level or vim.log.levels.ERROR)
+end
+
+-- Not sent, because of `why`: name, in a notice and in the preview's banner, what another `:w` does: send it to
+-- session `sid`, else to another one still running here, else start one.
+local function offer(buf, ctx, why, sid)
+  backend.run({ 'sessions', '--json' }, state.root, function(ok, out)
+    ctx.sending = false
+    if not api.nvim_buf_is_valid(buf) then
+      return util.notify(util.oneline('aic: not sent: ' .. why), vim.log.levels.ERROR)
+    end
+    local to = sid and { session_id = sid }
+    for _, s in ipairs(ok and util.decode(out) or {}) do
+      local w = util.read_json(('%s/.aic/workers/%s.json'):format(state.root, s.session_id)) or {}
+      if s.session_id == sid or not to and s.session_id ~= ctx.receipt.sid and w.state ~= 'ended' and util.pid_alive(w.pid) then
+        to = s
+      end
+    end
+    ctx.offer = to and to.session_id or 'new'
+    refuse(buf, ctx, (':w again %s (%s)'):format(to and 'sends to ' .. name_of(to) or 'starts a new claude and sends to it',
+      why), vim.log.levels.WARN)
+  end)
+end
+
+local function deliver(buf, ctx, lines)
+  local args = { 'submit', '--rendered', '-' }
+  if ctx.now then
+    table.insert(args, '--now')
+  end
+  table.insert(args, '--json')
+  backend.run(args, state.root, function(ok, out, err, code)
+    out, err = vim.trim(out), vim.trim(err)
+    local gone = not ok and err:match('^aic: written for session (.-), which is not running')
+    if gone and not ctx.putback and not ctx.bound then
+      return offer(buf, ctx, ('session %s, which it was written for, is not running'):format(gone))
+    end
+    ctx.sending = false
+    if gone and ctx.putback then
+      return refuse(buf, ctx, ('only session %s, which made this edit, can put it back, and it is not running'):format(gone))
+    elseif not ok then -- the preview stays (if still open): fix it and :w again
+      if err:find('^aic: this goes by what another session was last sent') then -- (no other session will do)
+        ctx.bound = true
+        return refuse(buf, ctx, err:sub(6))
+      end
+      util.notify(util.oneline(('aic submit failed (%s): %s'):format(code, err ~= '' and err or out)), vim.log.levels.ERROR)
+      return
+    end
+    local got = util.decode(out)
+    util.notify(util.oneline(type(got) == 'table' and got.message or out))
+    if not ctx.putback then -- (no template to pick: it needs a change)
+      M.last_prompt[ctx.receipt.doc] = ctx.receipt.prompt
+    end
+    ctx.sent = true
+    if api.nvim_buf_is_valid(buf) then
+      if api.nvim_get_current_buf() == buf and ctx.back and api.nvim_buf_is_valid(ctx.back) then
+        api.nvim_win_set_buf(0, ctx.back)
+      end
+      pcall(api.nvim_buf_delete, buf, { force = true })
+    end
+    state.refresh()
+    state.resolve(function() -- (a write grant shows in the statusline)
+      if ctx.receipt.sid ~= state.sid and not state.status_warned then
+        util.notify(util.oneline(('aic: it went to %s, not to the attached session'):format(
+          name_of({ session_id = ctx.receipt.sid, title = type(got) == 'table' and got.title }))))
+      end
+    end)
+    backend.ensure_watch(state.root) -- (it recompiles the concept docs when the worker's turn ends)
+  end, nil, vim.json.encode({ -- (on stdin: no file between here and the CLI that anything else could swap)
+    header = lines[1],
+    body = table.concat(vim.list_slice(lines, 2), '\n'),
+    receipt = ctx.receipt,
+  }))
+end
+
+-- Start a worker and send to it; one that is already running here was not what `:w` meant: ask.
+local function launch(buf, ctx, lines)
+  util.notify('aic: no worker here: starting claude in the background, then sending')
+  backend.run({ 'start', '--json' }, state.root, function(ok, out, err)
+    local r = ok and util.decode(out)
+    if type(r) ~= 'table' then
+      ctx.sending, ctx.offer = false, 'new'
+      return util.notify(util.oneline('aic: not sent: ' .. util.cli_err(out, err)), vim.log.levels.ERROR)
+    end
+    if r.notice then
+      util.notify(util.oneline('aic: ' .. r.notice), vim.log.levels.WARN)
+    end
+    if not r.started then
+      return offer(buf, ctx, 'a worker is already running here', r.session_id)
+    end
+    util.notify(util.oneline('aic: started claude: ' .. (r.where or '')))
+    ctx.receipt.sid = r.session_id
+    ctx.note = nil
+    deliver(buf, ctx, lines)
+  end)
 end
 
 local function send(buf, ctx)
@@ -138,36 +253,18 @@ local function send(buf, ctx)
     return
   end
   ctx.sending = true
-  -- (on stdin: no file between here and the CLI that anything else could swap)
-  local rendered = vim.json.encode({
-    header = header,
-    body = table.concat(vim.list_slice(lines, 2), '\n'),
-    receipt = ctx.receipt,
-  })
-  local args = { 'submit', '--rendered', '-' }
-  if ctx.now then
-    table.insert(args, '--now')
+  local to = ctx.offer -- (confirmed by this `:w`, for that session only)
+  ctx.offer = nil
+  if to and to ~= 'new' then
+    ctx.receipt.sid = to
   end
-  backend.run(args, state.root, function(ok, out, err, code)
+  if ctx.putback and not ctx.receipt.sid then
     ctx.sending = false
-    out, err = vim.trim(out), vim.trim(err)
-    if not ok then -- the preview stays (if still open): fix it and :w again
-      util.notify(util.oneline(('aic submit failed (%s): %s'):format(code, err ~= '' and err or out)), vim.log.levels.ERROR)
-      return
-    end
-    util.notify(util.oneline(out ~= '' and out or 'aic submit: ok'))
-    M.last_prompt[ctx.receipt.doc] = ctx.receipt.prompt
-    ctx.sent = true
-    if api.nvim_buf_is_valid(buf) then
-      if api.nvim_get_current_buf() == buf and ctx.back and api.nvim_buf_is_valid(ctx.back) then
-        api.nvim_win_set_buf(0, ctx.back)
-      end
-      pcall(api.nvim_buf_delete, buf, { force = true })
-    end
-    state.refresh()
-    state.resolve() -- (a write grant shows in the statusline)
-    backend.ensure_watch(state.root) -- (it recompiles the concept docs when the worker's turn ends)
-  end, nil, rendered)
+    return refuse(buf, ctx, 'it does not say which session made this edit; render it again')
+  elseif to == 'new' or not ctx.receipt.sid then
+    return launch(buf, ctx, lines)
+  end
+  deliver(buf, ctx, lines)
 end
 
 -- <C-t> in the preview: swap {{tests}}'s sentence for the other one where it still reads as rendered (the
@@ -195,7 +292,11 @@ function M.preview(r, ctx)
   if M.buf and api.nvim_buf_is_valid(M.buf) then
     pcall(api.nvim_buf_delete, M.buf, { force = true })
   end
+  if r.receipt.seq_of == nil then -- (no session then; the CLI tells null from absent)
+    r.receipt.seq_of = vim.NIL
+  end
   ctx = vim.tbl_extend('force', ctx or {}, { receipt = r.receipt,
+    putback = r.receipt.prompt == 'putback' or r.receipt.back ~= nil, -- (only the session that made the edit can)
     forms = type(r.tests_forms) == 'table' and type(r.receipt.tests) == 'boolean' and r.tests_forms or nil })
   local view = require('aic.view')
   local b = api.nvim_create_buf(false, true)
@@ -262,13 +363,7 @@ end
 -- Render template `o.prompt` for doc `o.doc` and open the preview.
 -- o = { prompt, doc, line1, line2, input, now, concepts (a template that takes concepts, as build) }
 function M.render(o)
-  if o.prompt == 'build' or o.concepts then -- (built from the saved doc's index, and only a worker can take it)
-    local w = state.status and state.status.worker
-    if not (state.sid and type(w) == 'table' and type(w.pane) == 'string') then
-      util.notify('aic: no worker to build with: run `aic init` in the project once, then start `claude` there '
-        .. 'inside tmux', vim.log.levels.ERROR)
-      return
-    end
+  if o.prompt == 'build' or o.concepts then -- (built from the saved doc's index)
     local db = doc_mod().bufnr(o.doc)
     if db and vim.bo[db].modified then
       util.notify(('aic: %s has unsaved changes: :w first (it compiles), then build'):format(o.doc),

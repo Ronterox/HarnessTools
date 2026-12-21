@@ -117,6 +117,7 @@ local function wrap(text, n)
   wrap_cache[key], wrap_cached = out, wrap_cached + 1
   return out
 end
+M.wrap = wrap
 
 -- Width the trace text of view `v` has: its window's, else the screen's.
 local function text_width(v)

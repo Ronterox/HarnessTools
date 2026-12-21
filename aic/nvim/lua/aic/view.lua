@@ -146,10 +146,12 @@ function M.open_code(path, line)
   local abs = util.abs(state.root or vim.fn.getcwd(), path)
   main_win()
   vim.cmd("normal! m'")
-  local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(abs))
-  if not ok then
-    util.notify(util.oneline('aic: ' .. tostring(err)), vim.log.levels.ERROR)
-    return
+  if not (vim.bo.modified and api.nvim_buf_get_name(0) == abs) then -- (this file, unsaved: it is open already)
+    local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(abs))
+    if not ok then
+      util.notify(util.oneline('aic: ' .. tostring(err)), vim.log.levels.ERROR)
+      return
+    end
   end
   local n = api.nvim_buf_line_count(0)
   api.nvim_win_set_cursor(0, { math.max(1, math.min(tonumber(line) or 1, n)), 0 })

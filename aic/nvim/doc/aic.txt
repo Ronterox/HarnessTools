@@ -11,6 +11,7 @@ CONTENTS                                                *aic* *aic-contents*
   4. Concept docs ..................................... |aic-concepts|
      Completion, references, checks ................... |aic-lsp|
   5. Every day: edit, save, build .................... |aic-loop|
+     What the AI did, accept or put back .............. |aic-turn|
   6. Exploring the app ................................ |aic-explore|
   7. Pages and looks .................................. |aic-ui|
   8. Running the app .................................. |aic-run|
@@ -224,9 +225,44 @@ maps them.
    the diagnostics, and one notice says what the turn built and what is
    still to build. Set `auto_compile = false` to turn that off.
 
-`:Aic build` refuses with no worker, with unsaved changes in the doc (|:w|
-first) and when nothing is pending. `plan` and `grill` may rewrite the doc
-(|aic-new|); `optimize` needs a selection.
+`:Aic build` refuses with unsaved changes in the doc (|:w| first) and when
+nothing is pending. With no worker, |:w| in the preview starts `claude` in a
+tmux window of its own, says where, then sends. If the session a preview was
+written for has stopped, |:w| sends nothing: it names another one (or a new
+one), and only a second |:w| sends it there. A put back never goes elsewhere.
+`plan` and `grill` may rewrite the doc (|aic-new|); `optimize` needs a
+selection.
+
+------------------------------------------------------------------------------
+WHAT THE AI DID, ACCEPT OR PUT BACK                                *aic-turn*
+
+While the worker works, and after, each concept its last turn touched has a
+mark at the end of its line in the concept doc, its subagents' edits too:
+
+  `+12 -3`                in what you sent
+  `+12 -3 near`           around it: callers, shared code, templates
+  `+12 -3 outside`        not what you asked for
+  `+12 -3 ? can't tell`   aic can't place the edit
+  a dim `+12 -3`          nothing was sent through aic, so nothing is judged
+  `✓`, `↩ sent back`        what you decided
+
+In code files, edits outside what you asked are INFO diagnostics. The worker
+is never stopped by any of this.
+
+On a marked concept, or an edited line of code, the code actions (|gra|, or
+your own key) are:
+
+  Accept          noted for you only; there is an undo
+  Put back        you type why, then see the prompt: |:w| sends it to the
+                  worker, queued; leaving it sends nothing
+  Ask             a separate AI with the worker's context answers, while the
+                  worker goes on. The question line says if it is reused or
+                  how much it loads. In the answer: `A` accept, `B` put back,
+                  `F` ask more
+  Show the diff   each edit as it was made, and by whom
+
+`:Aic turn [N]` lists the last turn (or turn N), outside first: pick one to go
+there and decide.
 
 ==============================================================================
 6. EXPLORING THE APP                                            *aic-explore*
@@ -341,6 +377,7 @@ Concept docs ~
 
 Building ~
   `:Aic build[!] [TEMPLATE]`       send what is pending        `<leader>zB`
+  `:Aic turn [N]`                  what the AI did, by concept |aic-turn|
   `:Aic grant-end`                 end a plan/grill's doc write
   `:Aic hold`                      pause the worker            `<leader>zh`
   `:Aic continue [MESSAGE]`        release it                  `<leader>zc`

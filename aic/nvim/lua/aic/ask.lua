@@ -139,7 +139,8 @@ end
 -- Show the answer float for question `q`.
 -- `actions` = { key = { desc, fn(answer_lines, entry) } }; `S` and `Y` are
 -- always added. Uppercase keys: lowercase ones would shadow yank/find motions.
-local function run(args, ctx, q, title, actions)
+-- `ctx`: what the question points at (nil: nothing); `--json` in `args`: the answer is in its `answer`.
+function M.run(args, ctx, q, title, actions)
   actions = vim.tbl_extend('keep', actions, {
     S = {
       'append pseudocode to doc + preview submit',
@@ -161,19 +162,26 @@ local function run(args, ctx, q, title, actions)
     },
   })
   local doc_name = require('aic.doc').current() -- before the float takes focus
-  local tmp = vim.fn.tempname() .. '.json'
-  util.write_file(tmp, vim.json.encode(ctx))
   local buf, win = util.float({ '_thinking…_' }, { title = ' ' .. title .. ' ', filetype = 'markdown' })
   local entry = { q = q, title = title, actions = actions }
   M.attach(buf, win, entry)
-  local cmd = { 'ask', '--doc', doc_name, '--context-file', tmp }
-  if not vim.tbl_contains(args, '--whatif') then
+  local cmd, tmp = { 'ask', '--doc', doc_name }, ctx and vim.fn.tempname() .. '.json'
+  if tmp then
+    util.write_file(tmp, vim.json.encode(ctx))
+    vim.list_extend(cmd, { '--context-file', tmp })
+  end
+  if not vim.tbl_contains(args, '--whatif') and not vim.tbl_contains(args, '--fork') then
     vim.list_extend(cmd, M.template_args())
   end
   vim.list_extend(cmd, args)
   backend.run(cmd, state.root, function(ok, out, err, code)
-    os.remove(tmp)
+    if tmp then
+      os.remove(tmp)
+    end
     state.refresh()
+    if ok and vim.tbl_contains(args, '--json') then
+      out = (util.decode(out) or {}).answer or out
+    end
     if ok then
       entry.answer = util.split(vim.trim(out))
       M.last = entry -- reopen with :Aic last-answer after closing the float
@@ -241,7 +249,7 @@ function M.ask()
       if not q or vim.trim(q) == '' then
         return
       end
-      run({ '--', q }, ctx, q, 'aic: ' .. q, {
+      M.run({ '--', q }, ctx, q, 'aic: ' .. q, {
         P = {
           'append to doc',
           function(answer)
@@ -261,7 +269,7 @@ function M.whatif()
       if not q or vim.trim(q) == '' then
         return
       end
-      run({ '--whatif', '--', q }, ctx, q, 'aic what-if: ' .. q, {
+      M.run({ '--whatif', '--', q }, ctx, q, 'aic what-if: ' .. q, {
         F = {
           'fold into doc',
           function(answer)

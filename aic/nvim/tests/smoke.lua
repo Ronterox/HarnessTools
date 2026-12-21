@@ -163,7 +163,7 @@ EOT
     *refuse*) echo "aic: nothing to send" >&2; exit 1 ;;
   esac
   if [ -f render.json ]; then cat render.json; exit 0; fi
-  printf '{"header":"[aic] Rendered by %%s","body":"body one\\nbody two","receipt":{"prompt":"%%s","doc":"%%s","marks_sent":false}}\n' "$4" "$4" "$6" ;;
+  printf '{"header":"[aic] Rendered by %%s","body":"body one\\nbody two","receipt":{"prompt":"%%s","doc":"%%s","marks_sent":false,"sid":"S1"}}\n' "$4" "$4" "$6" ;;
   submit) if [ "$2" = --rendered ] && [ "$3" = - ]; then cat > rendered.json; elif [ "$2" = --rendered ]; then cp "$3" rendered.json; fi; echo "submitted to %%9: sent" ;;
   fix) prev=; for a in "$@"; do if [ "$prev" = --content-file ]; then cp "$a" fixcontent.md; fi; prev=$a; done
     if [ -f fixfail ]; then echo "aic: no diagnostics to fix in notes (compile it first)" >&2; exit 1; fi
@@ -498,7 +498,7 @@ do
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'a', 'b', 'c' })
   vim.api.nvim_win_set_cursor(0, { 3, 0 })
   vim.o.hidden = false
-  submit.preview({ header = 'h', body = 'b', receipt = { prompt = 'p', doc = 'spec' } }, {})
+  submit.preview({ header = 'h', body = 'b', receipt = { prompt = 'p', doc = 'spec', sid = 'S1' } }, {})
   ok(vim.fn.bufexists('aic://preview') == 0 and vim.api.nvim_win_get_cursor(0)[1] == 3,
     "'nohidden': a refused preview leaves no buffer and keeps the cursor")
   vim.o.hidden = true
@@ -559,7 +559,7 @@ do
   ok(wait(3000, function() return count(read(log), 'submit %-%-rendered %S+ %-%-now') == n_now + 1 end),
     ':Aic build!: :w sends it now (--now)')
   wait(3000, function() return vim.api.nvim_get_current_buf() == bbuf end)
-  -- an unsaved doc: :w first; no worker: says so, and how to start one; neither renders or opens anything
+  -- an unsaved doc: :w first, nothing rendered
   vim.api.nvim_buf_set_lines(bbuf, 3, 3, false, { '    reset_password' })
   local r0 = renders()
   vim.cmd('Aic build')
@@ -567,13 +567,6 @@ do
     and vim.fn.bufexists('aic://preview') == 0, 'build with the doc unsaved: :w first, nothing rendered')
   vim.api.nvim_buf_set_lines(bbuf, 3, 4, false, {})
   vim.bo[bbuf].modified = false
-  local sid0 = state.sid
-  state.sid = nil
-  vim.cmd('Aic build')
-  state.sid = sid0
-  ok(notes[#notes] == 'aic: no worker to build with: run `aic init` in the project once, then start `claude` there '
-    .. 'inside tmux' and renders() == r0 and vim.fn.bufexists('aic://preview') == 0,
-    'build with no worker: says so and how to start one, no preview: ' .. notes[#notes])
   -- from a code file: the only concept doc; with several, the one whose index maps the file
   vim.cmd.edit(vim.fn.fnameescape(root .. '/src/app.js'))
   vim.cmd('Aic build')
@@ -625,7 +618,7 @@ do
   -- the tests switch: <C-t> swaps the sentence in place, edits kept; the receipt says which went out
   local on, off = 'Add tests for each change.', 'No tests, unless absolutely necessary.'
   write(root .. '/render.json', vim.json.encode({ header = '[aic] Please build this. ' .. on, body = 'the concept',
-    receipt = { prompt = 'build', doc = 'bdoc', marks_sent = false, tests = true }, tests_forms = { on = on, off = off } }))
+    receipt = { prompt = 'build', doc = 'bdoc', sid = 'S1', marks_sent = false, tests = true }, tests_forms = { on = on, off = off } }))
   vim.cmd('Aic build')
   ok(preview_open(), 'build preview with the tests switch')
   local function virt()
@@ -2667,7 +2660,7 @@ do
     'concepts', 'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'expand', 'find', 'fix', 'grant-end', 'graph', 'help',
     'history', 'hold', 'hover',
     'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'readers',
-    'refresh', 'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'usage', 'what-if' }
+    'refresh', 'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'turn', 'usage', 'what-if' }
   ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
     .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
   ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
@@ -2682,7 +2675,7 @@ do
   -- every subcommand reaches its function (stubbed here), with what the old command passed
   local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'build', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
-    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'graph', 'tests', 'find',
+    'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'turn', 'graph', 'tests', 'find',
     'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
@@ -2704,7 +2697,7 @@ do
     blame = 'blame', ['blame-show'] = 'blame_show', ['blame-lines'] = 'blame_lines', attach = 'attach',
     diagnostics = 'diagnostics', ['next-unseen'] = 'next_unseen', ['prev-unseen'] = 'next_unseen',
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
-    compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', graph = 'graph', tests = 'tests',
+    compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', turn = 'turn', graph = 'graph', tests = 'tests',
     find = 'find', hover = 'hover', expand = 'expand', ['grant-end'] = 'grant_end', concepts = 'concepts', help = 'help',
     readers = 'readers' }
   local bad = {}
@@ -3808,14 +3801,14 @@ esac
 
   -- a writes_doc send: the preview says so; an unsaved doc refuses it
   local sub = require('aic.submit')
-  local pb = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app', prompt = 'plan' } }, {})
+  local pb = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app', sid = 'S1', prompt = 'plan' } }, {})
   local vl = ''
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(pb, -1, 0, -1, { details = true })) do
     for _, ch in ipairs(m[4].virt_lines and m[4].virt_lines[1] or {}) do vl = vl .. ch[1] end
   end
   ok(vl:find('the worker may rewrite app.aic for this request', 1, true) and not vl:find('template `', 1, true),
     'the preview says the worker may rewrite the doc: ' .. vl)
-  local pb2 = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app',
+  local pb2 = sub.preview({ header = '[aic] Plan this', body = 'b', receipt = { writes_doc = true, doc = 'app', sid = 'S1',
     prompt = 'review', source = 'project', shadows = { 'built-in' } } }, {})
   vl = ''
   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(pb2, -1, 0, -1, { details = true })) do

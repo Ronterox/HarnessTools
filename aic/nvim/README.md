@@ -97,6 +97,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>g` | follow the anchor under the cursor, in any buffer (see [Anchors](#anchors)) | `(aic-follow)` |
 | `<prefix>R` | `:Aic run [NAME ARGS...]`: what the project's `start` file can run, in a float; or run NAME directly (see [Run](#run)) | `(aic-run)` |
 | `<prefix>T` | `:Aic touch [TARGET]`: what changing the concept (or the code) under the cursor touches (see [Explore](#explore)) | `(aic-touch)` |
+| | `:Aic turn [N]`: what the AI did in its last turn (or turn N), by concept; pick one to go there and decide on it (see [What the AI did](#what-the-ai-did)) | `(aic-turn)` |
 | `<prefix>/` | `:Aic find[!] [QUESTION]`: the concepts that answer a question (a model call) | `(aic-find)` |
 | `<prefix>G` | `:Aic graph [TARGET]`: the code graph of what is under the cursor | `(aic-graph)` |
 | `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
@@ -314,6 +315,22 @@ pick which ones aic applies to your buffer. The compiler sees your unsaved text.
    (`<C-^>`, `:b`, `<prefix>z`) closes it and sends nothing. The only key
    mapped there is `<C-t>`, when the template has `{{tests}}` (see [Build](#build)).
 
+A prompt goes to the session it was written for (the one attached when the preview
+opened), or nowhere:
+
+- That session still runs: `:w` sends to it, even if you attached another one since;
+  a notice then says which one got it.
+- There was none: `:w` starts one (`aic start`: `claude` in a tmux window of its own, never in
+  front of you), says so, then sends. If one turns out to be running already, nothing is sent yet.
+- It stopped running: nothing is sent yet.
+
+In those last two cases the preview stays, and a notice and a line in it name where
+a second `:w` sends it: another session running here, or a new one. It holds for that session
+only: if it stops too, you are asked again. A prompt with a diff of what the first session
+was last sent is refused for another: attach that one and render it again. A put back (see [What the AI
+did](#what-the-ai-did)) is never sent to another session, as that one did not make the edit;
+the text stays in the preview.
+
 ### Build
 
 `:Aic build [TEMPLATE]` is a submit with a template that takes concepts
@@ -328,10 +345,10 @@ also when the doc changed since its last compile, which a notice says.
 From a code file or another buffer it uses the project's concept doc: the
 only one, or the one whose index maps that file, else it asks. `!` sends with
 `--now`, as `<prefix>S`. Picking one of them in the `<prefix>s` picker does
-the same. Before rendering it refuses, in one line: with no worker (run `aic
-init` once, then `claude` in the project inside tmux), and with unsaved
+the same. Before rendering it refuses, in one line, with unsaved
 changes in the doc (`:w` first: the build is made from the compile of the
-saved doc). The CLI refuses when the doc changed since its last compile (with
+saved doc). With no worker the preview opens all the same, and its `:w` starts
+one (see [Submit](#submit)). The CLI refuses when the doc changed since its last compile (with
 no range), while it compiles, and when nothing is pending. A template of yours
 that sends several concepts without `{{several}}` in it is named in a notice
 (its words may say "this concept").
@@ -460,7 +477,8 @@ on its own.
 
 `require('aic').status()` returns a cached string, e.g. `aic 3● 2E held`
 (unseen count, compile errors, `held`/`compiling`/`no-worker`, `✎flask` while
-the worker may rewrite that concept doc). It returns `""`
+the worker may rewrite that concept doc, `3 concepts · 1 outside`: what its
+last turn touched, see [What the AI did](#what-the-ai-did)). It returns `""`
 when aic is inactive and never does IO. While aic calls the model (a compile
 on `:w`, an ask, a fix...) it says what the call does now, e.g.
 `aic compiling flask · 12s · Read auth.py`.
@@ -596,6 +614,8 @@ runs until you pick one:
 - `Expand NAME from its code (asks the model)`: `:Aic expand` (see
   [Expand](#expand)); one concept that has code.
 - `Show the tests that reach NAME (16)`: `:Aic tests`, when there are some.
+- On a concept the AI's last turn touched, the decisions on that change (see
+  [What the AI did](#what-the-ai-did)).
 
 **Symbols** (`gO`, or your picker): the doc's tree, each concept with its status.
 
@@ -614,6 +634,53 @@ on `:w`; its diagnostics are kept apart.
 **Keys**: in a concept doc `gd`, `K` and `gt` stay aic's when a plugin maps them
 as a language server attaches (lsp-zero does), where aic had set them. `gr` is
 aic's there too. `keymaps = false` maps none of them.
+
+## What the AI did
+
+The concept doc is the map of the last turn, while the worker runs and after:
+each concept it touched has a mark at the end of its line. The edits of the
+subagents it started count too. It only looks: the worker is never held or
+interrupted, and the doc's text does not change.
+
+| mark | meaning | highlight |
+|---|---|---|
+| `+12 -3` | in what you sent through aic (`:Aic build`...) | `AicTurnIn` (DiagnosticOk) |
+| `+12 -3 near` | around it: callers, shared code, templates | `AicTurnNear` (DiagnosticInfo) |
+| `+12 -3 outside` | not what you asked for | `AicTurnOutside` (DiagnosticWarn) |
+| `+12 -3 ? can't tell` | aic can't place the edit (as with no readers engine) | `AicTurnUnsure` (DiagnosticHint) |
+| `+12 -3`, dim | the turn had no send through aic, so nothing is judged | `AicTurnNone` (Comment) |
+
+Then ` ✓` when you accepted it (`AicTurnDone`), ` ↩ sent back` when you asked to put it
+back. The marks follow the concepts, by name, as you edit the doc. A code file
+with edits outside what was asked shows each as an INFO diagnostic (source
+`aic turn`). Nothing opens and the cursor stays where it is.
+
+**Decide** with code actions (`gra`, or your own key), on a marked concept or
+on an edited line of a code file:
+
+- `Accept NAME (+12 -3)`: only noted for you; `Undo accepting` takes it back.
+  An outside change you accept counts as in from then on. If the AI edits that
+  concept again in the turn, it is to be reviewed again.
+- `Put back NAME... (asks the reason, then the preview)`: asks the worker to undo
+  that one change. You type why (nothing goes on without it), then see the prompt in the
+  usual preview: `:w` sends it, queued, leaving it sends nothing.
+- `Ask about this change to NAME (separate AI)`: asks a read-only copy of the worker,
+  with all its context, while the worker goes on. The question line says what it
+  costs: `(reuses it)`, or `(loads ~33k tokens)`: a new copy reads the worker's
+  whole context once, and answers until the worker's next turn. In the answer: `A`
+  accept, `B` put back, `F` ask more, besides the usual keys (see [Submit](#submit)).
+- `Show the diff of NAME`: each edit as it was made, and by whom.
+
+`:Aic turn [N]` lists the turn's concepts and the code no concept has, outside
+ones first. Pick one: it goes there and offers the same decisions, also with
+`lsp = false`. What aic can't know (edits only seen after a Bash call, no index
+yet) is said in a notice.
+
+Code files get their actions from a small server, `aic review`, attached once the last
+turn edited them: code actions only, beside your language server, and without
+the `LspAttach` event, so no plugin maps keys for it. `aic turn` runs in the
+background, one at a time, only after an edit and only while a concept
+doc or an edited file is loaded.
 
 ## Expand
 
@@ -810,6 +877,7 @@ diffed against the snapshot and one line is appended to `human.jsonl`:
 cd aic/nvim
 nvim --headless -u NONE -l tests/smoke.lua
 nvim --headless -u NONE -l tests/lsp.lua   # the language server and the instant hover
+nvim --headless -u NONE -l tests/turn.lua  # what the AI did: marks, decisions, the picker
 ```
 
 `tests/smoke.lua` builds a temporary project with a fake `aic` executable and checks the

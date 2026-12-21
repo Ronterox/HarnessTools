@@ -40,6 +40,10 @@ function M.update()
           end
         end
       end
+      local turn = require('aic.turn').words -- what the AI's last turn touched
+      if turn ~= '' then
+        table.insert(parts, turn)
+      end
       local w = state.status and type(state.status.worker) == 'table' and state.status.worker or {}
       if w.state == 'held' then
         table.insert(parts, 'held')

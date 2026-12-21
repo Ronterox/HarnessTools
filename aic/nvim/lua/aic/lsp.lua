@@ -311,6 +311,7 @@ local function code_actions(p, reply)
   if one and tests > 0 then
     add(('Show the tests that reach %s (%d)'):format(one.name, tests), 'aic.tests', one.key) -- (as the doc has it now: so the CLI reads names)
   end
+  require('aic.turn').code_actions(out, d.buf, l1, l2)
   reply(nil, out)
 end
 
@@ -442,7 +443,7 @@ local function log(err)
   vim.lsp.log.error(err.message)
 end
 
--- A server in this process that answers with `handlers`.
+-- A server in this process that answers with `handlers` (turn.lua has its own, for code buffers).
 function M.server(dispatchers, handlers)
   local closing, id, changed = false, 0, {}
   local check_soon, stop = util.debounce(config.options.debounce, guarded(log, function()

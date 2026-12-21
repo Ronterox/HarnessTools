@@ -260,31 +260,37 @@ local stat_of = util.disk_sig
 -- What buffer `buf` last read or wrote of its file (BufReadPost, BufWritePost): its mtime and size.
 M.remember_disk = util.remember_disk
 
--- Line `lnum` of code buffer `buf` as the file on disk has it (the CLI reads the file): unsaved
--- changes, or a file changed on disk since the buffer read it (the worker's edits), diffed out.
--- -> line, why ('unsaved' | 'disk') when lnum is a line only the buffer has (then the nearest disk
--- line: the changed one, or the one above an inserted block).
-local function disk_line(buf, file, lnum)
+-- A function from the lines of code buffer `buf` to those of its file on disk (the CLI reads the file):
+-- unsaved changes, or a file changed on disk since the buffer read it (the worker's edits), diffed out.
+-- It gives line, why ('unsaved' | 'disk') when lnum is a line only the buffer has (then the nearest disk
+-- line: the changed one, or the one above an inserted block). `back`: from the file's lines to the buffer's.
+function M.disk_map(buf, file, back)
   local why = vim.bo[buf].modified and 'unsaved' or 'disk'
   if why == 'disk' and vim.deep_equal(vim.b[buf].aic_disk, stat_of(file)) then
-    return lnum, nil -- (the common case: as read, no diff)
+    return function(lnum) return lnum, nil end -- (the common case: as read, no diff)
   end
   local disk = table.concat(util.file_lines(file), '\n') .. '\n'
   local now = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
-  local d = lnum
-  -- (linematch: a changed line is paired with its old self, not with lines added next to it)
-  for _, h in ipairs(util.diff(disk, now, { result_type = 'indices', linematch = 60 })) do
-    local sa, ca, sb, cb = h[1], h[2], h[3], h[4]
-    if lnum < (cb == 0 and sb + 1 or sb) then
-      break
-    end
-    local b_next, a_next = cb == 0 and sb + 1 or sb + cb, ca == 0 and sa + 1 or sa + ca
-    if lnum < b_next then -- in this hunk's buffer lines
-      return ca > 0 and sa + math.min(lnum - sb, ca - 1) or math.max(sa, 1), why
-    end
-    d = lnum - b_next + a_next
+  if back then
+    disk, now = now, disk
   end
-  return d, nil
+  -- (linematch: a changed line is paired with its old self, not with lines added next to it)
+  local hunks = util.diff(disk, now, { result_type = 'indices', linematch = 60 })
+  return function(lnum)
+    local d = lnum
+    for _, h in ipairs(hunks) do
+      local sa, ca, sb, cb = h[1], h[2], h[3], h[4]
+      if lnum < (cb == 0 and sb + 1 or sb) then
+        break
+      end
+      local b_next, a_next = cb == 0 and sb + 1 or sb + cb, ca == 0 and sa + 1 or sa + ca
+      if lnum < b_next then -- in this hunk's buffer lines
+        return ca > 0 and sa + math.min(lnum - sb, ca - 1) or math.max(sa, 1), why
+      end
+      d = lnum - b_next + a_next
+    end
+    return d, nil
+  end
 end
 
 -- The doc a name is looked up in: the doc shown, the only one, or the only one with code in this file.
@@ -750,7 +756,7 @@ local function at_cursor(kind, c)
     end
     return args_for(kind, n.key, kind == 'graph' and 'concept' or nil), c.doc
   elseif c.rel then
-    local line, why = disk_line(c.buf, api.nvim_buf_get_name(c.buf), c.lnum)
+    local line, why = M.disk_map(c.buf, api.nvim_buf_get_name(c.buf))(c.lnum)
     if why then
       util.notify(('aic: %s: showing what is on disk (line %d)'):format(
         why == 'unsaved' and 'unsaved changes' or 'the file changed on disk', line))

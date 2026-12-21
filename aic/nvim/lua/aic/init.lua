@@ -34,6 +34,12 @@ local highlights = {
   AicLive = 'Identifier',
   AicLiveText = 'Comment',
   AicLiveDone = 'MoreMsg',
+  AicTurnIn = 'DiagnosticOk',
+  AicTurnNear = 'DiagnosticInfo',
+  AicTurnOutside = 'DiagnosticWarn',
+  AicTurnUnsure = 'DiagnosticHint',
+  AicTurnNone = 'Comment',
+  AicTurnDone = 'DiagnosticOk',
   AicRunName = 'Function',
   AicRunArg = 'Type',
   AicRunDefault = 'Constant',
@@ -59,6 +65,10 @@ local function wire()
   end)
   state.on('diagnostics', function(name, d, initial)
     mod('doc').on_diagnostics(name, d, initial)
+    mod('turn').refresh(true) -- (a concept doc's index is new)
+  end)
+  state.on('turn', function(force)
+    mod('turn').refresh(force)
   end)
   state.on('chat', function()
     mod('chat').render()
@@ -67,6 +77,7 @@ local function wire()
     mod('usage').on_usage()
   end)
   state.on('session', function()
+    mod('turn').reset()
     mod('live').start(state.root)
     mod('usage').update()
     mod('view').on_session()
@@ -110,6 +121,7 @@ local function setup_autocmds()
       local root = state.find_root(vim.fs.dirname(name)) or false
       if root then
         mod('explore').attach(a.buf, root) -- (gt, and K in a concept doc: only in aic projects)
+        mod('turn').on_buf(a.buf)
       end
       util.remember_disk(a.buf) -- (what it read: a later change on disk is diffed out)
       if not state.active() then
@@ -555,6 +567,14 @@ end
 function M.expand(args, quick)
   ensure(function()
     mod('fix').expand({ args = args, quick = quick })
+  end)
+end
+
+-- :Aic turn [N]: what the AI did in turn N (default: the last), by concept: a picker (turn.lua).
+function M.turn(n)
+  ensure(function()
+    backend.ensure_watch(state.root)
+    mod('turn').pick(n)
   end)
 end
 
