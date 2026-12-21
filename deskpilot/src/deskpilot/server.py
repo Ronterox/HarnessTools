@@ -33,8 +33,15 @@ Everyday tasks, one call per step:
   'text') instead of sleeps. Windows: id (0x...), 'pid:N', or title/app substring; omitted = active.
   Coordinates are screen px. Test your own GUI apps on window(launch, display='sandbox').
 - Canvas / raw-input apps (Excalidraw, drawing, forms driven by raw clicks/keys/paste): batch
-  click + key + wait + shot into ONE sequence() (or run()) call, not separate input/wait/screenshot
-  calls: every tool call costs a round trip. clipboard(text=) takes JSON objects/lists as-is.
+  click + key + wait + shot into ONE sequence() (or run()) call: every tool call costs a round trip.
+- Plan a fallback for every step up front: sequence step {"expect": "change"|"title:x"|"text:x",
+  "else": [steps]} or try/except in run(). input(after='change'|'shot'|'map') reports what changed
+  ('screen: changed WxH at X,Y' | 'no visible change'; shot = a JPEG of just that area) instead of a
+  separate screenshot. To paste: clipboard(text, paste=True, window=, x=, y=) clicks x,y, pastes,
+  checks the app read it and retries once (Firefox's Tridactyl eats the first ctrl+v): don't send
+  ctrl+v yourself, never type the text instead. type: a real newline = Enter; the two characters \\n
+  are typed literally. read_screen(window, map=True): one text grid of the layout (text in place,
+  [buttons] _fields_, # strokes, ░ fills/images, blank = free space, screen-px rulers).
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
 policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
@@ -140,6 +147,27 @@ def _stamp_json(out):
     return _json({"ok": True, "text": out if isinstance(out, str) else str(out)})
 
 
+_PRIMED = [False]  # the windows() overview went out with the first look/act text result (tests reset it)
+_PRIMER_TOOLS = {"act", "ui", "read_screen", "screenshot"}
+
+
+def _prime(out, name: str):
+    """Append the windows() overview once, to the first text part of a look/act tool's result."""
+    if _PRIMED[0] or name not in _PRIMER_TOOLS:
+        return out
+    parts = out if isinstance(out, list) else [out]
+    i = next((k for k, p in enumerate(parts) if isinstance(p, str)), None)
+    if i is None:
+        return out  # image-only: wait for a text result
+    _PRIMED[0] = True
+    try:
+        over = windows.__wrapped__()
+    except Exception:
+        return out
+    parts = parts[:i] + [f"{parts[i]}\n--- desktop overview (once) ---\n{over}"] + parts[i + 1:]
+    return parts if isinstance(out, list) else parts[0]
+
+
 def _register(fn, locked: bool):
     @functools.wraps(fn)
     def wrapper(*a, **kw):
@@ -153,7 +181,7 @@ def _register(fn, locked: bool):
                     out = fn(*a, **kw)
             else:
                 out = fn(*a, **kw)
-            return _stamp_json(out) if js else _stamp(out)
+            return _stamp_json(out) if js else _stamp(_prime(out, fn.__name__))
         except ToolError as e:
             if js:
                 return _json({"ok": False, "error": str(e)})
@@ -1495,6 +1523,42 @@ def wait(until: str, target: str | None = None, text: str | None = None, window:
     return f"{got}; {_status()}" + (_focus_notice(win) if win is not None else "")
 
 
+def _expect_before(expect: str, wid: str | None):
+    """What a sequence step's expect needs captured before the step (the window pixels for 'change')."""
+    kind = str(expect).split(":", 1)[0]
+    if kind not in ("change", "title", "text") or (kind != "change" and ":" not in str(expect)):
+        raise RuntimeError("expect must be 'change' | 'title:<text>' | 'text:<text>'")
+    if kind == "change":
+        if not wid:
+            raise RuntimeError("expect 'change' needs window=")
+        w = xutil.resolve_window(wid)
+        return vision.grab((w.x, w.y, w.w, w.h))
+    return None
+
+
+def _expect_check(expect: str, wid: str | None, before) -> tuple[bool, str]:
+    """(met, what) for a sequence step's expect, after the step ran."""
+    kind, _, arg = str(expect).partition(":")
+    if kind == "change":
+        try:
+            _wait("stable", window=wid, timeout=3)
+        except RuntimeError:
+            pass  # still moving after 3 s: compare what is there
+        w = xutil.resolve_window(wid)
+        ch = screen_change(w, before, vision.grab((w.x, w.y, w.w, w.h)))
+        if not ch:
+            return False, "none"
+        bx, by, bw, bh = ch["box"]
+        return True, f"changed {bw}x{bh} at {bx},{by}"
+    if kind == "title":
+        t = xutil.resolve_window(wid).title
+        return arg.lower() in t.lower(), f"title {t!r}"
+    w = xutil.resolve_window(wid) if wid else None
+    rect = (w.x, w.y, w.w, w.h) if w else _rect(None, "screen")
+    hits = vision.match(vision.ocr_lines(rect), arg)
+    return bool(hits), f"{arg!r} at {hits[0][0]},{hits[0][1]}" if hits else f"{arg!r} not found"
+
+
 _STEP_KEYS = {"keys", "text", "x", "y", "x2", "y2", "button", "count", "direction", "amount", "hold_ms",
               "find", "coords", "mark"}
 _WAIT_KEYS = {"ms", "until", "target", "text", "timeout", "quiet_ms"}
@@ -1514,6 +1578,12 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
       {"do": "wait", "until": "text", "text": "Done", "timeout": 5} | {"do": "wait", "ms": 500} |
       {"do": "shot", "label": "after click"} (snapshot of the window, or the screen) |
       {"do": "check"} (fail unless the window still exists, and is the same window).
+    Fallbacks: any step may carry "expect": "change" (the window's pixels changed) | "title:<text>" |
+    "text:<text>" (OCR finds it), and "else": [plain steps]. If the expectation fails after the step,
+    the else steps run once and expect is checked again; still failing stops the sequence. Plan them up
+    front instead of a screenshot to find out. A paste with a fallback click+paste:
+      {"do": "key", "keys": "ctrl+v", "expect": "change",
+       "else": [{"do": "click", "x": 640, "y": 400}, {"do": "key", "keys": "ctrl+v"}]}
     Prefer until= waits to fixed ms: they return the moment the condition holds (wait() lists them;
     after Enter in a browser: until "title" or "stable"). key/type steps already wait for focus.
     Returns the step log and the strip."""
@@ -1521,43 +1591,67 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     failed = None
     win0 = xutil.resolve_window(window) if window else None
     wid = win0.hex if win0 else None  # waits and shots follow this exact window
+
+    def one(i, st, do) -> str:
+        """Run one plain step; its log line."""
+        if do == "wait":
+            extra = set(st) - _WAIT_KEYS - {"do", "label"}
+            if extra:
+                raise RuntimeError(f"unknown keys {sorted(extra)}")
+            if "until" in st:
+                got = _wait(st["until"], st.get("target"), st.get("text"), wid, st.get("timeout", 10),
+                            st.get("quiet_ms", 300))
+                return f"{i}: wait {got}"
+            time.sleep(float(st.get("ms", 300)) / 1000)
+            return f"{i}: wait {st.get('ms', 300)}ms"
+        if do == "shot":
+            osd.hide()
+            w = xutil.resolve_window(wid) if wid else None
+            rect = (w.x, w.y, w.w, w.h) if w else _rect(None, "screen")
+            img = vision.grab(rect)
+            img.thumbnail((shot_side, shot_side))
+            frames.append(img)
+            labels.append(f"{i}: {st.get('label', 'shot')}")
+            return f"{i}: shot"
+        if do == "check":
+            w = xutil.resolve_window(window)
+            if win0 and w.id != win0.id:
+                raise RuntimeError(f"window changed: {win0.hex} -> {w.hex}")
+            return f"{i}: check ok, {w.hex} alive"
+        extra = set(st) - _STEP_KEYS - {"do", "label"}
+        if extra:
+            raise RuntimeError(f"unknown keys {sorted(extra)}")
+        kw = {k: v for k, v in st.items() if k in _STEP_KEYS}
+        kw.setdefault("coords", coords)
+        line = f"{i}: " + _do_input(do, window=window, win=win0, **kw)
+        time.sleep(0.02)  # let the app take the input before the next step
+        return line
+
     for i, st in enumerate(steps):
         do = str(st.get("do", "")).lower()
         t_step = time.perf_counter()
         try:
-            if do == "wait":
-                extra = set(st) - _WAIT_KEYS - {"do", "label"}
-                if extra:
-                    raise RuntimeError(f"unknown keys {sorted(extra)}")
-                if "until" in st:
-                    got = _wait(st["until"], st.get("target"), st.get("text"), wid, st.get("timeout", 10),
-                                st.get("quiet_ms", 300))
-                    log.append(f"{i}: wait {got}")
-                else:
-                    time.sleep(float(st.get("ms", 300)) / 1000)
-                    log.append(f"{i}: wait {st.get('ms', 300)}ms")
-            elif do == "shot":
-                osd.hide()
-                w = xutil.resolve_window(wid) if wid else None
-                rect = (w.x, w.y, w.w, w.h) if w else _rect(None, "screen")
-                img = vision.grab(rect)
-                img.thumbnail((shot_side, shot_side))
-                frames.append(img)
-                labels.append(f"{i}: {st.get('label', 'shot')}")
-                log.append(f"{i}: shot")
-            elif do == "check":
-                w = xutil.resolve_window(window)
-                if win0 and w.id != win0.id:
-                    raise RuntimeError(f"window changed: {win0.hex} -> {w.hex}")
-                log.append(f"{i}: check ok, {w.hex} alive")
+            expect, alt = st.get("expect"), st.get("else")
+            if alt is not None and not expect:
+                raise RuntimeError("'else' needs 'expect'")
+            if expect is None:
+                log.append(one(i, st, do))
             else:
-                extra = set(st) - _STEP_KEYS - {"do", "label"}
-                if extra:
-                    raise RuntimeError(f"unknown keys {sorted(extra)}")
-                kw = {k: v for k, v in st.items() if k in _STEP_KEYS}
-                kw.setdefault("coords", coords)
-                log.append(f"{i}: " + _do_input(do, window=window, win=win0, **kw))
-                time.sleep(0.02)  # let the app take the input before the next step
+                if any(k in e for e in (alt or []) for k in ("expect", "else")):
+                    raise RuntimeError("'else' steps are plain steps: no nested expect/else")
+                plain = {k: v for k, v in st.items() if k not in ("expect", "else")}
+                before = _expect_before(expect, wid)
+                line = one(i, plain, do)
+                ok, what = _expect_check(expect, wid, before)
+                line += f"; expect {expect}: {what}"
+                if not ok and alt:
+                    for j, e in enumerate(alt):
+                        one(f"{i}.{j}", e, str(e.get("do", "")).lower())
+                    ok, what = _expect_check(expect, wid, before)
+                    line += f" → else ({len(alt)} steps) → {what}"
+                log.append(line)
+                if not ok:
+                    raise RuntimeError(f"expect {expect} not met" + (" after else" if alt else ""))
         except Exception as e:
             failed = f"{i}: {do} FAILED: {e}"
             log.append(failed)
