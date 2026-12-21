@@ -26,22 +26,33 @@ Everyday tasks, one call per step:
   popups, dialogs included), else OCR. Fields: act(text='Email', action='set_text', value='me@x.com').
   Ambiguous names are refused with candidates: add role='button'|'link'|'menuitem'... or pass ref=.
 - Verify from act's AFTER summary (title, focus, what appeared/went, with refs), not screenshots.
-- ui(window, query=) finds refs; read_screen() is OCR text with coords.
+- ui(window, query=) finds refs; read_screen() is OCR text with screen coords.
 - screenshot(window, marks=True) numbers what the tree misses (extension popups, canvas) or places
   wrongly: then act(mark=12). Plain screenshots only for layout/visuals.
 - Several steps in ONE call: run(window, code) with api.act('Login'), api.act('Email', 'set_text',
   'me@x.com'), api.ui(q), api.screenshot_marks(); or sequence() for raw timed input.
 - input() is raw keys/mouse (input('key', keys='ctrl+l', window=...)); wait(until='title'|'stable'|
   'text') instead of sleeps. Windows: id (0x...), 'pid:N', or title/app substring; omitted = active.
-  Coordinates are screen px. Test your own GUI apps on window(launch, display='sandbox').
-- Canvas / raw-input apps (Excalidraw, drawing, forms driven by raw clicks/keys/paste): batch
-  click + key + wait + shot into ONE sequence() (or run()) call: every tool call costs a round trip.
-- Plan a fallback for every step up front: sequence step {"expect": "change"|"title:x"|"text:x",
-  "else": [steps]} (a ctrl+v step there is fine) or try/except in run(). input(after='change'|'shot'|
-  'map', window=) reports what changed (shot = a JPEG of just that area) instead of a screenshot.
-  Paste: clipboard(text, paste=True, window=, x=, y=) clicks x,y, pastes, checks the app read it,
-  retries once; never type the text instead. clipboard(text=) takes JSON objects/lists as-is.
-  type: a real newline = Enter, \\n is 2 characters. read_screen(window, map=True): layout as text.
+  Test your own GUI apps on window(launch, display='sandbox').
+- Canvas apps (Excalidraw, drawing; no tree): objects(window) lists what's on screen,
+  'o3 shape "GAME LOOP" yellow w:640,210 120x40 center'. Target by id or in words, like a person:
+  act(target='yellow button top right'); move with real drags, not arrow-key nudges:
+  input('drag', window=, target='GAME LOOP text', to='down 300'|'below CHARACTERS'|'o7'|'w:800,400').
+  Unsure matches are refused with candidate ids: pick one, don't guess pixels.
+- See what an action did IN THE SAME CALL: input()/act()/sequence()/wait() after='change' ('screen: changed WxH at
+  ...'), 'map' (text view: ┌o12 label┐ objects, ✕ ●··➜ ⌨ your own recent inputs) or 'shot' (JPEG of
+  just the changed area). Don't follow an action with a separate screenshot/wait call;
+  read_screen(window, map=True) is the same text view on demand. Screenshots: only for colours/visuals.
+- Coordinates: ints are screen px; strings 'w:640,210' (window px) or 's:2560,210' (screen px), also
+  for region=. Results print 'w:640,210 (s:2560,210)': copy them back with the prefix.
+- Batch and plan fallbacks up front: ONE sequence() (or run()) for click + key + wait steps; a step's
+  {"expect": "change"|"title:x"|"text:x", "else": [steps]} runs the fallback without a round trip.
+  Paste: clipboard(text, paste=True, window=, x=, y=) clicks, pastes, checks the app read it, retries
+  once (raw ctrl+v in Firefox can be eaten by Tridactyl); clipboard(text=) takes JSON as-is.
+  type: a real newline = Enter, \\n is 2 characters.
+- A call still running after 5 s (play/record at once) continues in the background: keep working or
+  talking, don't repeat or poll it; its result arrives as a task notification. A cancel error after a
+  mouse shake means the user took control back: stop and ask them.
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
 policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
@@ -1894,7 +1905,8 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
 def screenshot(window: str | None = None, region: str | None = None, max_side: int = 1024,
                gray: bool = False, grid: int = 0, quality: int = 70, marks: bool = False) -> list:
     """Downscaled JPEG of a window/region: for what the tree can't show (layout, canvas, popups
-    outside it). Prefer act()'s AFTER summary or ui() to check results.
+    outside it). To see what an input/act did, pass after='change'|'map'|'shot' on THAT call instead
+    of calling this afterwards; objects(window) / read_screen(map=True) show the layout as text.
     marks=True: numbered boxes on every clickable thing (tree controls, plus OCR'd text where the tree
     has nothing or bogus positions: extension popups, canvas) and a legend '12 button "Login"'; then
     act(mark=12) / input('click', mark=12), no coordinates. Marks last until the next marked
