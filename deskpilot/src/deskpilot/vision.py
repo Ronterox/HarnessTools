@@ -1,6 +1,7 @@
 """Pixel fallbacks: OCR (text + click coords, cheap) and downscaled screenshots (images, pricier)."""
 from __future__ import annotations
 
+import atexit
 import ctypes
 import ctypes.util
 import hashlib
@@ -12,15 +13,54 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageDraw, ImageFont, ImageGrab, ImageOps
 
-from . import xutil
+from . import capture, xutil
 
 # Claude bills images at roughly (width * height) / 750 tokens.
 TOKENS_PER_PIXEL = 1 / 750
 
+_ORIG_IMAGEGRAB = ImageGrab.grab
+_GRAB_LOCK = threading.Lock()
+_GRABBERS: dict[str | None, capture.Grabber] = {}
+
+
+def _close_grabbers() -> None:
+    with _GRAB_LOCK:
+        for g in _GRABBERS.values():
+            try:
+                g.close()
+            except Exception:
+                pass
+        _GRABBERS.clear()
+
+
+atexit.register(_close_grabbers)
+
 
 def grab(rect: tuple[int, int, int, int]) -> Image.Image:
-    x, y, w, h = rect
-    return ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=xutil.current_display()).convert("RGB")
+    """Grab screen rect (x, y, w, h) as an RGB PIL Image. Uses a pooled XCB MIT-SHM Grabber
+    (~8 ms on 1080p) instead of PIL.ImageGrab (~45-85 ms), falling back to PIL.ImageGrab if
+    SHM/XCB is unavailable or ImageGrab.grab has been monkeypatched."""
+    x, y, w, h = (int(v) for v in rect)
+    disp = xutil.current_display()
+    if ImageGrab.grab is _ORIG_IMAGEGRAB and w > 0 and h > 0:
+        with _GRAB_LOCK:
+            g = _GRABBERS.get(disp)
+            try:
+                if g is None:
+                    g = _GRABBERS[disp] = capture.Grabber((x, y, w, h), display=disp)
+                elif tuple(g.rect) != (x, y, w, h):
+                    g.move((x, y, w, h))
+                bgr = g.grab()
+                # frombytes copies contiguous BGR -> RGB in Pillow's C codec (~3 ms vs ~58 ms for ::-1 view).
+                return Image.frombytes("RGB", (w, h), bgr, "raw", "BGR")
+            except Exception:
+                old = _GRABBERS.pop(disp, None)
+                if old is not None:
+                    try:
+                        old.close()
+                    except Exception:
+                        pass
+    return ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=disp).convert("RGB")
 
 
 def _font(size: int):

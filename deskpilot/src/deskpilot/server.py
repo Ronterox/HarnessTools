@@ -222,6 +222,8 @@ def _watch(win: xutil.Win, *, fps: float = REC_FPS, seconds: float = REC_SECONDS
                 if mine is None or mine[0] is not tr or mine[1] != tuple(tr.kinds()):
                     mine = _REC_TRACK[key] = (tr, tuple(tr.kinds()), copy.deepcopy(tr))
             return mine[2].detect(frame, t)
+
+        detect.active = lambda: bool((tr := _TRACKERS.get(key)) and tr.kinds())
         rec = _RECORDERS[key] = capture.Recorder(grabber, rect, fps=fps, seconds=seconds, max_side=max_side,
                                                  detect=detect, idle_s=REC_IDLE_S)
         return rec

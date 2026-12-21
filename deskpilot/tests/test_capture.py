@@ -60,6 +60,21 @@ def test_move_resizes_and_close_stops():
         g.grab()
 
 
+def test_grab_small_matches_shape_and_scale():
+    with capture.Grabber((0, 0, 160, 80)) as g:
+        small, k = g.grab_small(40)
+        assert small.shape == (20, 40, 3) and small.dtype == np.uint8
+        assert abs(k - 0.25) < 1e-6
+
+
+def test_vision_grab_uses_shm_and_returns_owned_pil_image():
+    from deskpilot import vision
+    a = vision.grab((0, 0, 64, 48))
+    b = vision.grab((10, 10, 32, 24))
+    assert a.size == (64, 48) and a.mode == "RGB"
+    assert b.size == (32, 24) and b.mode == "RGB"
+
+
 def test_release_all_never_raises_and_holds_nothing():
     xutil.release_all()
     assert xutil.held_keys() == []

@@ -235,42 +235,96 @@ class Grabber:
                     self._use_shm = False
             self.rect = (x, y, w, h)
 
+    def _to_bgr(self, bgrx: np.ndarray, dst: np.ndarray) -> None:
+        """Convert 4-channel BGRX -> 3-channel BGR without waking OpenCV's full pthread pool.
+        On 1080p, a single cv2.cvtColor call wakes all cores (~10x CPU for 1 ms wall); 32-row
+        strips stay single-threaded (~1.5 ms wall, ~1.5 ms CPU)."""
+        if cv2 is not None and dst.flags.c_contiguous:
+            h = bgrx.shape[0]
+            if h <= 32:
+                cv2.cvtColor(bgrx, cv2.COLOR_BGRA2BGR, dst=dst)
+            else:
+                for y in range(0, h, 32):
+                    cv2.cvtColor(bgrx[y:y + 32], cv2.COLOR_BGRA2BGR, dst=dst[y:y + 32])
+        else:
+            dst[:] = bgrx[:, :, :3]
+
+    def _raw_bgrx(self):
+        """Grab the clipped rect as a (ch, cw, 4) uint8 view plus an optional malloc reply to free.
+        Caller must hold self._lock. Returns (None, None) when nothing is on screen."""
+        if self._c is None:
+            raise RuntimeError("grabber closed")
+        cx, cy, cw, ch = self._clip
+        if not cw or not ch:
+            return None, None
+        if self._use_shm:
+            r = self._reply(self._shm_lib.xcb_shm_get_image(self._c, self._root, cx, cy, cw, ch,
+                                                            0xFFFFFFFF, _ZPIXMAP, self._seg, 0))
+            try:
+                rep = _ImageReply.from_address(r)
+                depth, size = rep.depth, rep.size
+            finally:
+                self._libc.free(r)
+            data = (ctypes.c_uint8 * size).from_address(self._addr)
+            r = None
+        else:
+            r = self._reply(self._xcb.xcb_get_image(self._c, _ZPIXMAP, self._root, cx, cy, cw, ch, 0xFFFFFFFF))
+            depth = _ImageReply.from_address(r).depth
+            size = self._xcb.xcb_get_image_data_length(r)
+            data = (ctypes.c_uint8 * size).from_address(self._xcb.xcb_get_image_data(r))
+        if size != cw * ch * 4 or depth not in (24, 32):
+            if r is not None:
+                self._libc.free(r)
+            raise RuntimeError(f"unsupported screen format (depth {depth}, {size} bytes for {cw}x{ch})")
+        return np.frombuffer(data, np.uint8, cw * ch * 4).reshape(ch, cw, 4), r
+
     def grab(self) -> np.ndarray:
         with self._lock:
-            if self._c is None:
-                raise RuntimeError("grabber closed")
-            cx, cy, cw, ch = self._clip
-            if not cw or not ch:
+            bgrx, r = self._raw_bgrx()
+            if bgrx is None:
                 return self._out
-            if self._use_shm:
-                r = self._reply(self._shm_lib.xcb_shm_get_image(self._c, self._root, cx, cy, cw, ch,
-                                                                0xFFFFFFFF, _ZPIXMAP, self._seg, 0))
-                try:
-                    rep = _ImageReply.from_address(r)
-                    depth, size = rep.depth, rep.size
-                finally:
-                    self._libc.free(r)
-                data = (ctypes.c_uint8 * size).from_address(self._addr)
-                r = None
-            else:
-                r = self._reply(self._xcb.xcb_get_image(self._c, _ZPIXMAP, self._root, cx, cy, cw, ch, 0xFFFFFFFF))
-                depth = _ImageReply.from_address(r).depth
-                size = self._xcb.xcb_get_image_data_length(r)
-                data = (ctypes.c_uint8 * size).from_address(self._xcb.xcb_get_image_data(r))
             try:
-                if size != cw * ch * 4 or depth not in (24, 32):
-                    raise RuntimeError(f"unsupported screen format (depth {depth}, {size} bytes for {cw}x{ch})")
-                bgrx = np.frombuffer(data, np.uint8, cw * ch * 4).reshape(ch, cw, 4)
                 ax, ay = self._at
-                dst = self._out[ay:ay + ch, ax:ax + cw]
-                if cv2 is not None and dst.flags.c_contiguous:
-                    cv2.cvtColor(bgrx, cv2.COLOR_BGRA2BGR, dst=dst)
-                else:
-                    dst[:] = bgrx[:, :, :3]
+                ch, cw = bgrx.shape[:2]
+                self._to_bgr(bgrx, self._out[ay:ay + ch, ax:ax + cw])
             finally:
                 if r is not None:
                     self._libc.free(r)
             return self._out
+
+    def grab_small(self, max_side: int) -> tuple[np.ndarray, float]:
+        """Grab directly into a downscaled BGR array (max(h, w) <= max_side), striding the raw
+        4-channel SHM buffer before BGR conversion so a 1080p background recorder uses ~1% CPU."""
+        with self._lock:
+            _, _, w, h = self.rect
+            k = min(1.0, max_side / max(h, w))
+            if k >= 1.0:
+                return self.grab().copy(), 1.0
+            bgrx, r = self._raw_bgrx()
+            ax, ay = self._at
+            if bgrx is None:
+                size = (max(1, round(w * k)), max(1, round(h * k)))
+                return np.zeros((size[1], size[0], 3), np.uint8), k
+            try:
+                ch, cw = bgrx.shape[:2]
+                if ax == 0 and ay == 0 and cw == w and ch == h:
+                    step = max(1, int(1 / (2 * k))) if cv2 is not None else max(1, round(1 / k))
+                    strided = bgrx[::step, ::step, :3]
+                    if cv2 is not None:
+                        size = (max(1, round(w * k)), max(1, round(h * k)))
+                        return cv2.resize(np.ascontiguousarray(strided), size, interpolation=cv2.INTER_LINEAR), k
+                    return strided.copy(), 1 / step
+                # Partially off-screen: fall back to full grab + stride
+                self._to_bgr(bgrx, self._out[ay:ay + ch, ax:ax + cw])
+            finally:
+                if r is not None:
+                    self._libc.free(r)
+            size = (max(1, round(w * k)), max(1, round(h * k)))
+            if cv2 is not None:
+                step = max(1, int(1 / (2 * k)))
+                return cv2.resize(self._out[::step, ::step], size, interpolation=cv2.INTER_LINEAR), k
+            step = max(1, round(1 / k))
+            return self._out[::step, ::step].copy(), 1 / step
 
     def close(self) -> None:
         with self._lock:
@@ -359,17 +413,25 @@ class Recorder:
                 if now - self.last_touch > self.idle_s:
                     self.stop(f"idle {self.idle_s:g}s")
                     break
+                need_full = self._detect is not None and (
+                    getattr(self._detect, "active", None) is None or self._detect.active()
+                )
                 try:
                     r = tuple(int(v) for v in self._rect())
                     if r != tuple(self._grabber.rect):
                         self._grabber.move(r)
-                    full = self._grabber.grab()
+                    if not need_full and hasattr(self._grabber, "grab_small"):
+                        small, k = self._grabber.grab_small(self.max_side)
+                        full = None
+                    else:
+                        full = self._grabber.grab()
                 except Exception as e:
                     self.stop(f"window gone ({type(e).__name__}: {e})")
                     break
-                small, k = self._small(full)
+                if full is not None:
+                    small, k = self._small(full)
                 objs = None
-                if self._detect is not None:
+                if full is not None and self._detect is not None:
                     try:
                         objs = self._detect(full, now)
                     except Exception:
