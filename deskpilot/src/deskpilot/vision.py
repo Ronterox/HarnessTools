@@ -39,15 +39,21 @@ atexit.register(_close_grabbers)
 def grab(rect: tuple[int, int, int, int]) -> Image.Image:
     """Grab screen rect (x, y, w, h) as an RGB PIL Image. Uses a pooled XCB MIT-SHM Grabber
     (~8 ms on 1080p) instead of PIL.ImageGrab (~45-85 ms), falling back to PIL.ImageGrab if
-    SHM/XCB is unavailable or ImageGrab.grab has been monkeypatched."""
+    SHM/XCB is unavailable or ImageGrab.grab has been monkeypatched. Pins/say bubbles on rect are
+    hidden while it is read (pins.hidden)."""
     x, y, w, h = (int(v) for v in rect)
+    with capture.pins_hidden((x, y, w, h)):
+        return _grab(x, y, w, h)
+
+
+def _grab(x: int, y: int, w: int, h: int) -> Image.Image:
     disp = xutil.current_display()
     if ImageGrab.grab is _ORIG_IMAGEGRAB and w > 0 and h > 0:
         with _GRAB_LOCK:
             g = _GRABBERS.get(disp)
             try:
-                if g is None:
-                    g = _GRABBERS[disp] = capture.Grabber((x, y, w, h), display=disp)
+                if g is None:  # hide_pins=False: grab() above already hid them
+                    g = _GRABBERS[disp] = capture.Grabber((x, y, w, h), display=disp, hide_pins=False)
                 elif tuple(g.rect) != (x, y, w, h):
                     g.move((x, y, w, h))
                 bgr = g.grab()

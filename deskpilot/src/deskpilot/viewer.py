@@ -45,7 +45,8 @@ class Viewer:
         self.frames = 0
         self.why_stopped = ""
         self._stop = threading.Event()
-        self._grabber = capture.Grabber((0, 0, w, h), display=src_display)
+        # hide_pins=False: the user sees deskpilot's pins/say bubbles on the sandbox through this mirror
+        self._grabber = capture.Grabber((0, 0, w, h), display=src_display, hide_pins=False)
         self._size = self.out[0] * self.out[1] * 3  # raw RGB
         self._memfd = os.memfd_create("deskpilot-view", 0)
         os.ftruncate(self._memfd, self._size)

@@ -132,6 +132,28 @@ Both open a throwaway window, drive it, and close it:
 - An on-screen indicator ("● Claude: scrolling down ×5") shows each action. It is override-redirect, so it
   can never take focus, and it is hidden before OCR/screenshots. Disable with `DESKPILOT_OSD=0`.
 
+## Talking to the user on screen
+
+Claude answers visually, never by voice:
+
+- `say("Click Save when you're done", at="Save", window="gedit")` shows a speech bubble beside the
+  thing (or top-center of the monitor without `at=`) that fades by itself after a few seconds.
+- `pin(shape="circle"|"box"|"underline"|"arrow"|"note", at=..., text=...)` puts a mark that **stays** until
+  `pin("clear", id=3)`, until you close it (hover it, click its ✕; Claude is told in its next result:
+  `· the user closed pin #3`), or until its window closes. Pins follow their window as it moves and hide
+  while it is covered or minimized. `pin("list")` shows them.
+- Freehand: `pin(shape="path", points="w:40,300 w:120,260 w:220,310")` draws a smooth curve through the
+  points (`closed=True` loops it without filling, `head=True` ends it in an arrowhead). Points are
+  `'w:x,y'` / `'s:x,y'`, as a list or one string split by spaces or `;`; prefixes may mix, and any `w:`
+  point makes the path follow its window.
+
+`at=` is `'w:x,y'` / `'s:x,y'` (a point), `'w:x,y,w,h'` / `'s:x,y,w,h'` (a region), `'mark:12'`, a ref
+from `ui()`, or a name (`'Submit'`: accessibility tree, else OCR, else objects). Only `s:` anchors stay
+fixed on the screen. Overlays are click-through override-redirect windows (WM_CLASS `deskpilot-pin`), so
+they never take a click, a key or focus, and they are hidden while deskpilot reads pixels: its own
+screenshots, OCR, waits and recordings never contain them. On a sandbox they draw there (the viewer shows
+them). Disable with `DESKPILOT_PINS=0`.
+
 ## Notes
 
 - X11 only (xdotool/wmctrl). Wayland would need ydotool + portal screenshots.

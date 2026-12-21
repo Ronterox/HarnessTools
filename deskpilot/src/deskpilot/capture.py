@@ -6,6 +6,7 @@ so a frozen server can't hang the loop either.
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import ctypes.util
 import os
@@ -24,6 +25,25 @@ except Exception:  # numpy fallback below
 
 _TIMEOUT = 2.0  # s to wait for any reply
 _ZPIXMAP = 2
+
+
+def pins_hidden(rect):
+    """pins.hidden(rect): deskpilot's on-screen pins and say bubbles off rect while it is read, so no
+    pixel read ever contains them (no-op until pins.py is installed)."""
+    try:
+        from . import pins
+    except ImportError:
+        return contextlib.nullcontext()
+    return pins.hidden(tuple(rect))
+
+
+def pins_visible(rect) -> bool:
+    """pins.visible_in(rect): a pin or say bubble is on screen over rect now (µs, no IPC)."""
+    try:
+        from . import pins
+        return bool(pins.visible_in(tuple(rect)))
+    except Exception:  # no pins.py: nothing is ever on screen
+        return False
 
 
 class _Screen(ctypes.Structure):
@@ -111,9 +131,11 @@ def _load():
 
 class Grabber:
     """Grabs one screen rectangle again and again. grab() returns a (h, w, 3) uint8 BGR array that
-    is reused: valid until the next grab(). Parts of the rect off the screen come back black."""
+    is reused: valid until the next grab(). Parts of the rect off the screen come back black.
+    hide_pins=False: grab pins too (the sandbox viewer mirrors them; callers that hide them themselves)."""
 
-    def __init__(self, rect: tuple[int, int, int, int], display: str | None = None):
+    def __init__(self, rect: tuple[int, int, int, int], display: str | None = None, hide_pins: bool = True):
+        self.hide_pins = hide_pins
         self._xcb, self._shm_lib, self._libc = _load()
         self._lock = threading.RLock()  # grab_small calls grab() while holding it
         self._c = None
@@ -278,8 +300,11 @@ class Grabber:
             raise RuntimeError(f"unsupported screen format (depth {depth}, {size} bytes for {cw}x{ch})")
         return np.frombuffer(data, np.uint8, cw * ch * 4).reshape(ch, cw, 4), r
 
+    def _pins_off(self):
+        return pins_hidden(self.rect) if self.hide_pins else contextlib.nullcontext()
+
     def grab(self) -> np.ndarray:
-        with self._lock:
+        with self._pins_off(), self._lock:
             bgrx, r = self._raw_bgrx()
             if bgrx is None:
                 return self._out
@@ -295,7 +320,7 @@ class Grabber:
     def grab_small(self, max_side: int) -> tuple[np.ndarray, float]:
         """Grab directly into a downscaled BGR array (max(h, w) <= max_side), striding the raw
         4-channel SHM buffer before BGR conversion so a 1080p background recorder uses ~1% CPU."""
-        with self._lock:
+        with self._pins_off(), self._lock:
             _, _, w, h = self.rect
             k = min(1.0, max_side / max(h, w))
             if k >= 1.0:
@@ -354,7 +379,10 @@ class Recorder:
     thread with its own Grabber (own X connection), for motion clips. Stops itself after idle_s with
     no touch(), when rect() raises (window gone, display switched) or on stop().
     grabber: a Grabber (or anything with grab/move/close/rect) the thread then owns. rect() -> x, y,
-    w, h of the window now. detect(frame, t) -> objects or None, on the full frame (optional)."""
+    w, h of the window now. detect(frame, t) -> objects or None, on the full frame (optional).
+    Pins: between captures (passive) a frame with a pin or say bubble over the window is skipped, not
+    grabbed with the pins hidden (that would keep them off the screen for good); inside capturing()
+    (play/run/clip(after=True) running) frames are grabbed with the pins hidden, like any other grab."""
 
     def __init__(self, grabber, rect, *, fps: float = 10, seconds: float = 10, max_side: int = 320,
                  detect=None, idle_s: float = 60, clock=time.monotonic, sleep=time.sleep):
@@ -363,6 +391,8 @@ class Recorder:
         self.idle_s, self._clock, self._sleep = idle_s, clock, sleep
         self._grabber, self._rect, self._detect = grabber, rect, detect
         self._buf = deque(maxlen=max(2, int(self.seconds * self.fps) + 1))
+        self._skipped = deque(maxlen=self._buf.maxlen)  # times of frames skipped for a visible pin
+        self._capturing = 0
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self.last_touch = clock()
@@ -386,6 +416,22 @@ class Recorder:
 
     def join(self, timeout: float = 2) -> None:
         self._thread.join(timeout)
+
+    @contextlib.contextmanager
+    def capturing(self):
+        """A session captures this window now: grab every frame, pins hidden."""
+        with self._lock:
+            self._capturing += 1
+        try:
+            yield self
+        finally:
+            with self._lock:
+                self._capturing -= 1
+
+    def skipped(self, t_from: float = -1e18, t_to: float = 1e18) -> int:
+        """How many frames in [t_from, t_to] were skipped because a pin covered the window."""
+        with self._lock:
+            return sum(t_from <= t <= t_to for t in self._skipped)
 
     def frames(self, t_from: float = -1e18, t_to: float = 1e18) -> list:
         """[(t, small frame (h, w, 3) BGR, scale = small/full, objs or None)] with t_from <= t <= t_to."""
@@ -416,28 +462,43 @@ class Recorder:
                 need_full = self._detect is not None and (
                     getattr(self._detect, "active", None) is None or self._detect.active()
                 )
+                passive = not self._capturing
+                hide = getattr(self._grabber, "hide_pins", None)
                 try:
                     r = tuple(int(v) for v in self._rect())
                     if r != tuple(self._grabber.rect):
                         self._grabber.move(r)
-                    if not need_full and hasattr(self._grabber, "grab_small"):
-                        small, k = self._grabber.grab_small(self.max_side)
-                        full = None
-                    else:
-                        full = self._grabber.grab()
+                    skip = passive and pins_visible(r)
+                    if not skip:
+                        if passive and hide:  # nothing to hide, and a hidden() would delay their re-show
+                            self._grabber.hide_pins = False
+                        try:
+                            if not need_full and hasattr(self._grabber, "grab_small"):
+                                small, k = self._grabber.grab_small(self.max_side)
+                                full = None
+                            else:
+                                full = self._grabber.grab()
+                        finally:
+                            if passive and hide:
+                                self._grabber.hide_pins = hide
+                        skip = passive and pins_visible(r)  # one came back during the grab: drop it
                 except Exception as e:
                     self.stop(f"window gone ({type(e).__name__}: {e})")
                     break
-                if full is not None:
+                if skip:
+                    with self._lock:
+                        self._skipped.append(now)
+                elif full is not None:
                     small, k = self._small(full)
                 objs = None
-                if full is not None and self._detect is not None:
+                if not skip and full is not None and self._detect is not None:
                     try:
                         objs = self._detect(full, now)
                     except Exception:
                         objs = None
-                with self._lock:
-                    self._buf.append((now, small, k, objs))
+                if not skip:
+                    with self._lock:
+                        self._buf.append((now, small, k, objs))
                 wall = self._clock() - wall0
                 if wall > 0:
                     self.cpu = (time.thread_time() - cpu0) / wall

@@ -53,6 +53,10 @@ Everyday tasks, one call per step:
 - A call still running after 5 s (play/record at once) continues in the background: keep working or
   talking, don't repeat or poll it; its result arrives as a task notification. A cancel error after a
   mouse shake means the user took control back: stop and ask them.
+- Talk to the user on screen (never by voice): say(text, at=) is a passing bubble that fades by itself;
+  pin(shape='circle'|'box'|'arrow'|'note', at=, text=) stays until pin('clear', id=) or the user closes it:
+  point at what they should look at or do. at= is 'w:x,y[,w,h]', 's:..', 'mark:12', a ref or a name.
+  Clear pins you no longer need; a pin the user closed shows up in a later result ('· the user closed pin #3').
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
 the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
 policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
@@ -134,8 +138,8 @@ def _clock() -> str:
     return f"· t+{time.monotonic() - _T0[0]:.0f} s"
 
 
-def _stamp(out):
-    c = _clock()
+def _stamp(out, notes: list[str] = ()):
+    c = "\n".join([*notes, _clock()])
     if isinstance(out, str):
         return f"{out}\n{c}"
     if isinstance(out, list):
@@ -155,15 +159,40 @@ def _json(d: dict) -> str:
     return json.dumps({**d, "t": _secs()}, separators=(",", ":"), ensure_ascii=False, default=str)
 
 
-def _stamp_json(out):
-    """format='json': compact JSON with stable keys and the clock as "t"; an image stays a second part."""
+def _stamp_json(out, events: list[dict] = ()):
+    """format='json': compact JSON with stable keys and the clock as "t"; an image stays a second part.
+    events: pin events (pins.take_events()) as "pin_events"."""
+    ev = {"pin_events": list(events)} if events else {}
     if isinstance(out, dict):
-        return _json(out)
+        return _json({**out, **ev})
     if isinstance(out, list) and out and isinstance(out[0], dict):
-        return [_json(out[0])] + out[1:]
+        return [_json({**out[0], **ev})] + out[1:]
     if isinstance(out, list) and out and isinstance(out[0], str):
-        return [_json({"ok": True, "text": out[0]})] + out[1:]
-    return _json({"ok": True, "text": out if isinstance(out, str) else str(out)})
+        return [_json({"ok": True, "text": out[0], **ev})] + out[1:]
+    return _json({"ok": True, "text": out if isinstance(out, str) else str(out), **ev})
+
+
+def _pin_events() -> list[dict]:
+    """What the user did to pins since the last result (closed one, its window went): drained."""
+    try:
+        from . import pins
+        return pins.take_events()
+    except Exception:  # no pins.py, or the overlay failed: never break a result
+        return []
+
+
+def _pin_notes(events: list[dict]) -> list[str]:
+    out = []
+    for e in events:
+        if e.get("event") == "closed":
+            out.append(f"· the user closed pin #{e.get('id')}")
+        elif e.get("event") == "window_gone":
+            out.append(f"· pin #{e.get('id')} removed: its window closed")
+        elif e.get("event") == "overlay_lost":
+            out.append(f"· pin #{e.get('id')} gone: the on-screen overlay restarted")
+        else:
+            out.append(f"· pin #{e.get('id')}: {e.get('event')}")
+    return out
 
 
 _PRIMED = [False]  # the windows() overview went out with the first look/act text result (tests reset it)
@@ -206,15 +235,18 @@ def _register(fn, locked: bool):
                     out = fn(*a, **kw)
             else:
                 out = fn(*a, **kw)
-            return _stamp_json(out) if js else _stamp(_prime(out, fn.__name__))
+            ev = _pin_events()  # the user's ✕ on a pin reaches Claude in whatever result comes next
+            return _stamp_json(out, ev) if js else _stamp(_prime(out, fn.__name__), _pin_notes(ev))
         except ToolError as e:
+            ev = _pin_events()
             if js:
-                return _json({"ok": False, "error": str(e)})
-            raise ToolError(f"{e} {_clock()}") from e
+                return _json({"ok": False, "error": str(e), **({"pin_events": ev} if ev else {})})
+            raise ToolError("\n".join([str(e), *_pin_notes(ev)]) + f" {_clock()}") from e
         except Exception as e:  # surface our own error messages to the model, not a generic one
+            ev = _pin_events()
             if js:
-                return _json({"ok": False, "error": f"{type(e).__name__}: {e}"})
-            raise ToolError(f"{type(e).__name__}: {e} {_clock()}") from e
+                return _json({"ok": False, "error": f"{type(e).__name__}: {e}", **({"pin_events": ev} if ev else {})})
+            raise ToolError("\n".join([f"{type(e).__name__}: {e}", *_pin_notes(ev)]) + f" {_clock()}") from e
     return mcp.tool()(wrapper)
 
 
@@ -284,6 +316,13 @@ def _watch(win: xutil.Win, *, fps: float = REC_FPS, seconds: float = REC_SECONDS
         rec = _RECORDERS[key] = capture.Recorder(grabber, rect, fps=fps, seconds=seconds, max_side=max_side,
                                                  detect=detect, idle_s=REC_IDLE_S)
         return rec
+
+
+def _capturing(win: xutil.Win):
+    """While a session (play, run, clip(after=True)) captures win: its recorder grabs every frame with
+    pins hidden. Between sessions it skips frames a pin covers instead, so pins stay on screen."""
+    rec = _watch(win)
+    return rec.capturing() if hasattr(rec, "capturing") else contextlib.nullcontext()
 
 
 def _touch(win) -> None:
@@ -366,18 +405,23 @@ def _clip_frames(win: xutil.Win, seconds: float, frames: int, since, after: bool
     seconds = max(0.1, min(float(seconds), rec.seconds if not after else 10.0))
     now = time.monotonic()
     if after:
-        time.sleep(seconds + 1.5 / rec.fps)  # the next `seconds`, plus a frame to close the interval
+        with rec.capturing() if hasattr(rec, "capturing") else contextlib.nullcontext():
+            time.sleep(seconds + 1.5 / rec.fps)  # the next `seconds`, plus a frame to close the interval
         rec.touch()
         t0, t1, ref = now, now + seconds, now
     else:
         t0 = now - seconds if since is None else _T0[0] + float(since) if _T0 else now - seconds
         t1, ref = now, now
     got = rec.frames(t0 - 0.5 / rec.fps, t1 + 0.5 / rec.fps)
+    skipped = rec.skipped(t0 - 0.5 / rec.fps, t1 + 0.5 / rec.fps) if hasattr(rec, "skipped") else 0
+    if not got and skipped:
+        raise RuntimeError(f"no frames of {win.hex} in that interval: a pin covered the window (pins are never "
+                           "recorded; clip(after=True) records the next seconds with them hidden)")
     if not got:
         raise RuntimeError(f"no frames of {win.hex} recorded in that interval yet (recording started "
                            f"{now - rec.started:.1f}s ago; use after=True to record the next seconds)")
     picked = _pick(got, frames, max(t0, got[0][0]), min(t1, got[-1][0]))
-    return picked, ref, rec
+    return picked, ref, rec, skipped
 
 
 @look_tool
@@ -393,15 +437,16 @@ def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, 
     format='json': {"frames": [offsets], "pairs": [{from, to, fraction, box}], "objects": [{name, id,
     from, to}]} (window px), the image (if any) as a second part."""
     win = xutil.resolve_window(window)
-    picked, ref, rec = _clip_frames(win, seconds, frames, since, after)
+    picked, ref, rec, skipped = _clip_frames(win, seconds, frames, since, after)
     span = f"{picked[0][0] - ref:+.1f}…{picked[-1][0] - ref:+.1f} s"
     if format == "json":
         text = {"ok": True, "window": win.hex, "fps": rec.fps, "recorder_cpu": round(rec.cpu, 4),
-                **motion_data(picked, ref)}
+                **motion_data(picked, ref), **({"skipped_for_pins": skipped} if skipped else {})}
     else:
         text = motion_text(picked, ref, (win.w, win.h),
                        f"clip of {win.hex} {win.title!r}: {len(picked)} frames {span} (recorder "
-                       f"{rec.fps:g} fps, {rec.cpu * 100:.1f}% CPU); window px")
+                       f"{rec.fps:g} fps, {rec.cpu * 100:.1f}% CPU); window px"
+                       + (f"; {skipped} frames missing while a pin covered the window" if skipped else ""))
     if not image:
         return [text]
     from PIL import Image as PILImage
@@ -2072,6 +2117,194 @@ def _mark(n: int, window: str | None) -> tuple[xutil.Win, dict]:
     raise RuntimeError(f"no mark {n} on {win.hex} ({have} marks); take screenshot(marks=True) again")
 
 
+# ---------------------------------------------------------------- talking to the user on screen
+
+_PINS_OFF = "on-screen messages are off (DESKPILOT_PINS=0)"
+_REF_RE = re.compile(r"\[?@?e\d+\]?")
+
+
+def _anchor(at: str, window: str | None) -> tuple[tuple[int, int, int, int], xutil.Win | None, str]:
+    """(rect in screen px, the window it follows or None = fixed on the screen, what it is) of an at=:
+    'w:x,y' / 's:x,y' a point (w=h=0), 'w:x,y,w,h' / 's:x,y,w,h' a region, 'mark:12' (screenshot marks),
+    an accessibility ref ('e12'), else a name: the tree as act(text=), then OCR'd text, then objects as
+    act(target=). Nothing is focused or raised: it points at what the user sees now."""
+    a = at.strip()
+    low = a.lower()
+    if low[:2] in ("w:", "s:"):
+        win = xutil.resolve_window(window) if low[0] == "w" else None
+        if low.count(",") == 3:
+            return pointspec.parse_region(a, win), win, ""
+        return (*pointspec.parse_point(a, win), 0, 0), win, ""
+    if low.startswith("mark:"):
+        n = low[5:].strip()
+        if not n.isdigit():
+            raise RuntimeError(f"bad anchor {at!r}: 'mark:12' takes a number from screenshot(marks=True)")
+        win, m = _mark(int(n), window)
+        return tuple(m["box"]), win, f"mark {n} {m['role']} {m['name'][:50]!r}"
+    if _REF_RE.fullmatch(low) and low.strip("[@]") in a11y.REFS.by_ref:
+        acc, wid = a11y.REFS.get(low)
+        box = a11y._extents(acc)
+        if not a11y.valid_box(box):
+            raise RuntimeError(f"{a} has no position on screen; take a fresh ui()")
+        return tuple(box), _win_of(wid), a11y.describe(low)[0]
+    from . import objects as objlib
+    win = xutil.resolve_window(window)
+    _touch(win)
+    if re.fullmatch(r"(?:the\s+)?o\d+", low):  # an id from win's last objects()
+        objs = objlib.last(win)
+        if objs is None:
+            raise RuntimeError(f"no objects() of {win.hex} yet: call objects(window) first, or name it in words")
+    else:
+        with _A11Y_LOCK:
+            els = _elements(win)
+            el = a11y.resolve(els, a) if els else None  # several matches: refused with the candidates
+            if el is not None and a11y.valid_box(el.box):
+                return tuple(el.box), win, repr(el.name[:60])
+        lines = vision.ocr_lines((win.x, win.y, win.w, win.h))
+        try:
+            x, y, txt = vision.locate(lines, a)
+        except RuntimeError as e:
+            if f"{a!r} matches" in str(e):  # several OCR matches: refused like act(text=)
+                raise
+        else:  # the smallest OCR label box around the hit, else the point itself
+            boxes = [b for b in vision.ocr_labels(lines) if b[0] <= x <= b[0] + b[2] and b[1] <= y <= b[1] + b[3]]
+            b = min(boxes, key=lambda b: b[2] * b[3]) if boxes else (x, y, 0, 0)
+            return tuple(int(v) for v in b[:4]), win, repr(txt[:60])
+        objs = _detect_objs(win, els)
+    try:
+        o, _ = objlib.choose(objs, a, win)
+    except RuntimeError as e:
+        raise RuntimeError(f"{a!r} is not in the accessibility tree or OCR'd text of {win.hex}; objects: {e}") from e
+    return tuple(o.box), win, _obj_what(o, win)
+
+
+def _path_points(points: list[str] | str, window: str | None):
+    """(bbox rect in screen px, the window it follows or None, points relative to the bbox's x,y) of a
+    path: 'w:x,y' / 's:x,y' strings, a list or one string split by spaces or ';'; prefixes may mix.
+    Any 'w:' point makes the path follow that window (window=, else the active one)."""
+    items = (re.split(r"[;\s]+", re.sub(r"\s*([,:])\s*", r"\1", points.strip())) if isinstance(points, str)
+             else [str(p) for p in points])
+    items = [p for p in items if p.strip()]
+    if len(items) < 2:
+        raise RuntimeError("shape='path' needs points= with 2 or more 'w:x,y' / 's:x,y' points")
+    win = xutil.resolve_window(window) if any(p.strip().lower().startswith("w:") for p in items) else None
+    pts = [pointspec.parse_point(p, win) for p in items]
+    x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
+    rect = (x0, y0, max(1, max(x for x, _ in pts) - x0), max(1, max(y for _, y in pts) - y0))
+    return rect, win, [(x - x0, y - y0) for x, y in pts]
+
+
+def _rect_text(r, win: xutil.Win | None) -> str:
+    """'w:640,210,80,30' relative to win (the window a pin follows), else 's:...'; a point is 'w:640,210'."""
+    x, y, w, h = r
+    p, (x, y) = ("w", (x - win.x, y - win.y)) if win is not None else ("s", (x, y))
+    return f"{p}:{x},{y}" + (f",{w},{h}" if w or h else "")
+
+
+def _where(r, win: xutil.Win | None, what: str) -> str:
+    return f"{what} ({_rect_text(r, win)})" if what else _rect_text(r, win)
+
+
+@look_tool
+def say(text: str, at: str | None = None, window: str | None = None, seconds: float | None = None,
+        color: str | None = None, format: str = "text") -> str:
+    """Tell the user something on screen: a speech bubble that fades by itself (default 2.5 s + 0.06 s
+    per character, 3..12 s; hovering keeps it up). One at a time: a new say() replaces the last.
+    at= puts it beside a thing (same forms as pin's at=), else it shows top-center of window's monitor
+    (default: the pointer's). For something that must stay until dealt with, pin(). color= 'red' or
+    '#rrggbb' (default accent). Your own screenshots/OCR never contain it. format='json': {"seconds", "at"}."""
+    from . import pins
+    if not pins.enabled():
+        return {"ok": False, "error": _PINS_OFF} if format == "json" else _PINS_OFF
+    rect, win, what = _anchor(at, window) if at else (None, xutil.resolve_window(window) if window else None, "")
+    d = pins.say(text, rect, win_id=win.id if win else None, seconds=seconds, color=color)
+    if d.get("error"):
+        return {"ok": False, **d} if format == "json" else f"not said: {d['error']}"
+    if format == "json":
+        return {"ok": True, **d}
+    return f"said for {d['seconds']:.1f} s " + ("at top-center" if rect is None else f"beside {_where(rect, win, what)}")
+
+
+@look_tool
+def pin(action: str = "add", shape: str = "circle", at: str | None = None, text: str | None = None,
+        window: str | None = None, start: str | None = None, color: str | None = None,
+        id: int | list[int] | None = None, points: list[str] | str | None = None, closed: bool = False,
+        head: bool = False, format: str = "text") -> str:
+    """Mark something on screen for the user; it STAYS until pin('clear', id=) or the user closes it (✕ on
+    hover; you're told in a later result), so point at what they should look at or do. Click-through:
+    never blocks them or you, and your own screenshots/OCR never contain it.
+    action: add | clear (id= one or a list; none = all) | list.
+    shape: circle | box (around at) | underline (a stroke under at, e.g. a word) | arrow (pointing at it;
+    start= its tail, a 'w:x,y'/'s:x,y' point) | note (a callout with text= beside it; text= on the other
+    shapes adds one too) | path (freehand: a smooth curve through points=, no at=; closed=True loops it
+    without filling, head=True ends it in an arrowhead).
+    points: for path, 'w:x,y' / 's:x,y' points as a list or one string ('w:10,20 w:80,25; s:900,300'),
+    prefixes may mix; it follows the window if any point is 'w:', else stays fixed on the screen.
+    at: 'w:x,y' / 's:x,y' a point, 'w:x,y,w,h' / 's:x,y,w,h' a region, 'mark:12' (screenshot(marks=True)),
+    a ref from ui() ('e12'), or a name ('Submit': tree, else OCR'd text, else objects like act(target=)).
+    All but 's:' follow the window: move with it, hide while it's covered or minimized, go when it
+    closes. color= 'red' or '#rrggbb'. format='json': {"id", "shape", "rect", "win_id", "text"};
+    list: {"pins": [... "visible"]}; clear: {"cleared": [ids]}."""
+    from . import pins
+    js = format == "json"
+    if not pins.enabled():
+        return {"ok": False, "error": _PINS_OFF} if js else _PINS_OFF
+    a = action.lower()
+    if a == "add":
+        rel = None
+        if shape == "path":
+            if not points:
+                raise RuntimeError("shape='path' needs points= ('w:x,y' / 's:x,y' points, 2 or more)")
+            rect, win, rel = _path_points(points, window)
+            what = ""
+        elif points:
+            raise RuntimeError("points= is only for shape='path'")
+        elif not at:
+            raise RuntimeError("pin('add') needs at= (what to point at: 'w:x,y', 'mark:12', a ref or a name)")
+        else:
+            rect, win, what = _anchor(at, window)
+        st = None
+        if start:
+            st = pointspec.parse_point(start, win or (xutil.resolve_window(window)
+                                                      if start.strip().lower().startswith("w:") else None))
+        d = pins.add(shape, rect, win_id=win.id if win else None, text=text, color=color, start=st, points=rel,
+                     closed=closed, head=head)
+        if d.get("error"):
+            return {"ok": False, **d} if js else f"not pinned: {d['error']}"
+        if js:
+            return {"ok": True, **d}
+        if rel is not None:
+            body = (f"path ({len(rel)} points" + (", closed" if closed else "") + (", arrowhead" if head else "")
+                    + ")" + ("" if win else f" at {_rect_text(rect, None)}"))
+        else:
+            verb = {"arrow": "pointing at", "note": "beside", "underline": "under"}.get(d["shape"], "around")
+            body = f"{d['shape']} {verb} {_where(rect, win, what)}"
+        return (f"pinned #{d['id']} {body}"
+                + (f" in {win.hex} {win.title!r}" if win else "")
+                + f" — stays until pin('clear', id={d['id']}) or the user closes it")
+    if a == "clear":
+        ids = None if id is None else [int(id)] if isinstance(id, (int, str)) else [int(i) for i in id]
+        gone = pins.clear(ids)
+        if js:
+            return {"ok": True, "cleared": gone}
+        missing = [i for i in ids or () if i not in gone]
+        if not gone:
+            return "no pins to clear" if ids is None else f"no pin {', '.join(f'#{i}' for i in missing)} (already gone)"
+        return f"cleared {', '.join(f'#{i}' for i in gone)}" + (
+            f"; already gone: {', '.join(f'#{i}' for i in missing)}" if missing else "")
+    if a == "list":
+        ps = pins.listing()
+        if js:
+            return {"ok": True, "pins": ps}
+        return "\n".join(
+            f"#{p['id']} {p['shape']} s:{','.join(str(v) for v in p['rect'])}"
+            + (f" on 0x{p['win_id']:08x}" if p.get("win_id") else " (fixed on the screen)")
+            + (f" {p['text'][:60]!r}" if p.get("text") else "")
+            + ("" if p.get("visible", True) else " (not visible now: its window is covered or not shown)")
+            for p in ps) or "no pins"
+    raise RuntimeError("action must be 'add', 'clear' or 'list'")
+
+
 @look_tool
 def clipboard(text: str | dict | list | int | float | bool | None = None, paste: bool = False,
               window: str | None = None, x: int | str | None = None, y: int | str | None = None,
@@ -2546,8 +2779,8 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
         sc = pol.Script(code, args=args, state=_POLICY_STATE.get(key), timeout_s=timeout_s)
     except ValueError as e:
         raise RuntimeError(f"code refused: {e}") from None
-    _watch(win)
     with contextlib.ExitStack() as stack:
+        stack.enter_context(_capturing(win))
         if _try_control():  # full run(): it may send input, so it holds input like play() does
             stack.callback(_CALL_LOCK.release)
             stack.enter_context(keylock.held())
@@ -2583,7 +2816,7 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
             return [(x - r[0], y - r[1], t) for x, y, t in vision.ocr_lines(box)]
         tr = _TRACKERS.get(key)
         def clip_fn(seconds, frames, after):
-            picked, ref, _ = _clip_frames(win, seconds, frames, None, after)
+            picked, ref, _, _ = _clip_frames(win, seconds, frames, None, after)
             import numpy as np
             shapes = {f.shape for _, f, _, _ in picked}
             if len(shapes) != 1:
@@ -2728,7 +2961,7 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
         _watch(win)
         source, note = _policy_source(win, policy, policy_name, policy_patch, save_as)
         dur = min(float(duration_s or react.DEFAULT_DURATION_S), react.MAX_DURATION_S)
-        with _session("play", win, dur + 1):
+        with _capturing(win), _session("play", win, dur + 1):
             out = _play_policy(window, source, duration_s, fps, budget_ms, args, reset)
         _touch(win)
         return f"{note}\n{out}" if note else out
@@ -2743,7 +2976,7 @@ def play(window: str, rules: list[dict] | dict | str | None = None, policy: str 
     _watch(win)
     tr = _tracker_of(win)
     unknown = [k for k in spec.kinds if k not in tr.kinds()]
-    with _session("play", win, spec.duration_s + 1):
+    with _capturing(win), _session("play", win, spec.duration_s + 1):
         guard, send = _play_guard(win)
         grabber = capture.Grabber(guard.rect)
         try:
