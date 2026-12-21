@@ -19,10 +19,10 @@ class _Lazy:
         return getattr(importlib.import_module("." + self._name, __package__), attr)
 
 
-anchors, compiler, compiler_prompts, concepts, fixes, graph, guide, history, hook, prompts, readers, run, sources, \
+anchors, compiler, compiler_prompts, concepts, fixes, graph, guide, history, hook, prompts, readers, review, run, sources, \
     usage, watch, worker = (_Lazy(n) for n in (
         "anchors", "compiler", "compiler_prompts", "concepts", "fixes", "graph", "guide", "history", "hook",
-        "prompts", "readers", "run", "sources", "usage", "watch", "worker"))
+        "prompts", "readers", "review", "run", "sources", "usage", "watch", "worker"))
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "aic")
 
@@ -243,6 +243,22 @@ def main(argv=None):
     p.add_argument("--to", dest="line_to", type=int)
     p.add_argument("--now", action="store_true", help="interrupt the running tool (Claude Code send-now)")
     _tests(p)
+    p = sub.add_parser("turn", help="what the AI did in one turn, by concept: its subagents' edits too, and whether it "
+                                    "stayed in what was asked (no model)")
+    p.add_argument("which", nargs="?", default="last", metavar="N", help="a turn's number, or last (the default)")
+    p.add_argument("--doc", help="the concept doc (default: every one with an index)")
+    p.add_argument("--json", action="store_true")
+    _color(p)
+    p = sub.add_parser("review", help="accept a concept's edits of a turn, or render the prompt asking to put them back")
+    p.add_argument("action", choices=["accept", "back"])
+    p.add_argument("--turn", default="last", metavar="N")
+    p.add_argument("--concept", metavar="KEY")
+    p.add_argument("--doc", help="the concept doc (default: the only one)")
+    p.add_argument("--unit", metavar="ID", help="code no concept covers, instead of --concept")
+    p.add_argument("--seen", metavar="EVENT", help="the last edit you saw: later ones stay pending")
+    p.add_argument("--undo", action="store_true", help="accept: make it pending again")
+    p.add_argument("--reason", help="back: why (sent to the worker)")
+    p.add_argument("--json", action="store_true", help="back: as `aic render --json`, for `aic submit --rendered`")
     sub.add_parser("hold", help="stop the worker at its next tool call")
     p = sub.add_parser("grant", help="the worker's write grants (a plan/grill send's): list them, or --end them")
     p.add_argument("--end", action="store_true", help="end every write grant of this project now")
@@ -411,6 +427,21 @@ def main(argv=None):
                 if a.cmd == "expand" and r.get("cached_at"):
                     print(so("dim", "(the proposal from %s: no model call; --fresh asks again)"
                                     % concepts._clock(r["cached_at"])))
+        elif a.cmd == "turn":
+            r = review.turn(root, a.which, a.doc)
+            _show(a, r, lambda st: review.text(_shown(r), st), so)
+        elif a.cmd == "review":
+            if bool(a.concept) == bool(a.unit):
+                ap.error("review: --concept KEY or --unit ID")
+            if a.action == "back" and a.undo or a.action == "accept" and a.reason:
+                ap.error("review: --undo is for accept, --reason for back")
+            sid, doc = _sid(root), (a.doc or concepts.default_doc(root)) if a.concept else None
+            if a.action == "accept":
+                msg = review.accept(root, sid, a.turn, a.concept, doc, a.unit, a.undo, a.seen)
+                print(json.dumps({"message": msg}) if a.json else so.say(msg))
+            else:
+                r = review.back(root, sid, a.turn, a.reason, a.concept, doc, a.unit, a.seen)
+                print(json.dumps(r) if a.json else _rendered(r, so))
         elif a.cmd == "compile" and a.after_turn is not None:
             return _after_turn(root, a.after_turn, so)
         elif a.cmd == "compile":
@@ -489,7 +520,7 @@ def main(argv=None):
             for w in r.get("warnings") or []:
                 sys.stderr.write("%s: %s\n" % (se("warning", "warning"), se.auto(style.printable(str(w)))))
             # (a preview for a person: coloured only on a terminal; what is sent is the JSON's plain text)
-            print(json.dumps(r) if a.json else "%s\n%s\n%s" % (so("bold", r["header"]), so("dim", "----"), so.md(r["body"])))
+            print(json.dumps(r) if a.json else _rendered(r, so))
         elif a.cmd == "skill":
             sp = worker.install_skill(root, BIN)
             print(so.say("installed %s: run /aic-prompts in the worker (restart it if /aic-prompts isn't listed)"
@@ -520,6 +551,10 @@ def main(argv=None):
         sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1
     return 0
+
+
+def _rendered(r, so):
+    return "%s\n%s\n%s" % (so("bold", r["header"]), so("dim", "----"), so.md(r["body"]))
 
 
 def _errors():

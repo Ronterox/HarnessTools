@@ -5,4 +5,8 @@ requires: [concept, selection]
 ---
 {{concept}}
 
+{{#scope}}
+{{scope}}
+
+{{/scope}}
 Look for: speed, repeated queries, needless work, memory. Tell me what you found, and measure it before and after where it can be measured (time it, count the queries). The meaning of my concept doc must not change: what each concept says the app does stays true.

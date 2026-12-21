@@ -33,8 +33,10 @@ from . import anchors, docs, paths
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts")
 KEYS = {"description", "header", "requires", "marks_sent", "writes_doc", "input"}
 VARS = ["doc", "doc.name", "selection", "selection.lines", "content", "previous", "changed", "diff",
-        "anchors", "hand_edits", "diagnostics", "input", "concept", "several", "tests", "start_rules"]
-DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept", "several"}
+        "anchors", "hand_edits", "diagnostics", "input", "concept", "several", "scope", "change", "tests",
+        "start_rules"]
+DOC_VARS = {"doc", "selection", "content", "previous", "changed", "diff", "diagnostics", "concept", "several",
+            "scope"}
 # {{tests}}: whether the worker adds tests (`--tests`/`--no-tests`; the last choice is the project's, in
 # .aic/settings.json; default: add them)
 TESTS = {True: "Add tests for each change.", False: "No tests, unless absolutely necessary."}
@@ -396,9 +398,10 @@ def tests_choice(root, tests=None):
 
 
 def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, input_text=None,
-           builtin_only=False, tests=None):
+           builtin_only=False, tests=None, change=None, back=None):
     """-> {"header", "body", "receipt"} (+ "tests_forms": {{tests}}'s two sentences, when the template
-    places it). tests: True/False for {{tests}} (remembered), None: the project's last choice. Raises
+    places it). tests: True/False for {{tests}} (remembered), None: the project's last choice. change:
+    {{change}}, what review.back asks to put back; back: what its send marks (the receipt's `back`). Raises
     PromptError (or DocError)."""
     from . import worker  # (worker imports this module)
     t = find(root, prompt, builtin_only)
@@ -430,7 +433,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
     # a concept doc's diagnostics are the project's (.aic/concepts/), not a worker's
     is_concept = docs.is_concept(root, doc)
     ddir = docs.diag_dir(root, sdir, doc)
-    if is_concept and any(_uses(meta["header"] + t["body"], v) for v in ("concept", "several")):
+    if is_concept and any(_uses(meta["header"] + t["body"], v) for v in ("concept", "several", "scope")):
         from . import concepts  # (concepts imports this module)
         concept = concepts.build(root, doc, line_from, line_to, keep=prompt == "optimize")
         built = concept["built"]
@@ -440,9 +443,10 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         "changed": "yes" if text != previous else "", "diff": diff, "anchors": "",
         "hand_edits": ", ".join(edits), "diagnostics": _diagnostics_text(ddir, doc) if ddir else "",
         "input": input_text or "", "concept": concept["text"], "several": concept["several"],
-        "start_rules": START_RULES,
+        "scope": concept.get("scope_line") or "", "change": change or "", "start_rules": START_RULES,
     }
-    for k in ("doc", "selection", "content", "previous", "diff", "diagnostics", "concept"):  # (files' text)
+    for k in ("doc", "selection", "content", "previous", "diff", "diagnostics", "concept", "scope",
+              "change"):  # (files' text)
         values[k] = visible(values[k])
     with_tests = _uses(uses, "tests")
     if with_tests:
@@ -455,7 +459,8 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
         if _empty(values.get(r)):
             why = {"changed": "the doc is unchanged since it was last sent",
                    "selection": "select lines in the doc first", "diff": "nothing changed since the last send",
-                   "concept": "build from a concept doc (.aic/docs/<name>.aic)"}
+                   "concept": "build from a concept doc (.aic/docs/<name>.aic)",
+                   "change": "`aic review back` renders it"}
             raise PromptError("%s: nothing to send: {{%s}} is empty%s" % (
                 prompt, r, (" (%s)" % why[r]) if r in why else ""))
 
@@ -492,6 +497,10 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
                "writes_doc": meta["writes_doc"], "shadows": t["shadows"]}
     if built and "concept" in placed:  # (a send records them: .aic/concepts/<doc>.sent.json)
         receipt["built"] = built
+        if concept.get("scope"):  # (and what it is about: the session's scopes.json, review.py)
+            receipt["scope"] = concept["scope"]
+    if back and "change" in placed:
+        receipt["back"] = back
     out = {"header": header, "body": body, "receipt": receipt}
     warnings = []  # (one line each: `aic render` prints them on stderr, an editor shows them)
     if concept.get("several") and "concept" in placed and not _uses(uses, "several"):
@@ -531,3 +540,9 @@ def check_receipt(root, sid, receipt):
     if not (isinstance(built, list) and all(isinstance(b, dict) and isinstance(b.get("key"), str)
                                             and isinstance(b.get("text"), str) for b in built)):
         raise PromptError("bad receipt: built")
+    scope, back = receipt.get("scope"), receipt.get("back")
+    if scope is not None and not (isinstance(scope, dict) and isinstance(scope.get("own"), list)):
+        raise PromptError("bad receipt: scope")
+    if back is not None and not (isinstance(back, dict) and isinstance(back.get("turn"), int)
+                                 and isinstance(back.get("id"), str) and isinstance(back.get("events"), list)):
+        raise PromptError("bad receipt: back")

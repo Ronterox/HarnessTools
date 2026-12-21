@@ -27,6 +27,7 @@ MAX_FILE_BYTES = 200000
 MAX_CODE_CHARS = 150000
 TIMEOUT = 1200
 JUDGED_FORMAT = 2  # (an index whose ok_hash/judged are trusted as written: see _merge)
+MAX_GONE = 200  # deleted units an index remembers
 MAX_TRIES = 2  # asks for a concept or unit the model leaves unanswered
 NAME = re.compile(r"[-*+#>\s]*(\{.*\}|[^\s/]+)")
 
@@ -843,8 +844,12 @@ def _merge(p, res):
         e.update(kind=u["kind"], test=u["test"], what=_oneline((s or old).get("what")), tries=tries,
                  hash=None if 0 < tries < MAX_TRIES else u["hash"], graph=(p.get("ghash") or {}).get(i))
         symbols.append(e)
+    # units that are gone, with the concepts that had them: a review of the turn that deleted them asks (review.py)
+    gone = {i: ks for i, ks in ((p.get("prev") or {}).get("gone") or {}).items() if i not in units}
+    for i in sorted(p["gone"]):
+        gone[i] = [n["key"] for n in nodes if i in ((old_of.get(n["key"]) or {}).get("code") or [])]
     return {"summary": _oneline(res.get("summary")), "concepts": concepts, "symbols": symbols,
-            "removed": _removed(p, concepts), "graph_version": p.get("graph_version"),
+            "removed": _removed(p, concepts), "gone": dict(list(gone.items())[-MAX_GONE:]), "graph_version": p.get("graph_version"),
             "judged_format": JUDGED_FORMAT}
 
 
@@ -1759,15 +1764,73 @@ def _fit(nodes, by_key, syms, parent, skip):
         for s in nodes if s["parent"] == parent["line"] and s["key"] not in skip]
 
 
-def _touches(ctx, target, skip=()):
-    """What building on `target`'s code touches: that code (its own and its children's) by file, the
-    concepts sharing it (but those in `skip`: built in the same message), and the tests reaching it."""
+def _touch(ctx, target):
+    """touch() of a concept, once per build."""
     if ctx.get("units") is None:
         ctx["units"] = scan(ctx["root"])
         _say_readers()
         ctx["g"] = graph.build(ctx["root"], ctx["units"])
-    r = touch(ctx["root"], ctx["doc"], target["line"], ctx["units"], ctx["g"],
-              (ctx["nodes"], ctx["by_key"], ctx["syms"], ctx["idx"]))
+    done = ctx.setdefault("touched", {})
+    if target["line"] not in done:
+        done[target["line"]] = touch(ctx["root"], ctx["doc"], target["line"], ctx["units"], ctx["g"],
+                                     (ctx["nodes"], ctx["by_key"], ctx["syms"], ctx["idx"]))
+    return done[target["line"]]
+
+
+def _scope(ctx, picked):
+    """What a build of `picked` is about, as unit ids: `own` (their branches' code; for a concept with none yet,
+    the code of its nearest ancestor that has some), `tests` (reaching it), `near` (what touch lists around it:
+    callers, shared code and data, templates, other tests) and `files`: {file of those: every unit it has now},
+    so a unit made later is known to be new. None: no code to go by. review.py judges a turn's edits by it."""
+    if not ctx["idx"]["concepts"]:
+        return None
+    own, near = [], []
+    for n in picked:
+        r = _touch(ctx, n)
+        mine = [s["id"] for s in r["code"]]
+        if not mine:
+            up = next((a for a in reversed(ancestors(ctx["nodes"], n))
+                       if (ctx["by_key"].get(a["key"]) or {}).get("code")), None)
+            if not up:
+                continue
+            r = _touch(ctx, up)
+            mine = [i for i in ctx["by_key"][up["key"]]["code"] if i in ctx["syms"]]
+        own += mine
+        near += [s["id"] for k in ("code", "tests", "layout_tests") for s in r[k]] + [c["id"] for c in r["callers"]] \
+            + [t["id"] for t in r["templates"]] + [i for d in r["data"] for i in [d["symbol"]] + [
+                j for s in d["shared"] for j in s["units"]] if i in ctx["units"]]
+    if not own:
+        return None
+    own = _uniq(own)
+    tests = sorted(graph.tests_reaching(ctx["g"], own))
+    near = [i for i in _uniq(near) if i not in set(own + tests)]
+    files = {(ctx["units"].get(i) or ctx["syms"].get(i) or {}).get("file"): [] for i in own + tests + near}
+    files.pop(None, None)
+    for i, u in ctx["units"].items():
+        if u["file"] in files:
+            files[u["file"]].append(i)
+    return {"keys": [n["key"] for n in picked], "own": own, "tests": tests, "near": near, "files": files}
+
+
+def scope_line(ctx, scope, most=30):
+    """{{scope}}: the scope by file and symbol, in one line; '' without one."""
+    if not scope:
+        return ""
+    files = {}
+    for i in scope["own"][:most]:
+        u = ctx["syms"][i]
+        files.setdefault(u["file"], []).append(u["symbol"])
+    left = len(scope["own"]) - most
+    return ("The scope of this: %s%s, their tests, and new code in those files. If the change needs something "
+            "outside it, make it and say why in one line." % ("; ".join(
+                f + (" (%s)" % ", ".join(x for x in ss if x) if any(ss) else "") for f, ss in files.items()),
+                "; and %d more" % left if left > 0 else ""))
+
+
+def _touches(ctx, target, skip=()):
+    """What building on `target`'s code touches: that code (its own and its children's) by file, the
+    concepts sharing it (but those in `skip`: built in the same message), and the tests reaching it."""
+    r = _touch(ctx, target)
     files = {}
     for s in r["code"]:
         files.setdefault(s["file"], []).append((s["start"], s["end"]))
@@ -1911,7 +1974,7 @@ def build(root, doc, line_from=None, line_to=None, keep=False):
     line or a `//` line: its concept; blank lines: none), pending or not. One concept: _one(); several:
     grouped (_several). Never from a stale index (ready()), except for lines, which says so. keep: the change
     must keep behaviour (optimize). -> {text, built: [{key, text}] (what a send records), several: "yes"|"",
-    stale: bool}; PromptError when nothing is pending or the lines hold no concept."""
+    stale: bool, scope: _scope's (a send records it too), scope_line}; PromptError when nothing is pending or the lines hold no concept."""
     text0 = docs.read(root, doc)
     idx, stale = ready(root, doc, text0, ranged=line_from is not None)
     if idx is None and line_from is None:
@@ -1945,7 +2008,9 @@ def build(root, doc, line_from=None, line_to=None, keep=False):
     if stale:
         text = "(Note: %s.)\n\n%s" % (STALE[0].upper() + STALE[1:], text)
     text += "\n\n" + SCREENSHOTS
-    return {"text": text, "built": built, "several": "yes" if len(picked) > 1 else "", "stale": stale}
+    scope = _scope(ctx, picked)
+    return {"text": text, "built": built, "several": "yes" if len(picked) > 1 else "", "stale": stale,
+            "scope": scope, "scope_line": scope_line(ctx, scope)}
 
 
 def new_doc(root, doc, dry=False):

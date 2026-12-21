@@ -31,6 +31,8 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
     touched.json          per-file touched line ranges (written by `aic watch`)
     agents.json           the worker's subagents, by the Agent call that started them (written by `aic watch`; see Subagents)
     agents/<agent id>.jsonl  a subagent's trace events (written by `aic watch`)
+    scopes.json           what each build/plan/grill/optimize sent to this worker was about (written by the send; see Turns)
+    reviews.json          the human's decisions on what a turn did (see Turns)
     diagnostics.<doc>.json  last compile of doc <doc> (written by `aic compile --doc`)
     fixes.<doc>.json      the compiler's last proposed fixes to doc <doc> (written by `aic fix --doc`)
     chat.md               compiler REPL transcript (written by `aic ask`)
@@ -114,11 +116,13 @@ as a new file (new inode): editors must reload when the inode changes.
 
 Common fields: `id` (string, stable, e.g. `"e17"`), `seq` (int), `ts` (unix float),
 `kind`, `turn` (int, worker turn number; human events carry the current turn).
+A `tool` event also has `done` (unix float): when it returned (`ts`: when it
+was called); traces from before it have none.
 
 | kind | extra fields |
 |---|---|
 | `prompt` | `text` — the user prompt that started turn `turn` (truncated to 2000 chars). `midturn: true` = sent while busy, absorbed inside the turn; `system: true` = harness-generated (e.g. background task finished); `resent: true` = the human re-sent/edited the prompt |
-| `tool` | `via: "Bash"` + `id "<bash id>:<file>"` when the change was found by diffing the tree after a worker Bash call; `tool` (name), `title` (one line, e.g. `Edit src/app.js:14-22`), `why` (assistant visible text preceding the call, may be `""`), `file` (rel path or null), `hunks` (see below, may be `[]`), `input` (short string summary of tool input), `detail` (the input as a person reads it, at most 4000 characters: a Bash command as `$ <command>` under its description, an Agent's description and prompt, else JSON; null for file tools), `error` (bool) |
+| `tool` | `via: "Bash"` + `id "<bash id>:<file>"` when the change was found by diffing the tree after a Bash call (the worker's, or in a subagent's trace that subagent's); `tool` (name), `title` (one line, e.g. `Edit src/app.js:14-22`), `why` (assistant visible text preceding the call, may be `""`), `file` (rel path or null), `hunks` (see below, may be `[]`), `input` (short string summary of tool input), `detail` (the input as a person reads it, at most 4000 characters: a Bash command as `$ <command>` under its description, an Agent's description and prompt, else JSON; null for file tools), `error` (bool) |
 | `text` | `text` — assistant visible text that was NOT followed by a tool call (end-of-turn message) |
 | `human` | `file`, `hunks` — a code save by the human |
 | `submit` | `text` — what aic delivered to the worker |
@@ -154,8 +158,68 @@ subagent's trace):
 | `in` | with `running`: the subagent that made the call (absent: the worker) |
 
 Subagent edits are not in `touched.json`. Its Edit/Write edits refresh the
-Bash snapshot, so the worker's next Bash call is not credited with them; what
-a subagent changes through Bash still is.
+Bash snapshot, so no Bash call is credited with them (nor with a file an
+Edit/Write still in flight is about). What is found changed after a
+subagent's Bash call becomes a `via: "Bash"` event in its own trace (not one
+of its `calls`), as the worker's does in trace.jsonl. A change is credited
+once, to the first Bash call to return of those read together; with several
+at work it may be another's. Bash edits made while nobody watched are in no
+trace: `watch.json` keeps those times (`gaps: [[from, to], …]`).
+
+## Turns
+
+`aic turn [N|last] [--doc D] [--json]` (`aic/review.py`, no model, writes
+nothing): what the AI did in one turn of the attached worker, by concept.
+
+```json
+{"turn": 7, "running": true, "prompt": "first line of what was asked",
+ "scope": {"keys": ["app/log_in"], "units": 4} | null,
+ "concepts": [{"doc": "flask", "key": "app/log_in", "line": 17, "added": 12, "removed": 3,
+   "scope": "in" | "near" | "outside" | null, "review": "pending" | "accepted" | "sent-back",
+   "by": ["worker", "executor: Fix rate limit"],
+   "edits": [{"event": "t-..", "agent": "id" | null, "file": "auth.py", "start": 80, "end": 91,
+     "unit": "auth.py:login", "added": 12, "removed": 3, "scope": "in"}]}],
+ "uncovered": [{"unit": "util.py:helper", "new": true, "test": false, "...": "as a concept, no doc/key/line"}],
+ "notes": ["..."]}
+```
+
+- **Edits:** the worker's in that turn and those of every subagent started in
+  it (nested ones too), also after the turn ended; never the human's. In the
+  order they were made. `file:start-end` is where they are **now**: carried
+  through every later edit; one whose text is not there is looked for in the
+  file, and when it can't be found a note says so. `via: "Bash"`: only seen
+  after a Bash call. `deleted: true`: the unit (or file) is gone.
+- **Counts** are the turn's net change, not its steps: a line it added and
+  took away again counts nowhere.
+- **Concepts:** those whose index entry has the unit an edit is in, the most
+  specific ones only. A deleted unit is known by its id: the index keeps, in
+  `gone` (`{unit id: [concept keys]}`, 200 at most), units that were there
+  before. `uncovered`: units no concept has. Tests always are (`test`);
+  `new`: no index has seen the unit; a file's imports and the comments between
+  definitions are under the file's own name.
+- **Scope:** the union of the scopes sent in that turn. A send whose body
+  placed `{{concept}}` appends to `scopes.json`, once delivered, `{at, header,
+  prompt, doc, keys, own, tests, near, files}`: `own` the code of the sent
+  concepts and their children (none yet: the code of the nearest concept above
+  that has some; none either: no scope), `tests` those reaching it, `near`
+  what touch lists around it, `files` every unit those files had then. It
+  belongs to the turn of the first prompt from then on that starts with its
+  header (as a grant's, see Write grants). `in`: own, their tests, units made
+  since in one of `files`; `near`; `outside`: the rest. A concept has its edits'
+  worst. No scoped send in the turn: `scope` null everywhere, nothing is
+  judged. Null with a scope: can't be told (no readers engine).
+- **Decisions:** `aic review accept [--turn N] (--concept KEY [--doc D] |
+  --unit ID) [--undo] [--seen EVENT]`, in `reviews.json`: `{"<turn>":
+  {"concept:<doc>:<key>" | "unit:<id>": {state, events, units, at}}}`. `events`
+  are the edits decided on: one more of the same concept in that turn makes it
+  pending again. `--seen`: the last edit that was on screen, later ones stay
+  pending. Accepting an outside one puts its units (`units`) in that turn's
+  scope. `aic review back … --reason TEXT [--json]` renders the template
+  `putback` (the render's JSON, see Prompt templates; `--json`) and sends
+  nothing; `aic submit --rendered` sends it, and only then is it `sent-back`.
+- **Notes** say what can't be known: no readers engine, no index or an old
+  one, Bash edits nobody watched, edited files outside the scan, subagents
+  with no transcript yet, `aic watch` not running.
 
 ## touched.json
 
@@ -193,7 +257,7 @@ Ranges are in **current** file coordinates (later edits shift earlier ranges).
 What a submit sends. Lookup, first match wins: `.aic/prompts/<name>.md`
 (project), `$XDG_CONFIG_HOME/aic/prompts/<name>.md` (user, default
 `~/.config/aic/prompts`), `aic/prompts/<name>.md` (built-in: `spec`,
-`selection`, `message`, `review`, `start`, and the ones that take concepts: `build`, `plan`, `grill`,
+`selection`, `message`, `review`, `start`, `putback` (only `aic review back` renders it, see Turns), and the ones that take concepts: `build`, `plan`, `grill`,
 `optimize`, see Concepts, Build). A template that uses none
 of the doc's text (`start`) renders without a doc.
 
@@ -247,6 +311,8 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
 | `input` | text asked for at submit (`--input`) |
 | `concept` | in a concept doc: with no range, every pending concept; with a range, the concepts on those lines (none: the one above `--from`); their place in the tree and what they touch, then the screenshot rule (see Concepts, Build); else empty. Rendering it refuses while the doc's index is stale or compiling, and when nothing is pending. A template with `requires: [selection]` that uses it refuses with no range: `NAME: select the concepts first (…)` |
 | `several` | `yes` when `concept` holds more than one concept (so a header can say "these concepts"); else empty |
+| `scope` | one line: the code the sent concepts are about, by file and symbol, and to say why when a change needs something else (it forbids nothing); empty when there is none (see Turns, Scope) |
+| `change` | the edits `aic review back` asks to put back, as diffs with file:line and who made them; else empty |
 | `tests` | `Add tests for each change.`, or with `--no-tests` `No tests, unless absolutely necessary.` (`prompts.TESTS`). The choice given is remembered in `.aic/settings.json` (also the one a send's receipt carries); none given: the last one, default tests |
 | `start_rules` | how the human's `start` file is written (argc format, `main`/`send`, naming, no secrets; `prompts.START_RULES`): `build` and `start` send it |
 
@@ -261,7 +327,8 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
 - **Receipt** (part of `aic render --json`): `{prompt, source, doc,
   marks_sent, sent, previous_hash, uses_previous, edits_sent, seq,
   writes_doc}`, plus `built: [{key, text}]` when the body placed a non-empty
-  `concept`, and `tests` (bool) when the template uses `{{tests}}`; then the
+  `concept` (and `scope`, see Turns), `back: {turn, sid, id, events, reason}` for a
+  put-back, and `tests` (bool) when the template uses `{{tests}}`; then the
   render's JSON also has `tests_forms: {on, off}`, the two sentences (an editor
   swaps one for the other in its preview and sets `tests`). The render's JSON
   may have `warnings`: one-line notices for the human (`aic render` prints
@@ -1412,6 +1479,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
 | `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
 | `aic submit --rendered FILE\|- [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt | message |
+| `aic turn [N\|last] [--doc D] [--json]` | what the AI did in a turn of the attached worker, by concept, outside its scope first (see Turns; no model) | text / JSON |
+| `aic review accept\|back [--turn N] (--concept KEY [--doc D] \| --unit ID) [--seen EVENT] [--undo \| --reason TEXT] [--json]` | accept a concept's edits of a turn, or render the prompt that asks to put them back (never sent here; see Turns) | one line (`{"message"}`) / as `aic render` |
 | `aic grant [--json] \| --end` | the project's write grants (see Write grants), or end them all now | text / JSON / one line |
 | `aic hold` | set hold | message |
 | `aic continue [message...]` | clear hold; type `message` (default "continue") into worker pane | message |

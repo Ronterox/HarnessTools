@@ -452,6 +452,7 @@ def send_rendered(root, sid, header, body, receipt, now=False):
                 gp, granted = _grant(root, sid, receipt, header)
             except (docs.DocError, OSError) as e:
                 granted = "no write grant: %s" % e
+        at = paths.now()
         try:
             pane = deliver(root, sid, header, body, now=now and busy)
         except BaseException:
@@ -473,6 +474,8 @@ def send_rendered(root, sid, header, body, receipt, now=False):
             if receipt.get("built"):  # (a build: which concept texts went out, for the next build and hover)
                 from . import concepts
                 concepts.record_sent(root, receipt["doc"], receipt["built"])
+            from . import review  # (the scope it was sent with; a put-back: what it asks to put back)
+            review.record_send(root, sid, header, receipt, at)
         except (OSError, ValueError, TypeError, AttributeError) as e:
             se = style.Style(sys.stderr)
             sys.stderr.write("%s: delivered, but not remembered for the next build: %s\n" % (

@@ -26,6 +26,8 @@ MAX_FILES = 5000
 AGENT_TOOLS = ("Agent", "Task")
 AGENT_QUIET = 120  # s without a transcript write after which an unfinished subagent counts as stopped
 AGENT_STUCK = 1800  # ...even with a call in flight (its process was killed mid-call)
+IN_FLIGHT = 120  # s an Edit/Write without a result is waited for (its change is its own, not a Bash call's)
+MAX_GAPS = 50
 
 
 def log(msg, warn=False):
@@ -165,11 +167,13 @@ class Snapshot:
         else:
             self.files[rel] = (st[0], st[1], lines)
 
-    def rescan(self):
-        """-> {rel: (old_lines, new_lines)} for files that changed since the last scan."""
+    def rescan(self, skip=()):
+        """-> {rel: (old_lines, new_lines)} for files that changed since the last scan (`skip`: left for later)."""
         first = not self.scanned
         changed = {}
         for rel in set(list_files(self.root)) | set(self.files):
+            if rel in skip:
+                continue
             old = self.files.get(rel)
             st = self._stat(rel)
             if st is None:
@@ -217,7 +221,7 @@ class Watcher:
 
     def save_state(self):
         paths.write_json(self._state_path(), {
-            "session_id": self.sid, "seq": self.seq, "offsets": self.offsets,
+            "session_id": self.sid, "seq": self.seq, "offsets": self.offsets, "saved": paths.now(), "gaps": self.gaps,
             "parser": self.parser.to_state(),
             "agents": {aid: dict(a, parser=a["parser"].to_state()) for aid, a in self.agents.items()}})
 
@@ -230,6 +234,9 @@ class Watcher:
         self.seq = last
         self.offsets = st["offsets"]
         self.parser.from_state(st.get("parser") or {})
+        # Bash edits made while no one watched were not seen (a state from before `gaps`: none of the subagents')
+        known = isinstance(st.get("gaps"), list) and isinstance(st.get("saved"), (int, float))
+        self.gaps = st["gaps"][-MAX_GAPS:] + [[st["saved"], paths.now()]] if known else [[0, paths.now()]]
         for aid, a in (st.get("agents") or {}).items():
             if not isinstance(a, dict):
                 continue
@@ -239,7 +246,8 @@ class Watcher:
                 if os.path.exists(sub):
                     os.unlink(sub)
                 self.offsets.pop("agent:" + aid, None)
-                continue  # read again from the start
+                self.gaps = [[0, paths.now()]]
+                continue  # read again from the start (its Bash edits are not in the transcript)
             p = Parser(self.root, sidechain=True)
             p.from_state(a.get("parser") or {})
             self.agents[aid] = dict(a, parser=p)
@@ -257,6 +265,7 @@ class Watcher:
         self.touched = {}
         self.agents = {}  # subagent id -> {seq, calls, tool, type, description, parser}
         self.index = None  # agents.json as last written
+        self.gaps = [[0, paths.now()]]  # [from, to]: when nobody watched, so edits made through Bash are not known
         self.trace_path = os.path.join(self.dir, "trace.jsonl")
         self.tpath = paths.transcript_path(self.root, sid)
         self.snap = None
@@ -264,7 +273,11 @@ class Watcher:
             log("resumed %s at seq %d" % (sid, self.seq))
         else:
             self.rebuild()
+        for aid, evs in self.read_agents()[1].items():  # (what they did before the snapshot is no later change)
+            self.emit_agent(aid, evs)
+        self.save_state()
         self.snap = Snapshot(self.root)  # Bash attribution works from here on
+        self.gaps[-1][1] = paths.now()
         if self.parser.last_usage:
             usage.record_worker(self.dir, self.parser.model, self.parser.last_usage, self.parser.turn)
 
@@ -318,20 +331,27 @@ class Watcher:
                 out.append(rec)
         return out
 
-    def read_transcript(self):
-        if not self.tpath:
-            self.tpath = paths.transcript_path(self.root, self.sid)
+    def _feed(self, parser, path, key):
+        """The events of the new records of transcript `path`; a tool's has `done`, when it returned (`ts`: when
+        it was called), which orders the edits of agents working at once."""
         evs = []
-        for rec in self._new_records(self.tpath, "transcript"):
+        for rec in self._new_records(path, key):
             try:
-                got = self.parser.feed(rec)
+                got = parser.feed(rec)
             except Exception as e:  # one odd record must not stop the trace
                 log("skipped a transcript record: %r" % e, warn=True)
                 continue
             for ev in got:
                 ev["ts"] = to_ts(ev.get("ts"))
+                if ev["kind"] == "tool":
+                    ev["done"] = to_ts(rec["timestamp"]) if rec.get("timestamp") else ev["ts"]
                 evs.append(ev)
         return evs
+
+    def read_transcript(self):
+        if not self.tpath:
+            self.tpath = paths.transcript_path(self.root, self.sid)
+        return self._feed(self.parser, self.tpath, "transcript")
 
     def read_side(self, name):
         evs = []
@@ -356,11 +376,11 @@ class Watcher:
         return os.path.join(os.path.splitext(self.tpath)[0], "subagents") if self.tpath else None
 
     def read_agents(self):
-        """Each subagent's transcript -> agents/<id>.jsonl (trace events, own
-        seq); agents.json indexes them by the trace id of the Agent call that
-        started them. Returns True when anything was read."""
+        """What each subagent's transcript has that is new: -> (was anything read, {subagent id: its events}).
+        emit_agent writes them; agents.json indexes the subagents by the trace id of the Agent call that
+        started them."""
         d = self.agents_dir()
-        read = False
+        read, out = False, {}
         for p in sorted(glob.glob(os.path.join(d, "agent-*.jsonl"))) if d else []:
             aid = os.path.basename(p)[len("agent-"):-len(".jsonl")]
             a = self.agents.get(aid)
@@ -379,30 +399,23 @@ class Watcher:
                     a.update(tool=meta["toolUseId"], type=meta.get("agentType"), description=meta.get("description"),
                              finished=bool(meta.get("finished")), meta_mtime=mt)
                     read = True
-            evs = []
-            for rec in self._new_records(p, "agent:" + aid):
-                read = True
-                try:
-                    got = a["parser"].feed(rec)
-                except Exception as e:
-                    log("skipped a subagent record: %r" % e, warn=True)
-                    continue
-                for ev in got:
-                    ev["ts"] = to_ts(ev.get("ts"))
-                    a["seq"] += 1
-                    ev["seq"] = a["seq"]
-                    if ev["kind"] == "tool":
-                        a["calls"] += 1
-                        f = ev.get("file")
-                        if self.snap and ev.get("hunks") and isinstance(f, str) and not os.path.isabs(f):
-                            self.snap.refresh(f)  # (not the worker's next Bash call's edit)
-                    evs.append(ev)
+            off = self.offsets.get("agent:" + aid)
+            evs = self._feed(a["parser"], p, "agent:" + aid)
+            read = read or self.offsets.get("agent:" + aid) != off
             if evs:
-                os.makedirs(os.path.join(self.dir, "agents"), exist_ok=True)
-                with open(os.path.join(self.dir, "agents", aid + ".jsonl"), "a", encoding="utf-8") as f:
-                    for ev in evs:
-                        f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-        return read
+                out[aid] = evs
+        return read, out
+
+    def emit_agent(self, aid, evs):
+        """Append a subagent's events to agents/<id>.jsonl, with its own seq."""
+        a = self.agents[aid]
+        os.makedirs(os.path.join(self.dir, "agents"), exist_ok=True)
+        with open(os.path.join(self.dir, "agents", aid + ".jsonl"), "a", encoding="utf-8") as f:
+            for ev in evs:
+                a["seq"] += 1
+                ev["seq"] = a["seq"]
+                a["calls"] += ev["kind"] == "tool" and ev.get("via") != "Bash"
+                f.write(json.dumps(ev, ensure_ascii=False) + "\n")
 
     def write_index(self):
         """agents.json: {"t-<tool_use_id>": {agent, type, description, events,
@@ -440,31 +453,50 @@ class Watcher:
             self.index = index
 
     # -- Bash attribution ----------------------------------------------------
-    def attribute_bash(self, evs):
-        """After a worker Bash call, changes found in the tree become their own
-        tool events. Files touched by this batch's Edit/Write/human events are
-        refreshed first so they are not counted twice. Attribution means "seen
-        after this Bash call": a subagent or background process editing at the
-        same moment would be credited to it as well."""
+    def in_flight(self):
+        """Files an Edit/Write call that has not returned yet is about: what changed there is that call's."""
+        out = set()
+        for p in [self.parser] + [a["parser"] for a in self.agents.values()]:
+            for t in p.tools.values():
+                f = (t.get("input") or {}).get("file_path")
+                if t.get("name") in ("Edit", "Write", "MultiEdit") and isinstance(f, str) \
+                        and paths.now() - to_ts(t.get("ts")) < IN_FLIGHT:
+                    out.add(os.path.relpath(os.path.join(self.root, f), self.root))
+        return out
+
+    def attribute_bash(self, evs, agents=None):
+        """After a Bash call of the worker or of a subagent (`agents`: {id: its events}, changed in place),
+        changes found in the tree become their own tool events, of the first of these calls to return: a change
+        is credited once. Files touched by this batch's Edit/Write/human events are refreshed first, and those
+        of an Edit still running left out, so they are not counted twice. Attribution means "seen after this
+        Bash call": another agent's Bash call or a background process editing at the same moment would be
+        credited to it as well. -> evs with the worker's."""
         if self.snap is None:
             return evs
-        for ev in evs:
-            f = ev.get("file")
-            if ev.get("kind") in ("human", "tool") and isinstance(f, str) and ev.get("tool") != "Bash" \
-                    and not os.path.isabs(f):
-                self.snap.refresh(f)
-        out = []
-        for ev in evs:
-            out.append(ev)
-            if ev.get("kind") == "tool" and ev.get("tool") == "Bash" and not ev.get("file"):
-                for rel, (old, new) in sorted(self.snap.rescan().items()):
-                    hunks = diff_hunks(old, new)
-                    h = hunks[0] if hunks else {"start": 1, "count": 0}
-                    out.append(dict(
-                        ev, id="%s:%s" % (ev["id"], rel), file=rel, hunks=hunks, via="Bash",
-                        title="Bash edit %s:%d-%d%s" % (rel, h["start"], h["start"] + max(h["count"], 1) - 1,
-                                                        "" if new else " (deleted)")))
-        return out
+        lists = [evs] + list((agents or {}).values())
+        calls = []
+        for batch in lists:
+            for ev in batch:
+                f = ev.get("file")
+                if ev.get("kind") in ("human", "tool") and isinstance(f, str) and not os.path.isabs(f) \
+                        and ev.get("tool") not in ("Bash", "Read"):
+                    self.snap.refresh(f)
+                if ev.get("kind") == "tool" and ev.get("tool") == "Bash" and not f:
+                    calls.append((ev.get("done", ev["ts"]), len(calls), ev, batch))
+        if not calls:
+            return evs
+        _, _, ev, batch = min(calls, key=lambda c: c[:2])
+        found = []
+        for rel, (old, new) in sorted(self.snap.rescan(self.in_flight()).items()):
+            hunks = diff_hunks(old, new)
+            h = hunks[0] if hunks else {"start": 1, "count": 0}
+            found.append(dict(
+                ev, id="%s:%s" % (ev["id"], rel), file=rel, hunks=hunks, via="Bash",
+                title="Bash edit %s:%d-%d%s" % (rel, h["start"], h["start"] + max(h["count"], 1) - 1,
+                                                "" if new else " (deleted)")))
+        at = next(i for i, x in enumerate(batch) if x is ev) + 1
+        batch[at:at] = found
+        return evs
 
     # -- output --------------------------------------------------------------
     def emit(self, evs, force=False):
@@ -497,10 +529,13 @@ class Watcher:
         # at the same moment isn't blamed for the human's edit
         before = dict(self.offsets)
         evs = self.read_side("human.jsonl") + self.read_transcript() + self.read_side("control.jsonl")
-        agents = self.read_agents()
+        read, agents = self.read_agents()
+        evs = self.attribute_bash(evs, agents)
+        for aid, got in agents.items():
+            self.emit_agent(aid, got)
         if evs:
-            self.emit(self.attribute_bash(evs))
-        elif self.offsets != before or agents:
+            self.emit(evs)
+        elif self.offsets != before or read:
             self.save_state()
         self.write_index()
         if self.offsets.get("transcript") != before.get("transcript") and self.parser.last_usage:
