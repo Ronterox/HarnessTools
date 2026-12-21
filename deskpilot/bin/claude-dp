@@ -1,0 +1,13 @@
+#!/bin/sh
+# claude-dp: fast Claude Code launcher for desktop control with deskpilot only.
+# - --setting-sources "": skips user/project/local hooks & plugins (e.g. OMC, aic-hook) that add ~0.5-2.5s per MCP call
+# - --strict-mcp-config + --mcp-config: loads ONLY the deskpilot MCP server
+# - ENABLE_TOOL_SEARCH=false: loads deskpilot's tools upfront (no ToolSearch round-trips; sequence/run/clipboard visible immediately)
+# - --dangerously-skip-permissions: yolo mode (no permission prompts)
+here=$(dirname "$(readlink -f "$0")")
+ENABLE_TOOL_SEARCH=false exec claude \
+  --setting-sources "" \
+  --strict-mcp-config \
+  --mcp-config "$here/../deskpilot.mcp.json" \
+  --dangerously-skip-permissions \
+  "$@"
