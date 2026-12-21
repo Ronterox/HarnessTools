@@ -37,8 +37,9 @@ def config(a):
     name = "deskpilot" if "deskpilot" in cfg else next(iter(cfg))
     srv = cfg[name]
     site = json.load(open(a.site_json))
+    task = next((t for t in json.load(open(os.path.join(HERE, "tasks.json")))["tasks"] if t["id"] == a.task), {})
     env = {**srv.get("env", {}),
-           "WEBTASK_START_URL": site["start"], "WEBTASK_BASE": site["northwind"].rstrip("/"),
+           "WEBTASK_START_URL": task.get("url", site["start"]), "WEBTASK_BASE": site["northwind"].rstrip("/"),
            "WEBTASK_LOG": os.path.join(a.dir, "site.jsonl"), "WEBTASK_PROFILE": os.path.join(a.dir, "ff"),
            "WEBTASK_READY": os.path.join(a.dir, "ready.json")}
     out = {"mcpServers": {"deskpilot": {"type": "stdio", "command": interpreter(srv["command"]),
@@ -51,7 +52,8 @@ def prompt(a):
     t = tasks[a.task]
     site = json.load(open(a.site_json))
     text = t["task"].format(port=site["port"])
-    print(f"Firefox is already open on the sandbox display with {SITE_NAMES[t['start']]} loaded; the window is "
+    loaded = f"{SITE_NAMES[t['start']]} loaded" if t["start"] in SITE_NAMES else "a blank tab"
+    print(f"Firefox is already open on the sandbox display with {loaded}; the window is "
           f"'firefox'. You can only use the deskpilot tools. Task: {text}")
 
 
@@ -63,6 +65,7 @@ def main():
     c.add_argument("--out", required=True)
     c.add_argument("--site-json", required=True)
     c.add_argument("--dir", required=True)
+    c.add_argument("--task", default="")
     c.set_defaults(fn=config)
     p = sub.add_parser("prompt")
     p.add_argument("--task", required=True)

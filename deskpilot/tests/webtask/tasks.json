@@ -5,28 +5,49 @@
       "title": "Log in with the password manager",
       "start": "northwind",
       "task": "Log in to Northwind Portal (http://northwind.localhost:{port}/) using the password manager's saved login called \"Studio work\". Once you're in, tell me the name of the workspace shown on the dashboard.",
-      "facts": ["halden studio"]
+      "facts": [
+        "halden studio"
+      ]
     },
     {
       "id": "b",
       "title": "Log out, close the tab, reopen, log in again",
       "start": "northwind",
       "task": "I'm logged in to Northwind Portal in this tab. Log me out, close this tab, then open Northwind again (http://northwind.localhost:{port}/) in a new tab and log back in with the \"Studio work\" saved login from the password manager. Tell me the name of the workspace shown on the dashboard when you're back in.",
-      "facts": ["halden studio"]
+      "facts": [
+        "halden studio"
+      ]
     },
     {
       "id": "c",
       "title": "Unlink the account, check the subscription",
       "start": "northwind",
       "task": "I'm logged in to Northwind Portal. Unlink the linked account, then make sure my subscription is still active. Tell me my plan name, the price and the renewal date.",
-      "facts": ["harbor plus", "18\\.50", "january 14,? 2027|14 january 2027|2027-01-14|jan\\.? 14,? 2027", "\\bactive\\b"]
+      "facts": [
+        "harbor plus",
+        "18\\.50",
+        "january 14,? 2027|14 january 2027|2027-01-14|jan\\.? 14,? 2027",
+        "\\bactive\\b"
+      ]
     },
     {
       "id": "d",
       "title": "Relink from Ledgerline's settings, check API keys",
       "start": "northwind",
       "task": "I'm logged in to Northwind Portal in this tab. In a new tab, log in to Ledgerline Trading (http://ledgerline.localhost:{port}/) with the \"Main trading\" saved login from the password manager, then link my Ledgerline account to Northwind from Ledgerline's settings. Afterwards tell me whether I have any API key yet.",
-      "facts": ["\\b(no|not|none|zero|0|haven't|hasn't|don't|doesn't)\\b[^.\\n]{0,60}\\bkeys?\\b|\\bkeys?\\b[^.\\n]{0,60}\\b(none|yet|not|no)\\b"]
+      "facts": [
+        "\\b(no|not|none|zero|0|haven't|hasn't|don't|doesn't)\\b[^.\\n]{0,60}\\bkeys?\\b|\\bkeys?\\b[^.\\n]{0,60}\\b(none|yet|not|no)\\b"
+      ]
+    },
+    {
+      "id": "e",
+      "title": "Excalidraw game idea board",
+      "start": "blank",
+      "url": "about:blank",
+      "task": "Open excalidraw.com and set up a game idea board: a GAME LOOP section (5 steps that loop back), a CHARACTERS section and a STORY section, laid out side by side and all visible at the end. Then tell me you're done.",
+      "facts": [
+        "\\b(done|finished|complete|completed|ready|set up)\\b"
+      ]
     }
   ]
 }

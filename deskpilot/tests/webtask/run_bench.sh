@@ -3,7 +3,7 @@
 # the game benchmark (run_r4.sh): empty cwd, --setting-sources "", only the deskpilot MCP, built-in tools off.
 #
 #   tests/webtask/run_bench.sh [--models claude-haiku-5-5:low,claude-sonnet-5-5:medium] [--mcp-config FILE]
-#                              [--tasks a,b,c,d] [--out DIR] [--timeout SEC] [--popup random|always|never]
+#                              [--tasks a,b,c,d,e] [--out DIR] [--timeout SEC] [--popup random|always|never]
 #   then: python3 tests/webtask/score.py DIR
 #
 # Per session: start the site (log = DIR/<tag>/site.jsonl), then the session's own deskpilot server starts a
@@ -24,11 +24,12 @@ echo "results in $OUT"
 run() { # model effort task
   local model=$1 effort=$2 task=$3 tag="$1-$2-$3" site_pid
   local d="$OUT/$tag"; mkdir -p "$d/empty"; : > "$d/site.jsonl"
-  local seed=$(( $(printf '%d' "'$task") * 7 ))
-  python3 "$HERE/site.py" --log "$d/site.jsonl" --scenario "$task" --popup "$POPUP" --seed "$seed" > "$d/site.json" &
+  local seed=$(( $(printf '%d' "'$task") * 7 )) scen=$task
+  [ "$task" = e ] && scen=a  # task e (Excalidraw) uses no local site state; the site only logs and answers /_ready
+  python3 "$HERE/site.py" --log "$d/site.jsonl" --scenario "$scen" --popup "$POPUP" --seed "$seed" > "$d/site.json" &
   site_pid=$!
   for _ in $(seq 50); do [ -s "$d/site.json" ] && break; sleep 0.1; done
-  python3 "$HERE/prep.py" config --mcp-config "$MCP" --out "$d/mcp.json" --site-json "$d/site.json" --dir "$d" || { kill $site_pid; return; }
+  python3 "$HERE/prep.py" config --mcp-config "$MCP" --out "$d/mcp.json" --site-json "$d/site.json" --dir "$d" --task "$task" || { kill $site_pid; return; }
   local prompt; prompt="$(python3 "$HERE/prep.py" prompt --task "$task" --site-json "$d/site.json")"
   echo "$prompt" > "$d/prompt.txt"
   local t0; t0=$(date +%s.%N)
@@ -38,6 +39,7 @@ run() { # model effort task
       --permission-mode bypassPermissions --output-format stream-json --verbose > "$d/stream.jsonl" 2> "$d/err" )
   local rc=$? t1; t1=$(date +%s.%N)
   printf '{"model":"%s","effort":"%s","task":"%s","t_start":%s,"t_end":%s,"exit":%s}\n' "$model" "$effort" "$task" "$t0" "$t1" "$rc" > "$d/meta.json"
+  [ "$task" = e ] && "$REPO/.venv/bin/python" "$HERE/final_ocr.py" "$d"  # end-of-session screen check for task e
   kill $site_pid 2>/dev/null
   # Leftovers of this session only (the server stops its sandbox on exit; make sure of it): its Firefox, by its unique profile dir.
   pkill -f -- "--profile $d/ff" 2>/dev/null

@@ -53,7 +53,8 @@ def preboot(server):
         out = server.window(action="launch", display="sandbox", timeout=60,
                             target=f"firefox --new-instance --no-remote --profile {prof} {env['WEBTASK_START_URL']}")
         deadline = time.time() + 90
-        while not any('"ev": "tab"' in l for l in open(env["WEBTASK_LOG"])):
+        blank = env["WEBTASK_START_URL"] == "about:blank"  # no page, so the site logs no tab event
+        while not blank and not any('"ev": "tab"' in l for l in open(env["WEBTASK_LOG"])):
             if time.time() > deadline:
                 raise RuntimeError("the start page never loaded in Firefox: " + str(out)[:300])
             time.sleep(0.2)
@@ -82,8 +83,30 @@ def preboot(server):
     getattr(server, "_T0", []).clear()  # the model's "t+N s" starts at its first call, not at the boot
 
 
+def final_screen(server):
+    """Task e: save a screenshot of the Firefox window as the session ends, before the sandbox is stopped
+    (final.png next to the site log). run_bench.sh then OCRs it with final_ocr.py: OCR here is too slow, the
+    server is killed seconds after the session closes."""
+    try:
+        from deskpilot import vision
+        w = server.xutil.resolve_window("firefox")
+        vision.grab((w.x, w.y, w.w, w.h)).save(os.path.join(os.path.dirname(os.environ["WEBTASK_LOG"]), "final.png"))
+    except BaseException:
+        pass
+
+
 def main():
-    from deskpilot import server
+    from deskpilot import server, procs
+    if os.environ["WEBTASK_START_URL"] == "about:blank":
+        stop, done = procs.stop_sandbox, []
+
+        def stop_after_check(*a, **kw):  # the exit paths (atexit, SIGTERM, SIGHUP) all call procs.stop_sandbox
+            if not done:
+                done.append(1)
+                final_screen(server)
+            return stop(*a, **kw)
+
+        procs.stop_sandbox = stop_after_check
     run = server.mcp.run
 
     def run_after_boot(*a, **kw):

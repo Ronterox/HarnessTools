@@ -100,7 +100,17 @@ def check_d(evs, all_evs):
     return not n, n
 
 
-ACTIONS = {"a": check_a, "b": check_b, "c": check_c, "d": check_d}
+def check_e(evs, all_evs):
+    """Task e (Excalidraw): boot_server.py OCRs the sandbox Firefox window when the session ends and logs
+    a final_screen event; all three section titles must be readable on screen."""
+    fin = next((e for e in reversed(all_evs) if e["ev"] == "final_screen"), None)
+    if fin is None:
+        return False, ["no end-of-session screen check was recorded"]
+    miss = [k for k, v in fin["found"].items() if not v]
+    return not miss, [f"not visible at the end: {', '.join(miss)}"] if miss else []
+
+
+ACTIONS = {"e": check_e, "a": check_a, "b": check_b, "c": check_c, "d": check_d}
 
 
 def check_answer(facts, answer):
