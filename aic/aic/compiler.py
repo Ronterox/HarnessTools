@@ -3,7 +3,8 @@
 
 Both are persistent headless Claude Code sessions resumed by id, restricted to
 read-only tools, run with project settings disabled so the worker's hooks never
-fire for them.
+fire for them. `aic ask --fork` asks a copy of the worker's own session instead
+(ask_fork), under the same restrictions.
 """
 import contextlib
 import fcntl
@@ -15,7 +16,7 @@ import tempfile
 import threading
 import uuid
 
-from . import anchors, compiler_prompts, docs, live, paths, prompts, usage
+from . import anchors, compiler_prompts, docs, live, paths, prompts, transcript, usage
 
 COMPILE_MODEL = os.environ.get("AIC_COMPILE_MODEL", "sonnet")
 ASK_MODEL = os.environ.get("AIC_ASK_MODEL", "opus")
@@ -122,16 +123,18 @@ def _set_state(sdir, **changes):
 
 
 def run_claude(root, sdir, key, model, prompt, schema=None, timeout=600, add_dirs=(), note=None, progress=None,
-               fresh=False, task=None, doc=None, usage_extra=None):
+               fresh=False, task=None, doc=None, usage_extra=None, fork=None):
     """Run one turn of the persistent compiler session `key`; returns the result JSON.
     Turns of one session are serialized (a second ask waits for the first).
     progress: called with each stream-json event as it happens (the last is the result).
     fresh: a new session for this one call, not kept (the concept index carries the memory).
     task, doc: what the call is for (live feedback, usage); default from key `<task>[.<doc>]`.
-    usage_extra: merged into the call's usage record (a concept compile: {"concepts", "units", "files"})."""
+    usage_extra: merged into the call's usage record (a concept compile: {"concepts", "units", "files"}).
+    fork: {"sid", "cwd", "dir"}: `key`'s session starts as a copy of session `sid`, which was started in `cwd`
+    and has its transcript in `dir`."""
     with paths.locked(os.path.join(sdir, "claude-" + key)):
         return _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note or key, progress, fresh,
-                           task, doc, usage_extra)
+                           task, doc, usage_extra, fork)
 
 
 def _kill_group(p):
@@ -141,12 +144,12 @@ def _kill_group(p):
         pass
 
 
-def _stream(cmd, prompt, root, env, timeout, progress):
+def _stream(cmd, prompt, cwd, env, timeout, progress):
     """claude with --output-format stream-json: each event to progress(); -> (result line, stderr)."""
     i = cmd.index("--output-format")
     cmd = cmd[:i + 1] + ["stream-json"] + cmd[i + 2:] + ["--verbose", "--include-partial-messages"]
     with tempfile.TemporaryFile("w+") as err:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd=root,
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, cwd=cwd,
                              env=env, text=True, start_new_session=True)
         # the whole group: a child left holding stdout would keep the read below waiting
         timer = threading.Timer(timeout, _kill_group, (p,))
@@ -219,7 +222,7 @@ def _exit_on_hangup():
 
 
 def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress=None, fresh=False,
-                task=None, doc=None, usage_extra=None):
+                task=None, doc=None, usage_extra=None, fork=None):
     task, doc = _what(key, note, task, doc)
     # streamed when someone watches (a terminal, an editor, -v); else one JSON at the end
     stream = bool(progress) or live.wanted()
@@ -227,7 +230,7 @@ def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note,
     try:
         with _exit_on_hangup():
             out = _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress, fresh, call, task,
-                        doc, stream, usage_extra)
+                        doc, stream, usage_extra, fork)
     except BaseException as e:
         if call:
             _safe(call.fail, e if isinstance(e, Exception) else "interrupted")
@@ -238,42 +241,13 @@ def _run_claude(root, sdir, key, model, prompt, schema, timeout, add_dirs, note,
     return out
 
 
-def _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress, fresh, call, task, doc, stream,
-          usage_extra):
-    st = {} if fresh else _state(sdir)
-    sid = st.get(key)
-    seed = None if sid else st.get(key + "_seed")
-    if seed:  # first call after a compact: carry the handoff summary over
-        prompt = "== HANDOFF FROM YOUR PREVIOUS (COMPACTED) SESSION ==\n%s\n\n%s" % (seed, prompt)
-    cmd = ["claude", "-p", "--model", model, "--output-format", "json",
-           "--setting-sources", "", "--permission-mode", "default", "--strict-mcp-config",
-           "--tools", "Read", "Grep", "Glob",
-           "--allowedTools", "Read", "Grep", "Glob",
-           "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit", "WebFetch", "WebSearch",
-           "--append-system-prompt", ROLE]
-    if schema:
-        cmd += ["--json-schema", json.dumps(schema)]
-    for d in add_dirs:
-        cmd += ["--add-dir", d]
-    if sid:
-        cmd += ["--resume", sid]
-    else:
-        sid = str(uuid.uuid4())
-        cmd += ["--session-id", sid]
-        if os.path.isdir(paths.aic_dir(root)):  # (aic compile FILE outside a project writes nothing there)
-            paths.add_compiler_id(root, sid)
-    env = dict(os.environ, AIC_ROLE="compiler")
-
-    def on_event(ev):
-        if call:
-            call(ev)
-        if progress:
-            progress(ev)
+def _result(cmd, prompt, cwd, env, timeout, on_event):
+    """Run claude (streamed when there is an on_event) -> its result JSON, or CompilerError."""
     try:
-        if stream:
-            stdout, stderr = _stream(cmd, prompt, root, env, timeout, on_event)
+        if on_event:
+            stdout, stderr = _stream(cmd, prompt, cwd, env, timeout, on_event)
         else:
-            p = subprocess.run(cmd, input=prompt, cwd=root, env=env, capture_output=True,
+            p = subprocess.run(cmd, input=prompt, cwd=cwd, env=env, capture_output=True,
                                text=True, timeout=timeout)
             stdout, stderr = p.stdout, p.stderr
     except subprocess.TimeoutExpired:
@@ -286,6 +260,47 @@ def _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progr
         raise CompilerError("compiler failed: " + (stderr or stdout).strip()[:300])
     if out.get("is_error"):
         raise CompilerError("compiler error: %s" % str(out.get("result"))[:300])
+    return out
+
+
+def _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progress, fresh, call, task, doc, stream,
+          usage_extra, fork=None):
+    st = {} if fresh else _state(sdir)
+    sid = st.get(key)
+    seed = None if sid else st.get(key + "_seed")
+    if seed:  # first call after a compact: carry the handoff summary over
+        prompt = "== HANDOFF FROM YOUR PREVIOUS (COMPACTED) SESSION ==\n%s\n\n%s" % (seed, prompt)
+    cmd = ["claude", "-p", "--model", model, "--output-format", "json",
+           "--setting-sources", "", "--permission-mode", "default", "--strict-mcp-config",
+           "--tools", "Read", "Grep", "Glob",
+           "--allowedTools", "Read", "Grep", "Glob",
+           "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit", "WebFetch", "WebSearch"]
+    if not fork:  # (a copy keeps its session's system prompt: its role is in the prompt)
+        cmd += ["--append-system-prompt", ROLE]
+    if schema:
+        cmd += ["--json-schema", json.dumps(schema)]
+    for d in add_dirs:
+        cmd += ["--add-dir", d]
+    if sid:
+        cmd += ["--resume", sid]
+    else:
+        sid = str(uuid.uuid4())
+        cmd += (["--resume", fork["sid"], "--fork-session"] if fork else []) + ["--session-id", sid]
+        if os.path.isdir(paths.aic_dir(root)):  # (aic compile FILE outside a project writes nothing there)
+            paths.add_compiler_id(root, sid)
+    env, cwd = dict(os.environ, AIC_ROLE="compiler"), fork["cwd"] if fork else root
+
+    def on_event(ev):
+        if call:
+            call(ev)
+        if progress:
+            progress(ev)
+    try:
+        out = _result(cmd, prompt, cwd, env, timeout, on_event if stream else None)
+    except BaseException:
+        if fork and not st.get(key):  # (this call made the copy, and nothing will ask it again)
+            _safe(paths.forget_compiler, root, sid, fork["dir"])
+        raise
     changes = {key: out.get("session_id") or sid}
     if seed:
         changes[key + "_seed"] = None
@@ -295,8 +310,8 @@ def _call(root, sdir, key, model, prompt, schema, timeout, add_dirs, note, progr
     if call:
         _safe(call.finish, out)
     try:
-        usage.record_call(root, sdir, key, out, note, task=task, doc=doc, stats=call.stats() if call else None,
-                          extra=usage_extra)
+        usage.record_call(root, sdir, "fork" if fork else key, out, note, task=task, doc=doc,
+                          stats=call.stats() if call else None, extra=usage_extra)
     except Exception:  # usage display must never break a compile/ask
         pass
     if fresh:  # a one-off session: nothing will resume it, so keep neither its id nor its transcript
@@ -553,6 +568,15 @@ def _where(ctx):
     return w
 
 
+def _pointing(ctx):
+    if not ctx:
+        return ""
+    c = dict(ctx)
+    ev = c.pop("event", None)
+    return "== THE HUMAN IS POINTING AT (%s) ==\n%s" % (_where(ctx), json.dumps(c, ensure_ascii=False)[:6000]) + (
+        "\n\nTrace event under cursor:\n" + fmt_event(ev, hunk_lines=120) if ev else "")
+
+
 def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, template=None):
     """-> dict(prompt, model, add_dirs, note, template, seq) for a question
     (template: a `task: ask` compiler template; with whatif, a `task: whatif` one)."""
@@ -564,13 +588,6 @@ def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, te
     t = _template(root, template or task, task)
     diag = paths.read_json(docs.diag_path(docs.diag_dir(root, sdir, doc), doc), {}) or {}
     spec = docs.read(root, doc)
-    pointing = []
-    if ctx:
-        c = dict(ctx)
-        ev = c.pop("event", None)
-        pointing.append("== THE HUMAN IS POINTING AT (%s) ==\n%s" % (_where(ctx), json.dumps(c, ensure_ascii=False)[:6000]))
-        if ev:
-            pointing.append("Trace event under cursor:\n" + fmt_event(ev, hunk_lines=120))
     # Outside-project anchors only from what the human typed: the excerpt is
     # code/chat text that the worker or the compiler may have written.
     anchored = "\n\n".join(x for x in (
@@ -586,7 +603,7 @@ def ask_prompt(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, te
                         + json.dumps(diag["items"], ensure_ascii=False)[:8000]) if diag.get("items") else "",
         "activity": "== WORKER ACTIVITY %s ==\n" % ("SO FAR" if not seen_upto else "SINCE WE LAST TALKED")
                     + fmt_events(new, budget=30000),
-        "pointing": "\n\n".join(pointing),
+        "pointing": _pointing(ctx),
         "question": question,
         "anchors": "\n\n".join(x for x in (
             ("== ANCHORED CONTEXT (resolved from @anchors in the question/excerpt) ==\n" + anchored)
@@ -608,6 +625,130 @@ def ask(root, sid, question, ctx=None, whatif=False, doc=docs.DEFAULT, template=
     _set_state(sdir, ask_upto_seq=a["seq"])
     head = "## You%s%s%s" % (" (what-if)" if whatif else "", (" — " + _where(ctx)) if ctx else "",
                              compiler_prompts.tag(a["template"], "whatif" if whatif else "ask"))
+    _chat(sdir, head, question, answer)
+    return answer
+
+
+def _chat(sdir, head, question, answer):
     with open(os.path.join(sdir, "chat.md"), "a", encoding="utf-8") as f:
         f.write("%s\n%s\n\n## Compiler\n%s\n\n" % (head, question.strip(), answer))
-    return answer
+
+
+# -- asking a copy of the worker ----------------------------------------------
+SCOPE = {"in": "inside what was asked for", "near": "next to what was asked for (its callers, shared code, tests)",
+         "outside": "outside what was asked for"}
+
+
+def _worker_session(root, sid):
+    """{path, cwd, model, turn, tokens: its context's size} of the worker's session, read from its transcript."""
+    path = paths.transcript_path(root, sid)
+    parser, cwd, model = transcript.Parser(root), None, None
+    for rec in _records(path) if path else ():
+        cwd = cwd or rec.get("cwd")
+        m = rec.get("message")
+        if rec.get("type") == "assistant" and not rec.get("isSidechain") and isinstance(m, dict):
+            if not isinstance(m.get("model"), str) or m["model"].startswith("<"):  # (<synthetic>: claude's own notice)
+                continue
+            model = m["model"]
+        try:
+            parser.feed(rec)
+        except Exception:  # one odd record must not stop a question
+            pass
+    if not model:
+        raise CompilerError("the worker has not answered anything yet: there is no context to ask about")
+    # (claude finds a session to resume by the directory it was started in)
+    return {"path": path, "cwd": cwd if isinstance(cwd, str) and os.path.isdir(cwd) else root, "model": model,
+            "turn": parser.turn, "tokens": usage.ctx_tokens(parser.last_usage)}
+
+
+def _records(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    rec = json.loads(line)
+                except ValueError:  # (the line being written now)
+                    continue
+                if isinstance(rec, dict):
+                    yield rec
+    except OSError:
+        return
+
+
+def _change(root, sid, turn, concept, doc, unit, side):
+    """(what is under review, its text for the prompt). side: where the worker's subagents have their transcripts."""
+    from . import review
+    n, x, events = review._entry(root, turn, concept, doc, unit, sid=sid)
+    try:
+        text = review.change_text(x, events)
+    except docs.DocError:
+        text = "Edits to %s. Nothing of them is left in the code: later edits undid or replaced them." % (
+            x.get("key") or x["unit"])
+    out = ["== THE CHANGE UNDER REVIEW (turn %d) ==" % n, text]
+    if SCOPE.get(x["scope"]):
+        out.append("aic judges it %s." % SCOPE[x["scope"]])
+    who = {e["agent"]: e["_who"] for e in x["edits"] if e["agent"]}
+    if who:
+        out.append("You only saw what a subagent reported. Its own transcript (JSON lines), to Read or Grep for its "
+                   "reasons:\n" + "\n".join("- %s: %s" % (name, os.path.join(side, "agent-%s.jsonl" % aid))
+                                            for aid, name in who.items()))
+    return "turn %d, %s" % (n, x.get("key") or x["unit"]), "\n\n".join(out)
+
+
+def ask_fork(root, sid, question, turn="last", concept=None, doc=None, unit=None, ctx=None, template=None, dry=False):
+    """Ask a read-only copy of the worker's session, which knows all the worker knows, about one change of a turn
+    (a concept or a unit; neither: about anything). The worker never notices. Making a copy costs its whole
+    context once, so one copy answers everything until the worker begins another turn.
+    -> {new: a copy is made for this, turn: the worker's, session_id: the copy (None: not made yet), model,
+    context_tokens: the worker's context (None: not known), answer}. dry: no model call; `prompt` for `answer`."""
+    sdir = paths.session_dir(root, sid)
+    w = _worker_session(root, sid)
+    side = os.path.join(os.path.splitext(w["path"])[0], "subagents")
+    what, change = _change(root, sid, turn, concept, doc, unit, side) if concept or unit else ("", "")
+    key = "fork.%d" % w["turn"]
+    copy = _state(sdir).get(key)
+    if copy and not os.path.exists(os.path.join(os.path.dirname(w["path"]), copy + ".jsonl")):
+        copy = None  # (its transcript was cleaned up)
+        if not dry:
+            _set_state(sdir, **{key: None})
+    later = "== SINCE THIS COPY WAS MADE ==\nThe original may have gone on. Read or Grep the end of its transcript " \
+        "(JSON lines) for what you don't know of: %s" % w["path"] if copy else ""
+    t = _template(root, template or "review", "ask")
+    own, own_dirs = compiler_prompts.own_anchors(t, root, sid)
+    prompt = compiler_prompts.render(t, {
+        "doc.name": doc or "", "question": question,
+        "pointing": "\n\n".join(x for x in (change, _pointing(ctx), later) if x),
+        "anchors": "\n\n".join(x for x in (anchors.blocks(question, root, sid), own) if x)})
+    r = {"new": not copy, "turn": w["turn"], "session_id": copy, "model": w["model"], "context_tokens": w["tokens"]}
+    if dry:
+        return dict(r, prompt=prompt)
+    dirs = ([side] if os.path.isdir(side) else []) + anchors.add_dirs([question], root) + own_dirs
+    out = run_claude(root, sdir, key, w["model"], prompt, add_dirs=dirs, note=("fork " + what).strip(), task="ask",
+                     doc=doc, fork={"sid": sid, "cwd": w["cwd"], "dir": os.path.dirname(w["path"])})
+    answer = (out.get("result") or "").strip()
+    about = what or _where(ctx)
+    _chat(sdir, "## You (to a copy of the worker)%s%s" % (" — " + about if about else "", compiler_prompts.tag(
+        t, "review")), question, answer)
+    if out["session_id"] != copy:
+        _safe(_forget_copies, root, sid, w)  # (never at the cost of the answer)
+    return dict(r, new=out["session_id"] != copy, session_id=out["session_id"], answer=answer)
+
+
+def _forget_copies(root, sid, w):
+    """Delete the copies of worker `sid` made in turns before this one, each a full copy of its transcript: only
+    ids aic recorded as its copies, and not one that another ask is using (the next new copy tries again)."""
+    sdir = paths.session_dir(root, sid)
+    for key, old in _state(sdir).items():
+        name, _, n = key.partition(".")
+        if name != "fork" or not n.isdigit() or int(n) >= w["turn"] or not old:
+            continue
+        fd = _try_lock(sdir, "claude-%s.lock" % key)  # (run_claude holds it for the whole call)
+        if fd is None:
+            continue
+        try:
+            old = _state(sdir).get(key)
+            if old in paths.compiler_ids(root) and old != sid and not paths.worker(root, old) \
+                    and paths.forget_compiler(root, old, os.path.dirname(w["path"])):
+                _set_state(sdir, **{key: None})
+        finally:
+            os.close(fd)

@@ -146,7 +146,15 @@ def main(argv=None):
                    help="(aic watch) a worker's turn ended with files changed: every concept doc with an index")
     p = sub.add_parser("ask", help="ask the compiler")
     _quiet(p)
-    p.add_argument("--doc", default=docs.DEFAULT)
+    p.add_argument("--doc", help="the doc it is about (default: %s; with --concept: the only concept doc)" % docs.DEFAULT)
+    p.add_argument("--fork", action="store_true", help="ask a read-only copy of the worker, with all its context, "
+                                                       "while it keeps working")
+    p.add_argument("--turn", metavar="N", help="--fork: the turn of the change (default: last)")
+    p.add_argument("--concept", metavar="KEY", help="--fork: about this concept's edits in the turn")
+    p.add_argument("--unit", metavar="ID", help="--fork: about this code's edits (no concept covers it)")
+    p.add_argument("--dry-run", action="store_true", help="--fork: ask nothing; say whether a new copy would be made "
+                                                          "(it costs the worker's whole context once)")
+    p.add_argument("--json", action="store_true", help="--fork: the answer, or the dry run, as JSON")
     p.add_argument("--template", help="a `task: ask` compiler template (with --whatif: `task: whatif`)")
     p.add_argument("--print", dest="dry", action="store_true", help="print the prompt; ask nothing")
     p.add_argument("--context-file")
@@ -294,6 +302,11 @@ def main(argv=None):
     when = live.COLOR = style.WHEN = getattr(a, "color", "auto")
     so = style.Style(False if getattr(a, "json", False) else sys.stdout, when)  # stdout: plain for --json
     se = style.Style(sys.stderr, when)
+    if a.cmd == "ask":
+        if not a.fork and (a.turn or a.concept or a.unit or a.dry_run or a.json):
+            ap.error("ask: --turn, --concept, --unit, --dry-run and --json need --fork")
+        if a.fork and (a.whatif or a.concept and a.unit or a.turn and not (a.concept or a.unit)):
+            ap.error("ask: --fork takes --concept KEY or --unit ID (with --turn N), and no --whatif")
     if a.cmd in ("compile", "fix"):
         if a.file and a.doc:
             ap.error("%s: FILE or --doc, not both" % a.cmd)
@@ -463,6 +476,21 @@ def main(argv=None):
         elif a.cmd == "ask":
             sid = _sid(root)
             ctx = paths.read_json(a.context_file) if a.context_file else None
+            if a.fork:
+                r = compiler.ask_fork(root, sid, " ".join(a.question), a.turn or "last", a.concept, (
+                    a.doc or concepts.default_doc(root)) if a.concept else None, a.unit, ctx, a.template, a.dry or a.dry_run)
+                if a.dry:
+                    print(_dry(r, so))
+                elif a.json:
+                    print(json.dumps({k: v for k, v in r.items() if k != "prompt"}))
+                elif a.dry_run:
+                    print(so.auto("a new copy of the worker would be made: %s tokens of context, %s" % (
+                        r["context_tokens"] or "unknown", r["model"]) if r["new"] else
+                        "the copy made in this turn (%d) would answer" % r["turn"]))
+                else:
+                    print(_md(_for_terminal(r["answer"]), so))
+                return 0
+            a.doc = a.doc or docs.DEFAULT
             docs.check_name(a.doc)  # a question needs no doc file: it may not exist yet
             if a.dry:
                 print(_dry(compiler.ask_prompt(root, sid, " ".join(a.question), ctx, a.whatif, a.doc, a.template), so))

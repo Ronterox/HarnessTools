@@ -190,18 +190,22 @@ def add_compiler_id(root, sid):
         write_json(p, sorted(set(read_json(p, []) or []) | {sid}))
 
 
-def forget_compiler(root, sid):
-    """Drop a finished one-off compiler session: its id and its transcript."""
+def forget_compiler(root, sid, where=None):
+    """Drop a finished compiler session: its id and its transcript (in `where`, default the project's). -> done;
+    a transcript that can't be deleted keeps its id: a listed id keeps it out of the worker pickers."""
     if not isinstance(sid, str) or not re.fullmatch(r"[0-9a-f-]{36}", sid):
-        return
-    base = os.path.join(claude_project_dir(root), sid)  # (first: a listed id keeps it out of the worker pickers)
+        return False
+    base = os.path.join(where or claude_project_dir(root), sid)
     with contextlib.suppress(OSError):
         os.unlink(base + ".jsonl")
+    if os.path.lexists(base + ".jsonl"):
+        return False
     import shutil
     shutil.rmtree(base, ignore_errors=True)
     p = os.path.join(aic_dir(root), "compilers.json")
     with locked(p):
         write_json(p, sorted(set(read_json(p, []) or []) - {sid}))
+    return True
 
 
 def workers(root):

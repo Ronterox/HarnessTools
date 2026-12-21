@@ -172,7 +172,7 @@ class CompilerTemplatesTest(unittest.TestCase):
         self.put("user", "nokey", bad["nokey"][0])
         ls = {t["name"]: t for t in compiler_prompts.listing(self.root)}
         self.assertEqual(sorted(ls), ["ask", "compile", "concepts", "expand", "file", "find", "fix", "fixfile", "nokey",
-                                  "outline", "whatif"])
+                                  "outline", "review", "whatif"])
         self.assertEqual((ls["ask"]["source"], ls["ask"]["overrides"], ls["ask"]["task"]), ("project", ["built-in"], "ask"))
         self.assertEqual(ls["whatif"]["task"], "whatif")
         self.assertIn("unknown key", ls["nokey"]["error"])

@@ -419,7 +419,7 @@ What compile, ask, what-if, fix and `aic compile FILE` tell the compiler (`aic/c
 Same language as prompt templates, in a `compiler/` subdirectory of the same
 three places: `.aic/prompts/compiler/` (project),
 `$XDG_CONFIG_HOME/aic/prompts/compiler/` (user), `aic/prompts/compiler/`
-(built-in: `compile`, `ask`, `whatif`, `fix`, `file`, `fixfile`, `concepts`, `outline`, `find`,
+(built-in: `compile`, `ask`, `review`, `whatif`, `fix`, `file`, `fixfile`, `concepts`, `outline`, `find`,
 `expand`). The compiler's role (system
 prompt: read-only, never edits files, never talks to the worker) is not a
 template.
@@ -435,7 +435,8 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
 
 - **Which template runs:**
   - compile: the doc marker's `compile=<name>`, else `compile`.
-  - ask: `aic ask --template <name>` (a `task: ask` one), else `ask`.
+  - ask: `aic ask --template <name>` (a `task: ask` one), else `ask`; with `--fork`, `review` (see Asking a copy of
+    the worker; its `model:` is ignored, the copy uses the worker's model).
   - what-if: `whatif`.
   - fix: `fix`.
   - `aic compile FILE`: `file`; `aic fix --warnings FILE`: `fixfile`.
@@ -651,6 +652,37 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
   print the prompt and model without asking or recording anything. After a
   compact, the next real call also gets the handoff summary in front of it,
   which `--print` does not show.
+
+## Asking a copy of the worker
+
+`aic ask --fork [--turn N] [--concept KEY [--doc D] | --unit ID] [--json]
+[--dry-run] QUESTION` (`compiler.ask_fork`) asks a copy of the worker's own
+session (`claude -p --resume <worker> --fork-session`), so it knows what the
+worker knows. The worker never notices: its transcript and pane are not
+written, and it may be in the middle of a tool call.
+
+- **The prompt** (template `review`): the edits of that concept or unit in
+  that turn as diffs, who made them, the scope's verdict (see Turns) and, for
+  a subagent's, where its transcript is. Neither given: just the question. A
+  reused copy is also told where the worker's transcript is, for what came
+  after the copy.
+- **Read-only:** the compiler's restrictions (only Read, Grep and Glob exist,
+  no settings, hooks or MCP servers). Same model as the worker's last answer.
+- **One copy per worker turn** answers every question, about any change. The
+  first question of a turn makes it and pays once for the worker's whole
+  context (an interactive session's cache is not shared with `claude -p`);
+  the next ones read it from the cache. In `state.json` as `fork.<turn>`; its
+  id is in `compilers.json` before it starts, so it is never taken for a worker.
+  Once a new copy has answered, the worker's copies from earlier turns are
+  deleted (transcript and id), except one another ask is still using: the next
+  new copy tries that again. A copy whose first call fails is deleted at once.
+- **`--json`:** `{"new", "turn", "session_id", "model", "context_tokens",
+  "answer"}`: `new`, this question made the copy; `turn`, the worker's current
+  one; `context_tokens`, the size of the worker's context (null: not known).
+- **`--dry-run`:** no model call, nothing written; the same JSON without
+  `answer` (`session_id` null when a copy would be made).
+- The answer goes to chat.md under `## You (to a copy of the worker) — turn N,
+  KEY`; usage under the key `fork`.
 
 ## diagnostics.\<doc\>.json
 
@@ -1475,6 +1507,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |
 | `aic compile FILE [-v] [--reset] [--color auto\|always\|never] [--print]` | FILE (any file, see Files) → its own compiler session → files/<path>/diagnostics.json. `-v`: the compiler runs with `--output-format stream-json` and each step is printed as it happens (`Reading`/`Searching`/`Listing` what, its in-between text, `Failed` tool calls, `Finished` with time and cost). `--print`: the prompt only. Exit 1 when there are errors | nothing; rustc-style diagnostics on stderr |
 | `aic ask [--doc D] [--context-file F] [--whatif] [--template T] [--print] <question...>` | ask the chat compiler about doc D (default `spec`; it may not exist yet), through compiler template T (default `ask`; `whatif` with `--whatif`); appends to chat.md | answer markdown |
+| `aic ask --fork [--turn N] [--concept KEY [--doc D] \| --unit ID] [--json] [--dry-run] [--print] <question...>` | ask a read-only copy of the worker about a change (see Asking a copy of the worker); appends to chat.md | answer markdown / JSON |
 | `aic fix [--doc D] [--from N --to M] [--content-file F] [--json] [--print]` | the compile session proposes edits to doc D that fix its diagnostics (with a range: only the items about those doc lines). F = the doc's text as the editor has it, unsaved edits included (default: the saved doc). Never edits anything. Errors if there are no diagnostics to fix | `fixes.D.json` content (`--json`), else a readable list |
 | `aic fix FILE [--all] [--warnings [-v]]` | apply the last compile's suggestions to FILE hunk by hunk with git's picker, skipping lines changed since the compile (see Files). `--warnings`: first ask the file's compiler session (template `fixfile`) for edits to the warnings that have no `fix` and no `no_fix`; `-v` shows that call's steps | git's picker; notes on stderr |
 | `aic concepts [--doc D] [--print]` | write the first concept doc `.aic/docs/D.aic` (default `app`) from the code (template `outline`); refuses when D exists as `.md` or `.aic` | one line |
