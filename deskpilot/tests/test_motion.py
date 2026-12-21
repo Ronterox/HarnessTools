@@ -154,6 +154,43 @@ def test_clip_after_records_the_next_seconds(clip_env):
     assert "3 frames +0.0…+1.0 s" in out[0]
 
 
+# ---------------------------------------------------------------- who starts a recorder
+
+@pytest.fixture
+def input_env(monkeypatch):
+    """server.input() on fakes: one window, every X call recorded or a no-op."""
+    from deskpilot import xutil
+    win = xutil.Win(0x7, 0, 4343, "app.App", "app", 0, 0, 400, 300)
+    sent, watched = [], []
+    monkeypatch.setattr(xutil, "resolve_window", lambda w: win)
+    monkeypatch.setattr(xutil, "focus_window", lambda w: None)
+    monkeypatch.setattr(xutil, "active_window_id", lambda: win.id)
+    monkeypatch.setattr(xutil, "is_own_terminal", lambda wid: False)
+    monkeypatch.setattr(xutil, "key", lambda *a, **k: sent.append(a))
+    monkeypatch.setattr(server, "_clear_stuck_modifiers", lambda: None)
+    monkeypatch.setattr(server.osd, "show", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_status", lambda: "status")
+    monkeypatch.setattr(server, "_watch", lambda w, **kw: watched.append(w))
+    monkeypatch.setattr(server, "_RECORDERS", {})
+    return win, sent, watched
+
+
+def test_plain_input_never_starts_a_recorder(input_env):
+    win, sent, watched = input_env
+    assert "key ok" in server.input("key", keys="a", window="app")
+    server.sequence([{"do": "key", "keys": "b"}, {"do": "key", "keys": "c"}], window="app")
+    assert len(sent) == 3 and watched == []  # no 10 fps grab burning CPU behind a normal app
+
+
+def test_plain_input_keeps_a_running_recorder_alive(input_env):
+    win, sent, watched = input_env
+    touched = []
+    rec = type("Rec", (), {"touch": lambda s: touched.append(1)})()
+    server._RECORDERS[(server.xutil.current_display(), win.id)] = rec
+    server.input("key", keys="a", window="app")
+    assert touched and watched == []
+
+
 # ---------------------------------------------------------------- the reference kind
 
 class O:

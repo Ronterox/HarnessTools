@@ -33,9 +33,9 @@ Everyday tasks, one call per step:
   'text') instead of sleeps. Windows: id (0x...), 'pid:N', or title/app substring; omitted = active.
   Coordinates are screen px. Test your own GUI apps on window(launch, display='sandbox').
 Games and real-time apps: run() also explores with api.frame()/keys()/diff()/ocr(); clip(window) shows
-the last seconds of motion; play(window, policy="def step(ctx): ...", save_as=) acts every frame (fix
-with policy_name= + policy_patch=); track(learn) + play(rules=[...]) for simple reflexes. Results end
-with '· t+N s' since start.
+the last seconds of motion (play/run/track/record start its recorder; plain input doesn't); play(window,
+policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= + policy_patch=);
+track(learn) + play(rules=[...]) for simple reflexes. Results end with '· t+N s' since start.
 For results a program reads, pass format='json' (windows, ui, act, read_screen, track, clip, wait, run): compact JSON, "t" = seconds since start."""
 
 mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
@@ -190,8 +190,9 @@ REC_FPS, REC_SECONDS, REC_SIDE, REC_IDLE_S = 10, 10, 320, 60
 
 def _watch(win: xutil.Win, *, fps: float = REC_FPS, seconds: float = REC_SECONDS, max_side: int = REC_SIDE,
            restart: bool = False):
-    """Keep recording win in the background (started by the first input/play/run/track/clip on it);
-    each call on it keeps the recorder alive. Returns the recorder, or None if it can't grab."""
+    """Keep recording win in the background (started by the first play/run/track/clip/record on it;
+    plain input()/sequence() only keep an already-running one alive, see _touch). Returns the
+    recorder, or None if it can't grab."""
     import copy
     from . import capture
     disp = xutil.current_display()
@@ -230,6 +231,7 @@ def _watch(win: xutil.Win, *, fps: float = REC_FPS, seconds: float = REC_SECONDS
 
 
 def _touch(win) -> None:
+    """Keep win's recorder alive if one is running; never starts one (a 10 fps grab costs CPU)."""
     rec = _RECORDERS.get((xutil.current_display(), win.id)) if win is not None else None
     if rec is not None:
         rec.touch()
@@ -328,8 +330,9 @@ def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, 
     """Motion clip: what the window did over the last `seconds` (default 2), as ONE strip of `frames`
     small frames labelled with their time offset (-1.6 s ...) plus a text motion summary (changed box
     and share per frame pair; tracked objects' moves if track() learned kinds). deskpilot records each
-    window you drive (input/play/run/track) at ~10 fps for the last 10 s, so this costs no extra call.
-    after=True: record the NEXT `seconds` instead (send keys, then clip(after=True) = what moved).
+    window you play/run/track/clip/record at ~10 fps for the last 10 s (plain input()/sequence() keep
+    a running recorder alive but don't start one), so this costs no extra call. The first clip() of a
+    window starts its recorder: use after=True there, or record() beforehand. after=True: record the NEXT `seconds` instead (send keys, then clip(after=True) = what moved).
     since=N: from t+N s (the clock on every result) to now. image=False: the text only (cheapest).
     format='json': {"frames": [offsets], "pairs": [{from, to, fraction, box}], "objects": [{name, id,
     from, to}]} (window px), the image (if any) as a second part."""
@@ -356,8 +359,8 @@ def clip(window: str, seconds: float = 2, frames: int = 6, max_side: int = 900, 
 @look_tool
 def record(window: str, seconds: float = 5, fps: float = 10, max_side: int = 320) -> str:
     """Start (or restart) the background recording clip() reads: the last `seconds` (max 30) of window=
-    at `fps` (max 30), frames shrunk to max_side px. Input, play, run and track start one by themselves;
-    it stops after 60 s without calls on the window."""
+    at `fps` (max 30), frames shrunk to max_side px. play, run, track and clip start one by themselves
+    (plain input/sequence don't, they only keep it alive); it stops after 60 s without calls on the window."""
     if not (0 < seconds <= 30 and 0 < fps <= 30 and 32 <= max_side <= 1280):
         raise RuntimeError("seconds 0-30, fps 0-30, max_side 32-1280")
     win = xutil.resolve_window(window)
@@ -931,7 +934,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
     else:
         target = xutil.resolve_window(window) if window else None
     if target is not None:
-        _watch(target)
+        _touch(target)  # keep a running recorder alive; plain input never starts a 10 fps one
     found = ""
     if mark is not None:
         if a not in ("click", "move"):
