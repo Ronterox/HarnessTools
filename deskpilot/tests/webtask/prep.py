@@ -36,6 +36,9 @@ def config(a):
     cfg = json.load(open(a.mcp_config))["mcpServers"]
     name = "deskpilot" if "deskpilot" in cfg else next(iter(cfg))
     srv = cfg[name]
+    for d in filter(None, srv.get("env", {}).get("PYTHONPATH", "").split(os.pathsep)):
+        if not os.path.isdir(d):  # else the "baseline" would silently run the installed (current) code
+            sys.exit(f"prep.py: PYTHONPATH dir {d} of {a.mcp_config} is missing; refusing to run")
     site = json.load(open(a.site_json))
     task = next((t for t in json.load(open(os.path.join(HERE, "tasks.json")))["tasks"] if t["id"] == a.task), {})
     env = {**srv.get("env", {}),
