@@ -16,7 +16,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import ImageChops
 
-from . import a11y, osd, procs, react, vision, xutil
+from . import a11y, keylock, osd, procs, react, vision, xutil
 
 INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop: GTK/GNOME, Firefox, Chrome, Qt, LibreOffice.
 Everyday tasks, one call per step:
@@ -87,9 +87,15 @@ def _control():
     if not _try_control():
         raise ToolError(_busy_msg() or "another call is running")
     try:
-        yield
+        # On the desktop the user's keyboard is off while an input call runs (keylock.py)
+        with keylock.held(getattr(_TOOL, "name", None) not in _NO_KEYLOCK):
+            yield
     finally:
         _CALL_LOCK.release()
+
+
+_TOOL = threading.local()  # the tool this thread runs now (set by _register's wrapper)
+_NO_KEYLOCK = {"window", "display", "process", "track"}  # hold _CALL_LOCK but send no input
 
 
 @contextlib.contextmanager
@@ -97,6 +103,7 @@ def _session(name: str, win: xutil.Win, seconds: float):
     """Mark a long call (holding _CALL_LOCK) so other input calls fail at once with when it ends."""
     _BUSY.update(tool=name, window=f"{win.hex} {win.title!r}", ends=time.monotonic() + seconds,
                  thread=threading.get_ident())
+    keylock.extend(seconds)  # the keyboard stays off for the whole session, not just CAP_S
     try:
         yield
     finally:
@@ -173,6 +180,8 @@ def _prime(out, name: str):
 def _register(fn, locked: bool):
     @functools.wraps(fn)
     def wrapper(*a, **kw):
+        _TOOL.name = fn.__name__
+        keylock.begin_call()  # issued now: a mouse shake just before refuses it
         _clock()  # the first call starts the clock
         js = kw.get("format") == "json"
         try:
@@ -1474,6 +1483,7 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
     frame = _framer(window) if u in ("text", "no_text", "stable") else None
     stable = _Stable()
     while True:
+        keylock.check()  # a mouse shake cancels the call waiting here
         now = time.monotonic()
         got = None
         if u == "window":
@@ -1635,7 +1645,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
                 got = _wait(st["until"], st.get("target"), st.get("text"), wid, st.get("timeout", 10),
                             st.get("quiet_ms", 300))
                 return f"{i}: wait {got}"
-            time.sleep(float(st.get("ms", 300)) / 1000)
+            keylock.sleep(float(st.get("ms", 300)) / 1000)  # a mouse shake cuts it short
             return f"{i}: wait {st.get('ms', 300)}ms"
         if do == "shot":
             osd.hide()
@@ -1661,6 +1671,7 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
         return line
 
     for i, st in enumerate(steps):
+        keylock.check()  # a mouse shake: no further steps
         do = str(st.get("do", "")).lower()
         t_step = time.perf_counter()
         try:
@@ -2039,7 +2050,8 @@ def _play_guard(win: xutil.Win):
     osd.hide()
     _clear_stuck_modifiers()  # play()/run() keys must not arrive as Alt+key
     guard = react.Guard(win.id, active=xutil.active_window_id, rect=lambda: xutil.geometry(win.id),
-                        probe=_input_probe, own_terminal=xutil.is_own_terminal, codes_of=_keycodes,
+                        # checked: a mouse shake stops the frame loop / script api at once
+                        probe=keylock.checked(_input_probe), own_terminal=xutil.is_own_terminal, codes_of=_keycodes,
                         # Xephyr can pick up modifiers from the host: not someone playing the sandbox
                         ignore=_modifier_codes() if xutil.current_display() else ())
     guard.start()
@@ -2286,6 +2298,7 @@ def run(window: str, code: str | None = None, timeout_s: float = 10,
     with contextlib.ExitStack() as stack:
         if _try_control():  # full run(): it may send input, so it holds input like play() does
             stack.callback(_CALL_LOCK.release)
+            stack.enter_context(keylock.held())
             stack.enter_context(_session("run", win, timeout_s + 1))
             guard, send = _play_guard(win)
             stack.callback(xutil.release_all)
@@ -2532,6 +2545,7 @@ def _bootstrap_env() -> None:
 
 def main():
     procs.install_exit_cleanup()  # main thread: signal handlers can't be set from tool threads
+    keylock.recover()  # a deskpilot that died with the keyboard off: switch it back on
     _bootstrap_env()
     a11y.ensure_enabled()
     vision.warm()  # OCR engines start in the background: the first OCR call does not wait for them

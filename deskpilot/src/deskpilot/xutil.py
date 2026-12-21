@@ -925,9 +925,17 @@ def _xcodes(d, syms) -> list[int] | None:
     return codes
 
 
+def _gate() -> None:
+    """Before every press, click, motion and typed piece (never a release): a user takeover (a mouse
+    shake, keylock.py) cancels the running call, so it sends nothing more (raises StoppedByUser)."""
+    from . import keylock
+    keylock.check()
+
+
 def _xpress(codes: list[int], hold: float) -> None:
     """Press codes in order, hold, release in reverse; released whatever happens. A hold is
     reported to the keyguard, so a SIGKILL during it can't leave the key down."""
+    _gate()
     down: list[int] = []
     guarded: list[int] = []
     disp = _display
@@ -967,6 +975,7 @@ def key(keys: str, repeat: int = 1, hold_ms: int = HOLD_MS) -> None:
         for i, c in enumerate(combos):
             if r or i:
                 time.sleep(0.01)
+            _gate()
             if plan and plan[i]:
                 _xpress(plan[i], hold_ms / 1000)
             elif hold_ms <= 0:
@@ -1049,6 +1058,7 @@ def key_down(combo: str) -> None:
     (xdotool would hold it on a keycode it remaps for the moment and restores on exit, so nothing
     could reliably release it later.)"""
     c = _one_combo(combo)
+    _gate()
     with _held_lock:
         if c in _held:
             return
@@ -1141,6 +1151,7 @@ TYPE_GAP_S = 0.001
 
 def _xdotool_type(piece: str, delay: int) -> None:
     for i in range(0, len(piece), 200):  # chunk to avoid dropped characters on long strings
+        _gate()
         run("xdotool", "type", "--clearmodifiers", "--delay", str(delay), "--", piece[i:i + 200], timeout=120)
 
 
@@ -1167,6 +1178,7 @@ def type_text(text: str) -> None:
 
     # xdotool's own newline handling is unreliable, so press Return between lines explicitly.
     for n, line in enumerate(lines):
+        _gate()
         if n:
             if "\n" in codes:
                 xtest("\n")
@@ -1207,6 +1219,7 @@ def click(x: int, y: int, button: str = "left", count: int = 1, hold_ms: int = H
     chain: list[str] = []
     for i in range(max(1, count)):
         chain += (["sleep", "0.06"] if i else []) + ["mousedown", b, "sleep", f"{hold:.3f}", "mouseup", b]
+    _gate()
     try:
         run("xdotool", *chain)
     except Exception:
@@ -1219,6 +1232,7 @@ def click(x: int, y: int, button: str = "left", count: int = 1, hold_ms: int = H
 
 def move(x: int, y: int) -> None:
     """Move pointer to root coordinates (x, y) via XTEST/warp_pointer (~0.2 ms), else xdotool."""
+    _gate()
     ix, iy = int(x), int(y)
 
     def q(d):
@@ -1241,6 +1255,7 @@ def scroll(direction: str, amount: int = 3, x: int | None = None, y: int | None 
     btn = {"up": "4", "down": "5", "left": "6", "right": "7"}[direction]
     if x is not None and y is not None:
         move(x, y)
+    _gate()
     n = max(1, amount)
     if _xbutton(int(btn), True) is not None:
         _xbutton(int(btn), False)
@@ -1255,6 +1270,8 @@ def scroll(direction: str, amount: int = 3, x: int | None = None, y: int | None 
 def _xbutton(b: int, down: bool) -> bool | None:
     """XTEST press or release of mouse button b; a press is reported to the keyguard unless the
     button was already down (then it isn't ours to release). None when XTEST can't be used."""
+    if down:
+        _gate()  # each press of a click, a double-click, a scroll notch
     disp = _display
 
     def q(d):
