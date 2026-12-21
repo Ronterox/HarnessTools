@@ -324,7 +324,7 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   `My hand edits since my last message: …` appended. No template drops them.
   "Placed" means actually rendered: a `{{hand_edits}}` inside a section that
   is left out does not count.
-- **Receipt** (part of `aic render --json`): `{prompt, source, doc,
+- **Receipt** (part of `aic render --json`): `{prompt, source, sid, seq_of, doc,
   marks_sent, sent, previous_hash, uses_previous, edits_sent, seq,
   writes_doc}`, plus `built: [{key, text}]` when the body placed a non-empty
   `concept` (and `scope`, see Turns), `back: {turn, sid, id, events, reason}` for a
@@ -334,7 +334,19 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   may have `warnings`: one-line notices for the human (`aic render` prints
   them on stderr, Neovim shows them): a template that does not place
   `{{several}}` and renders more than one concept (its words may say "this
-  concept"), and a ranged build from a stale index. It comes
+  concept"), and a ranged build from a stale index.
+  - **Session:** `sid`, the session it was rendered for (null: there was
+    none), is where `aic submit --rendered` sends it and records everything,
+    whatever is attached by then. Not live any more, or null: refused, nothing
+    is sent or recorded. An editor may set `sid` to another live session, only
+    when the human said so, and must fill in a null one; `seq_of` (whose trace
+    `seq` counts) stays as it was: with another `sid`, `seq` is not used, and a
+    diff against what that session was never sent is refused. A put-back also has
+    its session in `back` (`back.sid`) and is refused for any other. A receipt with no
+    `sid` key (an older editor's) goes to the attached session, but never a
+    put-back.
+
+  The receipt comes
   back from a file, so sending checks it first (types; `seq` an int within
   the trace; the doc name). Sending applies it: `sent.<doc>.md` := `sent`
   only when `marks_sent`; `submit_seq` := max(current, `seq`) only when
@@ -1478,7 +1490,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
 | `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
 | `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
-| `aic submit --rendered FILE\|- [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt | message |
+| `aic submit --rendered FILE\|- [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt. It goes to the receipt's session or nowhere (see Prompt templates, Receipt). Every submit takes `--json` | message / `{"session_id", "title", "message"}` (`title`: the start of the id when it has none) |
 | `aic turn [N\|last] [--doc D] [--json]` | what the AI did in a turn of the attached worker, by concept, outside its scope first (see Turns; no model) | text / JSON |
 | `aic review accept\|back [--turn N] (--concept KEY [--doc D] \| --unit ID) [--seen EVENT] [--undo \| --reason TEXT] [--json]` | accept a concept's edits of a turn, or render the prompt that asks to put them back (never sent here; see Turns) | one line (`{"message"}`) / as `aic render` |
 | `aic grant [--json] \| --end` | the project's write grants (see Write grants), or end them all now | text / JSON / one line |

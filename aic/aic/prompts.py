@@ -490,6 +490,7 @@ def render(root, sid, prompt, doc=docs.DEFAULT, line_from=None, line_to=None, in
     header = check_header(_render(_tree(meta["header"], prompt), values, []))
     check_body(body)
     receipt = {"prompt": prompt, "source": t["source"], "doc": doc, "marks_sent": meta["marks_sent"],
+               "sid": sid, "seq_of": sid,  # (where it goes, which the human may change; whose trace `seq` counts)
                "sent": text if meta["marks_sent"] else None, "previous_hash": _hash(previous),
                # a diff/previous in the body goes stale like a marks_sent send does
                "uses_previous": bool(placed & {"diff", "previous", "changed"}),
@@ -525,7 +526,8 @@ def check_receipt(root, sid, receipt):
     sdir = paths.session_dir(root, sid)
     last = paths.last_seq(sdir)
     seq = receipt.get("seq")
-    if not (isinstance(seq, int) and not isinstance(seq, bool) and 0 <= seq <= last):
+    if not (isinstance(seq, int) and not isinstance(seq, bool) and 0 <= seq) \
+            or seq > last and receipt.get("seq_of", sid) == sid:
         raise PromptError("bad receipt: seq %r" % (seq,))
     if not isinstance(receipt.get("marks_sent"), bool) or not isinstance(receipt.get("prompt"), str) \
             or not isinstance(receipt.get("sent"), (str, type(None))) \
@@ -534,6 +536,9 @@ def check_receipt(root, sid, receipt):
         raise PromptError("bad receipt: render the prompt again")
     if receipt["marks_sent"] or receipt.get("uses_previous"):
         cur = paths.read_text(docs.sent_path(sdir, doc))
+        if _hash(cur) != receipt.get("previous_hash") and receipt.get("seq_of", sid) != sid:
+            raise PromptError("this goes by what another session was last sent of %s: attach the session it is for "
+                              "and render it again" % doc)
         if _hash(cur) != receipt.get("previous_hash"):
             raise PromptError("%s was sent to the worker after this prompt was rendered; render it again" % doc)
     built = receipt.get("built", [])

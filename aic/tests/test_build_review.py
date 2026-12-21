@@ -86,6 +86,7 @@ class ReviewFindingsTest(Base):
             prompts.tests_choice(self.root, False)
             self.assertFalse(prompts.tests_choice(self.root))
         r = self.build()
+        r["receipt"]["sid"] = "S1"  # (as the editor, once there is a session)
         paths.write_text(p, "[1]")
         os.makedirs(paths.session_dir(self.root, "S1"), exist_ok=True)
         with mock.patch.object(concepts, "record_sent", side_effect=AttributeError("x")), \

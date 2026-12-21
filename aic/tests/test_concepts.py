@@ -970,9 +970,10 @@ class BuildTest(Base):
         from aic import worker
         self.compile(FIRST)
         r = self.build()
+        r["receipt"]["sid"] = "S1"  # (as the editor, once there is a session)
         self.assertFalse(os.path.exists(concepts.sent_path(self.root, "app")))  # rendering is not sending
         with mock.patch.object(worker, "deliver", side_effect=worker.WorkerError("pane gone")):
-            with self.assertRaises(worker.WorkerError):
+            with self.assertRaisesRegex(worker.WorkerError, "pane gone"):
                 worker.send_rendered(self.root, "S1", r["header"], r["body"], r["receipt"])
         self.assertFalse(os.path.exists(concepts.sent_path(self.root, "app")))
         with mock.patch.object(worker, "deliver", lambda *a, **k: "%9"), \
@@ -992,7 +993,7 @@ class BuildTest(Base):
             {"line": 6, "code": [], "status": "to-build"}], "symbols": []})
         self.assertNotIn("sent before", self.build()["body"])
         bad = dict(r["receipt"], built=[{"key": 1}])
-        with self.assertRaises(worker.WorkerError):
+        with self.assertRaisesRegex(worker.WorkerError, "bad receipt: built"):
             worker.send_rendered(self.root, "S1", r["header"], r["body"], bad)
 
 
@@ -1052,11 +1053,12 @@ class BuildFamilyTest(Base):
         from aic import worker
         r = self.render("build", tests=True)
         self.assertTrue(r["receipt"]["tests"])
+        r["receipt"]["sid"] = "S1"  # (as the editor, once there is a session)
         receipt = dict(r["receipt"], tests=False)  # (the editor's preview toggled it)
         with mock.patch.object(worker, "deliver", lambda *a, **k: "%9"):
             worker.send_rendered(self.root, "S1", r["header"].replace(on, off), r["body"], receipt)
         self.assertTrue(self.render("build")["header"].endswith(off))  # what was sent is the last choice
-        with self.assertRaises(worker.WorkerError):
+        with self.assertRaisesRegex(worker.WorkerError, "bad receipt: render"):
             worker.send_rendered(self.root, "S1", r["header"], r["body"], dict(r["receipt"], tests="no"))
 
     def test_cli_flag_is_remembered(self):

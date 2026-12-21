@@ -426,6 +426,35 @@ def _human_edits_since(sdir, seq):
     return out
 
 
+def name(root, sid):
+    """Session `sid` for a person: its title, else the start of its id."""
+    return " ".join(_title(paths.transcript_path(root, sid)).split()) or sid[:8]
+
+
+def target(root, receipt):
+    """The session a rendered prompt goes to: the one it was written for (the receipt's `sid`: the human may have
+    picked another), whatever is attached now. WorkerError when it does not run, or did not make the change it is
+    asked to put back. None: a receipt without `sid` (an older editor's)."""
+    sid, back = receipt.get("sid"), receipt.get("back")
+    if (back is not None or receipt.get("prompt") == "putback") and not (
+            isinstance(back, dict) and isinstance(back.get("sid"), str) and "sid" in receipt):
+        raise WorkerError("this asks to put a change back but not which session made it: nothing was sent; render "
+                          "it again")
+    if "sid" not in receipt:
+        return None
+    if sid is None:
+        raise WorkerError("written before there was a session: nothing was sent; choose the session it is for "
+                          "(`aic start` starts one)")
+    if not isinstance(sid, str) or not hook.SID.match(sid):
+        raise WorkerError("bad receipt: sid")
+    if back and back["sid"] != sid:
+        raise WorkerError("session %s made the change this asks to put back, not session %s: nothing was sent"
+                          % (name(root, back["sid"]), name(root, sid)))
+    if sid not in [w["session_id"] for w in live(root)]:
+        raise WorkerError("written for session %s, which is not running: nothing was sent" % name(root, sid))
+    return sid
+
+
 def send_rendered(root, sid, header, body, receipt, now=False):
     """Send a rendered (possibly edited) prompt and record its receipt: the
     doc's diff base moves only for a template that marks it sent; the
@@ -433,6 +462,8 @@ def send_rendered(root, sid, header, body, receipt, now=False):
     are serialized (check, type, record), so two cannot interleave keys."""
     if not isinstance(header, str) or not isinstance(body, str) or not isinstance(receipt, dict):
         raise WorkerError("a rendered prompt needs a string header and body and a receipt")
+    if receipt.get("sid", sid) != sid:
+        raise WorkerError("bad receipt: written for another session")
     sdir = paths.session_dir(root, sid)
     with paths.locked(os.path.join(sdir, "deliver")):
         try:
@@ -461,7 +492,7 @@ def send_rendered(root, sid, header, body, receipt, now=False):
             raise
         if receipt["marks_sent"] and receipt.get("sent") is not None:  # exactly what was rendered
             paths.write_text(docs.sent_path(sdir, receipt["doc"]), receipt["sent"])
-        if receipt.get("edits_sent"):
+        if receipt.get("edits_sent") and receipt.get("seq_of", sid) == sid:  # (`seq` is in that one's trace)
             st = paths.read_json(os.path.join(sdir, "state.json"), {})
             cur = st.get("submit_seq") if isinstance(st, dict) and isinstance(st.get("submit_seq"), int) else 0
             paths.update_json(os.path.join(sdir, "state.json"), submit_seq=max(cur, receipt["seq"]))

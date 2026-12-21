@@ -242,6 +242,7 @@ def main(argv=None):
     p.add_argument("--from", dest="line_from", type=int)
     p.add_argument("--to", dest="line_to", type=int)
     p.add_argument("--now", action="store_true", help="interrupt the running tool (Claude Code send-now)")
+    p.add_argument("--json", action="store_true", help="the session it was sent to, and the message")
     _tests(p)
     p = sub.add_parser("turn", help="what the AI did in one turn, by concept: its subagents' edits too, and whether it "
                                     "stayed in what was asked (no model)")
@@ -484,7 +485,6 @@ def main(argv=None):
                 return 0
             print(json.dumps(r) if a.json else fixes.describe(_for_terminal(r), so))
         elif a.cmd == "submit":
-            sid = _sid(root)
             if a.rendered:
                 if a.rendered == "-":  # (the editor passes it on stdin: no file for anyone to swap)
                     try:
@@ -495,12 +495,14 @@ def main(argv=None):
                     r = paths.read_json(a.rendered)
                 if not isinstance(r, dict) or not isinstance(r.get("receipt"), dict):
                     raise worker.WorkerError("%s is not a rendered prompt (aic render --json)" % a.rendered)
-                print(so.say(worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"],
-                                                  a.now)))
+                sid = worker.target(root, r["receipt"]) or _sid(root)
+                msg = worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"], a.now)
             else:
+                sid = _sid(root)
                 docs.resolve(root, a.doc)
-                print(so.say(worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text,
-                                             a.tests)))
+                msg = worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text, a.tests)
+            print(json.dumps({"session_id": sid, "title": worker.name(root, sid), "message": msg}) if a.json
+                  else so.say(msg))
         elif a.cmd == "prompts":
             ps = compiler_prompts.listing(root) if a.compiler else prompts.listing(root)
             if a.json:
