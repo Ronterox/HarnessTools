@@ -443,6 +443,70 @@ def test_queued_and_immediate_calls_are_refused_then_normal(fake, monkeypatch):
     assert fake.off() == []
 
 
+def _in_call(fn, call):
+    """fn() in a fresh context bound to `call`, like a bgtasks job (its own asyncio task)."""
+    import contextvars
+
+    def run():
+        keylock.bind(call)
+        return fn()
+    return contextvars.copy_context().run(run)
+
+
+def test_model_cancel_restores_keyboard_and_stops_only_its_call(fake, monkeypatch):
+    released = []
+    monkeypatch.setattr(keylock, "_release_ours", lambda: released.append(1))
+    call = keylock.Call()
+
+    def body():
+        with pytest.raises(keylock.StoppedByUser, match=r"cancelled by the model \(TaskStop\): the call stopped"):
+            with keylock.held():
+                assert fake.off() == [15, 17, 20]
+                keylock.cancel(call)
+                assert fake.off() == [] and released == [1]  # at once, not when the call ends
+                _in_call(keylock.check, keylock.Call())  # another call's context: unaffected
+                keylock.check()
+        with pytest.raises(keylock.StoppedByUser):  # the same call trying to lock again
+            with keylock.held():
+                pytest.fail("must not run")
+    _in_call(body, call)
+    keylock.cancel(call)  # twice: nothing more
+    assert released == [1]
+    keylock.begin_call()  # no hold: the next call, issued at once, runs and locks
+    with keylock.held():
+        keylock.check()
+        assert fake.off() == [15, 17, 20]
+    assert fake.off() == []
+
+
+def test_model_cancel_of_a_look_call_keeps_the_input_calls_keys(fake, monkeypatch):
+    released = []
+    monkeypatch.setattr(keylock, "_release_ours", lambda: released.append(1))
+    look = keylock.Call()
+    with keylock.held():  # an input call runs (no Call: a foreground call) beside a background look call
+        keylock.cancel(look)
+        assert fake.off() == [15, 17, 20] and released == []
+        keylock.check()
+    with pytest.raises(keylock.StoppedByUser):
+        _in_call(keylock.check, look)
+
+
+def test_model_cancel_works_without_the_keyboard_lock(monkeypatch):
+    """DESKPILOT_NO_KEYLOCK=1 (conftest) / a sandbox: the cancel flag is independent of the lock."""
+    monkeypatch.setattr(keylock, "_release_ours", lambda: None)
+    monkeypatch.setattr(server.xutil, "resolve_window", lambda t=None: (_ for _ in ()).throw(RuntimeError("no")))
+    call = keylock.Call()
+    threading.Timer(0.15, keylock.cancel, (call,)).start()
+    t0 = time.monotonic()
+
+    def body():
+        with pytest.raises(keylock.StoppedByUser):
+            with keylock.held():
+                server._wait("window", "never-appears", None, None, 10, 300)
+    _in_call(body, call)
+    assert time.monotonic() - t0 < 0.6
+
+
 def test_shake_between_calls_refuses_only_the_immediate_next(fake, monkeypatch):
     monkeypatch.setattr(keylock, "CANCEL_HOLD_S", 0.2)
     keylock.trip("mouse shake (5 direction changes in 0.8 s)")  # during the grace, no call running

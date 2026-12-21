@@ -35,11 +35,18 @@ lock outlives its cap; and recover(), at server start and at each lock, for stat
 servers. Off with DESKPILOT_NO_KEYLOCK=1. By hand: `xinput list`, then `xinput enable <id>` for each
 "floating slave" keyboard.
 
+Stopping one call without a shake: cancel(call) (bgtasks, when the model stops a background task with
+TaskStop) makes check() and held() raise StoppedByUser in that call only (a Call bound to its context,
+which reaches its worker thread), restores the keyboard and releases what deskpilot holds if that call
+is the input call running now. No hold for later calls, and it works without the keyboard lock too
+(sandbox, DESKPILOT_NO_KEYLOCK=1).
+
 No deskpilot imports at module level: the watchdog runs this file as a script.
 """
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 import math
 import os
@@ -522,8 +529,51 @@ def _cancel_message() -> str:
             "stop and ask them before continuing")
 
 
+MODEL_CANCEL = "cancelled by the model (TaskStop)"
+
+
+class Call:
+    """One tool call's own stop switch, bound to its context with bind() (contextvars follow it into
+    the worker thread). Independent of the keyboard lock."""
+
+    def __init__(self) -> None:
+        self.reason: str | None = None
+        self.sending = 0  # inside held(active=True): the input call running now (one at a time)
+
+
+_CALL: contextvars.ContextVar[Call | None] = contextvars.ContextVar("deskpilot_call", default=None)
+
+
+def bind(call: Call) -> None:
+    """This context (an asyncio task, and the worker threads it starts) runs `call`."""
+    _CALL.set(call)
+
+
+def _check_call() -> None:
+    c = _CALL.get()
+    if c is not None and c.reason:
+        raise StoppedByUser(f"{c.reason}: the call stopped; keyboard restored, held keys and buttons released")
+
+
+def cancel(call: Call, reason: str = MODEL_CANCEL) -> None:
+    """Stop `call` at its next check() (no shake, no hold for later calls); if it is the input call
+    running now: keyboard back on and deskpilot's held keys/buttons released at once."""
+    with _lock:
+        if call.reason:
+            return
+        call.reason = reason
+        sending = call.sending > 0
+        if sending:
+            _release(reason)
+    if sending:
+        _release_ours()
+    _log(f"{reason}{': keyboard restored, held keys and buttons released' if sending else ''}")
+
+
 def check() -> None:
-    """Raise StoppedByUser in the running locked call once a shake cancelled it (free otherwise)."""
+    """Raise StoppedByUser in the running locked call once a shake cancelled it, or in a call that
+    cancel() stopped (free otherwise)."""
+    _check_call()
     if _cancel_at is not None and _depth and _cancel_at >= _entered_at:
         raise StoppedByUser(_cancel_message())
 
@@ -550,7 +600,24 @@ def checked(fn):
 @contextlib.contextmanager
 def held(active: bool = True):
     """Around a call that sends input: the keyboard is off inside (outermost entry), on after; the
-    call fails with StoppedByUser if a shake cancelled it, or was issued before CANCEL_HOLD_S after one."""
+    call fails with StoppedByUser if a shake cancelled it, or was issued before CANCEL_HOLD_S after one,
+    or if cancel() stopped it (also with the lock off: active=False, sandbox, DESKPILOT_NO_KEYLOCK)."""
+    _check_call()
+    call = _CALL.get() if active else None
+    if call is not None:
+        with _lock:
+            call.sending += 1
+    try:
+        with _held(active):
+            yield
+    finally:
+        if call is not None:
+            with _lock:
+                call.sending -= 1
+
+
+@contextlib.contextmanager
+def _held(active: bool):
     global _depth, _engaged, _grace_until, _entered_at, _cancel_at
     if not active or not enabled():
         yield

@@ -17,6 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from PIL import ImageChops
 
 from . import a11y, keylock, osd, procs, react, vision, xutil
+from . import bgtasks
 from . import coords as pointspec
 
 INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop: GTK/GNOME, Firefox, Chrome, Qt, LibreOffice.
@@ -47,7 +48,8 @@ policy="def step(ctx): ...", save_as=) acts every frame (fix with policy_name= +
 track(learn) + play(rules=[...]) for simple reflexes. Results end with '· t+N s' since start.
 For results a program reads, pass format='json' (windows, ui, act, read_screen, track, clip, wait, run): compact JSON, "t" = seconds since start."""
 
-mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING")
+# Calls that outlast their grace run on as MCP tasks: Claude keeps working and is told when they end
+mcp = MCPServer("deskpilot", instructions=INSTRUCTIONS, log_level="WARNING", extensions=[bgtasks.Tasks()])
 
 
 # Tool calls can arrive concurrently (each runs in a worker thread). There's one pointer, one focus
