@@ -17,6 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from PIL import ImageChops
 
 from . import a11y, keylock, osd, procs, react, vision, xutil
+from . import coords as pointspec
 
 INSTRUCTIONS = """Control any app on this Linux (X11/GNOME) desktop: GTK/GNOME, Firefox, Chrome, Qt, LibreOffice.
 Everyday tasks, one call per step:
@@ -431,9 +432,12 @@ def _rect(window: str | None, region: str | None) -> tuple[int, int, int, int]:
         for name, x, y, w, h in xutil.monitors():
             if r == name.lower():
                 return x, y, w, h
+        if r[:2] in ("w:", "s:"):
+            return pointspec.parse_region(r, xutil.resolve_window(window) if window else None)
         parts = [int(float(p)) for p in r.replace(" ", "").split(",")]
         if len(parts) != 4:
-            raise RuntimeError("region must be 'x,y,w,h', a monitor name, or 'screen'")
+            raise RuntimeError("region must be 'x,y,w,h' (or 'w:x,y,w,h' window-relative, 's:x,y,w,h' "
+                               "screen), a monitor name, or 'screen'")
         return tuple(parts)  # type: ignore[return-value]
     w = xutil.resolve_window(window)
     _touch(w)
@@ -877,15 +881,26 @@ def _after_json(did: str, d: dict) -> dict:
     return out
 
 
-def _point(target: xutil.Win | None, x: int | None, y: int | None, coords: str) -> tuple[int | None, int | None]:
-    """x,y in screen pixels; coords='window' means relative to target's top-left."""
-    if x is None or y is None or coords == "screen":
+def _point(target: xutil.Win | None, x: int | str | None, y: int | str | None,
+           coords: str) -> tuple[int | None, int | None]:
+    """x,y in screen pixels; coords='window' means relative to target's top-left. Per axis, a
+    'w:'/'s:' string ('w:640') wins over coords; x='w:640,210' alone is a whole point."""
+    if isinstance(x, str) and y is None and "," in x:
+        return pointspec.parse_point(x, target)
+    if x is None or y is None:
         return x, y
-    if coords != "window":
+    if coords not in ("screen", "window") and not (isinstance(x, str) and isinstance(y, str)):
         raise RuntimeError("coords must be 'screen' or 'window'")
-    if target is None:
-        raise RuntimeError("coords='window' needs window=")
-    return target.x + x, target.y + y
+
+    def axis(v, ax):
+        if isinstance(v, str):
+            return pointspec.parse_axis(v, target, ax)
+        if coords == "screen":
+            return v
+        if target is None:
+            raise RuntimeError("coords='window' needs window=")
+        return (target.x if ax == "x" else target.y) + v
+    return axis(x, "x"), axis(y, "y")
 
 
 def _find_on(target: xutil.Win | None, find: str, tree: bool = True) -> tuple[int, int, str]:
@@ -1088,13 +1103,16 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
         osd.show(f"dragging {x},{y} → {x2},{y2}", px, py)
         xutil.drag(x, y, x2, y2, button)
     went = f"; went to {target.title!r}" if target is not None and not window else ""
-    at = f" at {x},{y}{found}" if a in ("click", "move") else ""
+    at = f" at {pointspec.fmt(x, y, target)}{found}" if a in ("click", "move") else ""
+    if a == "drag":
+        at = f" {pointspec.fmt(x, y, target)} -> {pointspec.fmt(x2, y2, target)}"
     return f"{a}{at} ok{went}{note}"
 
 
 @tool
-def input(action: str, keys: str | None = None, text: str | None = None, x: int | None = None,
-          y: int | None = None, x2: int | None = None, y2: int | None = None, button: str = "left",
+def input(action: str, keys: str | None = None, text: str | None = None, x: int | str | None = None,
+          y: int | str | None = None, x2: int | str | None = None, y2: int | str | None = None,
+          button: str = "left",
           count: int = 1, direction: str = "down", amount: int = 3, window: str | None = None,
           hold_ms: int = xutil.HOLD_MS, coords: str = "screen", find: str | None = None,
           mark: int | None = None, after: str | None = None) -> str | list[str | Image]:
@@ -1107,8 +1125,15 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     double) | move | scroll (direction up/down/left/right, amount notches, optional x,y) | drag (x,y ->
     x2,y2) | mouse (report pointer position).
     find='Save': the element of that name in the tree (as act(text=)), else OCR'd text. mark=12: a
-    number from screenshot(marks=True). hold_ms: how long keys/buttons stay down (default 60, for apps
-    that poll per frame). coords='window': x,y relative to window='s top-left.
+    number from screenshot(marks=True). target= (click, move, drag): an object from objects() in plain
+    words or by id: target='yellow button top right' | 'GAME LOOP text' | 'o3' (unsure = refused with
+    candidates, nothing sent). to= where a drag ends (a real mouse drag, grabbed at the object's
+    centre or its label): 'down 300' | 'left 200, up 50' (px) | 'o7' | 'below CHARACTERS' |
+    'right of o5' | 'w:800,400' | 's:2700,400'. The result echoes what was hit.
+    hold_ms: how long keys/buttons stay down (default 60, for apps
+    that poll per frame). coords='window': int x,y relative to window='s top-left. x/y/x2/y2 also take
+    prefixed strings that never get confused: x='w:640', y='w:210' (window px) or 's:2560' (screen px);
+    results print points as 'w:640,210 (s:2560,210)'.
     after='change' (needs window=): wait for the window to settle (<= 3 s), then add 'screen: no visible change' or
     'screen: changed WxH at X,Y (N% of window)' | 'shot': that plus a small JPEG of just the changed
     area | 'map': that plus a text map of the window (instead of a screenshot to check the result)."""
@@ -1613,7 +1638,8 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
     """Run several steps in one call with exact timing, and get every snapshot back as ONE image strip
     (far cheaper than a screenshot per step). Stops at the first failing step and reports it.
     window= (id/'pid:N'/title) is the target of every step, focused and verified as in input();
-    coords='window' makes x,y window-relative. Each step is a dict with "do" plus input() params:
+    coords='window' makes int x,y window-relative; x/y/x2/y2 also take 'w:640' (window px) or 's:2560'
+    (screen px). Each step is a dict with "do" plus input() params:
       {"do": "click", "x": 200, "y": 300} | {"do": "click", "find": "Save"} | {"do": "click", "mark": 12} |
       {"do": "key", "keys": "Escape"} | {"do": "type", "text": "hi"} | {"do": "scroll", ...} |
       {"do": "drag", ...} | {"do": "move", ...} |
@@ -1713,8 +1739,10 @@ def sequence(steps: list[dict], window: str | None = None, coords: str = "screen
 def read_screen(window: str | None = None, region: str | None = None, find: str | None = None,
                 format: str = "text", map: bool = False) -> str:
     """OCR fallback for apps without an accessibility tree (games, Electron, canvas, remote desktops).
-    Returns lines 'x,y  text' where x,y is the text's center in screen coords — clickable via input().
-    window: id/title/app (default active). region: 'x,y,w,h' | monitor name | 'screen' (overrides window).
+    Returns lines 'x,y  text' where x,y is the text's center in SCREEN px — clickable via input(); with
+    window= a first line '# screen px; window origin X,Y (w:x = x-X, w:y = y-Y)' gives the window mapping.
+    window: id/title/app (default active). region: 'x,y,w,h' | 'w:x,y,w,h' (window px) | 's:x,y,w,h' |
+    monitor name | 'screen' (overrides window).
     find: only return lines containing this text. format='json': {"lines": [{"x", "y", "text"}], "region"}.
     map=True: instead a ~120-column text map of the layout (text where it is, [buttons] _fields_,
     # strokes/icons, ░ fills/images, blank = empty background, screen-px rulers): where things and free
@@ -1737,7 +1765,10 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
         if find:
             lines = vision.match(lines, find)
         return {"ok": True, "region": list(rect), "lines": [{"x": x, "y": y, "text": t} for x, y, t in lines]}
-    return vision.ocr(rect, find=find)
+    out = vision.ocr(rect, find=find)
+    if window and not region:  # text keeps 'x,y  text' (screen px); a comment line gives the window mapping
+        out = f"# screen px; window origin {rect[0]},{rect[1]} (w:x = x-{rect[0]}, w:y = y-{rect[1]})\n" + out
+    return out
 
 
 @look_tool
@@ -1750,14 +1781,17 @@ def screenshot(window: str | None = None, region: str | None = None, max_side: i
     act(mark=12) / input('click', mark=12), no coordinates. Marks last until the next marked
     screenshot of that window; the shot includes the app's open popups.
     Cost ≈ w*h/750 tokens (1024x576 ≈ 790; max_side=640 ≈ 300). Crop with region='x,y,w,h' to see
-    detail cheaply. grid=100 overlays labeled lines every 100 screen px."""
+    detail cheaply (region='w:x,y,w,h' is window-relative, 's:x,y,w,h' or plain = screen). grid=100 overlays labeled lines every 100 screen px."""
     osd.hide()
     if marks:
         with _A11Y_LOCK:
             data, note = _marked_shot(window, region, max_side, gray, quality)
         return [note, Image(data=data, format="jpeg")]
-    data, note = vision.screenshot(_rect(window, region), max_side=max_side, gray=gray, grid=grid,
-                                   quality=quality)
+    rect = _rect(window, region)
+    data, note = vision.screenshot(rect, max_side=max_side, gray=gray, grid=grid, quality=quality)
+    if window and not region:
+        note += (f"; window origin {rect[0]},{rect[1]}: w:x = screen_x - {rect[0]}, "
+                 f"w:y = screen_y - {rect[1]} (pass 'w:..' or 's:..' strings to input)")
     return [note, Image(data=data, format="jpeg")]
 
 
@@ -1768,7 +1802,7 @@ _LAST_MARKED: list = []  # [(display, window id)] of the last marked screenshot
 def _make_marks(win: xutil.Win, region: str | None):
     """(rect, grabbed image, numbered marks) of win (plus its open popups) or region."""
     if region:
-        rect = _rect(None, region)
+        rect = _rect(win.hex, region)
     else:
         boxes = [(win.x, win.y, win.w, win.h)] + xutil.popup_rects(win)
         sx, sy, sw, sh = _rect(None, "screen")
@@ -1822,7 +1856,7 @@ def _mark(n: int, window: str | None) -> tuple[xutil.Win, dict]:
 
 @look_tool
 def clipboard(text: str | dict | list | int | float | bool | None = None, paste: bool = False,
-              window: str | None = None, x: int | None = None, y: int | None = None,
+              window: str | None = None, x: int | str | None = None, y: int | str | None = None,
               coords: str = "screen") -> str:
     """Get the clipboard (no args) or set it (text=). A JSON object/list (e.g. Excalidraw clipboard
     JSON) can be passed as-is: it is stored as JSON text.
@@ -1853,7 +1887,7 @@ PASTE_READ_S = 1.5  # clipboard(paste=True): how long the app gets to read the c
 _CLIP_LOCK = threading.Lock()
 
 
-def _paste(text: str, window: str | None, x: int | None, y: int | None, coords: str) -> str:
+def _paste(text: str, window: str | None, x: int | str | None, y: int | str | None, coords: str) -> str:
     """clipboard(paste=True). Proof of a paste: the app read the clipboard (xutil.clipboard_reads),
     or, when that can't be known (another client owns the clipboard now), a visible change."""
     if (x is None) != (y is None):
