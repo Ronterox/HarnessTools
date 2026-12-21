@@ -191,6 +191,95 @@ def test_plain_input_keeps_a_running_recorder_alive(input_env):
     assert touched and watched == []
 
 
+# ---------------------------------------------------------------- until="stable"
+
+class Screen:
+    """A 400x300 window on a fake clock. pip: an 80x48 corner overlay flipping every frame (a video);
+    big: the left 60% of the window flipping every frame (a long repaint); change_at: the main content
+    changes once at that time (a page load); caret: a 8x16 caret blinking every 0.1 s."""
+
+    def __init__(self, now, pip=False, big=False, change_at=None, caret=False):
+        self.now, self.pip, self.big, self.change_at, self.caret, self.n = now, pip, big, change_at, caret, 0
+
+    def grab(self, rect):
+        from PIL import Image
+        assert rect == (0, 0, 400, 300)
+        a = np.full((300, 400), 30, np.uint8)
+        flip = self.n % 2
+        self.n += 1
+        if self.change_at is not None and self.now[0] >= self.change_at:
+            a[96:296, 0:320] = 220
+        if self.pip:
+            a[0:48, 320:400] = 200 if flip else 0
+        if self.big:
+            a[:, 0:240] = 200 if flip else 0
+        if self.caret and int(self.now[0] * 10) % 2:
+            a[200:216, 8:16] = 255
+        return Image.fromarray(a).convert("RGB")
+
+
+@pytest.fixture
+def stable_env(monkeypatch):
+    from deskpilot import xutil
+    win = xutil.Win(0x8, 0, 1, "browser.Firefox", "page", 0, 0, 400, 300)
+    now, resolved = [100.0], []
+    monkeypatch.setattr(server.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(server.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(server.osd, "hide", lambda: None)
+    monkeypatch.setattr(xutil, "resolve_window", lambda w: resolved.append(w) or win)
+    monkeypatch.setattr(xutil, "geometry", lambda wid: (0, 0, 400, 300))
+
+    def screen(**kw):
+        s = Screen(now, **kw)
+        monkeypatch.setattr(server.vision, "grab", s.grab)
+        return s
+    return screen, resolved
+
+
+def after_s(got):
+    return float(got.rpartition(" after ")[2].rstrip("s"))
+
+
+def test_stable_on_a_static_window_resolves_it_once(stable_env):
+    screen, resolved = stable_env
+    screen()
+    got = server._wait("stable", window="page", timeout=5, quiet_ms=300)
+    assert 0.3 <= after_s(got) < 0.4 and resolved == ["page"]  # then geometry by id, no list scans
+
+
+def test_stable_ignores_a_caret(stable_env):
+    screen, _ = stable_env
+    screen(caret=True)
+    assert 0.3 <= after_s(server._wait("stable", window="page", timeout=5, quiet_ms=300)) < 0.4
+
+
+def test_stable_ignores_a_playing_corner_video_but_waits_for_the_page(stable_env):
+    screen, resolved = stable_env
+    screen(pip=True)  # 60 cells flip every frame: far above the 8-cell tolerance on their own
+    assert 0.3 <= after_s(server._wait("stable", window="page", timeout=5, quiet_ms=300)) < 0.5
+    screen(pip=True, change_at=server.time.monotonic() + 0.2)  # page changes 0.2 s in (during quiet window)
+    got = server._wait("stable", window="page", timeout=5, quiet_ms=300)
+    assert 0.48 <= after_s(got) < 0.65, got  # the one-time page change 0.2 s in restarted the quiet period
+
+
+def test_stable_still_waits_for_a_big_repaint(stable_env):
+    screen, _ = stable_env
+    screen(big=True)  # 60% of the window flipping every frame is not a corner widget
+    with pytest.raises(RuntimeError, match="timed out after 1s waiting for stable"):
+        server._wait("stable", window="page", timeout=1, quiet_ms=300)
+
+
+def test_stable_resolves_again_when_the_window_is_replaced(stable_env, monkeypatch):
+    screen, resolved = stable_env
+    screen()
+
+    def gone(wid):
+        raise RuntimeError("BadWindow")
+    monkeypatch.setattr(server.xutil, "geometry", gone)
+    server._wait("stable", window="page", timeout=5, quiet_ms=100)
+    assert len(resolved) > 1  # geometry by id failed: looked up by name again (raises once it's gone)
+
+
 # ---------------------------------------------------------------- the reference kind
 
 class O:

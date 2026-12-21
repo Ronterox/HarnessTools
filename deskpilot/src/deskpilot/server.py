@@ -1179,9 +1179,62 @@ def _frame(window: str | None):
     return rect, vision.grab(rect)
 
 
+def _framer(window: str | None):
+    """frame() -> (rect, pixels) of window= now (or the whole screen), for polling loops: the window is
+    resolved once (a full window-list scan) and then followed by id with one cheap geometry query per
+    frame; if that fails (window closed or replaced) it is resolved again, which raises if it's gone."""
+    if not window:
+        return lambda: _frame(None)
+    win = [xutil.resolve_window(window)]
+
+    def frame():
+        try:
+            rect = tuple(xutil.geometry(win[0].id))
+        except Exception:
+            win[0] = xutil.resolve_window(window)
+            rect = (win[0].x, win[0].y, win[0].w, win[0].h)
+        return rect, vision.grab(rect)
+    return frame
+
+
 def _changed_cells(a, b) -> int:
     """8x8-pixel cells that differ visibly between two reduced frames."""
     return ImageChops.difference(a, b).point(lambda p: 255 if p > 12 else 0).histogram()[255]
+
+
+STABLE_HOT_TICKS = 3     # a cell that changed between this many frame pairs is a looping animation
+STABLE_HOT_SHARE = 0.10  # ... ignored by until=stable while such cells cover at most this share
+
+
+class _Stable:
+    """until=stable on 8x8-cell grayscale frames: quiet once no more than a small tolerance (0.25% of
+    the cells, at least 8: a caret, a spinner) differs from the frame where the quiet period began.
+    Cells that keep changing frame after frame (a playing video, a ticking timer, a PiP overlay) are
+    a persistent animation: once a cell changed in STABLE_HOT_TICKS frame pairs, and while all such
+    cells together cover <= STABLE_HOT_SHARE of the window, they no longer restart the quiet period.
+    Any change elsewhere (a page load, a dialog) still does, as does a big area that keeps changing."""
+
+    def __init__(self):
+        self.rect = self.base = self.prev = self.hot = None
+        self.since = 0.0
+
+    def update(self, rect, img, now: float) -> float:
+        """Feed a frame; returns how long (s) the window has been quiet."""
+        import numpy as np
+        small = np.asarray(img.convert("L").reduce(8), np.int16)
+        if self.rect != rect or self.base is None or self.base.shape != small.shape:
+            self.rect, self.base, self.prev, self.since = rect, small, small, now
+            self.hot = np.zeros(small.shape, np.uint16)
+            return 0.0
+        self.hot += np.abs(small - self.prev) > 12  # per cell: frame pairs it changed in
+        self.prev = small
+        changed = np.abs(small - self.base) > 12
+        hot = self.hot >= STABLE_HOT_TICKS
+        if hot.sum() <= small.size * STABLE_HOT_SHARE:
+            changed &= ~hot
+        if int(changed.sum()) > max(8, small.size // 400):
+            self.base, self.since = small, now
+        return now - self.since
 
 
 def _wait(until: str, target: str | None = None, text: str | None = None, window: str | None = None,
@@ -1197,7 +1250,9 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
         osd.hide()  # once: nothing shows it again while we wait (calls run one at a time)
     t0 = time.monotonic()
     deadline = t0 + timeout
-    seen = None  # text: the last OCR'd frame (rect, digest); stable: (rect, reduced frame, since)
+    seen = None  # text: the last OCR'd frame (rect, digest)
+    frame = _framer(window) if u in ("text", "no_text", "stable") else None
+    stable = _Stable()
     while True:
         now = time.monotonic()
         got = None
@@ -1224,7 +1279,7 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
             except RuntimeError:
                 pass
         elif u in ("text", "no_text"):
-            rect, img = _frame(window)
+            rect, img = frame()
             sig = (rect, hashlib.blake2b(img.tobytes(), digest_size=16).digest())
             if sig != seen:  # unchanged pixels can't change the answer: OCR only new frames
                 seen = sig
@@ -1233,15 +1288,9 @@ def _wait(until: str, target: str | None = None, text: str | None = None, window
                     got = f"{text!r} at {hits[0][0]},{hits[0][1]}"
                 elif u == "no_text" and not hits:
                     got = f"{text!r} gone"
-        else:  # stable: pixels within a small tolerance of where the quiet period began
-            rect, img = _frame(window)
-            small = img.convert("L").reduce(8)
-            # A caret, spinner or small looping animation stays under the tolerance (0.25% of
-            # the area, at least 8 cells of 8x8 px); anything bigger restarts the quiet period.
-            if (seen is None or seen[0] != rect
-                    or _changed_cells(seen[1], small) > max(8, small.width * small.height // 400)):
-                seen = (rect, small, now)
-            elif now - seen[2] >= quiet_ms / 1000:
+        else:  # stable: see _Stable (carets, spinners and small looping animations don't count)
+            rect, img = frame()
+            if stable.update(rect, img, now) >= quiet_ms / 1000:
                 got = f"no change for {quiet_ms:g}ms"
         if got:
             return f"{got} after {now - t0:.2f}s"
