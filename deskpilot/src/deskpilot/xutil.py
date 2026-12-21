@@ -1218,16 +1218,38 @@ def click(x: int, y: int, button: str = "left", count: int = 1, hold_ms: int = H
 
 
 def move(x: int, y: int) -> None:
+    """Move pointer to root coordinates (x, y) via XTEST/warp_pointer (~0.2 ms), else xdotool."""
+    ix, iy = int(x), int(y)
+
+    def q(d):
+        if d.has_extension("XTEST"):
+            d.xtest_fake_input(X.MotionNotify, x=ix, y=iy)
+        else:
+            d.screen().root.warp_pointer(ix, iy)
+        d.sync()
+    try:
+        _x(q)
+        return
+    except _NoXlib:
+        pass
     # Not --sync: it waits for a motion event, which never comes if the pointer is already there.
-    run("xdotool", "mousemove", str(x), str(y))
-    time.sleep(0.05)
+    run("xdotool", "mousemove", str(ix), str(iy))
+    time.sleep(0.02)
 
 
 def scroll(direction: str, amount: int = 3, x: int | None = None, y: int | None = None) -> None:
     btn = {"up": "4", "down": "5", "left": "6", "right": "7"}[direction]
     if x is not None and y is not None:
         move(x, y)
-    run("xdotool", "click", "--repeat", str(max(1, amount)), "--delay", "30", btn)
+    n = max(1, amount)
+    if _xbutton(int(btn), True) is not None:
+        _xbutton(int(btn), False)
+        for _ in range(n - 1):
+            time.sleep(0.02)
+            _xbutton(int(btn), True)
+            _xbutton(int(btn), False)
+        return
+    run("xdotool", "click", "--repeat", str(n), "--delay", "30", btn)
 
 
 def _xbutton(b: int, down: bool) -> bool | None:
@@ -1264,7 +1286,7 @@ def drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> None:
     try:
         for i in range(1, 11):  # intermediate motion so apps register a drag
             move(x1 + (x2 - x1) * i // 10, y1 + (y2 - y1) * i // 10)
-            time.sleep(0.02)
+            time.sleep(0.015)
     finally:
         if xt:
             _xbutton(int(b), False)
@@ -1273,6 +1295,13 @@ def drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> None:
 
 
 def mouse_location() -> tuple[int, int]:
+    try:
+        def q(d):
+            p = d.screen().root.query_pointer()
+            return int(p.root_x), int(p.root_y)
+        return _x(q)
+    except _NoXlib:
+        pass
     out = run("xdotool", "getmouselocation", "--shell")
     vals = dict(l.split("=", 1) for l in out.split())
     return int(vals["X"]), int(vals["Y"])

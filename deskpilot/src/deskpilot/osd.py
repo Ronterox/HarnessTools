@@ -11,11 +11,13 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 from . import xutil
 
 _proc: subprocess.Popen | None = None
 _lock = threading.Lock()
+_visible_until: float = 0.0  # monotonic deadline until which the overlay may still be on screen
 
 
 def _enabled() -> bool:
@@ -49,19 +51,26 @@ def _monitor_for(x: int | None, y: int | None):
 
 def show(text: str, x: int | None = None, y: int | None = None, ms: int = 1800) -> None:
     """Show `text` at the bottom-center of the monitor containing (x, y)."""
+    global _visible_until
+    if not _enabled():
+        return
     try:
         _, mx, my, mw, mh = _monitor_for(x, y)
     except Exception:
         mx, my, mw, mh = 0, 0, 1920, 1080
+    _visible_until = time.monotonic() + ms / 1000.0 + 0.1
     _send({"text": text, "cx": mx + mw // 2, "bottom": my + mh - 70, "ms": ms})
 
 
 def hide() -> None:
-    """Hide immediately (before screenshots/OCR so the overlay isn't captured)."""
-    if _proc is not None and _proc.poll() is None:
-        _send({"hide": True})
-        import time
-        time.sleep(0.08)
+    """Hide immediately (before screenshots/OCR so the overlay isn't captured). 0 ms no-op when
+    the overlay is already hidden or its display timer has expired."""
+    global _visible_until
+    if _proc is None or _proc.poll() is not None or time.monotonic() >= _visible_until:
+        return
+    _visible_until = 0.0
+    _send({"hide": True})
+    time.sleep(0.06)
 
 
 # ---------------------------------------------------------------- overlay process

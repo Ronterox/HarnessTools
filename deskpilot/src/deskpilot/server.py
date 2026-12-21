@@ -748,6 +748,7 @@ def _after_data(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -
     t0 = time.monotonic()
     after: list = []
     appeared = gone = []
+    tree = before is not None
     for attempt in range(2):  # an effect that starts late (a timer, a slow page) gets one more quiet period
         left = cap_s - (time.monotonic() - t0)
         if left <= 0.2:
@@ -765,11 +766,14 @@ def _after_data(win: xutil.Win, before: list, title0: str, cap_s: float = 3.0) -
         appeared, gone = a11y.diff(before or [], after)
         if appeared or gone or xutil.window_name(win.id) != title0 or before is None:
             break
+        if not before and not after and a11y.find_frame(win) is None:
+            tree = False  # no accessibility tree (canvas, games, Electron): no tree change will
+            break         # ever show, so a second quiet period only costs time
     focus = [e for e in after if e.focused]
     d = {"after_s": round(time.monotonic() - t0, 1), "closed": False, "title": xutil.window_name(win.id),
          "title_was": title0,
          "focused": ({"ref": focus[-1].ref(), "role": focus[-1].short, "name": focus[-1].name[:60]} if focus else None),
-         "status": _status() if xutil.active_window_id() != win.id else None, "tree": before is not None}
+         "status": _status() if xutil.active_window_id() != win.id else None, "tree": tree}
     if before is not None:
         d["appeared"] = [{"ref": e.ref(), "role": e.short, "name": e.name[:60], "line": e.line(at=False)}
                          for e in appeared]
@@ -1035,7 +1039,7 @@ def input(action: str, keys: str | None = None, text: str | None = None, x: int 
     out = _do_input(action.lower(), keys=keys, text=text, x=x, y=y, x2=x2, y2=y2, button=button,
                     count=count, direction=direction, amount=amount, window=window, hold_ms=hold_ms,
                     coords=coords, find=find, mark=mark)
-    time.sleep(0.05)  # let the action land so _status() reports the window it leaves focused
+    time.sleep(0.02)  # let the action land so _status() reports the window it leaves focused
     return f"{out}; {_status()}"
 
 
