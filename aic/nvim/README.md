@@ -20,6 +20,7 @@ lazy.nvim (local dir):
       -- bin = '/path/to/aic/bin/aic', -- default: <aic>/bin/aic next to this dir
       -- prefix = '<leader>z',         -- default prefix
       -- keymaps = true,               -- install the default keys below
+      -- lsp = true,                   -- the language server for concept docs (see Language server)
       -- winbar = true,               -- usage winbar on the aic views
       -- live = true,                 -- model-call progress in the echo area, then its summary
       -- auto_compile = true,         -- recompile the concept docs when a worker's turn ends (see Explore)
@@ -101,6 +102,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
 | `gl` (buffer-local, aic docs) | the line's diagnostics in a float, as an LSP's `gl` shows them (only where there is no `gl` yet; an LSP's replaces it) | `(aic-line-diagnostics)` |
 | `K` (buffer-local, concept docs) | `:Aic hover`: the concept on the line at a glance | `(aic-hover)` |
+| `gr` (buffer-local, concept docs) | where the concept or `@NAME` is used: its code, tests and doc lines, in a picker (see [Language server](#language-server)) | |
 | `<prefix>x` | `:Aic expand [CONCEPT]`: the model proposes the cursor concept's children from its code; pick them in a float (see [Expand](#expand)) | `(aic-expand)` |
 | `<prefix>X` | `:Aic expand! [CONCEPT]`: the same, inserted at once (no float) | `(aic-expand-quick)` |
 
@@ -394,6 +396,8 @@ root; a path anchor only counts if the path exists.
   5000 entries skipping `.git` `.aic` `node_modules`), `diff`, `diff:<path>`,
   `staged`, `log`, `log:<path>`, `show:HEAD`, `show:HEAD~1`, `turn:last` and
   `turn:N` for turns in the trace. Prefix matches come first, then substring matches.
+  In a concept doc the same list also comes through your completion plugin, as you type
+  (see [Language server](#language-server)).
 
 ## Usage
 
@@ -543,7 +547,8 @@ lists the app code it reaches.
 
 **`K`** (concept docs only; code files keep their LSP `K`, visual `K` is
 untouched; in a concept doc it is aic's even over a global `K` of yours, as
-that `K` means nothing there): the concept on the line, like an LSP hover: beside the cursor
+that `K` means nothing there, and over the one an LSP plugin maps): the
+concept on the line, like an LSP hover: beside the cursor
 where there is room (at most 75% of the columns, 50% of the lines), the
 cursor stays in the doc, a move closes it, a second `K` (in the doc or the float) enters it (`<CR>`/
 `gd` jump, `t`/`r`/`gt` open the float, `q`/`<Esc>` close). It shows the
@@ -559,6 +564,56 @@ if the call fails, what is shown stays. A
 pending concept (see [Build](#build)) has the CLI's `pending build[, sent
 HH:MM]` under its status. No code yet: its status, that line and its comment only. A new line: its comment and "not
 indexed yet, :w".
+
+## Language server
+
+A concept doc has a language server, `aic`, so completion, references, code
+actions, symbols and checks work with the keys and plugins you use for code.
+It runs inside Neovim: no process of its own, no model call. It reads the buffer
+as it is now and the index of the last compile. It never edits the doc and sends
+nothing by itself. `lsp = false` in `setup()` turns it off.
+
+**Completion**, through your completion plugin's LSP source:
+
+| where | what it offers |
+|---|---|
+| after `@` (also in a note) | the doc's settings with their values, then what [Anchors](#anchors) completes: files, `diff`, `turn:N`... |
+| inside `{ }` | the field names of the doc's other `{ }` lines |
+| a line's name | the app's code that no concept covers yet (with what it does), then the names the doc already has |
+| anywhere else | nothing |
+
+**`gr`**: where the concept on the line is used: its code, then its tests, then
+the other doc lines with the same name. On an `@NAME` or a key under `settings`:
+the setting, then the lines that use it. Pick one (`vim.ui.select`) and it opens
+in the current window; `<C-o>` comes back. No quickfix window, no split.
+
+**Code actions** (`gra`, or your own key), on a line or a selection. Nothing
+runs until you pick one:
+
+- `Build NAME (code: 2, tests: 16, shares code with: 3)`: the usual preview
+  (see [Build](#build)); `:w` there sends it. A concept the index does not have
+  says `(not compiled yet)`.
+- `Expand NAME from its code (asks the model)`: `:Aic expand` (see
+  [Expand](#expand)); one concept that has code.
+- `Show the tests that reach NAME (16)`: `:Aic tests`, when there are some.
+
+**Symbols** (`gO`, or your picker): the doc's tree, each concept with its status.
+
+**Checks**, as you type: warnings with the source `aic check` (not a command),
+plain rules about the text. What the code does is still the compile's to judge,
+on `:w`; its diagnostics are kept apart.
+
+| it warns about | why |
+|---|---|
+| the same name twice under one parent | two concepts with one path; it names the other line |
+| an `@NAME` (outside a note) that is no setting and no anchor | nothing to jump to or to check it against: a typo, or not under `settings` yet |
+| an indentation that matches no level above | the line's parent is not the one it looks like |
+| tabs and spaces mixed in the indentation | the levels depend on the tab width |
+| a `{` with no `}` on its line | a shape is one line |
+
+**Keys**: in a concept doc `gd`, `K` and `gt` stay aic's when a plugin maps them
+as a language server attaches (lsp-zero does), where aic had set them. `gr` is
+aic's there too. `keymaps = false` maps none of them.
 
 ## Expand
 
@@ -754,9 +809,10 @@ diffed against the snapshot and one line is appended to `human.jsonl`:
 ```sh
 cd aic/nvim
 nvim --headless -u NONE -l tests/smoke.lua
+nvim --headless -u NONE -l tests/lsp.lua   # the language server and the instant hover
 ```
 
-This builds a temporary project with a fake `aic` executable and checks the
+`tests/smoke.lua` builds a temporary project with a fake `aic` executable and checks the
 single-window views (a sweep runs every command and `<prefix>` key and
 asserts one tab, one window, no quickfix window, no pinned window; `<C-^>`
 back from each view, `<C-o>` back to the trace line; views never take over the

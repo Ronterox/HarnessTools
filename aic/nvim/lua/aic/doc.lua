@@ -644,6 +644,11 @@ end
 
 -- Set up a doc buffer (called from BufReadPost/BufNewFile).
 function M.attach(buf)
+  if config.options.lsp and api.nvim_buf_get_name(buf):sub(-4) == '.aic' then
+    vim.schedule(function() -- (after the doc is shown, and explore.attach's keys; again on :e, which detaches it)
+      require('aic.lsp').attach(buf)
+    end)
+  end
   if vim.b[buf].aic_doc then
     return
   end
@@ -651,7 +656,7 @@ function M.attach(buf)
   vim.bo[buf].swapfile = false
   watch_dir(vim.fs.dirname(api.nvim_buf_get_name(buf))) -- (a worker's rewrite reloads it, or is warned about)
   require('aic.anchors').attach(buf)
-  -- (no LSP attaches here, so no gl: aic's, unless there is one; an LSP's later replaces it)
+  -- (aic's own gl, unless there is one; a language server's on_attach may map its own over it)
   if config.options.keymaps and api.nvim_buf_call(buf, function()
     return vim.fn.maparg('gl', 'n') == ''
   end) then

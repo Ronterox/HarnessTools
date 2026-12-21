@@ -15,6 +15,9 @@ M.defaults = {
   prefix = '<leader>z',
   -- install default keymaps under `prefix`
   keymaps = true,
+  -- in concept docs, aic as a language server inside Neovim (no process): completion, references, code
+  -- actions, symbols and checks as you type (false: none of it)
+  lsp = true,
   -- usage winbar on the aic views (history, questions, docs)
   winbar = true,
   -- history view: turns start 'closed' (headers only) or 'open'; <CR> on a

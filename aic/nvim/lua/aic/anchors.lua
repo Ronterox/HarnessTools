@@ -296,26 +296,48 @@ function M.follow_concept(prefer)
   return true
 end
 
+-- A concept doc's settings: { [NAME] = { line (1-based), col (0-based), value } }, from the `{ NAME: value }`
+-- lines of `settings`, its last section (`$NAME` stored as NAME).
+function M.settings(lines)
+  local out, inside = {}, false
+  for i, l in ipairs(lines) do
+    inside = inside or (l:match('^%s*settings(.?)') or 'no'):match('^%s?$') ~= nil
+    local close
+    if inside and l:match('^%s*{') then
+      l = l:gsub('%s//.*$', '') -- (its note)
+      close = l:match('.*()}') or #l + 1
+    end
+    local at = 1
+    while close do
+      local s, e, col, name = l:find('[{,]%s*()%$?([%w_][%w_%.]*)%s*:', at)
+      if not s or s > close then
+        break
+      end
+      at = e + 1
+      -- the value runs to the next `, NAME:` (it may have commas of its own)
+      local stop = l:find(',%s*%$?[%w_][%w_%.]*%s*:', at) or close
+      out[name] = out[name] or { line = i, col = col - 1, value = vim.trim(l:sub(at, stop - 1)) }
+    end
+  end
+  return out
+end
+
 -- Follow the anchor under the cursor (in a concept doc: else the concept's
 -- code). fallback=true: plain `gd` otherwise.
 function M.follow_cursor(fallback)
   local line, col = api.nvim_get_current_line(), api.nvim_win_get_cursor(0)[2]
-  -- in a concept doc, the `@NAME` / `$NAME` / word under the cursor, outside a `// note`
+  -- in a concept doc, the `@NAME` / `$NAME` / word under the cursor (dotted ones whole), outside a `// note`
   local s, e, w = 0, 0, nil
   repeat
-    s, e, w = line:find('(@?%$?[%w_]+)', e + 1)
+    s, e, w = line:find('(@?%$?[%w_][%w_%.]*)', e + 1)
   until not s or e > col
   w = vim.bo.filetype == 'aic' and s and s <= col + 1 and not line:sub(1, s):find('//', 1, true) and w or ''
-  local key, ref = w:gsub('^@?%$?', ''), w:sub(1, 1) == '@'
+  local key, ref = w:gsub('^@?%$?', ''):gsub('%.+$', ''), w:sub(1, 1) == '@'
   -- `@NAME` -> the NAME (or $NAME) key of a `{ }` line in `settings`, the doc's last section
-  local inside
-  for i, l in ipairs(ref and api.nvim_buf_get_lines(0, 0, -1, false) or {}) do
-    inside = inside or (l .. ' '):match('^%s*settings%s')
-    local c = inside and l:match('^%s*{') and l:match('[{,]%s*()%$?' .. vim.pesc(key) .. '%s*:')
-    if c then
-      vim.cmd("normal! m'")
-      return api.nvim_win_set_cursor(0, { i, c - 1 })
-    end
+  local set = ref and M.settings(api.nvim_buf_get_lines(0, 0, -1, false))[key]
+  if set then
+    vim.cmd("normal! m'")
+    return api.nvim_win_set_cursor(0, { set.line, set.col })
   end
   local a = M.anchor_at(line, col)
   if a then
@@ -412,23 +434,15 @@ function M.forget_paths()
   paths_cache = {}
 end
 
--- Project files and directories (relative, dirs end in `/`).
-function M.project_paths()
-  local r = root()
-  local hit = paths_cache[r]
-  if hit and uv.now() - hit.at < M.paths_ttl then
-    return hit.paths
-  end
+-- What project_paths answers for root `r`, from `git ls-files` (`res`; nil or failed: a walk, which calls
+-- `pause` now and then), remembered.
+local function list_paths(r, res, pause)
   if not M.paths_augroup then
     M.paths_augroup = api.nvim_create_augroup('aic_anchor_paths', { clear = true })
     api.nvim_create_autocmd({ 'BufWritePost', 'DirChanged' }, { group = M.paths_augroup, callback = M.forget_paths })
   end
   local files = {}
-  local okr, res = pcall(function()
-    return vim.system({ 'git', '-c', 'core.fsmonitor=', '-C', r, 'ls-files', '-co', '--exclude-standard' },
-      { text = true, timeout = M.paths_timeout }):wait()
-  end)
-  if okr and res.code == 0 then
+  if res and res.code == 0 then
     for _, f in ipairs(util.split(vim.trim(res.stdout or ''))) do
       local top = f:match('^[^/]+')
       if f ~= '' and not SKIP[top] then
@@ -446,6 +460,8 @@ function M.project_paths()
         table.insert(files, type == 'directory' and (name .. '/') or name)
         if #files >= 5000 then
           break
+        elseif pause and #files % 100 == 0 then
+          pause()
         end
       end
     end
@@ -469,16 +485,44 @@ function M.project_paths()
   return out
 end
 
-function M.omnifunc(findstart, base)
-  if findstart == 1 then
-    local before = api.nvim_get_current_line():sub(1, api.nvim_win_get_cursor(0)[2])
-    local s = before:match('.*()@[^%s@]*$')
-    if s and (s == 1 or before:sub(s - 1, s - 1):match(PREFIX)) then
-      return s - 1
-    end
-    return -3
+-- Project files and directories (relative, dirs end in `/`). With `cb`: git runs without waiting for it,
+-- then cb(paths); without: it is waited for.
+function M.project_paths(cb)
+  local r = root()
+  local hit = paths_cache[r]
+  if hit and uv.now() - hit.at < M.paths_ttl then
+    return cb and cb(hit.paths) or hit.paths
   end
-  local q = base:gsub('^@', '')
+  local function answer(res) -- (a walk lets Neovim go on between its steps: it can take 100 ms)
+    local co
+    co = coroutine.create(function()
+      cb(list_paths(r, res, function()
+        vim.defer_fn(function()
+          assert(coroutine.resume(co))
+        end, 1)
+        coroutine.yield()
+      end))
+    end)
+    assert(coroutine.resume(co))
+  end
+  local okr, git = pcall(vim.system,
+    { 'git', '-c', 'core.fsmonitor=', '-C', r, 'ls-files', '-co', '--exclude-standard' },
+    { text = true, timeout = M.paths_timeout }, cb and vim.schedule_wrap(answer))
+  if not cb then
+    return list_paths(r, okr and git:wait() or nil)
+  elseif not okr then -- (no git)
+    answer()
+  end
+end
+
+-- The 0-based column where the anchor being typed at the end of `before` starts, or nil.
+function M.start_of(before)
+  local s = before:match('.*()@[^%s@]*$')
+  return s and (s == 1 or before:sub(s - 1, s - 1):match(PREFIX)) and s - 1 or nil
+end
+
+-- The anchors that match `q` (typed after the `@`), as complete-items; `paths`: project_paths().
+function M.candidates(q, paths)
   local cands = { 'diff', 'diff:', 'staged', 'log', 'log:', 'show:HEAD', 'show:HEAD~1', 'turn:last' }
   local turns = {}
   for _, ev in ipairs(state.events or {}) do
@@ -489,7 +533,7 @@ function M.omnifunc(findstart, base)
     end
   end
   local prefix = q:match('^diff:') or q:match('^log:') or ''
-  for _, p in ipairs(M.project_paths()) do
+  for _, p in ipairs(paths) do
     table.insert(cands, prefix .. p)
   end
   local out = {}
@@ -503,6 +547,13 @@ function M.omnifunc(findstart, base)
   end
   vim.list_extend(out, rest)
   return out
+end
+
+function M.omnifunc(findstart, base)
+  if findstart == 1 then
+    return M.start_of(api.nvim_get_current_line():sub(1, api.nvim_win_get_cursor(0)[2])) or -3
+  end
+  return M.candidates((base:gsub('^@', '')), M.project_paths())
 end
 
 ---------------------------------------------------------------------------

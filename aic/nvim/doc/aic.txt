@@ -9,6 +9,7 @@ CONTENTS                                                *aic* *aic-contents*
      A. An existing project ........................... |aic-existing|
      B. A new project, from zero ...................... |aic-new|
   4. Concept docs ..................................... |aic-concepts|
+     Completion, references, checks ................... |aic-lsp|
   5. Every day: edit, save, build .................... |aic-loop|
   6. Exploring the app ................................ |aic-explore|
   7. Pages and looks .................................. |aic-ui|
@@ -163,6 +164,41 @@ describes is a warning. `gl` shows the diagnostics of the cursor line,
 opened: |:copen| is yours), and `:Aic fix` asks the compiler for edits to
 the doc that fix them, picked in a float.
 
+------------------------------------------------------------------------------
+COMPLETION, REFERENCES, CHECKS                                     *aic-lsp*
+
+A concept doc has a language server, `aic`, so the keys and plugins you use
+for code work there too. It runs inside Neovim: no process of its own, no
+model call. It never edits the doc and sends nothing by itself.
+`setup({ lsp = false })` turns it off.
+
+  completion      through your completion plugin. After `@`: the settings
+                  with their values, then files and the other anchors.
+                  Inside `{ }`: the field names other `{ }` lines use. A
+                  line's name: code no concept covers yet, then the names
+                  the doc has. In a note: nothing (but after `@`)
+  `gr`              where the concept is used: its code, its tests, other
+                  lines with the same name. On an `@NAME`: its setting and
+                  the lines that use it. Pick one, it opens in this window
+  code actions    (|gra|, or your own key) on a line or a selection: build
+                  it (the usual preview), expand it from its code (asks the
+                  model), show its tests. The title says how much code and
+                  how many tests it touches; nothing runs until you pick
+  symbols         (|gO|, or your picker) the tree, with each status
+
+As you type, warnings marked "aic check" point at the text itself:
+
+  - the same name twice under one parent (it names the other line);
+  - an `@NAME`, outside a note, that is no setting and no anchor;
+  - an indentation that matches no level above;
+  - tabs and spaces mixed in the indentation;
+  - a `{` with no `}` on its line.
+
+Whether the code does what a line says is still checked on |:w|.
+
+`gd`, `K` and `gt` stay aic's in a concept doc when a plugin such as lsp-zero
+maps them.
+
 ==============================================================================
 5. EVERY DAY: EDIT, SAVE, BUILD                                    *aic-loop*
 
@@ -301,6 +337,7 @@ Concept docs ~
   `:Aic diagnostics`               diagnostics -> quickfix     `<leader>ze`
   `:Aic fix`                       edits that fix them         `<leader>zf`
   `gl` `gd` `K` `gt`                 diagnostics, code, glance, tests
+  `gr`                             where it is used            |aic-lsp|
 
 Building ~
   `:Aic build[!] [TEMPLATE]`       send what is pending        `<leader>zB`
