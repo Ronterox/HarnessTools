@@ -1669,16 +1669,77 @@ def _mark(n: int, window: str | None) -> tuple[xutil.Win, dict]:
 
 
 @look_tool
-def clipboard(text: str | dict | list | int | float | bool | None = None) -> str:
-    """Get the clipboard (no args) or set it (text=). Paste with input('key', keys='ctrl+v').
-    A JSON object/list (e.g. Excalidraw clipboard JSON) can be passed as-is: it is stored as JSON text."""
+def clipboard(text: str | dict | list | int | float | bool | None = None, paste: bool = False,
+              window: str | None = None, x: int | None = None, y: int | None = None,
+              coords: str = "screen") -> str:
+    """Get the clipboard (no args) or set it (text=). A JSON object/list (e.g. Excalidraw clipboard
+    JSON) can be passed as-is: it is stored as JSON text.
+    paste=True pastes text= in one call: sets it, focuses window= (default: the active one), clicks
+    x,y first if given (coords='window': relative to window='s top-left), presses ctrl+v, then checks
+    that the app read the clipboard and what changed on screen. Not read: tried once more (some apps
+    and browser extensions, e.g. Firefox's Tridactyl, swallow the first ctrl+v). Never types it instead."""
+    if text is not None and not isinstance(text, str):  # clients parse JSON-looking strings into objects
+        text = json.dumps(text, ensure_ascii=False)
+    if paste:
+        if text is None:
+            raise RuntimeError("paste=True needs text= (what to paste)")
+        with _control():
+            return _paste(text, window, x, y, coords)
+    if window is not None or x is not None or y is not None:
+        raise RuntimeError("window=, x and y are for paste=True")
     if text is None:
         c = xutil.clipboard_get()
         return c if len(c) < 20000 else c[:20000] + "\n… (truncated)"
-    if not isinstance(text, str):  # clients parse JSON-looking strings into objects before calling
-        text = json.dumps(text, ensure_ascii=False)
     xutil.clipboard_set(text)
     return f"clipboard set ({len(text)} chars)"
+
+
+PASTE_READ_S = 1.5  # clipboard(paste=True): how long the app gets to read the clipboard after ctrl+v
+
+
+def _paste(text: str, window: str | None, x: int | None, y: int | None, coords: str) -> str:
+    """clipboard(paste=True). Proof of a paste: the app read the clipboard (xutil.clipboard_reads),
+    or, when that can't be known (another client owns the clipboard now), a visible change."""
+    if (x is None) != (y is None):
+        raise RuntimeError("paste: give both x and y (where to click first), or neither")
+    win = xutil.resolve_window(window) if window else _win_of(xutil.active_window_id())
+    def nl(s: str) -> str:  # xclip -o is read in text mode
+        return re.sub(r"\r\n?", "\n", s)
+    first = None
+    for n in (1, 2):
+        xutil.clipboard_set(text)
+        if nl(xutil.clipboard_get()) != nl(text):
+            raise RuntimeError("paste: the clipboard didn't read back what was set; nothing pasted")
+        if x is not None:
+            _do_input("click", x=x, y=y, coords=coords, window=win.hex)
+            try:  # what the click itself changes (a deselect) is not the paste
+                _wait("stable", window=win.hex, timeout=1, quiet_ms=150)
+            except RuntimeError:
+                pass
+        base = xutil.clipboard_reads()
+        before = _grab_win(win)
+        _do_input("key", keys="ctrl+v", window=win.hex)
+        reads, end = base, time.monotonic() + PASTE_READ_S
+        while base is not None and time.monotonic() < end:
+            reads = xutil.clipboard_reads()
+            if reads is None or reads > base:
+                break
+            time.sleep(0.02)
+        ch, line, _, _ = _screen_after(win, before, "change")
+        read = None if reads is None or base is None else reads > base
+        if read or (read is None and ch is not None):
+            how = ("the app read the clipboard" if read else
+                   "the clipboard changed owner, so whether the app read it is unknown")
+            again = f"; on try 2 ({first})" if n == 2 else ""
+            what = line.removeprefix("screen: ") if ch is not None else "no visible change (maybe off-screen)"
+            return f"pasted: {what}; {len(text)} chars, {how}{again}; {_status()}"
+        first = ("the app didn't read the clipboard after the first ctrl+v: something swallowed it, "
+                 "e.g. Tridactyl's <C-v>" if read is False else "no visible change after the first ctrl+v")
+    why = ("the app never read the clipboard: ctrl+v reached no paste target; click where the text "
+           "goes, or check window=" if read is False else "the clipboard changed owner meanwhile")
+    seen = f"; {line}" if ch is not None else ""
+    lead = "paste: no visible change after 2 tries" if ch is None else "paste: not pasted after 2 tries"
+    return f"{lead} ({why}{seen}); the text is still on the clipboard; {_status()}"
 
 
 # ---------------------------------------------------------------- game mode

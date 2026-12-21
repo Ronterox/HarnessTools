@@ -1314,8 +1314,70 @@ def clipboard_get() -> str:
         return ""
 
 
-def clipboard_set(text: str) -> None:
-    # xclip forks to serve the selection; don't wait on its stdout.
-    p = subprocess.Popen(["xclip", "-selection", "clipboard", "-i"], stdin=subprocess.PIPE, env=env(),
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    p.communicate(text.encode(), timeout=5)
+# The CLIPBOARD owner deskpilot started last: [(xclip Popen, its log, display)]. With -verbose xclip
+# stays in the foreground (own session: it outlives us, as the forking default did), serves the text
+# until another client takes the clipboard, then exits, and logs "request number N" once N-1 data
+# transfers are done (TARGETS queries don't count): clipboard_reads() tells whether an app really
+# read the text. A ctrl+v that an extension swallows (Tridactyl's <C-v>) reads nothing.
+_clip: list = []
+
+
+def _clip_log(path: str) -> str:
+    try:
+        with open(path, errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def clipboard_set(text: str, timeout: float = 5) -> None:
+    """Own the clipboard with text; returns once xclip serves it."""
+    import tempfile
+    from . import procs  # procs imports xutil
+    procs.private_dir(procs.LOG_DIR)
+    fd, log = tempfile.mkstemp(prefix="clip-", suffix=".log", dir=procs.LOG_DIR)
+    with os.fdopen(fd, "w") as f:
+        p = subprocess.Popen(["xclip", "-selection", "clipboard", "-i", "-verbose"], stdin=subprocess.PIPE,
+                             stdout=f, stderr=f, env=env(), start_new_session=True)
+    try:
+        p.stdin.write(text.encode())
+        p.stdin.close()
+        deadline = time.monotonic() + timeout
+        while "request number 1" not in _clip_log(log):  # printed after it took the selection
+            if p.poll() is not None:
+                raise RuntimeError(f"xclip failed: {_clip_log(log).strip()[-200:] or p.returncode}")
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"xclip did not take the clipboard within {timeout:g}s")
+            time.sleep(0.005)
+    except BaseException:
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+        os.unlink(log)
+        raise
+    old, _clip[:] = _clip[:], [(p, log, _display)]
+    for op, olog, _ in old:
+        op.poll()  # reaped once it has lost the selection (to the new owner, just now)
+        try:
+            os.unlink(olog)
+        except OSError:
+            pass
+
+
+@atexit.register
+def _clip_unlink() -> None:
+    """Only we read the log: gone with us (xclip keeps serving, writing to the unlinked file)."""
+    for _, log, _ in _clip:
+        try:
+            os.unlink(log)
+        except OSError:
+            pass
+
+
+def clipboard_reads() -> int | None:
+    """Data transfers (pastes, read-backs) served from the last clipboard_set's text; None when
+    unknown: nothing set on this display yet, or another client owns the clipboard now."""
+    if not _clip or _clip[0][2] != _display or _clip[0][0].poll() is not None:
+        return None
+    n = re.findall(r"request number (\d+)", _clip_log(_clip[0][1]))
+    return int(n[-1]) - 1 if n else 0
