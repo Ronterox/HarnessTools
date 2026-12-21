@@ -4,9 +4,15 @@
 # - --strict-mcp-config + --mcp-config: loads ONLY the deskpilot MCP server
 # - ENABLE_TOOL_SEARCH=false: loads deskpilot's tools upfront (no ToolSearch round-trips; sequence/run/clipboard visible immediately)
 # - --dangerously-skip-permissions: yolo mode (no permission prompts)
+# - --settings: re-adds only the voice keys and skipDangerousModePermissionPrompt from
+#   ~/.claude/settings.json, which --setting-sources "" would otherwise drop (voice mode
+#   silently stays off; the bypass-permissions warning appears on every start)
 here=$(dirname "$(readlink -f "$0")")
+voice=$(jq -c '{voice, voiceEnabled, skipDangerousModePermissionPrompt} | with_entries(select(.value != null))' \
+  "$HOME/.claude/settings.json" 2>/dev/null) || voice='{}'
 ENABLE_TOOL_SEARCH=false exec claude \
   --setting-sources "" \
+  --settings "$voice" \
   --strict-mcp-config \
   --mcp-config "$here/../deskpilot.mcp.json" \
   --dangerously-skip-permissions \
