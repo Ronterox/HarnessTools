@@ -1017,6 +1017,22 @@ def _clear_stuck_modifiers() -> None:
         xutil.run("xdotool", "key", "F24", *(w for k in stuck for w in ("keyup", k)))
 
 
+_RECENT: dict = {}  # window id -> deskpilot's last inputs there, drawn on the text map (textmap inputs=)
+
+
+def _remember(win, kind, x, y, x2=None, y2=None, text=None) -> None:
+    """Note a sent click/drag/type/key/scroll on win; typing lands where the last click was."""
+    if win is None or kind not in ("click", "drag", "type", "key", "scroll"):
+        return
+    ring = _RECENT.setdefault(win.id, [])
+    at = (x, y) if x is not None and y is not None else None
+    if kind == "type" and at is None:
+        at = next((e["at"] for e in reversed(ring) if e["kind"] == "click"), None)
+    ring.append({"t": time.time(), "kind": kind, "at": None if kind == "key" else at,
+                 "to": (x2, y2) if kind == "drag" else None, "text": text})
+    del ring[:-8]
+
+
 def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None, button="left",
               count=1, direction="down", amount=3, window=None, hold_ms=xutil.HOLD_MS,
               coords="screen", find=None, mark=None, win: xutil.Win | None = None, target=None,
@@ -1142,6 +1158,7 @@ def _do_input(a: str, *, keys=None, text=None, x=None, y=None, x2=None, y2=None,
             raise RuntimeError("drag needs x2 and y2")
         osd.show(f"dragging {x},{y} → {x2},{y2}", px, py)
         xutil.drag(x, y, x2, y2, button)
+    _remember(target, a, x, y, x2, y2, text if a == "type" else keys)
     went = f"; went to {target.title!r}" if target is not None and not window else ""
     at = f" at {pointspec.fmt(x, y, target)}{found}" if a in ("click", "move") else ""
     if a == "drag":
@@ -1475,6 +1492,21 @@ def _grab_win(win: xutil.Win):
     return vision.grab((win.x, win.y, win.w, win.h))
 
 
+def _map_objects(win: xutil.Win, img) -> tuple[list | None, list | None]:
+    """(objects.detect() of win, the OCR lines it used) for the text map, so it OCRs once; (None, None)
+    if that module is missing or fails."""
+    try:
+        from . import objects
+    except ImportError:
+        return None, None
+    try:
+        lines = vision.ocr_lines((win.x, win.y, win.w, win.h), img=img)
+        with _A11Y_LOCK:
+            return objects.detect(win, img=img, lines=lines), lines
+    except Exception:
+        return None, None
+
+
 def _screen_after(win: xutil.Win, before, after: str, settle: bool = True):
     """after= of input()/act(): once win settled (<= 3 s), (change, 'screen: ...' line, text map or None,
     (note, JPEG Image) or None) for after='change' | 'shot' | 'map'."""
@@ -1493,7 +1525,9 @@ def _screen_after(win: xutil.Win, before, after: str, settle: bool = True):
     if after == "map":
         try:
             from . import textmap
-            mp = textmap.text_map((win.x, win.y, win.w, win.h), img=img)
+            objs, lines = _map_objects(win, img)
+            mp = textmap.text_map((win.x, win.y, win.w, win.h), img=img, ocr_lines=lines, objects=objs,
+                                  inputs=list(_RECENT.get(win.id, ())))
         except Exception as e:  # the input was sent: report, don't fail the call
             mp = f"map: unavailable ({type(e).__name__}: {e})"
     elif after == "shot":
@@ -1790,20 +1824,28 @@ def read_screen(window: str | None = None, region: str | None = None, find: str 
     monitor name | 'screen' (overrides window).
     find: only return lines containing this text. format='json': {"lines": [{"x", "y", "text"}], "region"}.
     map=True: instead a ~120-column text map of the layout (text where it is, [buttons] _fields_,
-    # strokes/icons, ░ fills/images, blank = empty background, screen-px rulers): where things and free
-    space are, without a screenshot. format='json': {"map", "region"}."""
+    # strokes/icons, ░ fills/images, blank = empty background): where things and free space are,
+    without a screenshot. Of a window: objects as ┌o12 label┐ boxes, deskpilot's recent inputs there
+    (✕ click, ●··➜ drag, ⌨ typed), window-px (w:) rulers; of a region: screen-px rulers.
+    format='json': {"map", "region"}."""
     if map and find:
         raise RuntimeError("map=True shows the whole layout; find= is for the lines (pick one)")
     osd.hide()
     rect = _rect(window, region)
     if map:
         from . import textmap
-        els = None
+        els = img = objs = lines = recent = win = None
         if not region:
-            with _A11Y_LOCK:
-                with contextlib.suppress(Exception):
-                    els = _elements(xutil.resolve_window(window))
-        text = textmap.text_map(rect, elements=els)
+            with contextlib.suppress(Exception):
+                win = xutil.resolve_window(window)
+        if win is not None:   # a window: its objects as boxes, deskpilot's inputs there, window-px rulers
+            img = vision.grab(rect)
+            (objs, lines), recent = _map_objects(win, img), list(_RECENT.get(win.id, ()))
+            if objs is None:
+                with _A11Y_LOCK:
+                    with contextlib.suppress(Exception):
+                        els = _elements(win)
+        text = textmap.text_map(rect, img=img, ocr_lines=lines, elements=els, objects=objs, inputs=recent)
         return {"ok": True, "region": list(rect), "map": text} if format == "json" else text
     if format == "json":
         lines = vision.ocr_lines(rect)
