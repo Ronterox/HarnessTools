@@ -1,0 +1,10 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with high effort
+ ▝▝   ▝▝   /work/notes
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+   xxxxxx:xxxxxx    0 tokens
+  xxxxx: xxxx 0.0 | xxx:[----------]0%
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents

@@ -117,7 +117,7 @@ session, whose id everywhere (attached, receipts, `back.sid`, `--session`,
 
 ### Starting a worker
 
-`aic start [--json]` prints `{"session_id", "started", "pane", "where",
+`aic start [--json] [--wait] [--new]` prints `{"session_id", "started", "pane", "where",
 "notice"}` (`notice`: a line for the human, or null; without `--json` on stderr).
 
 - A live worker (a record not `ended` whose process still owns its terminal):
@@ -128,15 +128,59 @@ session, whose id everywhere (attached, receipts, `back.sid`, `--session`,
   window of the current tmux session that takes no focus, or outside tmux in a
   new detached session `aic-<project>-<id>`. `where` says how to see it. Then
   it waits, 30 s at most, for the hook's record and the input box, and attaches.
-- Calls take turns (`.aic/start.lock`): two at once start one.
+- **`--wait`:** while the new claude asks something, it goes on waiting for the
+  human's answer there, however long that takes. Each new question is a line on
+  stdout first, flushed: `{"waiting": "the new claude asks whether you trust
+  this folder", "where": "tmux window @1", "pane": "%1", "session_id"}` (without
+  `--json` on stderr). The last line is the object above. A claude the human
+  opened that still asks something, in a tmux pane, is waited for in the same
+  way instead of failing: `"the claude you opened asks ..."`, no `session_id`
+  (not known yet), `started: false` at the end.
+- **`--new`:** starts one more, whatever runs. It is attached only when no live
+  session was; else the attached one is pinned first (auto-attach would go to
+  the newest): `aic attach --auto` unpins.
+- **A claude handed to no caller:** choosing and launching take turns
+  (`.aic/start.lock`), and what is launched is written down
+  (`start/new.json`, with its pid and start time) before it is waited for. So
+  two calls at once start one (two with `--new` start two): one says `started:
+  true`, the other false. When the call ends early (a question without
+  `--wait`; SIGTERM, or with `--wait` the process that started it going away:
+  exit 143), the next `aic start` waits for that same claude
+  and returns it with `started: true`, never a second one. It is forgotten once
+  its process is gone or the human prompted it themselves. A live worker comes
+  before it, except for `--new`, which takes it first.
 - It fails with one line that says what to do, and never types into that pane:
   no hooks (`aic init`), no tmux, no `claude`, claude exited, claude asks
-  something (whether the folder is trusted, a login, any other question), no
-  report from the hook in time. A claude that runs at the root without a
-  record (it waits at such a question, or started before `aic init`) is an
-  error too, not a reason to start a second one.
+  something and there is no `--wait` (whether the folder is trusted, a login,
+  any other question), no report from the hook in time. A claude aic did not
+  launch that runs at the root without a record (it waits at such a question, or
+  started before `aic init`) is an error too, not a reason to start a second one
+  (`--new` starts it; `--wait` waits for one that shows a question).
 - A `worker_cmd` in the project's `.aic/settings.json` is never run (it may have
   come with the repo): `notice` says it was ignored.
+
+### Going to a worker
+
+`aic show [--session SID]` switches the human's tmux client (the one `$TMUX_PANE`
+is in) to the worker's session, window and pane, and says so in one line. No key
+is sent. Without `--session`: a claude that has not reported yet and asks
+something (one `aic start` launched, or the human's own in a tmux pane), else a
+live worker whose screen shows a dialog, else the attached one, else one that
+has not reported. Outside
+tmux, in another tmux server or with no client: it prints the `tmux [-S SOCKET]
+attach -t SESSION:WINDOW` to run instead, exit 0. Not running, or not in tmux: an error.
+
+### What the worker may run unasked
+
+`aic init --allow CMD` (repeatable) adds `Bash(CMD:*)` to `permissions.allow` of
+`.claude/settings.local.json`, once, and changes no other setting; nothing is ever
+allowed without the flag. Refused before anything is written: an empty CMD, one
+with shell metacharacters, an interpreter or shell that names no script or
+`-m MODULE` (`python3 -W ignore`, `bash -c ...`), a runner that names no command
+(`uv run`, `npm exec`; `uv run pytest` is fine), debuggers, and commands that run
+others (`env`, `sudo`, `xargs`...). Without the
+flag, `aic init` names the line to run when the project's own `start` file has a
+`test` command that is not allowed yet.
 
 ## trace.jsonl events
 
@@ -388,6 +432,40 @@ the body, pasted under the header: {{doc}}, {{diff}}, … anywhere
   (check, type, record under one lock). Editing the body in a preview does not
   change what is recorded as sent: a `marks_sent` send records the doc as
   rendered.
+- **What aic types into:** only the worker's own input box, and only an empty
+  one: a `❯` line at the left edge between the last two rules (`───`), with no
+  option list and no line of keys with `esc to cancel` under them (what a status line
+  says there does not matter). A dim or grey placeholder counts as
+  empty. What the worker's own words say above it ("Would you like to ...?") does
+  not matter. In the way are: a dialog, text in the box (the human's draft, or
+  what a failed send left there: aic never erases it), the list of agents
+  (typing there starts a new session), a subagent's view (its box says `Message
+  @NAME…`, or the `●` in the list under it is not on `main`), another view, tmux's copy mode, and any
+  screen aic does not know. A send that meets one fails; with
+  `aic submit --wait`, before the first key is typed, it is waited on. Each new
+  one is a line on stdout (without `--json` on stderr), flushed:
+  `{"waiting": "Bash command: python3 -m unittest", "pane": "%1",
+  "session_id"}`: the dialog's question as far as the screen shows it (`a
+  question` when it does not), or `the worker's input box has text in it: send or
+  clear it` (a prompt that aic typed and did not send: `... clear it there, don't send
+  it`), `the worker shows its list of agents`, `the worker shows a subagent
+  (@NAME)`, `something aic does not know
+  (no input box)`... The pane is read twice a second and no lock is held. When two
+  looks in a row show an empty box, every check above runs again (session,
+  receipt, stale diff) and it is sent; the last line is the usual result. The
+  session ends meanwhile: `written for session ..., which is not running`. SIGTERM
+  while waiting: exit 143, nothing typed; from the first key on the delivery is
+  finished and reported as usual. The process that started it going away (an
+  editor killed outright) stops it like SIGTERM.
+- **From the first key on** nothing is typed twice. The box must hold exactly the
+  header before the body is pasted, and exactly the header and the paste before
+  Enter (white space aside: it wraps; the paste folded as `[Pasted text #N +M
+  lines]`, or as it is). A dialog, or anything else in the box, ends the send:
+  not sent, and the error says to clear what is left in the box.
+- **After Enter** it counts as sent: all of the above is recorded, exit 0. What aic
+  could not see is in the result as `"warning"` (without `--json` on stderr):
+  `sent, but not confirmed: look at the worker` (not in its transcript within 5
+  s), or `sent, but the running tool was not interrupted: ...` (`--now`).
 
 ## Write grants
 
@@ -685,9 +763,10 @@ instructions, with the data placed anywhere: {{doc}} … {{activity}}
 
 ## Asking a copy of the worker
 
-`aic ask --fork [--turn N] [--concept KEY [--doc D] | --unit ID] [--json]
-[--dry-run] QUESTION` (`compiler.ask_fork`) asks a copy of the worker's own
-session (`claude -p --resume <worker> --fork-session`), so it knows what the
+`aic ask --fork [--session SID] [--turn N] [--concept KEY [--doc D] | --unit ID]
+[--json] [--dry-run] QUESTION` (`compiler.ask_fork`) asks a copy of the worker's own
+session (`claude -p --resume <worker> --fork-session`; `--session`: which worker,
+default the attached one; copies, chat.md and usage are per session), so it knows what the
 worker knows. The worker never notices: its transcript and pane are not
 written, and it may be in the middle of a tool call.
 
@@ -1529,7 +1608,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic init [--allow CMD]...` | create `.aic/`, install hooks into `.claude/settings.local.json`, set up the readers engine's venv when it is missing (downloads its pinned packages once); `--allow`: the worker may run CMD unasked (see What the worker may run unasked) | message |
 | `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, reachable, attached, pinned}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
-| `aic start [--json]` | attach to the project's live worker; when there is none, start `claude` in a detached tmux window first (see Starting a worker) | one line / JSON |
+| `aic start [--json] [--wait] [--new]` | attach to the project's live worker; when there is none, start `claude` in a detached tmux window first; `--new`: start one more; `--wait`: wait while it asks something (see Starting a worker) | one line / JSON (`--wait`: `{"waiting"}` lines first) |
+| `aic show [--session SID]` | bring the human's tmux client to a worker's window, or say how to attach (see Going to a worker) | one line |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
 | `aic watch [--no-auto-compile]` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Recompiles the concept docs after a worker's turn (Concepts, After a turn; not with `--no-auto-compile`). Exits when stdin closes or on SIGTERM (stopping those compiles). Writes watch.pid. | log lines |
 | `aic compile --after-turn SID` | (run by `aic watch`) every concept doc with an index, once, recording what the turn built (Concepts, After a turn) | one line per doc |
@@ -1537,7 +1617,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |
 | `aic compile FILE [-v] [--reset] [--color auto\|always\|never] [--print]` | FILE (any file, see Files) → its own compiler session → files/<path>/diagnostics.json. `-v`: the compiler runs with `--output-format stream-json` and each step is printed as it happens (`Reading`/`Searching`/`Listing` what, its in-between text, `Failed` tool calls, `Finished` with time and cost). `--print`: the prompt only. Exit 1 when there are errors | nothing; rustc-style diagnostics on stderr |
 | `aic ask [--doc D] [--context-file F] [--whatif] [--template T] [--print] <question...>` | ask the chat compiler about doc D (default `spec`; it may not exist yet), through compiler template T (default `ask`; `whatif` with `--whatif`); appends to chat.md | answer markdown |
-| `aic ask --fork [--turn N] [--concept KEY [--doc D] \| --unit ID] [--json] [--dry-run] [--print] <question...>` | ask a read-only copy of the worker about a change (see Asking a copy of the worker); appends to chat.md | answer markdown / JSON |
+| `aic ask --fork [--session SID] [--turn N] [--concept KEY [--doc D] \| --unit ID] [--json] [--dry-run] [--print] <question...>` | ask a read-only copy of the worker about a change (see Asking a copy of the worker); appends to chat.md | answer markdown / JSON |
 | `aic fix [--doc D] [--from N --to M] [--content-file F] [--json] [--print]` | the compile session proposes edits to doc D that fix its diagnostics (with a range: only the items about those doc lines). F = the doc's text as the editor has it, unsaved edits included (default: the saved doc). Never edits anything. Errors if there are no diagnostics to fix | `fixes.D.json` content (`--json`), else a readable list |
 | `aic fix FILE [--all] [--warnings [-v]]` | apply the last compile's suggestions to FILE hunk by hunk with git's picker, skipping lines changed since the compile (see Files). `--warnings`: first ask the file's compiler session (template `fixfile`) for edits to the warnings that have no `fix` and no `no_fix`; `-v` shows that call's steps | git's picker; notes on stderr |
 | `aic concepts [--doc D] [--print]` | write the first concept doc `.aic/docs/D.aic` (default `app`) from the code (template `outline`); refuses when D exists as `.md` or `.aic` | one line |
@@ -1552,10 +1632,12 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic prompts [--json]` | list templates (the winning one per name) | JSON `[{name, source, overrides, path, description, header, requires, input, uses_input, uses_concept, marks_sent, writes_doc}]` (`overrides`: the sources it shadows); a broken one has `error` instead |
 | `aic prompts --compiler [--json]` | list compiler templates | JSON `[{name, source, overrides, path, builtin?, description, task, model}]` (`builtin`: the built-in of that name; `model`: the one that counts, null for project templates); a broken one has `error` |
 | `aic render --prompt P [--doc D] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--json]` | render template P for doc D: what a submit would send (works with no worker attached; sending it needs one). `build` (`plan`, `grill`) with no range: every pending concept (Concepts, Build). `--tests`/`--no-tests`: `{{tests}}`, remembered | `{header, body, receipt[, tests_forms][, warnings]}` (warnings also on stderr) |
-| `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open. | message |
-| `aic submit --rendered FILE\|- [--now]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt. It goes to the receipt's session or nowhere (see Prompt templates, Receipt). Every submit takes `--json` | message / `{"session_id", "title", "message"}` (`title`: the start of the id when it has none) |
-| `aic turn [N\|last] [--doc D] [--json]` | what the AI did in a turn of the attached worker, by concept, outside its scope first (see Turns; no model) | text / JSON |
-| `aic review accept\|back [--turn N] (--concept KEY [--doc D] \| --unit ID) [--seen EVENT] [--undo \| --reason TEXT] [--json]` | accept a concept's edits of a turn, or render the prompt that asks to put them back (never sent here; see Turns) | one line (`{"message"}`) / as `aic render` |
+| `aic submit [--doc D] [--prompt P] [--from N --to M] [--input TEXT] [--tests\|--no-tests] [--now] [--wait]` | render **built-in** template P (default `selection` with a range, else `spec`; project/user templates are never sent unseen: render them and use `--rendered`) and send it: type the header + paste the body into the worker pane; queued if busy (absorbed at the next tool call); `--now` = Claude Code send-now (interrupts the running tool). Refuses while a dialog is open or the worker's input box has text in it; `--wait`: waits until that is over (see Prompt templates, What aic types into). | message |
+| `aic submit --rendered FILE\|- [--now] [--wait]` | send a rendered prompt (`aic render --json`, header/body possibly edited; `-`: on stdin, as Neovim passes it); applies its receipt. It goes to the receipt's session or nowhere (see Prompt templates, Receipt). Every submit takes `--json` | message / `{"session_id", "title", "message"}` (`title`: the start of the id when it has none; `--wait`: `{"waiting"}` lines first; `warning`: sent, but look at the worker) |
+| `aic turn [N\|last] [--session SID] [--doc D] [--json]` | what the AI did in a turn of a worker (default: the attached one), by concept, outside its scope first (see Turns; no model) | text / JSON |
+| `aic turn --all [--doc D] [--json]` | the last turn of every live worker, the attached one first, and its earlier turns' changes that are not decided yet (see Turns) | text / JSON `{"turns": [...]}` |
+| `aic review accept --in-scope [--turn N] [--session SID] [--doc D] [--seen JSON] [--json]` | accept every pending change that is in the turn's scope (see Turns) | one line / `{"accepted", "skipped"}` |
+| `aic review accept\|back [--turn N] [--session SID] (--concept KEY [--doc D] \| --unit ID) [--seen EVENT] [--undo \| --reason TEXT] [--json]` | accept a concept's edits of a turn, or render the prompt that asks to put them back (never sent here; see Turns) | one line (`{"message"}`) / as `aic render` |
 | `aic grant [--json] \| --end` | the project's write grants (see Write grants), or end them all now | text / JSON / one line |
 | `aic hold` | set hold | message |
 | `aic continue [message...]` | clear hold; type `message` (default "continue") into worker pane | message |

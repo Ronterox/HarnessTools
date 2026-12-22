@@ -1,12 +1,15 @@
 """`aic start`: find the live worker, or start one in a detached tmux window.
 
 A fake `claude` reports through the real hook; tmux only on servers under a TMUX_TMPDIR of the test's own."""
+import contextlib
 import json
 import os
+import pty
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -22,9 +25,22 @@ from aic import paths, run, userstate, worker  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "aic")
 
-# starts as BIN/mode says: ok (reports, shows its input box), trust, login, question, silent, exit
+SCREENS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "screens")
+
+
+def screen(name):
+    '''A real Claude Code 2.1.354 screen (tmux capture-pane; NAME.ansi: with -e), trimmed.'''
+    with open(os.path.join(SCREENS, name if "." in name else name + ".txt"), encoding="utf-8") as f:
+        return f.read()
+
+
+# starts as BIN/mode says: ok (reports, shows its input box), trust, login, question (then as ok once a key is typed
+# there), silent (never reports), exit. Its screen: the file BIN/dialog-<sid> as long as it is there, else the input box
+# with what was typed since the last Enter or C-u (a paste as its placeholder). BIN/ambush becomes that dialog at the
+# first key, BIN/ambush-paste at a paste, BIN/ambush-enter at an Enter. Everything typed goes to BIN/typed-<sid>.
+# (<sid>: not started by aic: "mine", and plain BIN/typed)
 CLAUDE = r'''#!%s
-import json, os, subprocess, sys, time
+import json, os, select, subprocess, sys, termios, time
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
 mode = open(os.path.join(here, "mode")).read()
 with open(os.path.join(here, "log"), "a") as f:
@@ -32,17 +48,40 @@ with open(os.path.join(here, "log"), "a") as f:
 if mode == "exit":
     sys.exit(1)
 sid = sys.argv[sys.argv.index("--session-id") + 1] if "--session-id" in sys.argv else "mine"
-print({"trust": " Trust this folder?\n ❯ No, exit", "login": " Select login method:", "question":
-       " New MCP server found\n ❯ 1. Use it"}.get(mode, "Claude Code"), flush=True)
-if mode == "ok":
+t = termios.tcgetattr(0)
+t[0] &= ~termios.IXON  # (C-s is a key)
+t[3] &= ~(termios.ICANON | termios.ECHO)
+termios.tcsetattr(0, termios.TCSANOW, t)
+def show(text):
+    print("\x1b[2J\x1b[H" + text.rstrip("\n"), end="", flush=True)
+ask = {"trust": %r, "login": " Select login method:\n ❯ 1. Claude account\n   2. Console\n",
+       "question": " New MCP server found\n ❯ 1. Use it\n"}.get(mode)
+if ask:
+    show(ask)
+    os.read(0, 100)
+show("Claude Code")
+if mode != "silent":
     time.sleep(0.3)
     subprocess.run([%r], input=json.dumps({"hook_event_name": "SessionStart", "session_id": sid,
                                            "cwd": os.getcwd()}).encode())
-    print("❯\u00a0", end="", flush=True)
-got = sys.stdin.readline()
-open(os.path.join(here, "typed" if sid == "mine" else "typed-" + sid), "w").write(got)
-time.sleep(2)  # (what is pasted after the first line stays on the screen)
-''' % (sys.executable, BIN + "-hook")
+dialog, typed, was = os.path.join(here, "dialog-" + sid), "", None
+while True:
+    text = open(dialog).read() if os.path.exists(dialog) else "\n".join((
+        "Would you like to go on?", "─" * 40, "❯\u00a0" + typed, "─" * 40, "  status"))
+    if text != was:
+        show(text)
+        was = text
+    if select.select([0], [], [], 0.02)[0]:
+        got = os.read(0, 65536).decode()
+        enter, paste = got in ("\n", "\r"), len(got) > 1 and "\n" in got
+        for name, now in (("ambush", True), ("ambush-paste", paste), ("ambush-enter", enter)):
+            if now and os.path.exists(os.path.join(here, name)):
+                os.rename(os.path.join(here, name), dialog)
+        typed = "" if enter or got == "\x15" else typed + (
+            "[Pasted text #1 +%%d lines]" %% got.count("\n") if paste else got.replace("\x18\x13", ""))
+        with open(os.path.join(here, "typed" if sid == "mine" else "typed-" + sid), "a") as f:
+            f.write(got)
+''' % (sys.executable, screen("trust"), BIN + "-hook")
 
 
 needs_tmux = unittest.skipUnless(shutil.which("tmux") and os.path.isdir("/proc/self"), "needs tmux and /proc")
@@ -77,12 +116,27 @@ class Tmux(unittest.TestCase):
     def tmux(self, *args):
         return subprocess.run(["tmux", *args], capture_output=True, text=True, env=self.env)
 
-    def popen(self):
-        return subprocess.Popen([sys.executable, BIN, "start", "--json"], cwd=self.root, env=self.env, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def popen(self, *flags):
+        p = subprocess.Popen([sys.executable, BIN, "start", "--json", *flags], cwd=self.root, env=self.env, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
+        return p
 
-    def start(self):
-        p = self.popen()
+    def open(self):
+        """A claude the human opens themselves in tmux session `mine`. -> its pane, once it shows something."""
+        pane = self.tmux("-f", "/dev/null", "new-session", "-d", "-P", "-F", "#{pane_id}", "-s", "mine", "-c",
+                         self.root.replace("#", "##"), "claude").stdout.strip()
+        end = time.time() + 15
+        while not self.tmux("capture-pane", "-p", "-t", pane).stdout.strip() and time.time() < end:
+            time.sleep(0.05)
+        return pane
+
+    def answer(self, pane):
+        """The human's own key in the claude that asks."""
+        self.assertEqual(self.tmux("send-keys", "-t", pane, "Enter").returncode, 0)
+
+    def start(self, *flags):
+        p = self.popen(*flags)
         out, err = p.communicate(timeout=60)
         self.assertEqual((p.returncode, err), (0, ""))
         return json.loads(out)
@@ -157,13 +211,161 @@ class StartTest(Tmux):
                            ("question", "a question")):
             with self.subTest(mode):
                 self.mode(mode)
-                self.fails("the new claude asks " + asks, "answer it in `tmux attach -t aic-", "try again")
+                line = self.fails("the new claude asks " + asks, "answer it in `tmux attach -t aic-", "try again")
                 n = len(self.log())
-                self.fails("claude already runs here (pid ", "has not reported to aic")  # not a second one
+                self.assertEqual(self.fails("the new claude asks "), line)  # not a second one
                 self.assertEqual(len(self.log()), n)
                 self.assertEqual([f for f in os.listdir(self.bin) if f.startswith("typed")], [])
                 self.tmux("kill-server")
                 time.sleep(0.3)
+
+    def test_a_failed_starts_claude_is_the_next_ones(self):
+        self.mode("trust")
+        self.fails("whether you trust this folder")
+        self.answer(self.tmux("list-panes", "-a", "-F", "#{pane_id}").stdout.strip())
+        r = self.start()
+        self.assertEqual((r["session_id"], r["started"]), (self.log()[0]["argv"][1], True))
+        self.assertIn("tmux attach -t aic-", r["where"])
+        self.assertEqual(self.start(), dict(r, started=False, where=None))  # (handed over once)
+        self.assertEqual(len(self.log()), 1)
+
+    def test_wait_goes_on_when_the_question_is_answered(self):
+        for mode, asks in (("trust", "whether you trust this folder"), ("login", "you to log in")):
+            with self.subTest(mode):
+                self.mode(mode)
+                p = self.popen("--wait")
+                q = json.loads(p.stdout.readline())
+                self.assertEqual(q["waiting"], "the new claude asks " + asks)
+                self.assertIn("tmux attach -t aic-", q["where"])
+                time.sleep(0.6)
+                self.assertIsNone(p.poll())
+                self.answer(q["pane"])
+                out, err = p.communicate(timeout=60)
+                self.assertEqual((p.returncode, err, out.count("\n")), (0, "", 1))  # (the question was told once)
+                r = json.loads(out)
+                self.assertEqual((r["started"], r["pane"], r["session_id"]), (True, q["pane"], q["session_id"]))
+                self.assertEqual(paths.attached(self.root), r["session_id"])
+                self.tmux("kill-server")
+                time.sleep(0.3)
+
+    def test_a_stopped_wait_leaves_its_claude_to_the_next(self):
+        self.mode("trust")
+        p = self.popen("--wait")
+        q = json.loads(p.stdout.readline())
+        p.terminate()
+        self.assertEqual((p.communicate(timeout=20), p.returncode), (("", ""), 143))
+        p = self.popen("--wait")
+        self.assertEqual(json.loads(p.stdout.readline()), q)
+        self.answer(q["pane"])
+        r = json.loads(p.communicate(timeout=60)[0])
+        self.assertEqual((r["session_id"], r["started"]), (q["session_id"], True))
+        self.assertEqual(len(self.log()), 1)
+
+    def test_a_killed_editors_wait_ends(self):
+        self.mode("trust")
+        p = subprocess.Popen([sys.executable, "-c", "import subprocess, sys; subprocess.run(sys.argv[1:])",
+                              sys.executable, BIN, "start", "--json", "--wait"], cwd=self.root, env=self.env, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
+        q = json.loads(p.stdout.readline())
+        p.kill()
+        self.assertEqual(p.communicate(timeout=20), ("", ""))  # (its pipes closed: it has ended)
+        self.answer(q["pane"])
+        r = self.start()
+        self.assertEqual((r["session_id"], r["started"], len(self.log())), (q["session_id"], True, 1))
+
+    def test_wait_for_the_claude_the_human_opened(self):
+        self.mode("trust")
+        pane = self.open()
+        self.fails("claude already runs here (pid ", "answer what it asks there")
+        p = self.popen("--wait")
+        q = json.loads(p.stdout.readline())
+        self.assertEqual((q["waiting"], q["pane"], sorted(q)), (
+            "the claude you opened asks whether you trust this folder", pane, ["pane", "waiting", "where"]))
+        self.assertRegex(q["where"], "^`tmux attach -t mine:@[0-9]+`$")
+        self.answer(pane)
+        out, err = p.communicate(timeout=60)
+        self.assertEqual((p.returncode, err), (0, ""))
+        r = json.loads(out)
+        self.assertEqual((r["session_id"], r["started"], r["pane"], r["where"]), ("mine", False, pane, None))
+        self.assertEqual((paths.attached(self.root), len(self.log())), ("mine", 1))
+
+    def test_an_opened_claude_that_ends_or_asks_nothing(self):
+        self.mode("trust")
+        self.open()
+        p = self.popen("--wait")
+        p.stdout.readline()
+        self.tmux("kill-session", "-t", "mine")
+        self.assertEqual((p.communicate(timeout=20), p.returncode), (
+            ("", "aic: the claude you opened has ended; try again\n"), 1))
+        self.mode("silent")  # (as one opened before `aic init`: it never reports)
+        self.open()
+        p = self.popen("--wait")
+        out, err = p.communicate(timeout=20)
+        self.assertEqual((p.returncode, out), (1, ""))
+        self.assertIn("has not reported to aic", err)
+        self.assertEqual(len(self.log()), 2)
+
+    def test_two_waits_at_once_start_one(self):
+        self.mode("trust")
+        ps = [self.popen("--wait"), self.popen("--wait")]
+        qs = [json.loads(p.stdout.readline()) for p in ps]
+        self.assertEqual(qs[0], qs[1])
+        self.answer(qs[0]["pane"])
+        rs = [json.loads(p.communicate(timeout=60)[0]) for p in ps]
+        self.assertEqual(sorted(r["started"] for r in rs), [False, True])
+        self.assertEqual({r["session_id"] for r in rs}, {qs[0]["session_id"]})
+        self.assertEqual(len(self.log()), 1)
+
+    def test_a_remembered_claude_that_is_gone_or_another_process(self):
+        self.mode("trust")
+        self.fails("asks whether")
+        self.tmux("kill-server")
+        time.sleep(0.3)
+        self.fails("asks whether")  # (gone: a new one)
+        self.assertEqual(len(self.log()), 2)
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            new = userstate.path(self.root, "start", "new.json")
+            left = userstate.read_json(new)
+            self.assertEqual(len(left), 1)
+            left[0]["claude"][1] = "1"  # (its pid, but not started when it was)
+            userstate.write_json(new, left)
+        self.fails("claude already runs here (pid ", "has not reported to aic")
+        self.assertEqual(len(self.log()), 2)
+
+    def test_new_starts_one_more_and_leaves_the_attached_one(self):
+        one = self.start("--new")  # (none runs: like start)
+        self.assertEqual(paths.attached(self.root), one["session_id"])
+        two = self.start("--new")
+        self.assertTrue(two["started"])
+        self.assertNotEqual(two["session_id"], one["session_id"])
+        self.assertEqual(paths.attached(self.root), one["session_id"])
+        self.assertEqual({w["session_id"] for w in worker.live(self.root)}, {one["session_id"], two["session_id"]})
+        self.assertEqual(self.start(), dict(one, started=False, where=None))
+        ps = [self.popen("--new"), self.popen("--new")]
+        rs = [json.loads(p.communicate(timeout=60)[0]) for p in ps]
+        self.assertEqual(([r["started"] for r in rs], len({r["session_id"] for r in rs})), ([True, True], 2))
+        self.assertEqual(len(self.log()), 4)
+
+    def test_new_takes_the_one_nobody_got_unless_it_is_in_use(self):
+        self.start()
+        self.mode("trust")
+        p = self.popen("--new", "--wait")
+        q = json.loads(p.stdout.readline())
+        p.terminate()
+        p.wait(20)
+        self.assertFalse(self.start()["started"])  # (the live worker, as ever)
+        self.answer(q["pane"])
+        self.assertEqual(self.start("--new", "--wait")["session_id"], q["session_id"])
+        p = self.popen("--new", "--wait")
+        q = json.loads(p.stdout.readline())
+        p.terminate()
+        p.wait(20)
+        self.answer(q["pane"])
+        with mock.patch.dict(os.environ, self.env):  # (the human typed there: the hook's record of a turn)
+            userstate.write_json(userstate.path(self.root, "turns", q["session_id"] + ".json"), {"from": 1})
+        self.mode("ok")
+        self.assertNotEqual(self.start("--new")["session_id"], q["session_id"])
 
     def test_hooks_missing(self):
         self.write(os.path.join(self.root, ".claude", "settings.local.json"), "{}")
@@ -218,6 +420,113 @@ class StartTest(Tmux):
         self.assertEqual((p.returncode, p.stderr.count("\n")), (0, 1))
         self.assertIn("is ignored", p.stderr)
         self.assertFalse(os.path.exists(evil))
+
+
+@needs_tmux
+class ShowTest(Tmux):
+    def show(self, *argv, code=0, **env):
+        p = subprocess.run([sys.executable, BIN, "show", *argv], cwd=self.root, env=dict(self.env, **env),
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, code, p.stderr)
+        return p.stdout if code == 0 else p.stderr
+
+    def client(self):
+        """A human's terminal on session `t`. -> the environment inside its pane."""
+        self.tmux("-f", "/dev/null", "new-session", "-d", "-s", "t", "cat")
+        a, b = pty.openpty()
+        p = subprocess.Popen(["tmux", "attach", "-t", "t"], env=self.env, stdin=b, stdout=b, stderr=b,
+                             start_new_session=True)
+        os.close(b)
+
+        def drain():
+            with contextlib.suppress(OSError):
+                while os.read(a, 65536):
+                    pass
+        t = threading.Thread(target=drain, daemon=True)
+        t.start()
+        self.addCleanup(lambda: (p.kill(), p.wait(), t.join(5), os.close(a)))
+        end = time.time() + 10
+        while not self.tmux("list-clients").stdout and time.time() < end:
+            time.sleep(0.05)
+        tmux, pane = self.tmux("display", "-p", "-t", "t", "#{socket_path},#{pid},0 #{pane_id}").stdout.split()
+        return {"TMUX": tmux, "TMUX_PANE": pane}
+
+    def at(self):
+        return self.tmux("list-clients", "-F", "#{pane_id}").stdout.strip()
+
+    def test_the_clients_window(self):
+        one = self.start()  # (in a tmux session of its own)
+        env = self.client()
+        self.assertNotEqual(self.at(), one["pane"])
+        self.assertIn("showing " + one["session_id"][:8], self.show(**env))
+        self.assertEqual(self.at(), one["pane"])
+        self.env.update(env)
+        two = self.start("--new")  # (a window of session t)
+        self.show("--session", two["session_id"])
+        self.assertEqual(self.at(), two["pane"])
+        self.show()
+        self.assertEqual(self.at(), one["pane"])
+        self.assertEqual([f for f in os.listdir(self.bin) if f.startswith("typed")], [])
+
+    def test_who_asks_comes_first(self):
+        one = self.start()
+        env = self.client()
+        self.mode("trust")
+        q = json.loads(self.popen("--new", "--wait").stdout.readline())
+        self.assertIn("showing the new claude", self.show(**env))
+        self.assertEqual(self.at(), q["pane"])
+        self.show("--session", one["session_id"], **env)
+        self.assertEqual(self.at(), one["pane"])
+        self.show("--session", q["session_id"], **env)
+        self.assertEqual(self.at(), q["pane"])
+        self.answer(q["pane"])
+        end = time.time() + 15
+        while not paths.worker(self.root, q["session_id"]) and time.time() < end:
+            time.sleep(0.05)
+        self.show(**env)  # (nobody asks now: the attached one)
+        self.assertEqual(self.at(), one["pane"])
+        rec = os.path.join(paths.aic_dir(self.root), "workers", q["session_id"] + ".json")
+        paths.update_json(rec, state="asking")  # (the record says so, the screen does not: answered already)
+        self.show(**env)
+        self.assertEqual(self.at(), one["pane"])
+        self.write(os.path.join(self.bin, "dialog-" + q["session_id"]), screen("permission"))
+        time.sleep(0.2)
+        self.show(**env)
+        self.assertEqual(self.at(), q["pane"])
+
+    def test_the_claude_the_human_opened(self):
+        env = self.client()
+        self.assertIn("no worker runs here", self.show(code=1, **env))
+        self.mode("trust")
+        pane = self.open()
+        self.assertIn("showing the claude you opened", self.show(**env))
+        self.assertEqual(self.at(), pane)
+        self.assertIn("the claude you opened is in tmux: `tmux attach -t mine:@", self.show())
+
+    def test_the_same_server_with_nobody_attached(self):
+        r = self.start()
+        env = self.client()
+        self.tmux("detach-client", "-s", "t")
+        end = time.time() + 10
+        while self.tmux("list-clients").stdout and time.time() < end:
+            time.sleep(0.05)
+        out = self.show(**env)
+        self.assertIn("is in tmux: `tmux attach -t aic-", out)
+        self.assertNotIn("another", out)
+        self.assertIn(r["session_id"][:8], out)
+
+    def test_how_to_attach_from_elsewhere(self):
+        r = self.start()
+        window = self.tmux("display", "-p", "-t", r["pane"], "#{session_name}:#{window_id}").stdout.strip()
+        self.assertIn("is in tmux: `tmux attach -t %s`" % window, self.show())
+        sock = os.path.join(self.tmp, "tmux", "tmux-%d" % os.getuid(), "default")
+        self.assertIn("another tmux server; from a terminal outside this one: `tmux -S %s attach -t %s`" % (
+                          sock, window),
+                      self.show(TMUX="/tmp/other,1,0", TMUX_TMPDIR="/nowhere"))
+        self.assertIn("session nope is not running", self.show("--session", "nope", code=1))
+        self.tmux("kill-server")
+        time.sleep(0.3)
+        self.assertIn("is not running", self.show(code=1))
 
 
 class AllowTest(unittest.TestCase):

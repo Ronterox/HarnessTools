@@ -1,0 +1,34 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with high effort
+ ▝▝   ▝▝   /work/notes
+
+❯ Reply with exactly these two lines and nothing else: Done with that. / Would you like to proceed with the next step?
+
+● Done with that.
+  Would you like to proceed with the next step?
+
+✻ Crunched for 1s · done 1:08
+
+❯ Run this exact Bash command, nothing else: touch /work/x.txt && ls instance
+
+● Bash(touch /work/x.txt && ls instance)
+  ⎿  notes.sqlite
+  ⎿  Async hook PostToolUse completed
+
+● The command ran successfully. It created /work/x.txt, and instance contains one file: notes.sqlite.
+
+✻ Cogitated for 4s · done 1:08
+
+❯ Use your question tool to ask me: tea or coffee? Then stop.
+
+────────────────────────────────────────────────────────────
+  Ask · Drink
+
+  Tea or coffee?
+  ❯ 1. Tea
+       You prefer tea.
+    2. Coffee
+       You prefer coffee.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

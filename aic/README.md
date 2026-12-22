@@ -190,6 +190,9 @@ next compile, so it asks only once.
 ```
 aic help                     # how to work with aic (Neovim: :help aic)
 aic init [--allow CMD] | sessions | attach [sid|--auto] | status   # --allow: the worker runs CMD unasked ('./start test')
+aic start [--wait] [--new] [--json]   # attach to the claude running here, or start one in a tmux window (--new: one more;
+                             # --wait: until you answered what it asks: trust, login)
+aic show [--session SID]     # go to a worker's tmux window: the one asking you something, else the attached one
 aic watch [--no-auto-compile]  # trace builder; recompiles concept docs after a worker's turn (the plugin starts it)
 aic docs [--json]            # list docs
 aic compile FILE [-v] [--reset] [--color WHEN] [--print]   # any file, rustc-style; context per file
@@ -200,6 +203,8 @@ aic anchor [--json] TEXT     # resolve @anchors (what the compiler/worker will s
 aic usage [--json]           # context/cost per session + quota, recent model calls, totals by task/doc/file
 aic compact compile|ask [--reset]
 aic ask [--doc D] [--whatif] [--template T] [--print] [--context-file F] QUESTION
+aic ask --fork [--session SID] [--turn N] [--concept KEY [--doc D] | --unit ID] [--dry-run] [--json] QUESTION
+                             # ask a read-only copy of a worker, while it keeps working
 aic prompts [--compiler] [--json]   # prompt templates (--compiler: the compiler's)
 aic skill                    # install the aic-prompts skill (/aic-prompts in the worker)
 aic history [--json]         # what you asked here: worker prompts, compiler questions
@@ -214,7 +219,8 @@ aic readers [new NAME --language L [--extends X] | test [NAME] [--update]]  # re
 aic tests TARGET             # the tests reaching a concept or code, nearest first (a test: what it reaches)
 aic hover CONCEPT            # a concept at a glance: status, comment, diagnostics, touch, graph
 aic expand [--doc D] [--fresh] CONCEPT # propose a concept's children from its code (you apply them; cached)
-aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] | --rendered F|-
+aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] [--wait] | --rendered F|- [--now] [--wait]
+                             # --wait: while the worker shows a dialog or a draft is in its input box, wait
 aic grant [--json] | --end     # the worker's write grants (plan/grill sends), or end them now
 aic hold | continue [MESSAGE]
 aic run [--json]             # what the nearest `start` file can run (needs no .aic/)

@@ -134,6 +134,62 @@ class ForkTest(Project):
         self.assertEqual((d["new"], d["turn"], d["model"]), (True, 2, "claude-opus-5-6"))
         self.assertNotEqual(d["session_id"], a["session_id"])
 
+    def second(self):
+        """A second session of the project, S2, on another model, with one turn; S1 stays attached."""
+        t = self.path(".claude/S2.jsonl")
+        paths.write_text(t, "".join(json.dumps(dict(r, cwd=self.root, sessionId="S2")) + "\n" for r in (
+            {"type": "user", "uuid": "u1", "message": {"role": "user", "content": "another task"}},
+            {"type": "assistant", "message": {"role": "assistant", "model": "claude-opus-5-6", "content": [
+                {"type": "text", "text": "done"}], "usage": {"input_tokens": 5}}})))
+        paths.write_json(self.path(".aic/workers/S2.json"), {"session_id": "S2", "state": "busy", "transcript_path": t})
+        self.assertEqual(paths.attached(self.root), "S1")
+        return t
+
+    def test_a_copy_of_another_session(self):
+        t, sdir = self.second(), paths.session_dir(self.root, "S2")
+        before = [paths.read_text(p) for p in (t, self.tpath)]
+        want = {"new": True, "turn": 1, "session_id": None, "model": "claude-opus-5-6", "context_tokens": 5}
+        self.assertEqual(self.fork("--session", "S2", "--dry-run", "Why?"), want)
+        self.assertEqual((self.log(), compiler._state(sdir)), ([], {}))
+        mine = self.limit()["session_id"]
+        a = self.fork("--session", "S2", "Why?")
+        b = self.fork("--session", "S2", "Sure?")
+        self.assertEqual((a["new"], b["new"], a["session_id"]), (True, False, b["session_id"]))
+        self.assertNotEqual(a["session_id"], mine)
+        one, two = self.log()[1:]
+        self.assertEqual(one["argv"][-5:], ["--resume", "S2", "--fork-session", "--session-id", a["session_id"]])
+        self.assertEqual(two["argv"][-2:], ["--resume", a["session_id"]])
+        self.assertIn("--tools Read Grep Glob --allowedTools Read Grep Glob --disallowedTools Edit Write Bash",
+                      " ".join(one["argv"]))
+        self.assertIn(a["session_id"], one["compilers"])
+        self.assertIn(t, two["prompt"])  # (what came after the copy: in ITS transcript)
+        self.assertEqual([paths.read_text(p) for p in (t, self.tpath)], before)
+        self.assertEqual([compiler._state(d)["fork.1"] for d in (self.sdir, sdir)], [mine, a["session_id"]])
+        self.assertIn("Sure?", paths.read_text(os.path.join(sdir, "chat.md")))
+        self.assertNotIn("Sure?", paths.read_text(os.path.join(self.sdir, "chat.md")))
+        self.next_turn()
+        self.limit()  # (S1's new copy replaces S1's, not S2's)
+        self.assertEqual((self.files(mine)[0], os.path.exists(self.path(".claude/%s.jsonl" % a["session_id"]))),
+                         (False, True))
+
+    def test_a_session_that_went_on_under_a_new_id(self):
+        """The copy is of what it is now, and the worker's own."""
+        with open(self.tpath, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "continued-in", "sessionId": "S1", "continuedInSessionId": "N1"}) + "\n")
+        paths.write_text(self.path(".claude/N1.jsonl"), json.dumps({"type": "derived-from", "sessions": [
+            {"type": "claude_code_session", "id": "S1"}]}) + "\n" + paths.read_text(self.tpath))
+        a = self.fork("--session", "N1", "Why?")
+        self.assertEqual(self.log()[0]["argv"][-5:], ["--resume", "N1", "--fork-session", "--session-id", a["session_id"]])
+        self.assertFalse(self.fork("--session", "S1", "Sure?")["new"])
+        self.assertEqual(compiler._state(self.sdir)["fork.1"], a["session_id"])
+
+    def test_only_a_session_of_the_project(self):
+        copy = self.limit()["session_id"]
+        for bad in ("nope", "../S1", "", copy):  # (a copy is not a worker)
+            self.fork("--session", bad, "Why?", code=1)
+            self.assertIn("no session %s in this project" % bad, sys.stderr.getvalue())
+        self.assertEqual(len(self.log()), 1)
+
     def test_two_at_once_make_one_copy(self):
         ts = [threading.Thread(target=compiler.ask_fork, args=(self.root, "S1", "q%d" % i)) for i in range(2)]
         for t in ts:
@@ -335,7 +391,8 @@ class ForkTest(Project):
         paths.write_text(self.tpath, "")
         self.fork("Why?", code=1)
         self.assertIn("has not answered anything yet", sys.stderr.getvalue())
-        for bad in (["--turn", "1", "q"], ["--json", "q"], ["--dry-run", "q"], ["--fork", "--turn", "1", "q"],
+        for bad in (["--session", "S1", "q"], ["--turn", "1", "q"],
+                    ["--json", "q"], ["--dry-run", "q"], ["--fork", "--turn", "1", "q"],
                     ["--fork", "--whatif", "q"], ["--fork", "--unit", "u", "--concept", "c", "q"]):
             with self.assertRaises(SystemExit) as e:
                 self.aic("ask", *bad)

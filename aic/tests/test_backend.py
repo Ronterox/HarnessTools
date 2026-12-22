@@ -367,7 +367,9 @@ class ProjectTest(unittest.TestCase):
 
         def fake_tmux(*args, input=None, socket=None):
             typed.append(args)
-            return "out\n❯\u00a0[aic] hello there\n" if args[0] == "capture-pane" else ""
+            shown = "[aic] hello there" * any(a[0] == "send-keys" for a in typed) + "[Pasted text #1 +3 lines]" * any(
+                a[0] == "paste-buffer" for a in typed)
+            return "out\n────\n❯\u00a0%s\n────\n" % shown if args[0] == "capture-pane" else ""
         with mock.patch.object(worker, "verify_pane", lambda w: "%1"), \
                 mock.patch.object(worker, "_tmux", fake_tmux), mock.patch("time.sleep"):
             worker.deliver(self.root, self.sid, "[aic] hello there", "body")
@@ -378,10 +380,10 @@ class ProjectTest(unittest.TestCase):
 
         def fake_tmux(*args, input=None, socket=None):
             typed.append(args)
-            return "some output\n❯ \n" if args[0] == "capture-pane" else ""
+            return "some output\n────\n❯\u00a0\n────\n" if args[0] == "capture-pane" else ""
         with mock.patch.object(worker, "verify_pane", lambda w: "%1"), \
                 mock.patch.object(worker, "_tmux", fake_tmux), mock.patch("time.sleep"):
-            with self.assertRaisesRegex(worker.WorkerError, "not pressing Enter"):
+            with self.assertRaisesRegex(worker.WorkerError, "does not hold exactly.*was not sent"):
                 worker.deliver(self.root, self.sid, "[aic] hello", "body")
         self.assertNotIn(("send-keys", "-t", "%1", "Enter"), typed)
 

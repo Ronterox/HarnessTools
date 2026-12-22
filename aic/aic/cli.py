@@ -34,8 +34,12 @@ def _root():
     return root
 
 
-def _sid(root):
-    sid = paths.attached(root)
+def _sid(root, want=None):
+    """The session a command is about: `want` (its --session), else the attached one."""
+    if want is not None and (not hook.SID.match(want) or want in paths.compiler_ids(root)
+                             or not (paths.worker(root, want) or paths.transcript_path(root, want))):
+        raise worker.WorkerError("no session %s in this project (`aic sessions` lists them)" % want)
+    sid = paths.canonical(root, want) if want else paths.attached(root)
     if not sid:
         raise worker.WorkerError("no worker session found for %s; start `claude` there, or `aic start`" % root)
     os.makedirs(paths.session_dir(root, sid), exist_ok=True)
@@ -129,6 +133,12 @@ def main(argv=None):
     p.add_argument("--auto", action="store_true")
     p = sub.add_parser("start", help="attach to the live worker here; none: start `claude` in a detached tmux window")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--wait", action="store_true", help="while the new claude asks something (trust, login), wait for "
+                                                       "your answer there")
+    p.add_argument("--new", action="store_true", help="one more, even when a worker runs (that one stays attached)")
+    p = sub.add_parser("show", help="bring your tmux client to the worker's window (elsewhere: how to attach to it)")
+    p.add_argument("--session", metavar="SID", help="this worker (default: the one that asks you something, else the "
+                                                    "attached one)")
     p = sub.add_parser("status")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("watch", help="tail worker transcript into the trace")
@@ -152,6 +162,7 @@ def main(argv=None):
     p.add_argument("--doc", help="the doc it is about (default: %s; with --concept: the only concept doc)" % docs.DEFAULT)
     p.add_argument("--fork", action="store_true", help="ask a read-only copy of the worker, with all its context, "
                                                        "while it keeps working")
+    p.add_argument("--session", metavar="SID", help="--fork: a copy of this worker (default: the attached one)")
     p.add_argument("--turn", metavar="N", help="--fork: the turn of the change (default: last)")
     p.add_argument("--concept", metavar="KEY", help="--fork: about this concept's edits in the turn")
     p.add_argument("--unit", metavar="ID", help="--fork: about this code's edits (no concept covers it)")
@@ -253,6 +264,8 @@ def main(argv=None):
     p.add_argument("--from", dest="line_from", type=int)
     p.add_argument("--to", dest="line_to", type=int)
     p.add_argument("--now", action="store_true", help="interrupt the running tool (Claude Code send-now)")
+    p.add_argument("--wait", action="store_true", help="while the worker shows a dialog or has text in its input "
+                                                       "box, wait until that is over")
     p.add_argument("--json", action="store_true", help="the session it was sent to, and the message")
     _tests(p)
     p = sub.add_parser("turn", help="what the AI did in one turn, by concept: its subagents' edits too, and whether it "
@@ -306,8 +319,8 @@ def main(argv=None):
     so = style.Style(False if getattr(a, "json", False) else sys.stdout, when)  # stdout: plain for --json
     se = style.Style(sys.stderr, when)
     if a.cmd == "ask":
-        if not a.fork and (a.turn or a.concept or a.unit or a.dry_run or a.json):
-            ap.error("ask: --turn, --concept, --unit, --dry-run and --json need --fork")
+        if not a.fork and (a.session or a.turn or a.concept or a.unit or a.dry_run or a.json):
+            ap.error("ask: --session, --turn, --concept, --unit, --dry-run and --json need --fork")
         if a.fork and (a.whatif or a.concept and a.unit or a.turn and not (a.concept or a.unit)):
             ap.error("ask: --fork takes --concept KEY or --unit ID (with --turn N), and no --whatif")
     if a.cmd in ("compile", "fix"):
@@ -364,12 +377,15 @@ def main(argv=None):
         elif a.cmd == "attach":
             print(so.say("attached: %s" % worker.attach(root, None if a.auto else a.sid)))
         elif a.cmd == "start":
-            r = worker.start(root)
+            worker.stoppable()
+            r = worker.start(root, a.new, _waiting(a, se) if a.wait else None)
             if r["notice"] and not a.json:
                 sys.stderr.write("%s: %s\n" % (se("note", "note"), r["notice"]))
             print(json.dumps(r) if a.json else so.say("%s: %s%s" % (
                 "started a worker" if r["started"] else "attached to the running worker", r["session_id"],
                 " (see it: %s)" % r["where"] if r["where"] else "")))
+        elif a.cmd == "show":
+            print(so.auto(style.printable(worker.show(root, a.session))))
         elif a.cmd == "status":
             st = worker.status(root)
             print(json.dumps(st) if a.json else "\n".join(
@@ -483,7 +499,7 @@ def main(argv=None):
                 return 0
             print("%s — %s" % (_counts(a.doc, d, so), so.prose(d["summary"])))
         elif a.cmd == "ask":
-            sid = _sid(root)
+            sid = _sid(root, a.session)
             ctx = paths.read_json(a.context_file) if a.context_file else None
             if a.fork:
                 r = compiler.ask_fork(root, sid, " ".join(a.question), a.turn or "last", a.concept, (
@@ -522,6 +538,9 @@ def main(argv=None):
                 return 0
             print(json.dumps(r) if a.json else fixes.describe(_for_terminal(r), so))
         elif a.cmd == "submit":
+            waiting = _waiting(a, se) if a.wait else None
+            if a.wait:
+                worker.stoppable()
             if a.rendered:
                 if a.rendered == "-":  # (the editor passes it on stdin: no file for anyone to swap)
                     try:
@@ -533,13 +552,18 @@ def main(argv=None):
                 if not isinstance(r, dict) or not isinstance(r.get("receipt"), dict):
                     raise worker.WorkerError("%s is not a rendered prompt (aic render --json)" % a.rendered)
                 sid = worker.target(root, r["receipt"]) or _sid(root)
-                msg = worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"], a.now)
+                msg = worker.send_rendered(root, sid, r.get("header") or "", r.get("body") or "", r["receipt"], a.now,
+                                           waiting)
             else:
                 sid = _sid(root)
                 docs.resolve(root, a.doc)
-                msg = worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text, a.tests)
-            print(json.dumps({"session_id": sid, "title": worker.name(root, sid), "message": msg}) if a.json
-                  else so.say(msg))
+                msg = worker.submit(root, sid, a.line_from, a.line_to, a.now, a.doc, a.prompt, a.input_text, a.tests,
+                                    waiting)
+            warning = getattr(msg, "warning", None)
+            if warning and not a.json:
+                sys.stderr.write("%s: %s\n" % (se("warning", "warning"), warning))
+            print(json.dumps(dict({"session_id": sid, "title": worker.name(root, sid), "message": msg},
+                                  **({"warning": warning} if warning else {}))) if a.json else so.say(msg))
         elif a.cmd == "prompts":
             ps = compiler_prompts.listing(root) if a.compiler else prompts.listing(root)
             if a.json:
@@ -585,11 +609,25 @@ def main(argv=None):
         elif a.cmd == "hold":
             print(so.say(worker.hold(root, _sid(root))))
         elif a.cmd == "continue":
-            print(so.say(worker.cont(root, _sid(root), " ".join(a.message) or None)))
+            msg = worker.cont(root, _sid(root), " ".join(a.message) or None)
+            if msg.warning:
+                sys.stderr.write("%s: %s\n" % (se("warning", "warning"), msg.warning))
+            print(so.say(msg))
     except _errors() as e:
         sys.stderr.write("%s: %s\n" % (se("error", "aic"), se.auto(style.printable(str(e)))))
         return 1
     return 0
+
+
+def _waiting(a, se):
+    """What --wait does with a question it waits on: a JSON line with --json, else a line on stderr."""
+    def told(q):
+        if a.json:
+            print(json.dumps(q), flush=True)
+        else:
+            sys.stderr.write("%s: %s (answer it in %s)\n" % (
+                se("note", "waiting"), se.auto(q["waiting"]), q.get("where") or "tmux pane %s" % q["pane"]))
+    return told
 
 
 def _rendered(r, so):

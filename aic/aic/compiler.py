@@ -340,7 +340,7 @@ def compact(root, sid, key, reset=False):
             pane = worker.deliver(root, sid, "/compact")
         except worker.WorkerError as e:
             raise CompilerError(str(e))
-        return "worker: /compact sent to %s" % pane
+        return "worker: /compact sent to %s%s" % (pane, " (%s)" % pane.warning if pane.warning else "")
     if key not in ("compile", "ask"):
         raise CompilerError("compact what? compile, ask or worker")
     sdir = paths.session_dir(root, sid)

@@ -185,7 +185,8 @@ class RealPaneTest(Tmux):
         def aic(*a, **k):
             return subprocess.run(argv + list(a), cwd=self.root, env=self.env, capture_output=True, text=True, **k)
         r = aic("render", "--json", "--prompt", "message", "--input", "hello").stdout
-        self.tmux("new-window", "-d", "-c", self.root.replace("#", "##"), os.path.join(self.bin, "claude"))
+        self.tmux("new-session", "-d", "-s", "human", "-c", self.root.replace("#", "##"),
+                  os.path.join(self.bin, "claude"))
         end = time.time() + 15
         while paths.attached(self.root) != "mine" and time.time() < end:
             time.sleep(0.05)
@@ -198,6 +199,7 @@ class RealPaneTest(Tmux):
             time.sleep(0.05)
         self.assertTrue(paths.read_text(typed).startswith(json.loads(r)["header"][:20]))
         self.assertFalse(os.path.exists(os.path.join(self.bin, "typed")))
+        self.tmux("kill-session", "-t", "aic-my__S_proj-" + one[:4])
         while one in [w["session_id"] for w in worker.live(self.root)] and time.time() < end:
             time.sleep(0.05)
         p = aic("submit", "--rendered", "-", input=r)  # (that claude has ended)

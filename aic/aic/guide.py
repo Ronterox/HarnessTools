@@ -34,7 +34,10 @@ the code against it, and a Claude Code worker builds what the code does not do y
   edit the doc, then `aic compile --doc app`: new, changed and mismatched lines are pending
   `aic submit --doc app --prompt build`        sends every pending concept
       `--from N --to M` just those lines · `--now` interrupts the worker · `--no-tests`
+      `--wait` sends it once you answered the permission prompt the worker shows
   `aic start`                  attach to the claude running here, or start one in a tmux window
+      `--new` one more, for another task · `--wait` until you answered what it asks (trust, login)
+  `aic show`                   go to the worker's tmux window: the one that asks you something first
   `aic ask --fork QUESTION`    ask a read-only copy of the worker, while it keeps working
   `aic hold` / `aic continue`  pause the worker at its next tool call / let it go
   when a turn ends having changed files, `aic watch` (Neovim starts it) recompiles the concept docs
