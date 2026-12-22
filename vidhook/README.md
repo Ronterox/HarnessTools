@@ -76,8 +76,8 @@ the pane you're looking at.
   `TERM` and then `KILL` after 3 s. The last status is then `cancelled`, with
   no popup, and the pending brief, if any, renders next. Without a display, or
   if the card fails, the render runs without it. When it's done, the card
-  closes and the video opens with `xdg-open`; on failure, a `notify-send` popup
-  points at the log.
+  closes and the video opens with `xdg-open`; on failure, a popup (up to
+  30 s, `notify/timed-popup.py`) points at the log.
 - `vidhook on|off|status`: the toggle, a flag file at `~/.claude/vidhook.on`.
   It takes effect at the next Stop, with no restart. `status` prints on or
   off, whether a render is running, the pending brief, and the last video and
@@ -219,7 +219,7 @@ For `prefix + V`, in `~/.tmux.conf`:
 bind V run-shell -b '~/.local/bin/vidhook pane "#{pane_id}"'
 ```
 
-It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
+It needs `jq`, `rg`, `flock`, `setsid`, `xdg-open`, and `bun` for
 the VideoMaking repo, and `fzf` for `vidhook run`'s pickers; the card needs
 what speak's popup does (see `notify/`). The hook and `vidhook` find
 `vidhook-brief` and the worker next to their own real path, `vidhook` finds

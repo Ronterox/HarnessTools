@@ -20,6 +20,7 @@ pending=$cache/pending
 repo=${VIDHOOK_REPO:-$HOME/Documents/Projects/AIProjects/VideoMaking}
 here=$(dirname "$(readlink -f "$0")")
 popup=$(readlink -f "$here/../notify/speak-popup.py")
+timed_popup=$(readlink -f "$here/../notify/timed-popup.py")
 default_prompt=$here/prompts/default.md
 python=python3
 [[ -x /usr/bin/python3 ]] && python=/usr/bin/python3  # has GTK, like speak uses
@@ -30,6 +31,9 @@ unset TMUX TMUX_PANE
 mkdir -p "$cache/logs"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+
+# notify ICON SUMMARY BODY [URGENCY]: a popup that closes itself within 30 s.
+notify() { setsid -f "$timed_popup" "$1" "$2" "$3" 30 "${4:-1}" </dev/null >/dev/null 2>&1 9>&-; }
 
 # PIDs of every process of a render, by the CLAUDE_VIDHOOK_JOB=<job> its claude
 # was started with: Claude Code runs Bash commands in sessions of their own,
@@ -119,7 +123,7 @@ render() {
   if [[ -z ${style//[[:space:]]/} ]]; then
     log "job $id: no prompt text in $psrc" >>"$joblog"
     printf 'brief=%s\nlog=%s\nvideo=\nstatus=failed\n' "$brief" "$joblog" >"$cache/last"
-    notify-send -a "Claude Code" -u critical -i dialog-warning "Explainer failed — $project" "Log: $joblog" 9>&-
+    notify dialog-warning "Explainer failed — $project" "Log: $joblog" 2
     return
   fi
   # Quoted replacements: a & in a value stays a &.
@@ -236,14 +240,14 @@ Read those first. Open project files only if a snippet is unclear.
     if [[ ${VIDHOOK_OPEN:-1} != 0 ]]; then
       setsid -f xdg-open "$video" >/dev/null 2>&1 9>&-
     else
-      notify-send -a "Claude Code" -i video-x-generic "Explainer ready — $project" "$video" 9>&-
+      notify video-x-generic "Explainer ready — $project" "$video"
     fi
   elif [[ -n $cancelled ]]; then
     printf 'brief=%s\nlog=%s\nvideo=\nstatus=cancelled\n' "$brief" "$joblog" >"$cache/last"
   else
     printf 'brief=%s\nlog=%s\nvideo=\nstatus=failed\n' "$brief" "$joblog" >"$cache/last"
     log "no video" >>"$joblog"
-    notify-send -a "Claude Code" -u critical -i dialog-warning "Explainer failed — $project" "Log: $joblog" 9>&-
+    notify dialog-warning "Explainer failed — $project" "Log: $joblog" 2
   fi
 }
 
