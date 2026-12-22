@@ -98,28 +98,13 @@ prompts() { # default, then the custom ones, each with its first line
   done
 }
 
-run() {
-  local last='' query='' pname='' a
-  while (($#)); do
-    case $1 in
-      --last) last=1 ;;
-      --prompt) [[ -n ${2-} ]] || { echo "$usage" >&2; exit 2; }; pname=$2; shift ;;
-      -*) echo "$usage" >&2; exit 2 ;;
-      *) [[ -z $query ]] || { echo "$usage" >&2; exit 2; }; query=$1 ;;
-    esac
-    shift
-  done
-  if [[ -n $pname ]]; then
-    a=$(prompt_file "$pname") || exit 1
-    [[ -r $a ]] || die "no prompt '$pname' (vidhook prompts lists them)"
-  fi
-
-  # Live sessions, as aipanel finds them: a session file whose pid still runs
-  # the same process (field 22 of /proc/<pid>/stat is its procStart). vidhook's
-  # own renders (CLAUDE_VIDHOOK_CHILD in their environment) are left out.
-  local f pid ps sid cwd name status upd stat rest tr now rows=() sel=() cli latest out
+# Fills the caller's rows with the live sessions, last updated first, as
+# aipanel finds them: a session file whose pid still runs the same process
+# (field 22 of /proc/<pid>/stat is its procStart). vidhook's own renders
+# (CLAUDE_VIDHOOK_CHILD in their environment) are left out.
+live_rows() {
+  local f pid ps sid cwd name status upd stat rest tr cli latest out
   local -a fld
-  now=$(date +%s%3N)
   for f in "$HOME"/.claude/sessions/*.json; do
     IFS=$'\x1f' read -r pid ps sid cwd name status upd < <(
       jq -r '[.pid, .procStart, .sessionId, .cwd, .name, .status, .updatedAt] | map(. // "" | tostring) | join("\u001f")' "$f" 2>/dev/null) || continue
@@ -143,8 +128,47 @@ run() {
       rows+=("$upd"$'\x1f'"$cli"$'\x1f'"$pid"$'\x1f'$'\x1f'"$cwd"$'\x1f'"$name"$'\x1f'"$status"$'\x1f'"$tr"$'\x1f'"$latest")
     done < <(tr '\t' '\037' <<<"$out")
   fi
-  ((${#rows[@]})) || die "no running Claude Code, Codex or agy session"
+  ((${#rows[@]})) || return 0
   mapfile -t rows < <(printf '%s\n' "${rows[@]}" | sort -t $'\x1f' -k1,1nr)
+}
+
+# Hands a brief to the worker.
+start() { # BRIEF PROMPT-NAME
+  local brief=$1 pname=$2 running=''
+  mkdir -p "$cache"
+  flock -n "$cache/lock" true || running=1
+  # HUP ignored: a terminal that closes as we exit (a tmux popup, say) must not
+  # take the worker with it before setsid has detached it.
+  (trap '' HUP; setsid -f "$here/vidhook-worker" "$brief" >>"$cache/worker.log" 2>&1 </dev/null)
+  echo "brief: $brief"
+  [[ $pname == default ]] || echo "prompt: $pname"
+  if [[ -n $running ]]; then
+    echo "a render is running; this one is next (it replaces any other pending brief)"
+  else
+    echo "rendering: the card at the top right shows progress (✕ or Super+Shift+V cancels)"
+  fi
+}
+
+run() {
+  local last='' query='' pname='' a
+  while (($#)); do
+    case $1 in
+      --last) last=1 ;;
+      --prompt) [[ -n ${2-} ]] || { echo "$usage" >&2; exit 2; }; pname=$2; shift ;;
+      -*) echo "$usage" >&2; exit 2 ;;
+      *) [[ -z $query ]] || { echo "$usage" >&2; exit 2; }; query=$1 ;;
+    esac
+    shift
+  done
+  if [[ -n $pname ]]; then
+    a=$(prompt_file "$pname") || exit 1
+    [[ -r $a ]] || die "no prompt '$pname' (vidhook prompts lists them)"
+  fi
+
+  local upd cli pid sid cwd name status tr latest now rows=() sel=()
+  live_rows
+  ((${#rows[@]})) || die "no running Claude Code, Codex or agy session"
+  now=$(date +%s%3N)
 
   # SESSION: a session id prefix, a pid, part of the project name, or the CLI.
   local i r q=${query,,}
@@ -224,7 +248,7 @@ run() {
   fi
   pname=${pname:-default}
 
-  local brief running=''
+  local brief
   brief=$("${briefer[@]}" ${turn:+--turn "$turn"} "${cliarg[@]}" "$tr") && [[ -n $brief ]] || die "could not write the brief"
   # A copy, so editing or removing the prompt later doesn't change this render.
   if [[ $pname == default ]]; then
@@ -232,18 +256,7 @@ run() {
   else
     cp "$(prompt_file "$pname")" "${brief%.md}.prompt" || die "could not copy prompt '$pname'"
   fi
-  mkdir -p "$cache"
-  flock -n "$cache/lock" true || running=1
-  # HUP ignored: a terminal that closes as we exit (a tmux popup, say) must not
-  # take the worker with it before setsid has detached it.
-  (trap '' HUP; setsid -f "$here/vidhook-worker" "$brief" >>"$cache/worker.log" 2>&1 </dev/null)
-  echo "brief: $brief"
-  [[ $pname == default ]] || echo "prompt: $pname"
-  if [[ -n $running ]]; then
-    echo "a render is running; this one is next (it replaces any other pending brief)"
-  else
-    echo "rendering: the card at the top right shows progress (✕ or Super+Shift+V cancels)"
-  fi
+  start "$brief" "$pname"
 }
 
 case ${1:-status} in
