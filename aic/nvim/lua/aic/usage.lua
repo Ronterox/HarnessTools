@@ -240,7 +240,7 @@ local function quota_moved()
   end
   -- (the winbar dims a quota older than QUOTA_STALE: one fetch once it passes that age)
   local age = type(state.quota) == 'table' and tonumber(state.quota.age_s)
-  return age ~= nil and age <= QUOTA_STALE and age + os.time() - last_fetch > QUOTA_STALE
+  return age and age <= QUOTA_STALE and age + os.time() - last_fetch > QUOTA_STALE
 end
 
 local fetch_soon, close_soon -- (made on the first usage change)
