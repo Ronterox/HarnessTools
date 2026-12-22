@@ -511,8 +511,13 @@ ok(wait(3000, function()
 end) and picker_items[1]:find('^%[built%-in%] review') ~= nil, 'the last template for the doc is offered first')
 local n_notes = #notes
 vim.cmd([[execute "normal! \<C-^>"]])
-ok(vim.fn.bufexists('aic://preview') == 0 and notes[#notes] == 'aic: preview closed, nothing sent' and #notes > n_notes,
-  'leaving the preview cancels (wiped, notified)')
+ok(vim.fn.bufexists('aic://preview') == 0 and notes[#notes] == 'aic: not sent, kept: :Aic preview' and #notes > n_notes,
+  'leaving the preview sends nothing: a draft (wiped, notified)')
+vim.cmd('Aic preview')
+ok(vim.wait(3000, function()
+  return vim.api.nvim_buf_get_name(0) == 'aic://preview'
+end, 10) and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == '[aic] Rendered by review', ':Aic preview reopens it')
+vim.cmd([[execute "normal! \<C-^>"]])
 -- a template with input asks for it; a render error is reported, nothing opens
 pick_name = 'message'
 vim.ui.input = function(o, cb)
@@ -2659,8 +2664,8 @@ do
   local subs = { 'accept', 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'build', 'chat', 'compact', 'compile',
     'concepts', 'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'expand', 'find', 'fix', 'grant-end', 'graph', 'help',
     'history', 'hold', 'hover',
-    'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'readers',
-    'refresh', 'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'turn', 'usage', 'what-if' }
+    'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'preview', 'prompts', 'questions', 'readers',
+    'refresh', 'reset', 'run', 'skill', 'submit', 'submit-now', 'tests', 'toggle', 'touch', 'turn', 'usage', 'what-if', 'worker' }
   ok(vim.deep_equal(vim.fn.getcompletion('Aic ', 'cmdline'), subs), ':Aic completes its subcommands: '
     .. table.concat(vim.fn.getcompletion('Aic ', 'cmdline'), ' '))
   ok(vim.deep_equal(vim.fn.getcompletion('Aic su', 'cmdline'), { 'submit', 'submit-now' })
@@ -2676,7 +2681,7 @@ do
   local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'build', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
     'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'turn', 'graph', 'tests', 'find',
-    'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers', 'accept' }
+    'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers', 'accept', 'preview', 'worker' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
     saved[f] = aic[f]
@@ -2699,7 +2704,7 @@ do
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
     compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', turn = 'turn', graph = 'graph', tests = 'tests',
     find = 'find', hover = 'hover', expand = 'expand', ['grant-end'] = 'grant_end', concepts = 'concepts', help = 'help',
-    readers = 'readers', accept = 'accept' }
+    readers = 'readers', accept = 'accept', preview = 'preview', worker = 'worker' }
   local bad = {}
   for _, s in ipairs(subs) do
     calls = {}
@@ -3058,7 +3063,7 @@ eval "$(argc --argc-eval "$0" "$@")"
     'in an aic project: offered, and yes previews the start template')
   local log0 = read(log)
   vim.cmd.buffer(code0)
-  ok(notes[#notes] == 'aic: preview closed, nothing sent' and read(log) == log0, 'leaving it sends nothing')
+  ok(notes[#notes]:find('aic: not sent, kept: :Aic preview', 1, true) == 1 and read(log):sub(#log0 + 1):find('submit', 1, true) == nil, 'leaving it sends nothing')
 
   cfg.bin = bin0
   vim.env.HOME, vim.env.TMUX, vim.env.TMUX_PANE = home0, tmux0, pane0

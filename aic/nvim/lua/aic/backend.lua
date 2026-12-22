@@ -6,7 +6,7 @@ local M = {}
 local uv = vim.uv or vim.loop
 
 M.watch_jobs = {} -- project root -> vim.SystemObj of the `aic watch` we started there
-M.runs = {} -- vim.SystemObj -> true: one-shot `aic` commands still running
+M.runs = {} -- vim.SystemObj -> 'group' or 'alone' (what M.stop signals): one-shot `aic` commands still running
 
 local function cmd(args)
   local c = { config.options.bin }
@@ -16,24 +16,37 @@ end
 
 -- Run `aic <args>` asynchronously in `cwd`.
 -- cb(ok, stdout, stderr, code) is called on the main loop. env: more environment for this call;
--- stdin: text for its stdin (else none).
-function M.run(args, cwd, cb, env, stdin)
+-- stdin: text for its stdin (else none). on_line(line), if any: each line of its stdout as it comes, on the main loop.
+function M.run(args, cwd, cb, env, stdin, on_line)
   cb = cb or function() end
   -- AIC_PROGRESS: model calls report their progress in .aic/progress/ (aic.live shows it);
   -- NO_COLOR: output read here stays plain even with FORCE_COLOR in the environment
   env = vim.tbl_extend('force', { AIC_PROGRESS = '1', NO_COLOR = '1' }, env or {})
   local obj
+  local all, rest = '', ''
+  local stdout = on_line and function(_, data)
+    all, rest = all .. (data or ''), rest .. (data or '')
+    for line in rest:gmatch('([^\n]*)\n') do
+      vim.schedule(function()
+        on_line(line)
+      end)
+    end
+    rest = rest:match('[^\n]*$')
+  end or nil
   local ok, err = pcall(function()
-    -- detach: it leads its own process group, so stop_runs can end its children too
-    obj = vim.system(cmd(args), { cwd = cwd, text = true, env = env, detach = true, stdin = stdin }, function(res)
+    -- detach: it leads its own process group, so stop can end its children too
+    obj = vim.system(cmd(args), {
+      cwd = cwd, text = true, env = env, detach = true, stdin = stdin, stdout = stdout,
+    }, function(res)
       vim.schedule(function()
         M.runs[obj] = nil
-        cb(res.code == 0, res.stdout or '', res.stderr or '', res.code)
+        local code = res.signal ~= 0 and 128 + res.signal or res.code -- (a signal ended it: its code is 0)
+        cb(code == 0, on_line and all or res.stdout or '', res.stderr or '', code)
       end)
     end)
   end)
   if ok then
-    M.runs[obj] = true
+    M.runs[obj] = on_line and 'alone' or 'group'
   else
     obj = err
   end
@@ -129,15 +142,20 @@ function M.ensure_watch(root)
   end
 end
 
+-- Tell the running command `obj` to stop (SIGTERM). The whole process group: a child still holding the command's
+-- output pipes (its claude, a shell's command) would otherwise outlive it and hold back its exit callback until it
+-- ends. One that waits (`on_line`: a send, a start) alone: once it types it finishes, and its `tmux` must live for that.
+function M.stop(obj)
+  if M.runs[obj] == 'alone' or not (obj.pid and pcall(uv.kill, -obj.pid, 'sigterm')) then
+    pcall(obj.kill, obj, 'sigterm')
+  end
+end
+
 -- Stop the `aic` commands still running (VimLeavePre): a model call aic runs
--- then kills its claude (SIGTERM), so nothing goes on spending after Neovim quits.
+-- then kills its claude, so nothing goes on spending after Neovim quits.
 function M.stop_runs()
   for obj in pairs(M.runs) do
-    -- the whole process group: a child still holding the command's output pipes (its claude, a
-    -- shell's command) would otherwise outlive it and hold back its exit callback until it ends
-    if not (obj.pid and pcall(uv.kill, -obj.pid, 'sigterm')) then
-      pcall(obj.kill, obj, 'sigterm')
-    end
+    M.stop(obj)
     M.runs[obj] = nil
   end
 end

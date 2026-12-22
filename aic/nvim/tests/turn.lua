@@ -112,6 +112,18 @@ write(bin, ([[#!/bin/sh
 cd '%s'
 echo "$*" >> '%s'
 D='%s'
+# --wait: while $D/ask.<session> (or ask.start) is there, its JSON line once per text, then on; SIGTERM: 143, but
+# with $D/typing.<session> it was typing already and finishes
+waits() {
+  last=
+  trap 'if [ ! -f "$D/typing.$1" ]; then exit 143; fi' TERM
+  while [ -f "$D/ask.$1" ]; do
+    now=$(cat "$D/ask.$1" 2>/dev/null)
+    if [ -n "$now" ] && [ "$now" != "$last" ]; then echo "$now"; last=$now; fi
+    if [ -f "$D/end.$1" ]; then rm -f "$D/end.$1"; echo "aic: written for session $1, which is not running: nothing was sent" >&2; exit 1; fi
+    sleep 0.05
+  done
+}
 if [ -f "$D/real" ]; then case "$1" in turn|review) cd '%s'; exec '%s' "$@" ;; esac; fi
 case "$1" in
   status) cat "$D/status.json" ;;
@@ -123,12 +135,15 @@ case "$1" in
       *--dry-run*) if [ -f "$D/slowdry" ]; then sleep 0.5; fi; if [ -f "$D/dryfail" ]; then echo 'aic: turn 7 did not touch it' >&2; exit 1; fi; cat "$D/dry.json" ;;
       *) echo '{"new":false,"turn":7,"session_id":"F","model":"m","context_tokens":9,"answer":"Because **5** is safe."}' ;;
     esac ;;
-  submit) cat > "$D/try.json"; to=$(sed 's/.*"sid": *"\([^"]*\)".*/\1/' "$D/try.json")
+  submit) try="$D/try.$$.json"; cat > "$try"; cp "$try" "$D/try.json"; to=$(sed 's/.*"receipt".*"sid": *"\([^"]*\)".*/\1/' "$try")
     if [ -f "$D/dead.$to" ]; then echo "aic: written for session $to, which is not running: nothing was sent" >&2; exit 1; fi
     if [ -f "$D/diff" ] && [ "$to" != S1 ]; then echo 'aic: this goes by what another session was last sent of app: attach the session it is for and render it again' >&2; exit 1; fi
-    if [ -f "$D/refuse" ]; then echo 'aic: the worker is showing a dialog' >&2; exit 1; fi
-    mv "$D/try.json" "$D/sent.json"; echo "{\"message\":\"submitted to %%9: queued\",\"session_id\":\"$to\",\"title\":\"title of $to\"}" ;;
-  start) if [ -f "$D/start.json" ]; then cat "$D/start.json"; else echo 'aic: tmux not found on PATH' >&2; exit 1; fi ;;
+    if [ -f "$D/refuse" ]; then echo 'aic: the worker is typing' >&2; exit 1; fi
+    waits "$to"
+    body=$(sed 's/.*"body": *"\([^"]*\)".*/\1/' "$try"); mv "$try" "$D/sent.json"; echo "$body" >> "$D/bodies"
+    if [ -f "$D/warn" ]; then w=$(cat "$D/warn"); fi; echo "{$w\"message\":\"submitted to %%9: queued\",\"session_id\":\"$to\",\"title\":\"title of $to\"}" ;;
+  show) if [ -f "$D/show" ]; then cat "$D/show"; fi ;;
+  start) waits start; if [ -f "$D/start.json" ]; then cat "$D/start.json"; else echo 'aic: tmux not found on PATH' >&2; exit 1; fi ;;
   sessions) cat "$D/sessions.json" ;;
   *) echo "ok $1" ;;
 esac
@@ -456,7 +471,7 @@ section('put back', function()
   api.nvim_buf_set_lines(0, 1, 2, false, { 'edited by hand' })
   vim.cmd('write')
   ok(wait(function() return api.nvim_get_current_buf() == docbuf end), ':w sends it, back in the doc')
-  eq(calls('^submit'), { 'submit --rendered - --json' }, 'queued (no --now)')
+  eq(calls('^submit'), { 'submit --rendered - --json --wait' }, 'queued (no --now)')
   local sent = vim.json.decode(read(bin_dir .. '/sent.json'))
   eq({ sent.body, sent.receipt.back.turn }, { 'edited by hand', 7 }, 'what was in the preview, with its receipt')
   eq(require('aic.submit').last_prompt.app, nil, 'putback is not remembered as the doc\'s template')
@@ -528,12 +543,12 @@ section('a message goes to the session it was written for, or nowhere', function
   preview('S7')
   vim.cmd('write')
   done({ 'S7', 40, 'the text' }, 'written for another live session: sent to it')
-  ok(wait(function() return notes[#notes] == 'aic: it went to "title of S7" (S7), not to the attached session' end),
-    'and it says which one got it: ' .. flat(notes))
+  vim.wait(300)
+  eq(notes, { 'submitted to %9: queued' }, 'no other notice: the preview named it')
 
   -- none when it was written
   preview(nil)
-  w('not sent: aic: tmux not found on PATH', 'none, and none can be started')
+  w('not sent: tmux not found on PATH', 'none, and none can be started')
   stays('that')
   file('start.json', { session_id = 'N1', started = true, pane = '%1', where = 'tmux window @5', notice = 'worker_cmd is ignored' })
   w('aic: started claude: tmux window @5', 'none, one is started')
@@ -570,7 +585,7 @@ section('a message goes to the session it was written for, or nowhere', function
   ok(banner():find('title of S3', 1, true) ~= nil, 'the name is still there after an edit')
   -- a refusal of another kind: the same target next time
   file('refuse')
-  w('the worker is showing a dialog', 'refused by the session it was confirmed for')
+  w('the worker is typing', 'refused by the session it was confirmed for')
   stays('refused')
   os.remove(bin_dir .. '/refuse')
   vim.cmd('write')
@@ -618,7 +633,11 @@ section('a message goes to the session it was written for, or nowhere', function
   preview('S1')
   vim.cmd('write')
   api.nvim_set_current_buf(docbuf)
-  ok(wait(function() return (notes[#notes] or ''):find('aic: not sent: session S1', 1, true) ~= nil end), 'preview left meanwhile: says it was not sent')
+  ok(wait(function() return (notes[#notes] or ''):find('aic: not sent (:Aic preview has it): :w again sends to "title of S3"', 1, true) ~= nil end),
+    'preview left meanwhile: says it was not sent, and where it is: ' .. flat(notes))
+  submit.reopen()
+  ok(wait(function() return api.nvim_buf_get_name(0) == 'aic://preview' end) and banner():find('to "title of S3" (S3)', 1, true)
+    and banner():find(':w again sends to "title of S3" (S3)', 1, true), 'reopened: it says why, and where :w sends it now')
 
   -- a put-back
   starts = #calls('^start')
@@ -642,6 +661,462 @@ section('a message goes to the session it was written for, or nowhere', function
   os.remove(bin_dir .. '/dead.S2')
   api.nvim_set_current_buf(docbuf)
   single('sending')
+  vim.fn.delete(log)
+end)
+
+section('waiting, drafts, targets', function()
+  local submit = require('aic.submit')
+  local me = vim.uv.os_getpid()
+  local function file(name, v)
+    write(bin_dir .. '/' .. name, type(v) == 'table' and vim.json.encode(v) or v or '')
+  end
+  local function rm(name)
+    os.remove(bin_dir .. '/' .. name)
+  end
+  local function sessions(sids)
+    vim.fn.delete(root .. '/.aic/workers', 'rf')
+    file('sessions.json', vim.tbl_map(function(sid)
+      write(root .. '/.aic/workers/' .. sid .. '.json', vim.json.encode({ session_id = sid, state = 'idle', pid = me }))
+      return { session_id = sid, state = 'idle', pane = '%1', title = 'title of ' .. sid }
+    end, sids))
+  end
+  local function lines(b)
+    return api.nvim_buf_get_lines(b or 0, 0, -1, false)
+  end
+  local function is_open()
+    return api.nvim_buf_get_name(0) == 'aic://preview'
+  end
+  local function preview(text, sid, more)
+    submit.preview({ header = 'Please build', body = text, receipt = vim.tbl_extend('force', { prompt = 'build', doc = 'app',
+      sid = sid, seq_of = sid, seq = 1, marks_sent = false }, more or {}) }, {})
+  end
+  local function banner()
+    local out = {}
+    for _, m in ipairs(api.nvim_buf_get_extmarks(0, api.nvim_create_namespace('aic_preview'), 0, -1, { details = true })) do
+      for _, l in ipairs(m[4].virt_lines or {}) do
+        table.insert(out, l[1][1])
+      end
+    end
+    return table.concat(out, ' ')
+  end
+  local function said(want)
+    return vim.iter(notes):any(function(n) return n:find(want, 1, true) ~= nil end)
+  end
+  -- what reached the worker, in order: every body the stub kept
+  local function sent()
+    return vim.split(vim.trim(read(bin_dir .. '/bodies')), '\n', { trimempty = true })
+  end
+  local function clean()
+    wait(function() return submit.waiting() == 0 end)
+    rm('bodies')
+    rm('sent.json')
+    notes, shown, picks = {}, {}, {}
+    submit.kept = {}
+    api.nvim_set_current_buf(docbuf)
+    submit.kept = {}
+    notes = {}
+    vim.fn.delete(log)
+  end
+  sessions({ 'S1' })
+  os.remove(bin_dir .. '/refuse')
+
+  -- the worker asks something
+  clean()
+  file('ask.S1', { waiting = 'Do you want to run make test?', pane = '%1', session_id = 'S1' })
+  preview('one', 'S1')
+  eq(vim.fn.maparg('<C-g>', 'n', false, true).buffer, 1, '<C-g> is mapped in the preview only')
+  vim.cmd('write')
+  ok(wait(function() return api.nvim_get_current_buf() == docbuf end), 'the worker asks something: the preview closes, back in the doc')
+  eq(vim.fn.bufexists('aic://preview'), 0, 'and is gone')
+  vim.wait(300)
+  eq(notes, { 'aic: waits: Do you want to run make test? · sent after that (:Aic worker)' }, 'one notice: what is asked, and where')
+  ok(st.get():find('1 waiting', 1, true) ~= nil, 'statusline: ' .. st.get())
+  file('ask.S1', { waiting = 'Another question?', pane = '%1', session_id = 'S1' })
+  vim.wait(300)
+  eq(#notes, 1, 'its next question is not another notice')
+  vim.cmd('Aic worker')
+  ok(wait(function() return calls('^show')[1] ~= nil end), '(shown)')
+  eq({ calls('^show'), #notes }, { { 'show --session S1' }, 1 }, ':Aic worker: the window of the session that asks')
+  -- two more for it: in the order they were sent
+  preview('two', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return not is_open() end), 'the next one waits as well')
+  preview('three', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return not is_open() end) and st.get():find('3 waiting', 1, true), 'and the third: ' .. st.get())
+  eq(#calls('^submit'), 1, 'one process, not three that would race')
+  -- one for another session does not wait behind them
+  sessions({ 'S1', 'S2' })
+  preview('for another', 'S2')
+  vim.cmd('write')
+  ok(wait(function() return #sent() == 1 end), 'another session is not held up')
+  wait(function() return not is_open() end)
+  rm('ask.S1')
+  ok(wait(function() return #sent() == 4 end), 'answered: all go out, with nothing pressed')
+  eq(sent(), { 'for another', 'one', 'two', 'three' }, 'in the order they were sent')
+  ok(wait(function() return not st.get():find('waiting', 1, true) end), 'statusline: ' .. st.get())
+  eq({ api.nvim_get_current_buf(), #submit.kept }, { docbuf, 0 }, 'the cursor stayed in the doc; nothing is left over')
+  single('waiting')
+
+  -- leaving a preview
+  clean()
+  preview('left', 'S1')
+  api.nvim_buf_set_lines(0, 1, 2, false, { 'left, edited', 'and more' })
+  vim.wait(20)
+  api.nvim_set_current_buf(docbuf)
+  eq(notes, { 'aic: not sent, kept: :Aic preview' }, 'left: kept')
+  vim.cmd('Aic preview')
+  ok(wait(is_open), ':Aic preview reopens it')
+  eq(lines(), { 'Please build', 'left, edited', 'and more' }, 'with its edits')
+  vim.cmd('Aic preview')
+  vim.wait(50)
+  eq({ is_open(), notes[#notes] }, { true, 'aic: no unsent prompt but the one in the preview' }, 'nothing else to open')
+  preview('second', 'S1')
+  eq(lines()[2], 'second', 'a new preview over an open one')
+  picks = { 'left, edited' }
+  shown = {}
+  vim.cmd('Aic preview')
+  ok(wait(function() return lines()[2] == 'left, edited' end), 'keeps the one before it, too')
+  picks = { 'second' }
+  preview('third', 'S1')
+  shown = {}
+  api.nvim_buf_set_lines(0, 0, 1, false, { 'Another header' })
+  vim.wait(20)
+  api.nvim_set_current_buf(docbuf)
+  picks = { 'Another header' }
+  vim.cmd('Aic preview')
+  ok(wait(is_open), 'several: a picker')
+  eq(shown[1], { prompt = 'aic: unsent prompts', rows = { 'build app to "title of S1" (S1): Another header / third',
+    'build app to "title of S1" (S1): Please build / left, edited', 'build app to "title of S1" (S1): Please build / second' } }, 'latest first, each with where it goes')
+  eq(lines(), { 'Another header', 'third' }, 'the one picked')
+  -- ten at most, and never silently
+  clean()
+  for i = 1, 11 do
+    preview('n' .. i, 'S1')
+    api.nvim_buf_set_lines(0, 0, 1, false, { 'Header ' .. i })
+    vim.wait(20)
+    api.nvim_set_current_buf(docbuf)
+  end
+  eq({ #submit.kept, submit.kept[1].lines[1] }, { 10, 'Header 2' }, 'ten are kept')
+  eq({ notes[10], notes[11] }, { 'aic: not sent, kept: :Aic preview', 'aic: not sent, kept: :Aic preview (10 at most: dropped "Header 1")' },
+    'the one dropped is named')
+
+  -- taking back one that waits drops none of the ten
+  file('ask.S1', { waiting = 'Run it?', pane = '%1', session_id = 'S1' })
+  submit.kept = {}
+  preview('it waits', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 1 end), '(waits)')
+  for i = 1, 10 do
+    preview('n' .. i, 'S1')
+    api.nvim_set_current_buf(docbuf)
+  end
+  notes, picks = {}, { '[waits' }
+  vim.cmd('Aic preview')
+  ok(wait(is_open) and lines()[2] == 'it waits', 'with ten drafts, one that waits is taken back')
+  eq({ #submit.kept, submit.kept[1].lines[2], notes }, { 10, 'n1', {} }, 'and all ten are still there')
+  rm('ask.S1')
+
+  -- sent, with a warning
+  clean()
+  file('warn', '"warning": "sent, but not confirmed: look at the worker",')
+  preview('unsure', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return said('aic: sent, but not confirmed: look at the worker') end), 'a warning is shown: ' .. flat(notes))
+  ok(wait(function() return not is_open() end) and #submit.kept == 0, 'and the prompt counts as sent')
+  rm('warn')
+
+  -- opening one that waits stops its wait first
+  clean()
+  file('ask.S1', { waiting = 'Run it?', pane = '%1', session_id = 'S1' })
+  preview('stopped', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 1 end), '(waits)')
+  preview('behind it', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 2 end), '(and one behind it)')
+  picks = { 'Please build' } -- (the first row: the one behind)
+  vim.cmd('Aic preview')
+  ok(wait(is_open) and lines()[2] == 'behind it' and shown[#shown].rows[1]:find('[waits: Run it?]', 1, true), 'one behind another: open at once: '
+    .. flat(shown[#shown].rows))
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 2 and not is_open() end), '(sent again: behind again)')
+  submit.kept = { submit.kept[2], submit.kept[1] }
+  picks = { 'Please build' }
+  notes = {}
+  vim.cmd('Aic preview')
+  ok(wait(is_open), 'the first one: open once its process has ended')
+  eq({ lines()[2], vim.bo.modifiable, submit.waiting(), sent() }, { 'stopped', true, 1, {} }, 'as it was, not sent, to edit; the other waits on')
+  rm('ask.S1')
+  ok(wait(function() return #sent() == 1 end), 'then the other goes out')
+  vim.cmd('write')
+  ok(wait(function() return #sent() == 2 end), 'and :w sends this one')
+  eq(sent(), { 'behind it', 'stopped' }, 'each once')
+  ok(not said('not sent'), 'no false alarm: ' .. flat(notes))
+  wait(function() return not is_open() end)
+  -- too late: it was being typed
+  clean()
+  file('ask.S1', { waiting = 'Run it?', pane = '%1', session_id = 'S1' })
+  file('typing.S1')
+  preview('too late', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 1 end), '(waits)')
+  vim.cmd('Aic preview')
+  vim.wait(200)
+  eq({ is_open(), #sent() }, { false, 0 }, 'its process goes on: not a draft yet')
+  rm('ask.S1')
+  ok(wait(function() return said('aic: too late, it went out: submitted to %9: queued') end), 'it went out: says so: ' .. flat(notes))
+  eq({ is_open(), #submit.kept, sent() }, { false, 0, { 'too late' } }, 'and it is no draft')
+  rm('typing.S1')
+  -- its session ends while it waits
+  clean()
+  file('ask.S1', { waiting = 'Run it?', pane = '%1', session_id = 'S1' })
+  preview('orphan', 'S1')
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 1 end), '(waits)')
+  sessions({ 'S2' })
+  file('end.S1')
+  ok(wait(function() return said('aic: not sent (:Aic preview has it): :w again sends to "title of S2" (S2)') end), 'its session ends: ' .. flat(notes))
+  rm('ask.S1')
+  vim.cmd('Aic preview')
+  ok(wait(is_open) and lines()[2] == 'orphan', 'the text is there')
+  vim.cmd('write')
+  ok(wait(function() return #sent() == 1 end) and vim.json.decode(read(bin_dir .. '/sent.json')).receipt.sid == 'S2', ':w sends it where the preview said')
+  wait(function() return not is_open() end)
+
+  -- no worker: one :w, also when the new claude asks for trust
+  clean()
+  sessions({})
+  file('start.json', { session_id = 'N1', started = true, pane = '%1', where = 'tmux window @5' })
+  file('ask.start', { waiting = 'the new claude asks whether you trust this folder', where = 'tmux window @5', pane = '%1',
+    session_id = 'N1' })
+  preview('to a new one', nil)
+  ok(banner():find('── to a new claude, queued', 1, true) == 1, 'no worker: the preview says it goes to a new claude: ' .. banner())
+  vim.cmd('write')
+  ok(wait(function() return not is_open() end), 'it asks whether the folder is trusted: the preview closes')
+  ok(said('the new claude asks whether you trust this folder (tmux window @5)'), 'what is asked, and where: ' .. flat(notes))
+  vim.cmd('Aic worker')
+  ok(wait(function() return calls('^show')[1] ~= nil end), '(shown)')
+  eq(calls('^show'), { 'show --session N1' }, ':Aic worker: the window of the claude that asks')
+  preview('and another', nil)
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 2 end), 'a second prompt waits for the same claude')
+  file('typing.start')
+  sessions({ 'N1' })
+  rm('ask.start')
+  ok(wait(function() return #sent() == 2 end), 'trusted: both go out, on their one :w')
+  eq({ sent(), calls('^start') }, { { 'to a new one', 'and another' }, { 'start --json --wait' } }, 'in order, one claude started')
+  rm('typing.start')
+  vim.wait(200)
+  -- stopped while it starts
+  clean()
+  sessions({})
+  file('ask.start', { waiting = 'the new claude asks whether you trust this folder', pane = '%1' })
+  preview('changed my mind', nil)
+  vim.cmd('write')
+  ok(wait(function() return submit.waiting() == 1 end), '(waits)')
+  vim.cmd('Aic preview')
+  ok(wait(is_open) and lines()[2] == 'changed my mind' and banner():find('to a new claude', 1, true), 'taken back: the preview, as it was')
+  eq({ sent(), notes[#notes]:find('not sent', 1, true) or false }, { {}, false }, 'nothing sent, no error')
+  rm('ask.start')
+
+  -- <C-g>
+  clean()
+  sessions({ 'S1', 'S2' })
+  preview('elsewhere', 'S1')
+  ok(wait(function() return banner():find('── to "title of S1" (S1), queued', 1, true) == 1 end), 'the banner names the target: ' .. banner())
+  picks = { 'title of S2' }
+  api.nvim_feedkeys(vim.keycode('<C-g>'), 'x', false)
+  ok(wait(function() return banner():find('── to "title of S2" (S2)', 1, true) == 1 end), '<C-g>: another one')
+  eq(shown[1].rows, { '"title of S1" (S1), as now  [idle]', '"title of S2" (S2)  [idle]', '+ a new claude' }, 'of those that run, or a new one')
+  api.nvim_set_current_buf(docbuf)
+  vim.cmd('Aic preview')
+  ok(wait(is_open) and banner():find('── to "title of S2" (S2)', 1, true) == 1, 'a draft keeps its target')
+  vim.cmd('write')
+  ok(wait(function() return #sent() == 1 end) and vim.json.decode(read(bin_dir .. '/sent.json')).receipt.sid == 'S2', 'and :w sends it there')
+  wait(function() return not is_open() end)
+  file('start.json', { session_id = 'N3', started = true, pane = '%1', where = 'tmux window @7' })
+  preview('one more', 'S1')
+  picks = { '+ a new claude' }
+  api.nvim_feedkeys(vim.keycode('<C-g>'), 'x', false)
+  ok(wait(function() return banner():find('── to a new claude', 1, true) == 1 end), '<C-g>: + a new claude')
+  vim.cmd('write')
+  ok(wait(function() return #sent() == 2 end), 'started and sent, with a worker running')
+  eq({ calls('^start'), vim.json.decode(read(bin_dir .. '/sent.json')).receipt.sid }, { { 'start --json --wait --new' }, 'N3' }, 'one more, not the running one')
+  wait(function() return not is_open() end)
+  -- sessions with no window (`reachable` false) are not offered; :Aic attach says which they are
+  clean()
+  sessions({ 'BG', 'S1', 'S2' })
+  local list = vim.json.decode(read(bin_dir .. '/sessions.json'))
+  list[1].reachable, list[2].reachable = false, true -- (S2: an older aic's, without the field)
+  table.insert(list, { session_id = 'MOVED', state = 'idle', title = 'title of MOVED', reachable = true })
+  write(root .. '/.aic/workers/MOVED.json', vim.json.encode({ session_id = 'MOVED', state = 'idle', pid = 2 ^ 22 + 1 }))
+  table.insert(list, { session_id = 'OVER', state = 'ended', title = 'title of OVER', reachable = true })
+  file('sessions.json', list)
+  preview('to whom', 'S1')
+  api.nvim_feedkeys(vim.keycode('<C-g>'), 'x', false)
+  ok(wait(function() return #shown == 1 end), '(the picker)')
+  eq(shown[1].rows, { '"title of S1" (S1), as now  [idle]', '"title of S2" (S2)  [idle]',
+    '"title of MOVED" (MOVED)  [idle]', '+ a new claude' }, '<C-g>: only those that can be sent to')
+  file('dead.S1')
+  vim.cmd('write')
+  ok(wait(function() return said(':w again sends to "title of S2" (S2)') end), 'nor is one offered when the session is gone: ' .. flat(notes))
+  sessions({ 'BG' })
+  list = vim.json.decode(read(bin_dir .. '/sessions.json'))
+  list[1].reachable = false
+  file('sessions.json', list)
+  file('dead.S2')
+  vim.cmd('write')
+  ok(wait(function() return said(':w again starts a new claude and sends to it') end), 'only such a one runs: a new claude: ' .. flat(notes))
+  rm('dead.S1')
+  rm('dead.S2')
+  shown = {}
+  vim.cmd('Aic attach')
+  ok(wait(function() return #shown == 1 end), '(:Aic attach)')
+  ok(shown[1].rows[2]:find("title of BG .*%(no window: aic can't send to it%)$") ~= nil, ':Aic attach marks it: ' .. flat(shown[1].rows))
+  sessions({ 'S1' })
+  shown = {}
+  vim.cmd('Aic attach')
+  ok(wait(function() return #shown == 1 end) and not shown[1].rows[2]:find('no window', 1, true), 'and only it: ' .. flat(shown[1].rows))
+  clean()
+  shown = {}
+  preview('undo it', 'S1', { prompt = 'putback', back = { turn = 7, sid = 'S1', id = 'x', events = {} } })
+  api.nvim_feedkeys(vim.keycode('<C-g>'), 'x', false)
+  vim.wait(150)
+  ok(#shown == 0 and said('aic: only "title of S1" (S1), which made this edit, can put it back'), 'a put back keeps its session')
+
+  -- sending: what the preview shows is what goes out
+  clean()
+  preview('fixed', 'S1')
+  vim.cmd('write')
+  eq({ vim.bo.modifiable, (pcall(api.nvim_buf_set_lines, 0, 1, 2, false, { 'x' })) }, { false, false }, 'while it is sent it can not be changed')
+  ok(wait(function() return #sent() == 1 end), '(sent)')
+  wait(function() return not is_open() end)
+  clean()
+  single('drafts')
+  vim.fn.delete(root .. '/.aic/workers', 'rf')
+  vim.fn.delete(log)
+end)
+
+section('quitting', function()
+  -- each in a Neovim of its own, over RPC, as a human would type it
+  local ask_file = bin_dir .. '/ask.S1'
+  local function waiter()
+    return vim.trim(vim.system({ 'pgrep', '-f', bin .. ' submit' }, { text = true }):wait().stdout)
+  end
+  -- what is open: 'edited' (the preview, with words typed in it), 'draft' (those, left), 'untouched', 'left' (untouched,
+  -- left), 'waits', 'answer' (rendered with words the human gave); file: a changed file is in the window
+  local function start(what, file)
+    os.remove(ask_file)
+    if what == 'waits' then
+      write(ask_file, vim.json.encode({ waiting = 'Run it?', pane = '%1', session_id = 'S1' }))
+    end
+    local c = { ch = vim.fn.jobstart({ vim.v.progpath, '--headless', '--embed', '-u', 'NONE', '-n', '--cmd', 'set rtp^=' .. plugin_dir }, { rpc = true }) }
+    function c.lua(lua, ...)
+      return vim.fn.rpcrequest(c.ch, 'nvim_exec_lua', lua, { ... })
+    end
+    function c.keys(k)
+      vim.fn.rpcrequest(c.ch, 'nvim_input', k)
+      vim.wait(150)
+    end
+    function c.text()
+      return table.concat(c.lua('return vim.api.nvim_buf_get_lines(0, 0, -1, false)'), '\n')
+    end
+    function c.name()
+      return c.lua('return vim.api.nvim_buf_get_name(0)')
+    end
+    function c.quit(ms)
+      return vim.fn.jobwait({ c.ch }, ms or 3000)[1] ~= -1 -- (-3: it is gone already)
+    end
+    c.lua([[local bin, root, what = ...
+      _G.N = {}
+      vim.notify = function(m) table.insert(_G.N, m) end
+      vim.cmd.runtime('plugin/aic.lua')
+      require('aic').setup({ bin = bin, aigource = '/bin/false' })
+      require('aic.state').root = root
+      vim.cmd.edit(vim.fn.tempname() .. '.txt')
+      require('aic.submit').preview({ header = 'Please build', body = 'precious', receipt = { prompt = 'build', doc = 'app',
+        sid = 'S1' } }, { theirs = what == 'answer' })]], bin, root, what)
+    if what == 'edited' or what == 'draft' then
+      c.keys('Gomy own words<Esc>')
+    elseif what == 'waits' then
+      c.keys(':w<CR>')
+      ok(wait(function() return c.lua("return require('aic.submit').waiting()") == 1 end), '(waits)')
+    end
+    if what == 'draft' or what == 'left' then
+      c.keys(':buffer #<CR>')
+    end
+    if file then
+      if what ~= 'draft' and what ~= 'left' and what ~= 'waits' then
+        c.keys(':buffer #<CR>')
+      end
+      c.keys('ichanged<Esc>')
+    end
+    return c
+  end
+  for _, what in ipairs({ 'edited', 'draft', 'waits', 'answer' }) do
+    local mine = (what == 'edited' or what == 'draft') and 'my own words' or 'precious'
+    local c = start(what)
+    for _, k in ipairs({ ':q<CR>', ':x<CR>', 'ZZ', ':wqa<CR>', ':xa<CR>', ':qa<CR>' }) do
+      c.keys(k)
+      c.keys('<CR>')
+      local open = not c.quit(100)
+      ok(open and c.name() == 'aic://unsent' and c.text():find(mine, 1, true) ~= nil, what .. ': ' .. k .. ' does not quit, and shows it')
+      if not open then
+        break
+      end
+    end
+    ok(c.text():find(':q! quits and drops it', 1, true) ~= nil, 'with what to do')
+    if what ~= 'waits' then
+      c.keys(':Aic preview<CR>')
+      ok(c.name() == 'aic://preview' and c.text():find(mine, 1, true) ~= nil, ':Aic preview reopens it from there: ' .. c.name())
+      c.keys(':w<CR>')
+      ok(wait(function() return c.lua("return #require('aic.submit').kept") == 0 and c.name() ~= 'aic://preview' end), '(sent)')
+      c.keys(':q<CR>')
+      ok(c.quit(), 'sent: :q quits')
+    else
+      os.remove(ask_file)
+      ok(wait(function() return c.lua("return vim.fn.bufexists('aic://unsent')") == 0 end), 'sent: that buffer goes')
+      c.keys(':q<CR>')
+      ok(c.quit(), 'and :q quits')
+    end
+  end
+  for _, k in ipairs({ ':q!<CR>', ':qa!<CR>', 'ZQ' }) do
+    for _, what in ipairs({ 'edited', 'draft', 'waits' }) do
+      local c = start(what)
+      c.keys(k)
+      ok(c.quit(), what .. ': ' .. k .. ' quits at once')
+    end
+    local c = start('draft', true)
+    c.keys(k)
+    ok(c.quit(), 'a draft, and a changed file: ' .. k .. ' quits at once')
+  end
+  ok(wait(function() return waiter() == '' end), 'and stops what waits: nothing is sent behind their back')
+  for _, what in ipairs({ 'untouched', 'left' }) do
+    local c = start(what)
+    c.keys(':q<CR>')
+    ok(c.quit(), what .. ': nothing of the human\'s in it: :q quits')
+  end
+  for _, k in ipairs({ ':wqa<CR>', ':xa<CR>', ':wq<CR>', ':x<CR>' }) do
+    local c = start('draft', true)
+    c.keys(k)
+    c.keys('<CR>')
+    ok(not c.quit(100) and wait(function() return c.lua('return vim.fn.bufexists("aic://unsent")') == 1 end)
+      and #c.lua("return require('aic.submit').kept") == 1, 'a draft, and a changed file: ' .. k .. ' does not quit')
+    ok(not c.lua([[return vim.bo[vim.fn.bufnr('%')].modified and vim.bo.buftype == '']]), 'the file is written')
+    vim.fn.jobstop(c.ch)
+  end
+  -- `:wq` in the preview, before it is sent
+  local c = start('untouched')
+  write(ask_file, '')
+  c.keys(':wq<CR>')
+  c.keys('<CR>')
+  ok(wait(function() return c.text():find('── being sent', 1, true) ~= nil end), ':wq in the preview does not quit before it is sent: ' .. c.text())
+  os.remove(ask_file)
+  ok(wait(function() return c.name() ~= 'aic://unsent' end), 'sent: back')
+  c.keys(':q<CR>')
+  ok(c.quit(), 'then :q quits')
+  vim.fn.delete(bin_dir .. '/bodies')
   vim.fn.delete(log)
 end)
 
@@ -872,6 +1347,11 @@ section('several sessions', function()
   do_action(docbuf, 6, 'Show the diff of export [Export')
   eq(api.nvim_buf_get_lines(0, 0, -1, false), { 'app/export [Export everything as CSV files], turn 2: +12 -3', '',
     '--- auth.js, now at line 35, by the worker', '@@ line 35 @@', '-before', '+after' }, 'its diff, from its own trace')
+  api.nvim_set_current_buf(docbuf)
+  api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.cmd('Aic worker')
+  ok(wait(function() return #calls('^show') == 1 end), '(shown)')
+  eq(calls('^show'), { 'show --session T2' }, ':Aic worker on a change: the window of the session that made it')
   vim.cmd.edit(root .. '/auth.js')
   authbuf = api.nvim_get_current_buf()
   ok(wait(function() return #diags(authbuf) == 2 end), 'both sessions\' outside edits are diagnostics')

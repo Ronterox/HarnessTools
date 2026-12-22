@@ -491,12 +491,13 @@ function M.attach()
             return 'auto (most recent worker)'
           end
           local sid = tostring(it.session_id or '?')
-          return ('%s %s  [%s]  %s ago  %s'):format(
+          return ('%s %s  [%s]  %s ago  %s%s'):format(
             it.attached and '*' or ' ',
             (it.title and it.title ~= '') and it.title or sid:sub(1, 8),
             it.state or '?',
             util.ago(it.updated),
-            sid:sub(1, 8)
+            sid:sub(1, 8),
+            it.reachable == false and '  (no window: aic can\'t send to it)' or ''
           )
         end,
       }, function(choice)
@@ -583,6 +584,19 @@ end
 function M.accept()
   ensure(function()
     mod('turn').accept()
+  end)
+end
+
+-- :Aic preview: the prompts that were not sent; :Aic worker: the worker's tmux window (submit.lua).
+function M.preview()
+  ensure(function()
+    mod('submit').reopen()
+  end)
+end
+
+function M.worker()
+  ensure(function()
+    mod('submit').show_worker()
   end)
 end
 

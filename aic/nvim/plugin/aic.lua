@@ -75,6 +75,14 @@ local subs = {
     desc = 'build what the concept doc says and the code does not do yet (or the range) with a template that '
       .. 'takes concepts (build, plan, grill, optimize), with preview; ! sends now',
   },
+  preview = {
+    fn = function() aic().preview() end,
+    desc = 'reopen a prompt that was not sent (left, refused or waiting); several: pick one',
+  },
+  worker = {
+    fn = function() aic().worker() end,
+    desc = "bring your tmux to the worker's window (the one that asks something first)",
+  },
   accept = { fn = function() aic().accept() end, desc = 'accept every change the AI made that is in scope, as shown' },
   hold = { fn = function() aic().hold() end, desc = 'hold the worker' },
   ['grant-end'] = {
@@ -299,6 +307,8 @@ plug('next-touched', '<Cmd>Aic next-touched<CR>')
 plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
 plug('turn', '<Cmd>Aic turn<CR>')
 plug('accept', '<Cmd>Aic accept<CR>')
+plug('preview', '<Cmd>Aic preview<CR>')
+plug('worker', '<Cmd>Aic worker<CR>')
 plug('usage', '<Cmd>Aic usage<CR>')
 plug('run', '<Cmd>Aic run<CR>')
 plug('touch', '<Cmd>Aic touch<CR>')

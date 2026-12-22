@@ -81,13 +81,15 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>S` (n, x) | `:Aic submit-now`: same, sent with `--now` (interrupts the running tool) | `(aic-submit-now)` |
 | `<prefix>B` (n, x) | pick `build`, `plan`, `grill`, `optimize` (or yours), then the same preview: what the concept doc says and the code doesn't do yet; visual: the concepts on those lines (see [Build](#build)). `:Aic build[!] [TEMPLATE]` does it without the picker; `!` sends with `--now` | `(aic-build)` |
 | `<prefix>p` | `:Aic prompts`: edit a prompt template or a compiler template (`compiler/NAME`; a built-in is copied to the project or user dir first) or make one | `(aic-prompts)` |
+| | `:Aic preview`: reopen a prompt that was not sent (left, refused, or waiting for your answer to the worker's question); several: pick one (see [Submit](#submit)) | `(aic-preview)` |
+| | `:Aic worker`: bring your tmux to the worker's window, the one that asks something first; outside tmux, how to attach to it | `(aic-worker)` |
 | `<prefix>h` | `:Aic hold` | `(aic-hold)` |
 | `<prefix>c` | `:Aic continue [msg]` | `(aic-continue)` |
 | `<prefix>?` | `:Aic ask`: ask about the thing under the cursor (any buffer) | `(aic-ask)` |
 | `<prefix>A` | `:Aic ask-template [name]`: pick the compiler template that questions and ask-at-cursor use (`ask` = the default; see [Compiler templates](#compiler-templates)) | `(aic-ask-template)` |
 | `<prefix>w` | `:Aic what-if` | `(aic-whatif)` |
 | `<prefix>b` | `:Aic blame`: the AI turn and change that wrote the line (see [AI blame](#ai-blame)) | `(aic-blame)` |
-| `<prefix>a` | `:Aic attach`: pick the worker session (or auto) | `(aic-attach)` |
+| `<prefix>a` | `:Aic attach`: pick the worker session (or auto); one with no window, which aic can't send to, is marked | `(aic-attach)` |
 | `<prefix>e` | `:Aic diagnostics`: load the last compile into the quickfix list (no window: `:copen`/`]q` are yours) | `(aic-diagnostics)` |
 | `<prefix>f` (n, x) | `:Aic fix`: ask the compiler for edits to the current doc that fix its diagnostics, then pick them in a float (see [Fixes](#fixes)); with a range, only the items about those lines. `:Aic fix!` shows the last proposal again | `(aic-fix)` |
 | `<prefix>u` | `:Aic next-unseen`: show the history and go to the next unseen node | `(aic-next-unseen)` |
@@ -305,26 +307,46 @@ pick which ones aic applies to your buffer. The compiler sees your unsaved text.
 2. A template that asks for input (`{{input}}`) prompts for it (`vim.ui.input`).
 3. `aic render --json` → the **preview** (`aic://preview`) opens in the current
    window: line 1 is the header that will be **typed** as you, the rest is the
-   **pasted** body; a virtual line between them says `queued` or `send now`.
+   **pasted** body; a virtual line between them says where it goes (`to "Fix the login"
+   (1a2b3c4d)`, `to a new claude`) and `queued` or `send now`.
    Edit anything. Each digit, `@`, `\` or invisible character (zero-width,
    bidi, Unicode tags…) in the header is highlighted, non-ASCII ones get a
    `⟨U+…⟩` label, and `:w` refuses (the backend checks again). Editing the
    body doesn't change what is recorded as sent for the doc (a `marks_sent`
    template records the doc as rendered).
 4. `:w` sends exactly what you see (`aic submit --rendered`) and returns to the
-   buffer you were in; on an error the preview stays. A second `:w` while
-   sending is ignored. Leaving the preview
-   (`<C-^>`, `:b`, `<prefix>z`) closes it and sends nothing. The only key
-   mapped there is `<C-t>`, when the template has `{{tests}}` (see [Build](#build)).
+   buffer you were in; on an error the preview stays, and says why. It can't be
+   edited while it is being sent, and a second `:w` is ignored. The keys mapped
+   there are `<C-g>`, who gets it, and `<C-t>`, when the template has `{{tests}}`
+   (see [Build](#build)).
 
-A prompt goes to the session it was written for (the one attached when the preview
-opened), or nowhere:
+**Leaving the preview** (`<C-^>`, `:b`, `<prefix>z`) sends nothing and keeps it as a
+draft, with your edits and its target. `:Aic preview` reopens it; with several unsent
+prompts it is a picker, latest first. At most 10 drafts are kept (the notice names the one
+dropped), in this Neovim only. `:q`, `:x`, `ZZ`, `:wqa`... do not quit while one has words of
+yours, was refused, waits or is being sent: they show it instead, as Neovim does for a file
+with unsaved changes. `:q!` and `:qa!` quit and drop them. One you left as it was rendered goes
+without asking.
 
-- That session still runs: `:w` sends to it, even if you attached another one since;
-  a notice then says which one got it.
+**While the worker asks something** (a permission, a question), nothing is typed into its
+dialog. The preview closes, one notice says what is asked, and the prompt goes out by itself
+once you answered in the worker's window, which `:Aic worker` shows. The same when its input
+box has a text you were writing: aic never types over it. The statusline says
+`1 waiting`. Several prompts for one session go in the order you sent them; those for another
+session don't wait. `:Aic preview` on a waiting one stops the wait and opens it again, unless
+it went out meanwhile, which it then says.
+
+A prompt goes to the session its preview names (the one attached when it opened, or the one
+you picked), or nowhere:
+
+- That session still runs: `:w` sends to it, even if you attached another one since.
 - There was none: `:w` starts one (`aic start`: `claude` in a tmux window of its own, never in
-  front of you), says so, then sends. If one turns out to be running already, nothing is sent yet.
+  front of you), says so, then sends, also when it first asks whether you trust the folder:
+  answer that, and the prompt follows. If one turns out to be running already, nothing is sent yet.
 - It stopped running: nothing is sent yet.
+- `<C-g>` picks another: one of those running here that have a window, or `+ a new claude`, one more for an
+  independent task; the attached one stays attached. A put back can't change: only the session
+  that made the edit can undo it.
 
 In those last two cases the preview stays, and a notice and a line in it name where
 a second `:w` sends it: another session running here, or a new one. It holds for that session
@@ -483,7 +505,8 @@ the worker may rewrite that concept doc, `3 concepts · 1 outside`: what its
 last turn touched, see [What the AI did](#what-the-ai-did)). It returns `""`
 when aic is inactive and never does IO. While aic calls the model (a compile
 on `:w`, an ask, a fix...) it says what the call does now, e.g.
-`aic compiling flask · 12s · Read auth.py`.
+`aic compiling flask · 12s · Read auth.py`. `1 waiting`: a prompt that is sent once you
+answer the worker's question (see [Submit](#submit)).
 
 **Live progress** (`live = true`, the default): the same line, with the model
 and the text or thinking streaming in, is echoed in normal mode while the call
@@ -896,7 +919,8 @@ diffed against the snapshot and one line is appended to `human.jsonl`:
 cd aic/nvim
 nvim --headless -u NONE -l tests/smoke.lua
 nvim --headless -u NONE -l tests/lsp.lua   # the language server and the instant hover
-nvim --headless -u NONE -l tests/turn.lua  # what the AI did: marks, decisions, the picker
+nvim --headless -u NONE -l tests/turn.lua  # what the AI did (one and several sessions); sending: waits, drafts, targets
+nvim --headless -u NONE -l tests/send_e2e.lua  # sending with the real aic, a fake claude in tmux panes of its own
 ```
 
 `tests/smoke.lua` builds a temporary project with a fake `aic` executable and checks the
@@ -911,7 +935,7 @@ timers), quickfix and diagnostics, AI blame against a fake aigource
 refetches only the files it names), human-edit hunks, the
 statusline, hold/continue, submit (picker order, broken templates, input,
 preview header flag, `:w` sends the edited text with its receipt, leaving
-cancels, render errors, `:Aic prompts` copy/new), `:Aic build` (no range, a range, `!`, no
+keeps a draft, render errors, `:Aic prompts` copy/new), `:Aic build` (no range, a range, `!`, no
 worker, an unsaved doc, from a code file with one or several concept docs, `:Aic build plan`, completion,
 the `<prefix>B` picker and its order, `<C-t>` keeping edits), docs (new doc with/without the compile
 marker, a new `.aic` doc, per-doc diagnostics and statusline, picker, `--doc` on submit/ask),

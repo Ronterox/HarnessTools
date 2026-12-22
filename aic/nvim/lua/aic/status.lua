@@ -62,6 +62,10 @@ function M.update()
         table.insert(parts, '✎' .. g.doc) -- a write grant on this concept doc, live or waiting for its prompt
       end
     end
+    local waiting = package.loaded['aic.submit'] and require('aic.submit').waiting() or 0
+    if waiting > 0 then
+      table.insert(parts, waiting .. ' waiting') -- prompts sent once the worker's question is answered
+    end
     local live = require('aic.live').text() -- a model call running: what it does now
     if state.compile_queued then
       table.insert(parts, live ~= '' and live .. ' +queued' or 'compiling+queued')

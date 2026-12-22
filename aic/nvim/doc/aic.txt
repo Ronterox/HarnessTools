@@ -212,7 +212,11 @@ maps them.
    - Select lines with |V| first (`<leader>zB` in visual mode, or
      `:'<,'>Aic build`) to send just the concepts on them, pending or not.
    - The preview is a buffer: edit anything. |:w| sends exactly what you
-     see; leaving it (`<C-^>`) sends nothing.
+     see. Leaving it (`<C-^>`) sends nothing and keeps it as a draft:
+     `:Aic preview` reopens it (several: pick one). While one has words of
+     yours, |:q| shows it instead of quitting; `:q!` quits and drops it.
+   - Its first line below the header names who gets it. `<C-g>` picks
+     another claude running here, or a new one for a task of its own.
    - `<C-t>` in the preview switches tests on or off; the choice is kept
      for the project.
    - `:Aic build!` sends at once, interrupting the worker's running tool.
@@ -227,7 +231,15 @@ maps them.
 
 `:Aic build` refuses with unsaved changes in the doc (|:w| first) and when
 nothing is pending. With no worker, |:w| in the preview starts `claude` in a
-tmux window of its own, says where, then sends. If the session a preview was
+tmux window of its own, says where, then sends.
+
+When the worker (or the new claude) asks you something first, the preview
+closes and the prompt waits: `:Aic worker` brings you to the worker's window,
+you answer, and it is sent by itself, several in the order you sent them. The
+statusline says `1 waiting`. `:Aic preview` takes one back. A text you were
+writing in the worker's input box is waited on too: aic never types over it.
+
+If the session a preview was
 written for has stopped, |:w| sends nothing: it names another one (or a new
 one), and only a second |:w| sends it there. A put back never goes elsewhere.
 `plan` and `grill` may rewrite the doc (|aic-new|); `optimize` needs a
@@ -389,6 +401,8 @@ Concept docs ~
 
 Building ~
   `:Aic build[!] [TEMPLATE]`       send what is pending        `<leader>zB`
+  `:Aic preview`                   reopen a prompt not sent yet
+  `:Aic worker`                    go to the worker's tmux window
   `:Aic turn [N]`                  what the AI did, by concept |aic-turn|
   `:Aic accept`                    accept all of it that is in scope
   `:Aic grant-end`                 end a plan/grill's doc write
