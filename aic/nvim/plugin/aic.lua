@@ -75,6 +75,7 @@ local subs = {
     desc = 'build what the concept doc says and the code does not do yet (or the range) with a template that '
       .. 'takes concepts (build, plan, grill, optimize), with preview; ! sends now',
   },
+  accept = { fn = function() aic().accept() end, desc = 'accept every change the AI made that is in scope, as shown' },
   hold = { fn = function() aic().hold() end, desc = 'hold the worker' },
   ['grant-end'] = {
     fn = function() aic().grant_end() end,
@@ -297,6 +298,7 @@ plug('prev-unseen', '<Cmd>Aic prev-unseen<CR>')
 plug('next-touched', '<Cmd>Aic next-touched<CR>')
 plug('prev-touched', '<Cmd>Aic prev-touched<CR>')
 plug('turn', '<Cmd>Aic turn<CR>')
+plug('accept', '<Cmd>Aic accept<CR>')
 plug('usage', '<Cmd>Aic usage<CR>')
 plug('run', '<Cmd>Aic run<CR>')
 plug('touch', '<Cmd>Aic touch<CR>')

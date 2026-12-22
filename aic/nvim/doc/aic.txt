@@ -254,15 +254,27 @@ your own key) are:
 
   Accept          noted for you only; there is an undo
   Put back        you type why, then see the prompt: |:w| sends it to the
-                  worker, queued; leaving it sends nothing
+                  worker, queued; leaving it sends nothing. Only the
+                  session that made the edit can put it back: not one that
+                  ended. `put back declined`: it left the lines there
   Ask             a separate AI with the worker's context answers, while the
-                  worker goes on. The question line says if it is reused or
-                  how much it loads. In the answer: `A` accept, `B` put back,
+                  worker goes on. Over the question line it says if it is
+                  reused or how much it loads. In the answer: `A` accept, `B` put back,
                   `F` ask more
   Show the diff   each edit as it was made, and by whom
 
 `:Aic turn [N]` lists the last turn (or turn N), outside first: pick one to go
-there and decide.
+there and decide. `Accept all N in scope`, its first entry, and `:Aic accept`
+accept what you asked for in one step, as far as it was shown; never what is
+near, outside or can't be told.
+
+What you have not decided on stays marked when the worker goes on to another
+turn, until you accept it, put it back, or its lines are gone. Two marks of
+one session on a concept name their turns: `+4 -1 t4 +12 -3 t7`.
+
+With several claudes running here, what each did shows, with a short name of
+its session: `+12 -3 [Export as]`. Decisions go to the one that made the
+change.
 
 ==============================================================================
 6. EXPLORING THE APP                                            *aic-explore*
@@ -378,6 +390,7 @@ Concept docs ~
 Building ~
   `:Aic build[!] [TEMPLATE]`       send what is pending        `<leader>zB`
   `:Aic turn [N]`                  what the AI did, by concept |aic-turn|
+  `:Aic accept`                    accept all of it that is in scope
   `:Aic grant-end`                 end a plan/grill's doc write
   `:Aic hold`                      pause the worker            `<leader>zh`
   `:Aic continue [MESSAGE]`        release it                  `<leader>zc`

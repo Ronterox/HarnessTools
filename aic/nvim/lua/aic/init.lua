@@ -85,12 +85,13 @@ local function wire()
     mod('chat').render()
   end)
   state.on('refresh', function()
+    mod('turn').refresh() -- (another session's worker started, ended or did something)
     mod('live').start(state.root) -- (also with no worker: concept docs compile without one)
     mod('status').update()
   end)
 end
 
--- Activate passively (no prompts, no `aic watch`) if `path` is in an aic project
+-- Activate passively (no prompts; `aic watch` only for an open concept doc: turn.lua's fetch) if `path` is in an aic project
 -- (`root`: its project root, already looked up; false: none).
 local function passive(path, root)
   if state.root then
@@ -575,6 +576,13 @@ function M.turn(n)
   ensure(function()
     backend.ensure_watch(state.root)
     mod('turn').pick(n)
+  end)
+end
+
+-- :Aic accept: every change of the last turns that is in scope and still to be decided (turn.lua).
+function M.accept()
+  ensure(function()
+    mod('turn').accept()
   end)
 end
 

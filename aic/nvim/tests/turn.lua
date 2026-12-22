@@ -116,11 +116,11 @@ if [ -f "$D/real" ]; then case "$1" in turn|review) cd '%s'; exec '%s' "$@" ;; e
 case "$1" in
   status) cat "$D/status.json" ;;
   watch) cat >/dev/null ;;
-  turn) if [ -f "$D/busy" ]; then touch "$D/overlap"; fi; touch "$D/busy"; f="$D/turn.json"; if [ -f "$D/turn.$3.json" ]; then f="$D/turn.$3.json"; fi
+  turn) if [ -f "$D/busy" ]; then touch "$D/overlap"; fi; touch "$D/busy"; f="$D/turns.json"; if [ "$3" != --all ]; then f="$D/turn.$3.json"; fi
     cp "$f" "$D/answer.$$"; if [ -f "$D/slow" ]; then sleep 0.5; fi; rm -f "$D/busy"; cat "$D/answer.$$" ;;
-  review) if [ "$2" = back ]; then cat "$D/back.json"; else echo 'accepted app/log_in of turn 7'; fi ;;
+  review) if [ "$2" = back ]; then cat "$D/back.json"; elif [ "$3" = --in-scope ]; then cat "$D/bulk.$5.json"; else echo 'accepted app/log_in of turn 7'; fi ;;
   ask) case "$*" in
-      *--dry-run*) if [ -f "$D/dryfail" ]; then echo 'aic: turn 7 did not touch it' >&2; exit 1; fi; cat "$D/dry.json" ;;
+      *--dry-run*) if [ -f "$D/slowdry" ]; then sleep 0.5; fi; if [ -f "$D/dryfail" ]; then echo 'aic: turn 7 did not touch it' >&2; exit 1; fi; cat "$D/dry.json" ;;
       *) echo '{"new":false,"turn":7,"session_id":"F","model":"m","context_tokens":9,"answer":"Because **5** is safe."}' ;;
     esac ;;
   submit) cat > "$D/try.json"; to=$(sed 's/.*"sid": *"\([^"]*\)".*/\1/' "$D/try.json")
@@ -155,8 +155,13 @@ local function turn(concepts, uncovered, more)
   return vim.tbl_extend('force', { turn = 7, running = true, prompt = 'Lock the login',
     scope = { keys = { 'app/log_in' }, units = 2 }, concepts = concepts, uncovered = uncovered, notes = {} }, more or {})
 end
-local function answer(t, n)
-  write(bin_dir .. '/turn' .. (n and '.' .. n or '') .. '.json', vim.json.encode(t))
+-- what `aic turn` says: of turn `n`, else (--all) of S1 and the sessions `more` ({ session_id, title, ... }: their turns)
+local function answer(t, n, more)
+  if n then
+    return write(bin_dir .. '/turn.' .. n .. '.json', vim.json.encode(t))
+  end
+  t = vim.tbl_extend('force', { session_id = 'S1', title = 'Lock the login', attached = true }, t)
+  write(bin_dir .. '/turns.json', vim.json.encode({ turns = vim.list_extend({ t }, more or {}) }))
 end
 local LOGIN = entry(concept('app/log_in', 2), 'in', { e('t-1', 'auth.js', 3, 4, 'auth.js:login', 'in'),
   e('t-2', 'auth.js', 8, 9, 'auth.js:login', 'in') })
@@ -401,17 +406,17 @@ section('accept', function()
   answer(done)
   do_action(docbuf, 2, 'Accept log_in')
   ok(wait(function() return marks(docbuf)[2] == '+12 -3 ✓' end), 'accepted: the tick shows')
-  eq(calls('^review'), { 'review accept --turn 7 --concept=app/log_in --doc app --seen=t-2' }, 'with the last edit that was shown')
+  eq(calls('^review'), { 'review accept --session S1 --turn 7 --concept=app/log_in --doc app --seen=t-2' }, 'with the last edit that was shown')
   answer(FULL)
   do_action(docbuf, 2, 'Undo accepting log_in')
   ok(wait(function() return marks(docbuf)[2] == '+12 -3' end), 'undone: pending again')
-  eq(calls('^review')[2], 'review accept --turn 7 --concept=app/log_in --doc app --undo', 'with --undo')
+  eq(calls('^review')[2], 'review accept --session S1 --turn 7 --concept=app/log_in --doc app --undo', 'with --undo')
   local out = vim.deepcopy(FULL)
   out.uncovered[1].scope, out.uncovered[1].edits[1].scope = 'in', 'in'
   answer(out)
   do_action(utilbuf, 6, 'Accept util.js:helper')
   ok(wait(function() return #diags(utilbuf) == 0 end), 'an outside edit accepted: its diagnostic goes')
-  eq(calls('^review')[3], 'review accept --turn 7 --unit=util.js:helper --seen=t-3', 'code no concept has: by its unit')
+  eq(calls('^review')[3], 'review accept --session S1 --turn 7 --unit=util.js:helper --seen=t-3', 'code no concept has: by its unit')
   -- decided elsewhere (`aic review` in a terminal): reviews.json changes
   answer(done)
   write(dir .. '/reviews.json', '{}')
@@ -441,7 +446,7 @@ section('put back', function()
   do_action(docbuf, 2, 'Put back log_in')
   ok(wait(function() return api.nvim_buf_get_name(0) == 'aic://preview' end), 'a reason: the preview')
   eq(asked[#asked], 'aic: put back log_in: why? ', 'asked for')
-  eq(calls('^review')[n + 1], 'review back --turn 7 --concept=app/log_in --doc app --seen=t-2 --reason=-- five is too strict --json',
+  eq(calls('^review')[n + 1], 'review back --session S1 --turn 7 --concept=app/log_in --doc app --seen=t-2 --reason=-- five is too strict --json',
     'rendered by aic, with the reason')
   single('the preview')
   api.nvim_set_current_buf(docbuf)
@@ -608,6 +613,8 @@ section('a message goes to the session it was written for, or nowhere', function
   os.remove(bin_dir .. '/dead.S3')
   os.remove(bin_dir .. '/diff')
   -- left meanwhile
+  api.nvim_set_current_buf(docbuf)
+  submit.kept = {}
   preview('S1')
   vim.cmd('write')
   api.nvim_set_current_buf(docbuf)
@@ -651,24 +658,65 @@ section('ask', function()
   end
   typed = nil
   local ask = "aic: ask a separate AI with the worker's context about log_in"
-  eq(prompt_for({ new = true, context_tokens = 32917 }), ask .. ' (loads ~33k tokens): ', 'a new one: what it loads')
-  eq(prompt_for({ new = false, context_tokens = 32917, session_id = 'F' }), ask .. ' (reuses it): ', 'the same one: says so')
-  eq(prompt_for({ new = true, context_tokens = vim.NIL }), ask .. ' (loads its context): ', 'size not known: left out')
+  eq(prompt_for({ new = true, context_tokens = 32917 }), ask .. ': ', 'the question line, at once')
+  -- as with a real one: it is open, then the size comes
+  local input, pending = vim.ui.input, nil
+  vim.ui.input = function(o, cb)
+    table.insert(asked, o.prompt)
+    pending = cb
+  end
+  local function hint()
+    for _, w in ipairs(api.nvim_list_wins()) do
+      if api.nvim_win_get_config(w).relative ~= '' then
+        return vim.trim(api.nvim_buf_get_lines(api.nvim_win_get_buf(w), 0, 1, false)[1])
+      end
+    end
+  end
+  write(bin_dir .. '/slowdry', '')
+  for _, c in ipairs({ { { new = true, context_tokens = 32917 }, 'loads ~33k tokens' },
+    { { new = false, context_tokens = 32917, session_id = 'F' }, 'reuses the copy made in this turn' },
+    { { new = true, context_tokens = vim.NIL }, 'loads its context' } }) do
+    dry(c[1])
+    local n = #asked
+    do_action(docbuf, 2, 'Ask about this change to log_in')
+    eq({ #asked, hint() or false }, { n + 1, false }, 'open before the size is known')
+    ok(wait(function() return hint() == c[2] end), 'then it shows: ' .. tostring(hint()))
+    eq(api.nvim_get_current_buf(), docbuf, 'the cursor stays')
+    pending(nil)
+    eq(hint() or false, false, 'dropped: it goes')
+  end
+  -- answered before the size is known
+  notes = {}
+  dry({ new = true, context_tokens = 32917 })
+  do_action(docbuf, 2, 'Ask about this change to log_in')
+  pending('quick?')
+  ok(wait(function() return vim.tbl_contains(notes, 'aic: the question about log_in: loads ~33k tokens') end), 'asked before that: a notice says it')
+  ok(wait(function() return (calls('^ask')[#calls('^ask')] or ''):find('-- quick?', 1, true) ~= nil end), 'and it is asked')
+  api.nvim_win_close(0, true)
+  -- it can't be asked
+  write(bin_dir .. '/dryfail', '')
+  local before = #calls('^ask')
+  do_action(docbuf, 2, 'Ask about this change to log_in')
+  ok(wait(function() return hint() == 'not possible: turn 7 did not touch it' end), 'it can not be asked: that shows there')
+  pending('why?')
+  eq({ notes[#notes], hint() or false }, { 'aic: not asked: turn 7 did not touch it', false }, 'and is said')
+  vim.wait(150)
+  eq(#calls('^ask'), before + 1, 'nothing was asked')
+  os.remove(bin_dir .. '/dryfail')
+  os.remove(bin_dir .. '/slowdry')
+  vim.ui.input = input
+  vim.fn.delete(log)
   typed = '  '
   prompt_for({ new = true })
   vim.wait(200)
   eq(#vim.tbl_filter(function(l) return not l:find('--dry-run', 1, true) end, calls('^ask')), 0, 'no question: no model call')
-  write(bin_dir .. '/dryfail', '')
   local n = #asked
-  do_action(docbuf, 2, 'Ask about this change')
-  ok(wait(function() return notes[#notes] == 'aic: turn 7 did not touch it' end) and #asked == n, 'its error shows, nothing is asked')
-  os.remove(bin_dir .. '/dryfail')
   require('aic.ask').template = 'explain'
   typed = 'why 5?'
   prompt_for({ new = true, context_tokens = 1 })
   ok(wait(function() return table.concat(api.nvim_buf_get_lines(0, 0, -1, false), '\n'):find('Because **5** is safe.', 1, true) ~= nil end),
     'the answer, in the usual float')
-  eq(calls('^ask')[#calls('^ask')], 'ask --doc app --fork --json --turn 7 --concept=app/log_in --doc app -- why 5?',
+  eq(calls('^ask')[#calls('^ask')], 'ask --doc app --fork --json --session S1 --turn 7 --concept=app/log_in --doc app -- why 5?',
     'the call (the review template, not the one chosen for other questions)')
   require('aic.ask').template = nil
   single('the answer float')
@@ -750,6 +798,7 @@ section('another session', function()
   local n = #calls('^turn')
   wait(function() return #calls('^turn') > n end)
   vim.fn.mkdir(root .. '/.aic/sessions/S2', 'p')
+  write(bin_dir .. '/turns.json', '{"turns": []}')
   status('S2')
   state.resolve()
   ok(wait(function() return state.sid == 'S2' end), '(attached to a worker with no turn yet)')
@@ -758,11 +807,307 @@ section('another session', function()
   local r = #calls('^review')
   run()
   vim.wait(200)
-  eq({ #calls('^review'), notes[#notes] }, { r, "aic: that turn is another session's: nothing done" }, 'a decision on it is refused')
+  ok(wait(function() return #calls('^review') == r + 1 end), '(decided)')
+  eq(calls('^review')[r + 1], 'review accept --session S1 --turn 7 --concept=app/log_in --doc app --seen=t-2',
+    'a decision on it still goes to the session that made the change')
   os.remove(bin_dir .. '/slow')
 end)
 
 ---------------------------------------------------------------------------
+section('several sessions', function()
+  status('S1')
+  state.resolve()
+  ok(wait(function() return state.sid == 'S1' end), '(attached to S1)')
+  api.nvim_set_current_buf(docbuf)
+  local me = vim.uv.os_getpid()
+  for _, sid in ipairs({ 'S1', 'T2' }) do
+    write(root .. '/.aic/workers/' .. sid .. '.json', vim.json.encode({ session_id = sid, state = 'busy', pid = me }))
+  end
+  local t2 = root .. '/.aic/sessions/T2/trace.jsonl'
+  local function put(ev)
+    write(t2, vim.json.encode(ev) .. '\n', 'ab')
+  end
+  put({ id = 'p1', seq = 1, ts = ts, kind = 'prompt', turn = 1, text = 'Export as CSV' })
+  put(edit('u-1', 'auth.js', 35, { '-before', '+after' }))
+  local other = turn({ entry(concept('app/log_in', 2), 'outside', { e('u-9', 'auth.js', 5, 5, 'auth.js:login', 'outside') }),
+    entry(concept('app/export', 6), 'in', { e('u-1', 'auth.js', 35, 35, 'auth.js:export', 'in') }) }, {},
+    { turn = 2, session_id = 'T2', title = 'Export everything as CSV files', prompt = 'Export as CSV', attached = false })
+  answer(FULL, nil, { other })
+  ok(wait(function() return (marks(docbuf)[2] or ''):find('Export', 1, true) ~= nil end), 'another session edits: its marks come, with nothing pressed')
+  eq((marks(docbuf)), { [2] = '+12 -3 outside [Export] +12 -3 [Lock the]', [3] = '+12 -3 near [Lock the]',
+    [4] = '+12 -3 outside [Lock the]', [5] = "+12 -3 ? can't tell [Lock the]",
+    [6] = '+12 -3 [Lock the] ✓ +12 -3 [Export]' }, 'each mark names its session; two on one concept: two marks')
+  ok(st.get():find('5 concepts · 3 outside · 1 unsure', 1, true) ~= nil, 'statusline: a concept counts once: ' .. st.get())
+  -- its next edit, and its decisions: seen without the attached one doing anything
+  local moved = vim.deepcopy(other)
+  moved.concepts[1].added = 40
+  answer(FULL, nil, { moved })
+  put(edit('u-9', 'auth.js', 5, { '+x' }))
+  ok(wait(function() return marks(docbuf)[2]:find('+40', 1, true) ~= nil end), 'live')
+  moved.concepts[1].review = 'accepted'
+  answer(FULL, nil, { moved })
+  write(root .. '/.aic/sessions/T2/reviews.json', '{"2": {}}')
+  ok(wait(function() return marks(docbuf)[2]:find('Export] ✓', 1, true) ~= nil end), 'a decision on it made in a terminal shows')
+  answer(FULL, nil, { other })
+  mod.refresh(true)
+  ok(wait(function() return not marks(docbuf)[2]:find('Export] ✓', 1, true) end), '(back)')
+  -- decisions go to the session that made the change
+  vim.fn.delete(log)
+  local t = titles(actions(docbuf, 2))
+  ok(vim.tbl_contains(t, 'Accept log_in [Export everything as CSV files] (+12 -3 outside)') and vim.tbl_contains(t, 'Accept log_in [Lock the login] (+12 -3)'),
+    'the decisions name the session: ' .. flat(t))
+  do_action(docbuf, 2, 'Accept log_in [Export')
+  ok(wait(function() return #calls('^review') == 1 end), '(accepted)')
+  typed = 'no'
+  do_action(docbuf, 2, 'Put back log_in [Export')
+  ok(wait(function() return #calls('^review') == 2 end), '(put back)')
+  ok(wait(function() return api.nvim_buf_get_name(0) == 'aic://preview' end), '(its preview)')
+  api.nvim_set_current_buf(docbuf)
+  typed = nil
+  do_action(docbuf, 2, 'Ask about this change to log_in [Export')
+  ok(wait(function() return #calls('^ask') == 1 end), '(asked)')
+  eq(calls('^[ra][es]'), { 'review accept --session T2 --turn 2 --concept=app/log_in --doc app --seen=u-9',
+    'review back --session T2 --turn 2 --concept=app/log_in --doc app --seen=u-9 --reason=no --json',
+    'ask --fork --json --session T2 --turn 2 --concept=app/log_in --doc app --dry-run -- ?' }, 'accept, put back and ask: all to T2')
+  do_action(docbuf, 6, 'Show the diff of export [Export')
+  eq(api.nvim_buf_get_lines(0, 0, -1, false), { 'app/export [Export everything as CSV files], turn 2: +12 -3', '',
+    '--- auth.js, now at line 35, by the worker', '@@ line 35 @@', '-before', '+after' }, 'its diff, from its own trace')
+  vim.cmd.edit(root .. '/auth.js')
+  authbuf = api.nvim_get_current_buf()
+  ok(wait(function() return #diags(authbuf) == 2 end), 'both sessions\' outside edits are diagnostics')
+  ok(vim.iter(diags(authbuf)):any(function(d) return d.message:find('by worker [Export]', 1, true) ~= nil end),
+    'which say whose they are: ' .. flat(vim.tbl_map(function(d) return d.message end, diags(authbuf))))
+  api.nvim_set_current_buf(docbuf)
+
+  -- all in scope at once
+  vim.fn.delete(log)
+  write(bin_dir .. '/bulk.S1.json', '{"accepted": ["app/log_in"], "skipped": []}')
+  write(bin_dir .. '/bulk.T2.json', '{"accepted": [], "skipped": ["app/export"]}')
+  shown, picks, notes = {}, { 'Accept all' }, {}
+  vim.cmd('Aic turn')
+  ok(wait(function() return #calls('^review') == 2 end), ':Aic turn, its first entry: a call for each session')
+  eq(shown[1].prompt, 'aic: turn 7 (running) of [Lock the], turn 2 (running) of [Export]', 'the picker names them')
+  eq({ shown[1].rows[1], #shown }, { 'Accept all 2 in scope', 1 }, 'the first entry')
+  eq(#shown[1].rows, 9, 'then every change')
+  local want = { ['review accept --in-scope --session S1 --turn 7 --seen={"concept:app:app/log_in":"t-2"} --json'] = true,
+    ['review accept --in-scope --session T2 --turn 2 --seen={"concept:app:app/export":"u-1"} --json'] = true }
+  local got = {}
+  for _, c in ipairs(calls('^review')) do
+    got[c] = true
+  end
+  eq(got, want, 'only what is in scope and pending, up to the edit that was shown')
+  ok(wait(function() return notes[#notes] == 'aic: accepted 1, skipped 1 (changed since you saw them): app/export · accepted: app/log_in' end),
+    'one notice says what was accepted, and what was not: ' .. flat(notes))
+  vim.fn.delete(log)
+  vim.cmd('Aic accept')
+  ok(wait(function() return #calls('^review') == 2 end), ':Aic accept: the same')
+  -- earlier turns: what is still to be decided of them does not go when another turn starts
+  local early = turn({ entry(concept('app/log_in', 2), 'outside', { e('t-1', 'auth.js', 3, 4, 'auth.js:login', 'outside') }, { added = 4 }),
+    entry(concept('app/export', 6), 'in', { e('t-6', 'auth.js', 35, 35, 'auth.js:export', 'in') }, { added = 5 }) }, {},
+    { turn = 4, last = false, running = false, session_id = 'S1', title = 'Lock the login', prompt = 'Before that' })
+  local now_empty = turn({ LOGIN }, {}, { last = true })
+  local t2_next = turn({}, {}, { turn = 3, last = true, running = false, session_id = 'T2', title = other.title, prompt = 'a task ended' })
+  local t2_early = vim.tbl_extend('force', other, { last = false })
+  answer(now_empty, nil, { early, t2_next, t2_early })
+  mod.refresh(true)
+  ok(wait(function() return (marks(docbuf)[6] or ''):find('+5', 1, true) ~= nil end), 'the marks of earlier turns stay')
+  eq((marks(docbuf)), { [2] = '+4 -3 outside [Lock the] t4 +12 -3 outside [Export] +12 -3 [Lock the] t7',
+    [6] = '+5 -3 [Lock the] +12 -3 [Export]' }, 'the turn is named only where one session has two marks on a concept')
+  ok(st.get():find('2 concepts · 2 outside', 1, true) ~= nil, 'they count in the statusline: ' .. st.get())
+  t = titles(actions(docbuf, 2))
+  ok(vim.tbl_contains(t, 'Accept log_in [Lock the login] t4 (+4 -3 outside)') and vim.tbl_contains(t, 'Accept log_in [Lock the login] t7 (+12 -3)'),
+    'and have their decisions: ' .. flat(t))
+  vim.fn.delete(log)
+  do_action(docbuf, 2, 'Accept log_in [Lock the login] t4')
+  ok(wait(function() return #calls('^review') == 1 end), '(accepted)')
+  eq(calls('^review'), { 'review accept --session S1 --turn 4 --concept=app/log_in --doc app --seen=t-1' }, 'on the turn they are of')
+  vim.fn.delete(log)
+  write(bin_dir .. '/bulk.S1.json', '{"accepted": ["a"], "skipped": []}')
+  write(bin_dir .. '/bulk.T2.json', '{"accepted": ["b"], "skipped": []}')
+  shown, picks, notes = {}, { 'Accept all' }, {}
+  vim.cmd('Aic turn')
+  ok(wait(function() return #calls('^review') == 3 end), ':Aic turn, accept all: a call for each turn that has some')
+  eq(shown[1], { prompt = 'aic: turn 7 (running) of [Lock the], turn 3 of [Export], and 4 from before', rows = { 'Accept all 3 in scope',
+    '+4 -3 outside  app/log_in, by worker [Lock the login], turn 4', '+12 -3 outside  app/log_in, by worker [Export everything as CSV files], turn 2',
+    '+12 -3  app/log_in, by worker [Lock the login]', '+5 -3  app/export, by worker [Lock the login], turn 4',
+    '+12 -3  app/export, by worker [Export everything as CSV files], turn 2' } }, 'the picker: the last turns, and what is left of those before')
+  local by_turn = calls('^review')
+  table.sort(by_turn)
+  eq(by_turn, { 'review accept --in-scope --session S1 --turn 4 --seen={"concept:app:app/export":"t-6"} --json',
+    'review accept --in-scope --session S1 --turn 7 --seen={"concept:app:app/log_in":"t-2"} --json',
+    'review accept --in-scope --session T2 --turn 2 --seen={"concept:app:app/export":"u-1"} --json' }, 'each its own session and turn')
+  ok(wait(function() return (notes[#notes] or ''):find('aic: accepted 3', 1, true) ~= nil end), 'one notice: ' .. flat(notes))
+  -- a file only an earlier turn edited, with nothing else open
+  local early_only = turn({ entry(concept('app/log_in', 2), 'outside', { e('t-1', 'auth.js', 3, 4, 'auth.js:login', 'outside') }) }, {},
+    { turn = 4, last = false, running = false, session_id = 'S1', title = 'Lock the login' })
+  answer(turn({}, {}, { last = true }), nil, { early_only })
+  trace({ id = 'p-next', seq = 900, ts = ts, kind = 'prompt', turn = 8, text = 'And now something else' })
+  ok(wait(function() return marks(docbuf)[2] == '+12 -3 outside' end), 'a new turn began: the mark is there, with no name or turn (one session, one mark)')
+  vim.cmd('silent bwipeout! ' .. docbuf)
+  mod.refresh(true)
+  vim.cmd.edit(root .. '/auth.js')
+  authbuf = api.nvim_get_current_buf()
+  ok(wait(function() return #diags(authbuf) == 1 end), 'without the doc open, its file still shows it')
+  vim.cmd.edit(root .. '/.aic/docs/app.aic')
+  docbuf = api.nvim_get_current_buf()
+  ok(wait(function() return marks(docbuf)[2] ~= nil end), '(the doc again)')
+
+  -- where there is nothing to decide, the menu says so (what is typed next goes to it, not to the doc)
+  local function menu(buf, line)
+    api.nvim_set_current_buf(buf)
+    api.nvim_win_set_cursor(0, { line, 0 })
+    shown, picks = {}, {}
+    vim.lsp.buf.code_action()
+    wait(function() return #shown > 0 end)
+    return shown[1] and flat(shown[1].rows) or ''
+  end
+  local nothing = 'No AI change to decide on here (1 elsewhere: :Aic turn)'
+  ok(menu(docbuf, 4):find(nothing, 1, true) ~= nil, 'on another concept: ' .. menu(docbuf, 4))
+  ok(menu(authbuf, 15):find(nothing, 1, true) ~= nil, 'on another line of a code file')
+  ok(not menu(docbuf, 2):find('No AI change', 1, true), 'not where there is one: ' .. menu(docbuf, 2))
+  picks = { nothing }
+  shown = {}
+  api.nvim_set_current_buf(docbuf)
+  api.nvim_win_set_cursor(0, { 4, 0 })
+  picks = { nothing }
+  vim.lsp.buf.code_action()
+  ok(wait(function() return #shown >= 2 and shown[2].prompt:find('aic: turn 7', 1, true) ~= nil end), 'picking it lists the changes: ' .. flat(shown[2]))
+
+  -- a session that ended, and a put back the worker did not do
+  local past = turn({ entry(concept('app/log_in', 2), 'in', { e('t-9', 'plain.js', 2, 2, 'plain.js:p', 'in') }, { added = 6 }),
+    entry(concept('app/export', 6), 'in', { e('t-6', 'auth.js', 35, 35, 'auth.js:export', 'in') }, { added = 7, declined = true }) }, {},
+    { turn = 2, last = true, running = false, ended = true, session_id = 'OLD', title = 'Yesterday' })
+  answer(turn({}, {}, { last = true }), nil, { past })
+  mod.refresh(true)
+  ok(wait(function() return vim.deep_equal((marks(docbuf)), { [2] = '+6 -3 [Yesterday]', [6] = '+7 -3, put back declined [Yesterday]' }) end),
+    'both are marked: ' .. flat((marks(docbuf))))
+  eq(titles(mod.actions(docbuf, 6, 6)), { 'Accept export [Yesterday, ended] (+7 -3, put back declined)',
+    'No put back of export [Yesterday, ended]: its session has ended', 'Ask about this change to export [Yesterday, ended] (separate AI)',
+    'Show the diff of export [Yesterday, ended]' }, 'the decisions: no put back, and why')
+  vim.fn.delete(log)
+  notes = {}
+  do_action(docbuf, 6, 'No put back of export')
+  eq({ notes, #calls('^review') }, { { "aic: export can't be put back: [Yesterday, ended] made it, and that session has ended. Undo it yourself, or ask another worker" }, 0 },
+    'picking that says it')
+  do_action(docbuf, 6, 'Accept export')
+  ok(wait(function() return #calls('^review') == 1 end), '(accepted)')
+  eq(calls('^review'), { 'review accept --session OLD --turn 2 --concept=app/export --doc app --seen=t-6' }, 'it can be accepted')
+  vim.fn.delete(log)
+  notes = {}
+  write(bin_dir .. '/bulk.OLD.json', '{"accepted": ["app/log_in"], "skipped": ["app/export"]}')
+  vim.cmd('Aic accept')
+  ok(wait(function() return #calls('^review') == 1 end), '(all accepted)')
+  eq(calls('^review'), { 'review accept --in-scope --session OLD --turn 2 --seen={"concept:app:app/log_in":"t-9"} --json' },
+    'accepting all leaves out what they asked to put back')
+  ok(wait(function() return notes[#notes] == 'aic: accepted 1 · accepted: app/log_in' end), 'and does not call it changed: ' .. flat(notes))
+  -- what the list leaves out is said before any other note
+  local cut = turn({}, {}, { last = true, notes = { 'a note', 'another', '2 more earlier turns have undecided changes: only the 10 newest are listed' } })
+  answer(cut, nil, { past })
+  notes, picks = {}, {}
+  vim.cmd('Aic turn')
+  ok(wait(function() return vim.tbl_contains(notes, 'aic: (1 of 3 notes, `aic turn` has them all) 2 more earlier turns have undecided changes: only the 10 newest are listed') end),
+    'the turns left out: ' .. flat(notes))
+  -- its files show it, with no doc open and nothing done by the attached session
+  vim.cmd('silent bwipeout! ' .. docbuf)
+  write(root .. '/.aic/sessions/OLD/trace.jsonl', '{"id":"o","kind":"prompt","turn":2,"text":"x","seq":1,"ts":1}\n')
+  local seen_as = vim.deepcopy(past)
+  seen_as.concepts[1].scope, seen_as.concepts[1].edits[1].scope = 'outside', 'outside'
+  answer(turn({}, {}, { last = true }), nil, { seen_as })
+  vim.cmd.edit(root .. '/plain.js')
+  local plain = api.nvim_get_current_buf()
+  mod.refresh() -- (as when that session's record changes)
+  ok(wait(function() return #diags(plain) == 1 end), 'a file only the ended session changed shows it')
+  vim.cmd.edit(root .. '/.aic/docs/app.aic')
+  docbuf = api.nvim_get_current_buf()
+  ok(wait(function() return marks(docbuf)[2] ~= nil end), '(the doc again)')
+  vim.fn.delete(root .. '/.aic/sessions/OLD', 'rf')
+
+  -- a long trace of another session: read a bit at a time
+  local big = {}
+  for i = 1, 6000 do
+    big[i] = vim.json.encode({ id = 'b' .. i, seq = i, ts = ts, kind = 'tool', turn = 1, tool = 'Read', title = ('x'):rep(300) })
+  end
+  table.insert(big, vim.json.encode({ id = 'long', seq = 7000, ts = ts, kind = 'text', turn = 1, text = ('y'):rep(200000) }))
+  write(root .. '/.aic/sessions/BIG/trace.jsonl', table.concat(big, '\n') .. '\n')
+  local worst, last = 0, vim.uv.hrtime()
+  local beat = vim.uv.new_timer()
+  beat:start(0, 1, vim.schedule_wrap(function()
+    local at = vim.uv.hrtime()
+    worst, last = math.max(worst, (at - last) / 1e6), at
+  end))
+  local t0 = vim.uv.hrtime()
+  local other_big = state.other('BIG')
+  local first = (vim.uv.hrtime() - t0) / 1e6
+  ok(other_big.reading and #other_big.events < 6001, ('the first read returns after %.1f ms, with %d events'):format(first, #other_big.events))
+  ok(wait(function() return not other_big.reading end), 'the rest follows')
+  beat:close()
+  eq({ #other_big.events, other_big.by_id.long and #other_big.by_id.long.text }, { 6001, 200000 }, 'all of it, lines longer than a bit too')
+  ok(first < 60 and worst < 60, ('the editor is never held for long: %.1f ms at most, 2 MB read'):format(worst))
+  vim.fn.delete(root .. '/.aic/sessions/BIG', 'rf')
+
+  -- tags: at most 12 cells, unique
+  local alike = function(sid, title)
+    return turn({ entry(concept('app/log_in', 2), 'in', { e('z', 'auth.js', 3, 4, 'x', 'in') }) }, {}, { session_id = sid, title = title })
+  end
+  for _, c in ipairs({ { 'Two-line reply confirmation', 'Export as CSV', '[Two-line]', '[Export as]' },
+    { 'Two-line reply confirmation', 'Two-line replies', '[S1]', '[T2-abcde]' }, { 'Internationalization', '[aic] Please build', '[Internation…]', '[Please build]' },
+    { 'Same', 'Same', '[S1]', '[T2-abcde]' } }) do
+    answer(alike('S1', c[1]), nil, { alike('T2-abcdefgh', c[2]) })
+    mod.refresh(true)
+    local want_marks = ('+12 -3 %s +12 -3 %s'):format(c[3], c[4])
+    ok(wait(function() return marks(docbuf)[2] == want_marks end), ('"%s", "%s": %s'):format(c[1], c[2], marks(docbuf)[2]))
+  end
+  local none = vim.deepcopy(FULL)
+  none.concepts[1].review = 'accepted'
+  answer(none)
+  mod.refresh(true)
+  ok(wait(function() return marks(docbuf)[2] == '+12 -3 ✓' end), 'one session left: no name in the marks')
+  vim.fn.delete(log)
+  vim.cmd('Aic accept')
+  vim.wait(150)
+  eq({ #calls('^review'), notes[#notes] }, { 0, 'aic: nothing in scope is still to accept' }, 'outside, near and unknown are never accepted this way')
+  single('several sessions')
+  vim.fn.delete(root .. '/.aic/workers', 'rf')
+  require('aic.submit').kept = {}
+end)
+
+-------------------------------------------------------------------------
+section('the watcher', function()
+  local backend = require('aic.backend')
+  local pid = vim.uv.os_getpid() -- (a live process that is no watcher: this one)
+  local started = vim.split(read('/proc/self/stat'):match('.*%)%s*(.*)'), ' ')[20]
+  local other = vim.system({ 'sh', '-c', 'read x', 'watch' }, { stdin = true }) -- (a live one with `watch` in its command)
+  for _, c in ipairs({ { '', true, 'none' }, { pid .. '\n' .. started .. '\n', false, 'it runs' },
+    { pid .. '\n12345\n', true, 'its pid is another program\'s now' }, { ('%d\n1\n'):format(2 ^ 22 + 1), true, 'it is gone' },
+    { tostring(pid), true, 'an older aic\'s file, and another program' }, { tostring(other.pid), false, 'an older aic\'s, and it runs' } }) do
+    backend.stop_watch()
+    backend.stopping = nil
+    vim.wait(200)
+    write(root .. '/.aic/watch.pid', c[1])
+    vim.fn.delete(log)
+    backend.ensure_watch(root)
+    vim.wait(200)
+    eq(#calls('^watch') == 1, c[2], (c[2] and 'started: ' or 'not started: ') .. c[3])
+  end
+  other:kill('sigkill')
+  os.remove(root .. '/.aic/watch.pid')
+  for _, c in ipairs({ { false, 0, 'an open concept doc without a live session starts none' }, { true, 1, 'with one: it is followed at once' } }) do
+    backend.stop_watch()
+    backend.stopping = nil
+    vim.wait(200)
+    vim.fn.delete(root .. '/.aic/workers', 'rf')
+    if c[1] then
+      vim.fn.mkdir(root .. '/.aic/workers', 'p')
+      write(root .. '/.aic/workers/S1.json', vim.json.encode({ session_id = 'S1', state = 'idle', pid = pid }))
+    end
+    vim.fn.delete(log)
+    require('aic.turn').refresh(true)
+    vim.wait(700)
+    eq(#calls('^watch'), c[2], c[3])
+  end
+  vim.fn.delete(root .. '/.aic/workers', 'rf')
+end)
+
 section('with the real aic', function()
   local s3 = root .. '/.aic/sessions/S3'
   local function unit(f)
@@ -790,7 +1135,7 @@ section('with the real aic', function()
   write(bin_dir .. '/real', '')
   status('S3')
   state.resolve()
-  if not wait(function() return (marks(docbuf))[4] ~= nil end, 10000) then
+  if not wait(function() return (marks(docbuf))[4] == '+2 -0 outside' end, 10000) then
     local r = vim.system({ bin, 'turn', '--json' }, { cwd = root, text = true }):wait()
     error('no marks from the real `aic turn`: ' .. r.stdout .. r.stderr)
   end

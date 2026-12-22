@@ -311,7 +311,7 @@ local function code_actions(p, reply)
   if one and tests > 0 then
     add(('Show the tests that reach %s (%d)'):format(one.name, tests), 'aic.tests', one.key) -- (as the doc has it now: so the CLI reads names)
   end
-  require('aic.turn').code_actions(out, d.buf, l1, l2)
+  require('aic.turn').code_actions(out, d.buf, l1, l2, p.context)
   reply(nil, out)
 end
 

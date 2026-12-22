@@ -24,6 +24,7 @@ local M = {
   compile_queued = false, -- backend queued one more pass after the running one
   asking = 0,
   usage = nil, -- usage.json of the session
+  titles = {}, -- session id -> its title, of those listed so far
   quota = nil, -- account quota from `aic usage --json` (nil when unknown)
 }
 
@@ -32,10 +33,11 @@ local stats = {}
 local trace_offset = 0
 local trace_ino = nil -- the watcher rebuilds trace.jsonl as a new file (new inode)
 local handles = {} -- fs_event / timer handles for the session dir
+local others = {} -- the other live sessions' traces (M.other): session id -> { events, by_id, agents, subs, ... }
 local root_handles = {}
 -- debounce/throttle closures own a uv timer: create them once and reuse them
 -- across sessions and roots instead of leaking one per set_dir/activate
-local refresh_soon, resolve_soon, concepts_soon
+local refresh_soon, resolve_soon, concepts_soon, others_soon
 local concept_stats = {} -- diagnostics.<doc>.json in .aic/concepts -> stat signature
 local concepts_watched = false
 
@@ -105,6 +107,7 @@ end
 local function reset_cache()
   M.events, M.by_id, M.touched, M.diagnostics, M.seen = {}, {}, {}, {}, {}
   M.agents, M.subs = {}, {}
+  others = {} -- (their watches are in `handles`)
   M.usage = nil
   M.hold, M.compiling = false, false
   stats = {}
@@ -210,21 +213,27 @@ end
 -- Read the complete new lines of the trace file `path` (fs_stat `st`) into
 -- `t` = { events, by_id, offset, ino }. Starts over when the file shrank or
 -- was replaced (the watcher rebuilds a trace as a new file).
-local function read_trace(t, path, st)
+-- `max`: at most about that many bytes now. -> how many it read, and whether the file has more.
+local function read_trace(t, path, st, max)
   if st.size < t.offset or (t.ino and st.ino ~= t.ino) then
     t.events, t.by_id, t.offset = {}, {}, 0
   end
   t.ino = st.ino
   local f = io.open(path, 'rb')
   if not f then
-    return
+    return 0, false
   end
   f:seek('set', t.offset)
-  local data = f:read('*a') or ''
+  local data = f:read(max or '*a') or ''
+  while max and #data >= max and not data:find('\n', 1, true) do -- (a line longer than that)
+    max = max * 2
+    data = data .. (f:read(max - #data) or '')
+  end
   f:close()
+  local more = t.offset + #data < st.size and #data > 0
   local last_nl = data:find('\n[^\n]*$') -- linear, unlike '.*()\n'
   if not last_nl then
-    return -- no complete line yet
+    return #data, false -- no complete line yet
   end
   t.offset = t.offset + last_nl
   for line in data:sub(1, last_nl):gmatch('[^\n]+') do
@@ -245,6 +254,7 @@ local function read_trace(t, path, st)
       end
     end
   end
+  return #data, more
 end
 
 local function load_trace(st)
@@ -257,31 +267,93 @@ local function load_trace(st)
   M.events, M.by_id, trace_offset, trace_ino = t.events, t.by_id, t.offset, t.ino
 end
 
--- agents.json, and the trace of every subagent it names (incrementally).
-local function load_agents()
-  local a = util.read_json(M.dir .. '/agents.json')
-  M.agents = type(a) == 'table' and a or {}
+-- agents.json of session dir `dir`, and the trace of every subagent it names (incrementally), into `into`.
+-- `max`: at most about that many bytes of them now. -> whether there is more.
+local function load_agents(into, dir, max)
+  local more = false
+  local a = util.read_json(dir .. '/agents.json')
+  into.agents = type(a) == 'table' and a or {}
   local keep = {}
-  for _, e in pairs(M.agents) do
+  for _, e in pairs(into.agents) do
     local id = type(e) == 'table' and e.agent
     if type(id) == 'string' and id:match('^[%w_-]+$') then
       keep[id] = true
-      local t = M.subs[id] or { events = {}, by_id = {}, offset = 0 }
-      M.subs[id] = t
-      local path = M.dir .. '/agents/' .. id .. '.jsonl'
+      local t = into.subs[id] or { events = {}, by_id = {}, offset = 0 }
+      into.subs[id] = t
+      local path = dir .. '/agents/' .. id .. '.jsonl'
       local st = uv.fs_stat(path)
-      if st then
-        read_trace(t, path, st)
+      if st and max and max <= 0 then
+        more = more or st.size > t.offset
+      elseif st then
+        local n, rest = read_trace(t, path, st, max)
+        max, more = max and max - n, more or rest
       else
         t.events, t.by_id, t.offset, t.ino = {}, {}, 0, nil
       end
     end
   end
-  for id in pairs(M.subs) do
+  for id in pairs(into.subs) do
     if not keep[id] then
-      M.subs[id] = nil
+      into.subs[id] = nil
     end
   end
+  return more
+end
+
+-- The sessions of `root` whose Claude Code still runs, by their record (.aic/workers/<sid>.json): ids, sorted.
+function M.live_sessions(root)
+  local out, dir = {}, root .. '/.aic/workers'
+  for name in vim.fs.dir(dir) do
+    local sid = name:match('^([%w_-]+)%.json$')
+    local w = sid and util.read_json(dir .. '/' .. name)
+    if type(w) == 'table' and w.state ~= 'ended' and util.pid_alive(w.pid) then
+      table.insert(out, sid)
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+-- What is new of another session's files, into `t`: some of it now, the rest a bit at a time (a trace can be long,
+-- and reading it all at once would hold the editor), then 'turn' is emitted.
+local CHUNK = 32 * 1024 -- (a few ms)
+local function read_other(t, dir)
+  local st, n, more = uv.fs_stat(dir .. '/trace.jsonl'), 0, false
+  if st then
+    n, more = read_trace(t, dir .. '/trace.jsonl', st, CHUNK)
+  end
+  more = load_agents(t, dir, CHUNK - n) or more
+  if more then
+    vim.defer_fn(function()
+      if others[t.sid] == t and not read_other(t, dir) then
+        t.reading = false
+        M.emit('turn')
+      end
+    end, 5)
+  end
+  return more
+end
+
+-- Session `sid`'s trace: { events, by_id, agents, subs }. The attached one's is M itself; another one's is read here,
+-- what is new each time (`reading`: there is more to come), and a change in its dir emits 'turn' from then on.
+function M.other(sid)
+  if sid == M.sid then
+    return M
+  end
+  local dir = M.root .. '/.aic/sessions/' .. sid
+  local t = others[sid] or { sid = sid, events = {}, by_id = {}, offset = 0, agents = {}, subs = {} }
+  others[sid] = t
+  if not t.watched and util.exists(dir) then
+    t.watched = true
+    others_soon = others_soon or util.debounce(config.options.debounce, function()
+      M.emit('turn')
+    end)
+    watch(dir, handles, others_soon, others_soon)
+  end
+  if not t.reading then
+    t.reading = read_other(t, dir)
+  end
+  return t
 end
 
 local function load_seen()
@@ -340,7 +412,7 @@ function M.refresh(initial)
     load_seen()
   end
   if changed['agents.json'] ~= nil then
-    load_agents() -- (the watcher rewrites it whenever a subagent's trace grows)
+    load_agents(M, M.dir) -- (the watcher rewrites it whenever a subagent's trace grows)
   end
   if changed['trace.jsonl'] ~= nil or changed['seen.json'] ~= nil or changed['agents.json'] ~= nil then
     M.emit('trace')

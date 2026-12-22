@@ -368,6 +368,18 @@ function M.float(lines, opts)
   return buf, win
 end
 
+-- One line of text over the command line, in a float that takes no focus. -> its window (to close), or nil.
+function M.hint(text)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = 'wipe'
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { M.oneline(text) })
+  local ok, win = pcall(vim.api.nvim_open_win, buf, false, { relative = 'editor', style = 'minimal', focusable = false,
+    width = math.max(1, vim.fn.strdisplaywidth(M.oneline(text))), height = 1, col = 0,
+    row = math.max(0, vim.o.lines - vim.o.cmdheight - 2), zindex = 250 })
+  vim.cmd('redraw') -- (the cursor is in the command line: nothing else would show it now)
+  return ok and win or nil
+end
+
 function M.set_lines(buf, lines)
   if not vim.api.nvim_buf_is_valid(buf) then
     return

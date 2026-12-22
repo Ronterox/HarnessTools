@@ -61,7 +61,8 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
   `<prefix>z` toggles between it and the last code buffer. If `.aic/` is
   missing it offers to run `aic init`. It starts `aic watch` for the project root unless
   `.aic/watch.pid` is a live process (one watcher per root, so opening `:Aic`
-  in another project starts one there too). Every watcher it started is
+  in another project starts one there too); so does an open concept doc
+  while a session is live. Every watcher it started is
   stopped on exit.
 - **Watching**: `vim.uv` fs_event on the session dir (falls back to 500 ms
   polling), debounced 150 ms. Changes reload the trace, seen state,
@@ -98,6 +99,7 @@ the cwd or an opened file is inside a project that has `.aic/`. Commands call
 | `<prefix>R` | `:Aic run [NAME ARGS...]`: what the project's `start` file can run, in a float; or run NAME directly (see [Run](#run)) | `(aic-run)` |
 | `<prefix>T` | `:Aic touch [TARGET]`: what changing the concept (or the code) under the cursor touches (see [Explore](#explore)) | `(aic-touch)` |
 | | `:Aic turn [N]`: what the AI did in its last turn (or turn N), by concept; pick one to go there and decide on it (see [What the AI did](#what-the-ai-did)) | `(aic-turn)` |
+| | `:Aic accept`: accept every change that is in scope, as shown (same section) | `(aic-accept)` |
 | `<prefix>/` | `:Aic find[!] [QUESTION]`: the concepts that answer a question (a model call) | `(aic-find)` |
 | `<prefix>G` | `:Aic graph [TARGET]`: the code graph of what is under the cursor | `(aic-graph)` |
 | `gt` (buffer-local) | `:Aic tests [TARGET]`: the tests that reach what is under the cursor | `(aic-tests)` |
@@ -651,7 +653,16 @@ interrupted, and the doc's text does not change.
 | `+12 -3`, dim | the turn had no send through aic, so nothing is judged | `AicTurnNone` (Comment) |
 
 Then ` ✓` when you accepted it (`AicTurnDone`), ` ↩ sent back` when you asked to put it
-back. The marks follow the concepts, by name, as you edit the doc. A code file
+back. A new turn takes nothing away: what you decided neither to accept nor to put back stays
+marked until you do, or until its lines are gone. Where a session has two marks on one concept, each
+names its turn (`+4 -1 t4 +12 -3 t7`). `put back declined`: you asked to put it back, that turn
+ended, and the lines are still there: decide again (accepting all leaves it out). What a session
+left undecided when it ended stays too, for a week: accept it, ask, or see the diff; it can't be put back,
+as only that session could.
+With several claudes running here, what each did shows: a mark ends with a short name of its
+session (`+12 -3 near [Export as]`), the picker and the decisions have its full title, and a concept two of
+them touched has two marks; what you decide goes to the session that made the change, whichever is attached.
+The marks follow the concepts, by name, as you edit the doc. A code file
 with edits outside what was asked shows each as an INFO diagnostic (source
 `aic turn`). Nothing opens and the cursor stays where it is.
 
@@ -663,16 +674,24 @@ on an edited line of a code file:
   concept again in the turn, it is to be reviewed again.
 - `Put back NAME... (asks the reason, then the preview)`: asks the worker to undo
   that one change. You type why (nothing goes on without it), then see the prompt in the
-  usual preview: `:w` sends it, queued, leaving it sends nothing.
+  usual preview: `:w` sends it, queued, leaving it sends nothing. It goes in the same turn as
+  whatever else runs, and what it undoes counts as asked for.
 - `Ask about this change to NAME (separate AI)`: asks a read-only copy of the worker,
-  with all its context, while the worker goes on. The question line says what it
-  costs: `(reuses it)`, or `(loads ~33k tokens)`: a new copy reads the worker's
-  whole context once, and answers until the worker's next turn. In the answer: `A`
+  with all its context, while the worker goes on. The question line opens at once; what it
+  costs shows over it a moment later: `reuses the copy made in this turn`, or `loads ~33k
+  tokens`: a new copy reads the worker's whole context once, and answers until the worker's next turn. In the answer: `A`
   accept, `B` put back, `F` ask more, besides the usual keys (see [Submit](#submit)).
 - `Show the diff of NAME`: each edit as it was made, and by whom.
+- `No AI change to decide on here (N elsewhere: :Aic turn)`: what the menu says on a line with none;
+  picking it lists them.
+
+`:Aic accept` accepts at once every change still to be decided that is in scope, up to the
+edits you were shown; one that moved since is skipped and named. `outside`, `near` and
+`can't tell` ones are never accepted this way.
 
 `:Aic turn [N]` lists the turn's concepts and the code no concept has, outside
-ones first. Pick one: it goes there and offers the same decisions, also with
+ones first (with several in scope, `Accept all N in scope` before them; no N: the last turn of
+every session, and what is still to be decided from the ones before). Pick one: it goes there and offers the same decisions, also with
 `lsp = false`. What aic can't know (edits only seen after a Bash call, no index
 yet) is said in a notice.
 
@@ -713,8 +732,8 @@ code yet (`nothing to expand: … has no code; build it first`); an expand of
 the same concept already running.
 
 **After a worker's turn**, the concept docs recompile by themselves when the
-turn changed files (with `aic watch` running, which `:Aic` and every send
-start; `auto_compile = false` or `.aic/settings.json` `{"auto_compile":
+turn changed files (with `aic watch` running, which `:Aic`, every send
+and an open concept doc with a live session start; `auto_compile = false` or `.aic/settings.json` `{"auto_compile":
 false}` turns it off). The statusline shows it compiling, the diagnostics and
 quickfix list update as after `:w`, and one notice says what the turn built,
 from the index: `aic: after the worker's turn, flask: 2 built, 1 still to

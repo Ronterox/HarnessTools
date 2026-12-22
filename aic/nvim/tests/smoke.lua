@@ -2656,7 +2656,7 @@ do
   ok(#vim.tbl_filter(function(n)
     return vim.fn.exists(':' .. n) == 2
   end, old) == 0, 'the old one-per-action commands are gone')
-  local subs = { 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'build', 'chat', 'compact', 'compile',
+  local subs = { 'accept', 'ask', 'ask-template', 'attach', 'blame', 'blame-lines', 'blame-show', 'build', 'chat', 'compact', 'compile',
     'concepts', 'continue', 'diagnostics', 'doc', 'doc-new', 'docs', 'expand', 'find', 'fix', 'grant-end', 'graph', 'help',
     'history', 'hold', 'hover',
     'last-answer', 'next-touched', 'next-unseen', 'prev-touched', 'prev-unseen', 'prompts', 'questions', 'readers',
@@ -2676,7 +2676,7 @@ do
   local fns = { 'toggle', 'show', 'docs', 'doc', 'doc_new', 'prompts', 'submit', 'build', 'hold', 'continue', 'skill', 'compile',
     'fix', 'ask', 'ask_template', 'whatif', 'chat', 'blame', 'blame_show', 'blame_lines', 'attach', 'diagnostics',
     'next_unseen', 'next_touched', 'refresh', 'usage', 'compact', 'run', 'open', 'touch', 'turn', 'graph', 'tests', 'find',
-    'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers' }
+    'hover', 'expand', 'grant_end', 'concepts', 'help', 'readers', 'accept' }
   local calls, saved = {}, {}
   for _, f in ipairs(fns) do
     saved[f] = aic[f]
@@ -2699,7 +2699,7 @@ do
     ['next-touched'] = 'next_touched', ['prev-touched'] = 'next_touched', refresh = 'refresh', usage = 'usage',
     compact = 'compact', reset = 'compact', run = 'run', touch = 'touch', turn = 'turn', graph = 'graph', tests = 'tests',
     find = 'find', hover = 'hover', expand = 'expand', ['grant-end'] = 'grant_end', concepts = 'concepts', help = 'help',
-    readers = 'readers' }
+    readers = 'readers', accept = 'accept' }
   local bad = {}
   for _, s in ipairs(subs) do
     calls = {}
@@ -2765,7 +2765,7 @@ do
   ok(#calls == 0 and #got == 8 and got[1]:find('E481', 1, true) and got[2]:find('E477', 1, true)
     and got[3]:find('E488: Trailing characters: now', 1, true) and got[4]:find('E471', 1, true)
     and got[5]:find('E471', 1, true) and got[6]:find('no subcommand "sumbit"; closest: submit', 1, true)
-    and got[7]:find('subcommands: ask, ', 1, true) and got[8]:find('E481', 1, true),
+    and got[7]:find('subcommands: accept, ask, ', 1, true) and got[8]:find('E481', 1, true),
     'a range, !, args or a name it does not take is an error: ' .. vim.inspect(got))
   for _, f in ipairs(fns) do
     aic[f] = saved[f]
