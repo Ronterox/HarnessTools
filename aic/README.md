@@ -189,7 +189,7 @@ next compile, so it asks only once.
 
 ```
 aic help                     # how to work with aic (Neovim: :help aic)
-aic init | sessions | attach [sid|--auto] | status
+aic init [--allow CMD] | sessions | attach [sid|--auto] | status   # --allow: the worker runs CMD unasked ('./start test')
 aic watch [--no-auto-compile]  # trace builder; recompiles concept docs after a worker's turn (the plugin starts it)
 aic docs [--json]            # list docs
 aic compile FILE [-v] [--reset] [--color WHEN] [--print]   # any file, rustc-style; context per file

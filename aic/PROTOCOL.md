@@ -1526,8 +1526,8 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 
 | command | effect | stdout |
 |---|---|---|
-| `aic init` | create `.aic/`, install hooks into `.claude/settings.local.json`, set up the readers engine's venv when it is missing (downloads its pinned packages once) | message |
-| `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, attached}]` |
+| `aic init [--allow CMD]...` | create `.aic/`, install hooks into `.claude/settings.local.json`, set up the readers engine's venv when it is missing (downloads its pinned packages once); `--allow`: the worker may run CMD unasked (see What the worker may run unasked) | message |
+| `aic sessions [--json]` | list worker sessions (hook-registered + transcripts on disk) | JSON list `[{session_id, updated, state, title, pane, reachable, attached, pinned}]` |
 | `aic attach <sid>` / `aic attach --auto` | pin / unpin worker | message |
 | `aic start [--json]` | attach to the project's live worker; when there is none, start `claude` in a detached tmux window first (see Starting a worker) | one line / JSON |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |

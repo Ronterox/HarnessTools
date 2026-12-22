@@ -16,7 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 sandbox.xdg()  # (XDG cache/state/config in a temp dir, never the user's)
-from aic import paths, worker  # noqa: E402
+from needs_engine import needs_engine  # noqa: E402
+
+from aic import paths, run, userstate, worker  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "aic")
 
@@ -216,6 +218,98 @@ class StartTest(Tmux):
         self.assertEqual((p.returncode, p.stderr.count("\n")), (0, 1))
         self.assertIn("is ignored", p.stderr)
         self.assertFalse(os.path.exists(evil))
+
+
+class AllowTest(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.settings = os.path.join(self.root, ".claude", "settings.local.json")
+
+    def allowed(self):
+        return paths.read_json(self.settings)["permissions"]["allow"]
+
+    def test_adds_only_what_is_asked(self):
+        paths.write_json(self.settings, {"model": "x", "permissions": {
+            "allow": ["Read", "Bash(make:*)"], "deny": ["Bash"]}})
+        worker.init(self.root, BIN)
+        self.assertEqual(self.allowed(), ["Read", "Bash(make:*)"])
+        for _ in range(2):
+            worker.init(self.root, BIN, ["./start test", "./start  test", "make", "python3 -m unittest"])
+            self.assertEqual(self.allowed(), ["Read", "Bash(make:*)", "Bash(./start test:*)",
+                                              "Bash(python3 -m unittest:*)"])
+        s = paths.read_json(self.settings)
+        self.assertEqual((s["model"], s["permissions"]["deny"]), ("x", ["Bash"]))
+        worker.init(self.root, BIN)
+        self.assertEqual(len(self.allowed()), 4)
+
+    def test_refuses_what_would_allow_anything(self):
+        for bad in ("", "  ", "python3", "/usr/bin/python3.12", "bash", "sh", "node", "python3 -m", "python3 -c",
+                    "bash -lc x", "node -e 1", "env", "env FOO=1 pytest", "sudo make", "FOO=1", "FOO=1 bash",
+                    "-x", "python3 -W ignore", "python3 -X dev", "python3 -u", "python3 -", "python3 /dev/stdin",
+                    "python3 -m pdb", "python3 -m pdb x.py", "python3 -mpdb x.py", "python3 -m code", "python3 -i x.py",
+                    "python3 -Z x.py", "bash -o pipefail", "bash -o pipefail -c x",
+                    "perl -I lib", "perl -ne x", "ruby -I lib",
+                    "ipython", "pwsh", "awk", "gawk -f x", "uv run", "uv run python", "uv run --with x pytest",
+                    "npm exec",
+                    "npm exec --", "pnpm dlx", "pipx run", "poetry run", "poetry run bash", "npx",
+                    "npx -y x", "deno run",
+                    "node --eval=1", "uv run env", "python3 -m coverage run", "docker exec", "docker exec web",
+                    "docker run ubuntu", "docker exec web bash", "docker compose exec web", "kubectl exec", "kubectl exec pod",
+                    "kubectl exec pod --", "uv tool run", "uv tool", "uv", "npm", "yarn node", "ts-node", "tsx", "ghci",
+                    "jshell", "python3.12-dbg", "python3.12-dbg -m", "node --test-only", "node --inspect",
+                    "FOO=1 uv run", "a; b", "a && b",
+                    "a | b", "a > b", "echo $(x)", "echo `x`", "a\nb", "ls *", "x)", "'a'", "a\\b"):
+            with self.subTest(bad), self.assertRaisesRegex(worker.WorkerError, "nothing was changed"):
+                worker.init(self.root, BIN, ["make", bad])
+        self.assertEqual(os.listdir(self.root), [])
+        for good in ("pytest", "npm run test:unit", "./start test", "FOO=1 pytest", "bash run-tests.sh",
+                     "uv run pytest", "uv run python -m pytest", "npx jest", "npm exec -- jest", "poetry run pytest -q",
+                     "python3 -W ignore -u run.py", "python3 -X dev -m unittest", "bash -eu -o pipefail ci.sh",
+                     "perl -I lib t/all.t", "node build.js", "deno test", "uv sync",
+                     "node --test", "node --test test/", "ts-node build.ts", "tsx build.ts", "yarn node build.js", "npm test",
+                     "docker exec web pytest", "docker compose exec web pytest -q", "docker compose up", "kubectl get pods",
+                     "kubectl exec pod -- pytest", "uv tool run ruff check", "python3.12-dbg run.py", "python3 -m coverage run t.py",
+                     "go test ./..."):
+            self.assertEqual(worker.allow_rule(good), "Bash(%s:*)" % good)
+
+    def test_broken_lists_are_left_alone(self):
+        for perms in ([], {"allow": "Bash"}):
+            paths.write_json(self.settings, {"permissions": perms})
+            with self.assertRaisesRegex(worker.WorkerError, "is not a list"):
+                worker.init(self.root, BIN, ["make"])
+            self.assertEqual(paths.read_json(self.settings), {"permissions": perms})
+
+    def test_the_hint(self):
+        self.assertIsNone(worker.test_hint(self.root))
+        cmds = {"dir": self.root, "commands": [{"name": "test"}, {"name": "."}]}
+        with mock.patch.object(run, "listing", lambda cwd: cmds):
+            self.assertEqual(worker.test_hint(self.root), "aic init --allow './start test'")
+            worker.init(self.root, BIN, ["./start test"])
+            self.assertIsNone(worker.test_hint(self.root))
+            cmds["dir"] = os.path.dirname(self.root)  # (a start file above: ./start is not it)
+            os.unlink(self.settings)
+            self.assertIsNone(worker.test_hint(self.root))
+
+    @needs_engine  # (else init would download it)
+    @unittest.skipUnless(shutil.which("argc"), "needs argc")
+    def test_the_command(self):
+        with open(os.path.join(self.root, "start"), "w") as f:
+            f.write("#!/usr/bin/env bash\n# @cmd Run the tests\ntest() { :; }\n"
+                    "eval \"$(argc --argc-eval \"$0\" \"$@\")\"\n")
+        env = {k: v for k, v in os.environ.items() if k != "TMUX"}
+
+        def init(*argv):
+            p = subprocess.run([sys.executable, BIN, "init", *argv], cwd=self.root, env=env, capture_output=True,
+                               text=True)
+            return p.returncode, p.stdout, p.stderr
+        code, out, err = init()
+        self.assertEqual((code, out.count("`aic init --allow './start test'`"), "permissions" in paths.read_json(
+            self.settings)), (0, 1, False), err)
+        self.assertEqual(init("--allow", "bash")[0], 1)
+        code, out, err = init("--allow", "./start test", "--allow", "make check")
+        self.assertEqual((code, self.allowed()), (0, ["Bash(./start test:*)", "Bash(make check:*)"]), err)
+        self.assertNotIn("--allow", init()[1])
 
 
 if __name__ == "__main__":

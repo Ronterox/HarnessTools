@@ -41,7 +41,94 @@ def _ours(h):
     return c.endswith("/aic hook") or c.endswith("/aic-hook")
 
 
-def init(root, bin_path):
+# commands that run others, given at once or later: never allowed
+_WRAP = re.compile(r"(?:env|sudo|doas|su|ssh|xargs|parallel|nohup|nice|ionice|time|timeout|setsid|stdbuf|watch|busybox"
+                   r"|exec|eval|command|builtin|source|\.|find|[gmn]?awk|expect|script|screen|tmux|strace|ltrace|gdb"
+                   r"|lldb|i?pdb|pudb|i[rp]b|pry|ipython|bpython|ptpython|code|bdb|runpy|timeit|c?profile|trace|ghci"
+                   r"|jshell|iex|erl|utop|nix-shell)\Z", re.I)
+# interpreters: a script (or `-m MODULE`) must follow. -> the options that may come before it, alone / with a value
+_RUNS = tuple((re.compile(r"(?:%s)\Z" % n), re.compile(r"(?:%s)\Z" % (f or "(?!)")), v) for n, f, v in (
+    (r"(?:ba|da|z|fi|k|mk|c|tc|a)?sh", r"-[eluvx]+|--(?:norc|noprofile|posix|login)", ("-o", "+o", "-O", "+O")),
+    (r"python|pypy", r"-[bBdEIOPqRsSuvx]+|-[WX].+", ("-W", "-X")),
+    (r"node(?:js)?|bun|deno|ts-node|tsx", r"--(?!eval|print)[\w-]+=.+", ("-r", "--require", "--import", "--loader")),
+    (r"perl", r"-[tTUwWX]+|-[IM].+", ("-I",)),
+    (r"ruby", r"-w|-[WIrC].+", ("-I", "-r", "-C")),
+    (r"php|lua|luajit|tclsh|Rscript|R|julia|osascript|pwsh|powershell|scala|kotlin|groovy|clojure|clj|guile|racket"
+     r"|ocaml|runghc|runhaskell|swift", "", ())))
+# runners: what they run must be named, and is looked at in its turn (_INSIDE: after where it runs, a container or pod)
+_RUNNER = {k: [x.split() for x in v.split("|")] for k, v in {
+    "npx": "", "bunx": "", "uvx": "", "pnpx": "", "uv": "run|tool run", "npm": "exec|x", "pnpm": "exec|dlx",
+    "yarn": "exec|dlx", "bun": "run|x", "deno": "run|eval|repl", "pipx": "run", "poetry": "run|shell",
+    "pipenv": "run|shell", "pdm": "run", "hatch": "run|shell", "rye": "run", "conda": "run", "mamba": "run",
+    "bundle": "exec", "direnv": "exec", "mise": "exec|x", "asdf": "exec", "coverage": "run", "go": "run",
+    "docker": "run|exec|compose run|compose exec", "podman": "run|exec", "docker-compose": "run|exec",
+    "kubectl": "exec|run", "oc": "exec|run"}.items()}
+_INSIDE = ("docker", "podman", "docker-compose", "kubectl", "oc")
+
+
+def _open_ended(words):
+    """Why a command line starting with `words` could run anything at all, or None: it names what it runs."""
+    rest = words[:]
+    while rest and re.match(r"[A-Za-z_]\w*=", rest[0]):
+        rest.pop(0)
+    exe = re.sub(r"(?<=[a-zA-Z])[\d.]*(?:-dbg|-debug)?\Z", "", os.path.basename(rest.pop(0))) if rest else ""
+    if not exe or exe.startswith("-") or _WRAP.match(exe):
+        return "it would allow any command"
+    if exe == "yarn" and rest[:1] == ["node"]:
+        return _open_ended(rest)
+    for sub in _RUNNER.get(exe, ()):
+        if rest[:len(sub)] == sub or rest == sub[:len(rest)]:  # (or `sub` may still follow)
+            rest = rest[len(sub):]
+            if exe in _INSIDE and rest[:1] and not rest[0].startswith("-"):
+                rest.pop(0)
+            rest = rest[1:] if rest[:1] == ["--"] else rest
+            if not rest or rest[0].startswith("-"):
+                return "%s alone would allow any command; name what it runs, right after it" % " ".join(words)
+            return _open_ended(rest)
+    flags, valued = next(((f, v) for n, f, v in _RUNS if n.match(exe)), (None, None))
+    if flags is None:
+        return None
+    while rest and (rest[0] in valued or flags.match(rest[0])):
+        rest = rest[2:] if rest[0] in valued else rest[1:]
+    if exe in ("python", "pypy") and rest[:1] == ["-m"] and rest[1:]:
+        return _open_ended(rest[1:])
+    if exe in ("node", "nodejs") and rest[:1] == ["--test"]:
+        return None
+    if not rest or rest[0][0] in "-+" or rest[0].startswith("/dev/"):
+        return "%s alone would allow any code; name the script or module it runs, right after it" % exe
+    return None
+
+
+def allow_rule(cmd):
+    """The permission rule that lets the worker run `cmd` (with any arguments) without asking."""
+    words = cmd.split()
+    why = "no command" if not words else \
+        "shell metacharacters; give a plain command, like './start test'" \
+        if re.search(r"[\x00-\x1f\x7f;&|<>$`\\\"'(){}\[\]*?!#]", cmd) else _open_ended(words)
+    if why:
+        raise WorkerError("init --allow %r: %s; nothing was changed" % (cmd, why))
+    return "Bash(%s:*)" % " ".join(words)
+
+
+def test_hint(root):
+    """The `aic init` line that lets the worker run the project's own tests (./start test) unasked, or None."""
+    from . import run
+    try:
+        lst = run.listing(root)
+    except (run.RunError, OSError):
+        return None
+    if os.path.realpath(lst["dir"]) != os.path.realpath(root) or "test" not in [e["name"] for e in lst["commands"]]:
+        return None
+    s = paths.read_json(os.path.join(root, ".claude", "settings.local.json"), {})
+    perms = s.get("permissions") if isinstance(s, dict) else None
+    allowed = perms.get("allow") if isinstance(perms, dict) else None
+    if isinstance(allowed, list) and allow_rule("./start test") in allowed:
+        return None
+    return "aic init --allow './start test'"
+
+
+def init(root, bin_path, allow=()):
+    rules = [allow_rule(c) for c in allow]  # (refused before anything is written)
     d = paths.aic_dir(root)
     for sub in ("sessions", "workers"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)
@@ -57,6 +144,12 @@ def init(root, bin_path):
         if not isinstance(settings, dict):
             raise WorkerError("%s is not a JSON object" % settings_path)
         paths.write_text(settings_path + ".aic-backup", paths.read_text(settings_path))
+    if rules:
+        perms = settings.setdefault("permissions", {})
+        allowed = perms.setdefault("allow", []) if isinstance(perms, dict) else None
+        if not isinstance(allowed, list):
+            raise WorkerError("permissions.allow in %s is not a list; fix it, then rerun init" % settings_path)
+        allowed += [r for r in dict.fromkeys(rules) if r not in allowed]
     hooks = settings.setdefault("hooks", {})
     cmd = "%s-hook" % bin_path
 

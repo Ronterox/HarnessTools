@@ -118,7 +118,10 @@ def main(argv=None):
                       epilog="New here? `aic help` shows how to work with aic (in Neovim: :help aic).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("help", help="how to work with aic: setup, the two ways in, the daily loop")
-    sub.add_parser("init", help="create .aic/, install worker hooks and set up the readers engine (downloads it once)")
+    p = sub.add_parser("init", help="create .aic/, install worker hooks and set up the readers engine (downloads "
+                                    "it once)")
+    p.add_argument("--allow", action="append", default=[], metavar="CMD",
+                   help="let the worker run CMD (any arguments) without asking, e.g. './start test'; repeatable")
     p = sub.add_parser("sessions", help="list worker sessions")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("attach", help="pin a worker session (or --auto)")
@@ -334,10 +337,16 @@ def main(argv=None):
             return 0
         if a.cmd == "init":  # (WorkerError on a broken settings file is reported below)
             root = paths.init_root()
-            sp = worker.init(root, BIN)
+            sp = worker.init(root, BIN, a.allow)
             print(so.say("initialized aic in %s/.aic (hooks: %s)" % (root, os.path.relpath(sp, root))))
+            if a.allow:
+                print(so.say("the worker runs these without asking: %s" % ", ".join(a.allow)))
             readers.ensure_venv(lambda m: print("%s: %s" % (so("note", "note"), so.auto(m))) or sys.stdout.flush())
             print("%s: restart running claude sessions there so they load the hooks" % so("note", "note"))
+            hint = None if a.allow else worker.test_hint(root)
+            if hint:
+                print("%s: %s" % (so("note", "note"), so.auto(
+                    "let the worker run the tests without asking: `%s`" % hint)))
             return 0
         if a.cmd == "readers":  # (needs no .aic/: which extensions are active is per project, when in one)
             return _readers(a, so)

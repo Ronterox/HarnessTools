@@ -11,6 +11,7 @@ the code against it, and a Claude Code worker builds what the code does not do y
   `aic init`                  in the project root: `.aic/` and the worker's hooks (and, once, the
                               readers engine that reads the code: it downloads tree-sitter; without it a
                               doc with Python, JS/TS, C, Go or shell code will not compile)
+  `aic init --allow CMD`      the worker may run CMD without asking, like './start test'
   `claude`                    the worker: in the project, inside tmux (restart one already running)
   Neovim                      the plugin in aic/nvim; its manual: `:help aic`
 
