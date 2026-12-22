@@ -3,6 +3,8 @@
 # Takes effect at the next Stop; no restart needed.
 # vidhook run [--last] [--prompt NAME] [SESSION]: make a video of one turn of
 # a running Claude Code, Codex or agy session now, on or off.
+# vidhook pane [PANE]: a video of what a tmux pane shows, now, with no pickers
+# (tmux's prefix + V). It reports on tmux's status line.
 # vidhook prompts / vidhook prompt add|edit|rm|show NAME: the style prompts a
 # render can use; `default` is prompts/default.md next to this script.
 
@@ -14,6 +16,8 @@ pdir=${XDG_CONFIG_HOME:-$HOME/.config}/vidhook/prompts
 usage="usage: vidhook on|off|status
        vidhook run [--last] [--prompt NAME] [SESSION]
          SESSION: session id prefix, pid, project name, or claude|codex|agy
+       vidhook pane [PANE]
+         PANE: a tmux pane id; default: the one this runs in
        vidhook prompts
        vidhook prompt add|edit|rm|show NAME"
 
@@ -149,6 +153,75 @@ start() { # BRIEF PROMPT-NAME
   fi
 }
 
+# A brief for a pane with no agent in it: what it runs, and the repo's git state.
+pane_brief() { # CWD COMMAND -> the brief's path
+  local project slug brief top
+  project=$(basename "$1")
+  slug=$(tr '[:upper:]' '[:lower:]' <<<"$project" | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')
+  mkdir -p "$cache/briefs" || return 1
+  brief=$cache/briefs/auto-${slug:-pane}-$(date +%Y%m%d-%H%M%S)-$(printf '%04x' $((SRANDOM % 65536))).md
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)
+  {
+    printf '# Turn brief: %s (terminal pane)\n\nProject dir: %s\n' "$project" "$1"
+    printf '\n## User prompt\n\nExplain what this pane shows (running: %s).\n' "$2"
+    if [[ -n $top ]]; then
+      printf '\n## git (%s)\n\nUncommitted changes, which may have nothing to do with the pane:\n````\n%s\n````\n' \
+        "$top" "$(git -C "$top" status --short | head -200)"
+      printf '\nLatest commits:\n````\n%s\n````\n' "$(git -C "$top" log --oneline -10 2>/dev/null)"
+    fi
+  } >"$brief" || return 1
+  if [[ -n $top ]]; then
+    git -C "$top" diff HEAD 2>/dev/null | head -c 200000 >"${brief%.md}.diff"
+    [[ -s ${brief%.md}.diff ]] || rm -f "${brief%.md}.diff"
+  fi
+  printf '%s\n' "$brief"
+}
+
+# A video of what a pane shows: its screen, the scrollback above it, and the
+# latest turn of the agent running in it, if there is one.
+pane() { # PANE
+  local ptty mode rows_n hist pos dir cmd mflag=() screen scroll='' pids row turn='' brief='' style rows=()
+  local upd cli pid sid cwd name status tr latest
+  read -r ptty mode rows_n hist pos < <(tmux display-message -p -t "$1" '#{pane_tty} #{pane_in_mode} #{pane_height} #{history_size} #{scroll_position}' 2>/dev/null)
+  [[ -n $ptty ]] || die "no tmux pane '$1'"
+  dir=$(tmux display-message -p -t "$1" '#{pane_current_path}')
+  cmd=$(tmux display-message -p -t "$1" '#{pane_current_command}')
+  # Captured first: the pane can change while the sessions are read. In copy
+  # mode the screen is the part scrolled to, and the scrollback what is above it;
+  # -M reads the mode's copy of the pane but not its scroll position.
+  [[ $mode =~ ^[1-9] ]] && mflag=(-M)
+  [[ $pos =~ ^[0-9]+$ ]] || pos=0
+  screen=$(tmux capture-pane -p -J "${mflag[@]}" -S $((-pos)) -E $((rows_n - 1 - pos)) -t "$1") || die "could not capture pane $1"
+  # With nothing above the screen, tmux would give its first line instead.
+  ((hist > pos)) && scroll=$(tmux capture-pane -p -J "${mflag[@]}" -S $((-pos - 1000)) -E $((-pos - 1)) -t "$1" | tail -c 60000)
+
+  # The agent whose process is on the pane's terminal. The child agents it
+  # starts have none, so they don't count.
+  pids=" $(ps -o pid= -t "${ptty#/dev/}" | tr -s '[:space:]' ' ') "
+  live_rows
+  for row in "${rows[@]}"; do
+    IFS=$'\x1f' read -r upd cli pid sid cwd name status tr latest <<<"$row"
+    [[ $pids == *" $pid "* ]] || continue
+    if [[ $cli == claude ]]; then
+      turn=$("$here/vidhook-brief" --list -n 1 --no-count "$tr" | cut -f1)
+      [[ -n $turn ]] && brief=$("$here/vidhook-brief" --turn "$turn" "$tr")
+    else
+      brief=$("$foreign" brief --cwd "$cwd" "$cli" "$tr")
+    fi
+    break
+  done
+  # No agent there, or one that has had no prompt yet.
+  [[ -n $brief ]] || brief=$(pane_brief "${dir:-$HOME}" "$cmd") || die "could not write the brief"
+
+  printf '%s\n' "$screen" >"${brief%.md}.screen.txt" &&
+    printf '%s\n' "$scroll" >"${brief%.md}.scrollback.txt" || die "could not save the pane's text"
+  style=$(<"$here/prompts/pane.md") || die "no prompts/pane.md"
+  style=${style//"{{screen}}"/"${brief%.md}.screen.txt"}
+  style=${style//"{{scrollback}}"/"${brief%.md}.scrollback.txt"}
+  printf '%s\n' "$style" >"${brief%.md}.prompt" || die "could not write the prompt"
+  start "$brief" pane
+}
+
 run() {
   local last='' query='' pname='' a
   while (($#)); do
@@ -278,6 +351,14 @@ case ${1:-status} in
     fi
     ;;
   run) shift; run "$@" ;;
+  pane)
+    # Run from a tmux key, where there is no terminal to print on.
+    target=${2:-${TMUX_PANE-}}
+    [[ -n $target ]] || die "not in tmux; give PANE"
+    tmux display-message -l -d 15000 -t "$target" "vidhook: reading the pane…"
+    out=$(pane "$target" 2>&1)
+    tmux display-message -l -d 4000 -t "$target" "vidhook: $(tail -1 <<<"${out#vidhook: }")"
+    ;;
   prompts) prompts ;;
   prompt) shift; prompt_cmd "$@" ;;
   *) echo "$usage" >&2; exit 2 ;;

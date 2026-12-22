@@ -5,7 +5,8 @@ that edited files, a Stop hook writes a brief of the turn and a detached
 worker has a headless Claude make an explainer video of it in the
 VideoMaking repo, with its `explainer-video` skill. It's off by default;
 `vidhook run` makes one for a turn you pick, on or off, of a Claude Code,
-Codex or agy session.
+Codex or agy session, and `prefix + V` in tmux (`vidhook pane`) makes one of
+the pane you're looking at.
 
 - `vidhook-hook.sh`: the Stop hook. It returns at once unless vidhook is on,
   it isn't running inside vidhook's own child (`CLAUDE_VIDHOOK_CHILD`),
@@ -114,6 +115,18 @@ Codex or agy session.
   nothing. A picker needs `fzf` and a terminal; without them it stops with an
   error, so give `SESSION` and `--last`. An unknown `--prompt` name is an
   error before any brief is written.
+- `vidhook pane [PANE]`: a video of what a tmux pane shows, at once, with no
+  pickers, whether vidhook is on or off. It saves the pane's screen and up to
+  1000 lines (60 KB) of the scrollback above it as `<id>.screen.txt` and
+  `<id>.scrollback.txt` next to the brief; in copy mode the screen is the part
+  scrolled to. The brief is the latest turn of the Claude Code, Codex or agy
+  session whose process is on the pane's terminal, even if that turn is still
+  running. With no agent there (a shell, an editor), it's the pane's command
+  and the repo's `git status`, last commits and diff. The render uses
+  `prompts/pane.md`, which makes the screen the subject and the rest its
+  background. The result or the error goes to tmux's status line. The rest is
+  as in `run`: the pending slot, card, cancel key and auto-open. `PANE`
+  defaults to the pane it runs in.
 - `vidhook-foreign`: lists live Codex and agy sessions and their turns, and
   writes a turn brief in `vidhook-brief`'s layout with an `Agent: Codex|agy`
   line. It reuses aipanel's session and transcript parsers from `../aipanel`.
@@ -139,7 +152,9 @@ Custom prompts are `${XDG_CONFIG_HOME:-~/.config}/vidhook/prompts/<name>.md`,
 with names of letters, digits, `.`, `_` and `-`; `default` is reserved for the
 shipped one. `vidhook run` copies the chosen prompt to `<brief>.prompt`, so
 editing or removing it later doesn't change a render that's still pending.
-`default` writes no copy. The hook always uses `default`.
+`default` writes no copy. The hook always uses `default`. `vidhook pane`
+always uses `prompts/pane.md`, with `{{screen}}` and `{{scrollback}}` filled in
+with its two files.
 
 ## Why it can't touch the conversation
 
@@ -180,6 +195,7 @@ child checks) is never logged; it and the feed are removed after each render.
 ```
 vidhook on|off|status
 vidhook run [--last] [--prompt NAME] [SESSION]
+vidhook pane [PANE]
 vidhook prompts
 vidhook prompt add|edit|rm|show NAME
 ```
@@ -197,6 +213,12 @@ and add a Stop entry to `~/.claude/settings.json`:
 { "hooks": [ { "type": "command", "command": "~/.claude/hooks/vidhook.sh" } ] }
 ```
 
+For `prefix + V`, in `~/.tmux.conf`:
+
+```
+bind V run-shell -b '~/.local/bin/vidhook pane "#{pane_id}"'
+```
+
 It needs `jq`, `rg`, `flock`, `setsid`, `notify-send`, `xdg-open`, and `bun` for
 the VideoMaking repo, and `fzf` for `vidhook run`'s pickers; the card needs
 what speak's popup does (see `notify/`). The hook and `vidhook` find
@@ -209,7 +231,9 @@ its own, and the hook finds `bg-pending` in `~/.claude/hooks/`.
 
 - Every turn that edits files costs a headless Claude run, up to
   `VIDHOOK_BUDGET` each, while vidhook is on.
-- So does each `vidhook run`.
+- So does each `vidhook run`, and each press of `prefix + V`.
+- `vidhook pane` sends the pane's text to Claude, secrets on it included. The
+  prompt says to keep them out of the video, but nothing filters them.
 - A turn's edits are bounded by time. A background agent still editing after
   the next prompt has those edits counted in the next turn.
 - A past turn's brief has today's git diff and status of its files, which can
@@ -230,6 +254,6 @@ its own, and the hook finds `bg-pending` in `~/.claude/hooks/`.
   to files: unlike Claude Code's Bash, those CLIs record no list of changed
   files.
 - The generated `stories/scripts/auto-*.json` scripts and `out/auto-*/`
-  folders pile up in VideoMaking, and the briefs, their `.prompt` copies and
-  the logs in `~/.cache/vidhook/`. Nothing cleans them up.
+  folders pile up in VideoMaking, and the briefs, their `.prompt` copies,
+  pane texts and the logs in `~/.cache/vidhook/`. Nothing cleans them up.
 - Briefs that pile up while a render runs are dropped except the latest.
