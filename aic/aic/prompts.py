@@ -549,5 +549,7 @@ def check_receipt(root, sid, receipt):
     if scope is not None and not (isinstance(scope, dict) and isinstance(scope.get("own"), list)):
         raise PromptError("bad receipt: scope")
     if back is not None and not (isinstance(back, dict) and isinstance(back.get("turn"), int)
-                                 and isinstance(back.get("id"), str) and isinstance(back.get("events"), list)):
+                                 and isinstance(back.get("id"), str) and isinstance(back.get("events"), list)
+                                 and all(isinstance(back.get(k, []), list) and all(isinstance(u, str) for u in back.get(
+                                     k, [])) for k in ("units", "keys"))):
         raise PromptError("bad receipt: back")

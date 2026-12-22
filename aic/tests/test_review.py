@@ -114,7 +114,7 @@ class Project(unittest.TestCase):
         paths.write_json(os.path.join(paths.aic_dir(self.root), "workers", "S1.json"),
                          {"session_id": "S1", "transcript_path": self.tpath, "state": "busy"})
         paths.write_text(os.path.join(paths.aic_dir(self.root), "current"), "S1")
-        paths.write_text(os.path.join(paths.aic_dir(self.root), "watch.pid"), str(os.getpid()))
+        watch.write_pid(self.root)
         self.sdir = paths.session_dir(self.root, "S1")
         self.n, self.clock = 0, time.time()
         self.compile()
@@ -202,7 +202,7 @@ class Project(unittest.TestCase):
     def tick(self):
         with mock.patch("sys.stdout", io.StringIO()):
             self.w.tick()
-        self.assertEqual(self.w.sid, "S1")
+        self.assertIn("S1", self.w.sessions)
 
     def human(self, rel, old, new):
         h = self.change(rel, old, new)["structuredPatch"]
@@ -243,7 +243,8 @@ class TurnTest(Project):
         d = self.turn()
         self.assertEqual((d["turn"], d["running"], d["prompt"], d["scope"]), (1, True, "raise the limit", None))
         self.assertEqual(d["concepts"], [{
-            "doc": "app", "key": "app/log_in", "line": 2, "added": 2, "removed": 1, "scope": None, "review": "pending",
+            "id": "concept:app:app/log_in", "doc": "app", "key": "app/log_in", "line": 2,
+            "added": 2, "removed": 1, "scope": None, "review": "pending",
             "by": ["worker"], "edits": [{"event": e, "agent": None, "file": "auth.py", "start": 7, "end": 8,
                                          "unit": "auth.py:login", "added": 2, "removed": 1, "scope": None}]}])
         self.assertEqual((d["uncovered"], d["notes"]), ([], []))
@@ -419,6 +420,19 @@ class TurnTest(Project):
         return str(cm.exception)
 
 
+    def test_the_unit_of_every_line(self):
+        self.put("nested.py", "import os\n\n\nclass A:\n    x = 1\n\n    @property\n    def b(self):\n        def c():\n"
+                 "            return 1\n        return c\n\n\ndef d(): pass\n")
+        self.put("templates/a.html", "{% block x %}\n<p>{{ a }}</p>\n{% block y %}b{% endblock %}\n{% endblock %}\n"
+                 "<i>c</i>\n")
+        now = review._Now(self.root)
+        self.assertIn("nested.py", now.code)
+        for rel in now.code:
+            f = now.file(rel)
+            for n in range(len(f.lines) + 2):
+                self.assertEqual(f.at(n), concepts.unit_at(now.units, rel, n), (rel, n))
+
+
 class ScopeTest(Project):
     def test_in_near_outside(self):
         r = self.build(2, 2)
@@ -447,6 +461,65 @@ class ScopeTest(Project):
         self.edit("util.py", "text.upper()", "text.title()")
         d = self.turn()
         self.assertEqual((d["scope"], d["uncovered"][0]["scope"]), (None, None))
+
+    def asked_for(self):
+        """Concept archive has no code when it is sent; its code goes into util.py:slug, which is slugs', and its
+        child's into notes.py:share, which is share's (it calls log_in's code)."""
+        above = "        count_failures\n"
+        doc = DOC.replace(above, above + "        archive\n            unarchive\n") + "    slugs\n"
+        self.put(".aic/docs/app.aic", doc)
+        code = {**CODE, "app/slugs": ["util.py:slug"]}
+        self.compile(code)
+        self.send(self.build(4, 4))
+        self.edit("util.py", "text.lower()", "text.lower().strip()")
+        self.edit("notes.py", 'login("a", "b")', 'login("a", "c")')
+        code.update({"app/log_in/archive": ["util.py:slug"], "app/log_in/archive/unarchive": ["notes.py:share"]})
+        self.compile(code)  # (the turn's end: the index has its code now)
+        return doc, code
+
+    def test_a_concept_that_was_asked_for_is_in_wherever_its_code_went(self):
+        self.asked_for()
+        d = self.turn()
+        self.assertEqual(d["scope"]["keys"], ["app/log_in/archive"])
+        x = self.by_key(d)
+        was = {"app/notes/share": "near", "app/log_in/archive": "in", "app/log_in/archive/unarchive": "in",
+               "app/slugs": "outside"}
+        self.assertEqual({k: v["scope"] for k, v in x.items()}, was)
+        self.assertEqual({k: [e["scope"] for e in v["edits"]] for k, v in x.items()}, {k: [v] for k, v in was.items()})
+        self.assertEqual(x["app/slugs"]["edits"][0]["event"], x["app/log_in/archive"]["edits"][0]["event"])
+        # accepting them leaves the same edits under the neighbours as they were
+        out = json.loads(self.aic("review", "accept", "--in-scope", "--json")[1])
+        self.assertEqual(out, {"accepted": ["app/log_in/archive", "app/log_in/archive/unarchive"], "skipped": []})
+        self.assertEqual({k: (v["scope"], v["review"]) for k, v in self.by_key(self.turn()).items()}, {
+            k: (v, "accepted" if v == "in" else "pending") for k, v in was.items()})
+        self.assertEqual(json.loads(self.aic("review", "accept", "--in-scope", "--json")[1])["accepted"], [])
+
+    def test_a_concept_that_was_asked_for_and_moved(self):
+        def doc(*notes):
+            self.put(".aic/docs/app.aic", DOC.replace("        share\n", "        share\n" + "".join(
+                "        tidy // %s\n" % x for x in notes)))
+        doc("a", "b")
+        code = {**CODE, "app/notes/tidy": ["util.py:slug"]}
+        self.compile(code)
+        self.send(self.build(7, 7))
+        self.edit("util.py", "text.lower()", "text.upper()")
+        self.compile({**code, "app/notes/tidy#2": ["util.py:slug"]})
+        self.assertEqual({k: x["scope"] for k, x in self.by_key(self.turn()).items()},
+                         {"app/notes/tidy": "near", "app/notes/tidy#2": "in"})
+        doc("b", "a")  # not compiled since
+        self.assertEqual({k: x["scope"] for k, x in self.by_key(self.turn()).items()},
+                         {"app/notes/tidy": "in", "app/notes/tidy#2": "near"})
+
+    def test_a_key_of_another_doc_was_not_asked_for(self):
+        doc, code = self.asked_for()
+        self.put(".aic/docs/other.aic", doc)
+        nodes = concepts.tree(docs.read(self.root, "other"))
+        answer = {"summary": "", "symbols": [], "concepts": [
+            {"line": n["line"], "code": code.get(n["key"], []), "status": "ok"} for n in nodes]}
+        with mock.patch.object(compiler, "run_claude", lambda *a, **k: {"structured_output": answer}):
+            concepts.compile(self.root, "other")
+        self.assertEqual({x["doc"]: x["scope"] for x in self.turn()["concepts"] if x["key"].endswith("/unarchive")},
+                         {"app": "in", "other": "near"})
 
     def test_two_sends_in_a_turn_are_one_scope(self):
         self.send(self.build(2, 2))
@@ -493,7 +566,7 @@ class ScopeTest(Project):
         self.assertEqual([x["unit"] for x in review.turn(self.root)["uncovered"]], ["util.py:slug"])
         self.w = watch.Watcher(self.root)
         self.assertEqual([x["unit"] for x in self.turn()["uncovered"]], ["util.py:slug"])
-        self.assertEqual(self.w.seq, 3)  # (resumed, not rebuilt)
+        self.assertEqual(self.w.sessions["S1"].seq, 3)  # (resumed, not rebuilt)
 
 
 class DecisionTest(Project):
@@ -550,6 +623,111 @@ class DecisionTest(Project):
         code = subprocess.run([sys.executable, watch.AIC_BIN, "render", "--prompt", "putback", "--input", "x"],
                               cwd=self.root, capture_output=True, text=True)
         self.assertIn("`aic review back` renders it", code.stderr)
+
+    def test_accept_in_scope(self):
+        self.send(self.build(2, 2))
+        a = self.edit("auth.py", "return 429", "return 423")
+        b = self.edit("auth.py", "return 0", "return 1")
+        self.edit("tests/test_auth.py", "== 200", "== 201")
+        self.edit("notes.py", 'login("a", "b")', 'login("a", "c")')
+        self.edit("util.py", "text.lower()", "text.upper()")
+        ids = {x["id"]: x["edits"][-1]["event"] for x in self.by_key(self.turn()).values()}
+        self.assertEqual(ids["concept:app:app/log_in"], a)
+        self.edit("auth.py", "return 1", "return 2")  # after it was on screen
+        self.tick()
+        seen = {k: v for k, v in ids.items() if "tests/" not in k}
+        code, out = self.aic("review", "accept", "--in-scope", "--json", "--seen", json.dumps(seen))
+        self.assertEqual((code, json.loads(out)), (0, {"accepted": ["app/log_in"], "skipped": [
+            "app/log_in/count_failures", "app/notes/share", "tests/test_auth.py:test_login", "util.py:slug"]}))
+        self.assertEqual(self.states(), {
+            "app/log_in": ("in", "accepted"), "app/log_in/count_failures": ("in", "pending"),
+            "app/notes/share": ("near", "pending"), "util.py:slug": ("outside", "pending"),
+            "tests/test_auth.py:test_login": ("in", "pending")})
+        code, out = self.aic("review", "accept", "--in-scope")
+        self.assertEqual(out.strip(), "Accepted app/log_in/count_failures, tests/test_auth.py:test_login")
+        self.assertEqual(json.loads(self.aic("review", "accept", "--in-scope", "--json")[1]),
+                         {"accepted": [], "skipped": []})
+        self.assertNotIn(b, ids["concept:app:app/log_in"])
+        for bad in (["accept", "--in-scope", "--unit", "x"], ["back", "--in-scope"],
+                    ["accept", "--in-scope", "--seen", "e"]):
+            with self.assertRaises(SystemExit):
+                self.aic("review", *bad)
+
+
+class PutBackScopeTest(Project):
+    """Undoing what the human asked to put back is in scope, and it puts nothing else in."""
+
+    def back(self, unit=None, concept=None, **kw):
+        self.tick()
+        r = review.back(self.root, "S1", "last", "I don't want it", concept, "app" if concept else None, unit, **kw)
+        self.send(r)
+        return r["receipt"]["back"]["units"]
+
+    def scopes(self):
+        return {k: x["scope"] for k, x in self.by_key(self.turn()).items()}
+
+    def test_with_a_build_in_the_same_turn(self):  # (as seen live)
+        self.put("templates/list.html", "<h1>Notes</h1>\n<ul>{{ rows }}</ul>\n")
+        self.put(".aic/docs/app.aic", DOC + "    list_notes\n    export_notes\n")
+        self.compile(dict(CODE, **{"app/list_notes": ["templates/list.html"],
+                                   "app/export_notes": ["templates/list.html"]}))
+        self.tick()
+        self.ask("polish it")
+        self.edit("templates/list.html", "<h1>Notes</h1>", "<h1>My notes</h1>")
+        self.back(concept="app/list_notes")
+        r = self.build(2, 2)  # queued, so it lands in the put back's turn
+        self.rec({"type": "attachment", "attachment": {"type": "queued_command",
+                                                       "prompt": r["header"] + "\n\n" + r["body"]}})
+        self.send(r, lambda *a, **k: "%9")
+        self.edit("templates/list.html", "<h1>My notes</h1>", "<h1>Notes</h1>")
+        self.edit("auth.py", "return 429", "return 423")
+        self.edit("util.py", "text.lower()", "text.upper()")
+        self.assertEqual(self.scopes(), {"app/list_notes": "in", "app/export_notes": "in", "app/log_in": "in",
+                                         "util.py:slug": "outside"})
+        self.assertEqual(self.turn()["scope"], {"keys": ["app/log_in", "app/list_notes"], "units": 4})
+
+    def test_a_new_function_a_deleted_one_and_a_rename(self):
+        self.ask("go")
+        self.edit("util.py", "    return text.lower()\n", "    return text.lower()\n\n\ndef helper(a):\n    return a\n")
+        self.assertEqual(self.back(unit="util.py:helper"), ["util.py:helper"])
+        self.edit("util.py", "\n\ndef helper(a):\n    return a\n", "")
+        self.assertEqual(self.scopes(), {"util.py:helper": "in"})
+        self.ask("go on")
+        self.edit("auth.py", "def failures(user):\n    return 0\n", "")
+        self.assertEqual(self.back(concept="app/log_in/count_failures"), ["auth.py:failures"])
+        self.edit("auth.py", "    return 200\n", "    return 200\n\n\ndef failures(user):\n    return 0\n")
+        self.assertEqual(self.scopes(), {"app/log_in/count_failures": "in"})
+        self.ask("and on")
+        self.edit("notes.py", "def rename(note, title):", "def retitle(note, title):")
+        self.assertEqual(self.back(concept="app/notes"), ["notes.py:rename", "notes.py:retitle"])
+        self.compile(dict(CODE, **{"app/notes": ["notes.py:share", "notes.py:retitle"]}))  # (after that turn)
+        self.edit("notes.py", "def retitle(note, title):", "def rename(note, title):")
+        self.assertEqual(set(self.scopes().values()), {"in"})
+
+    def test_it_puts_nothing_else_in(self):
+        self.ask("go")
+        self.edit("auth.py", "return 429", "return 423")
+        self.back(concept="app/log_in")
+        self.edit("auth.py", "return 423", "return 429")
+        self.edit("auth.py", "import os\n", "import re\n")                              # the same file, its imports
+        self.edit("auth.py", "return 0\n", "return 0\n\n\ndef reset(user):\n    pass\n")  # new code in it
+        self.edit("notes.py", 'login("a", "b")', 'login("a", "c")')                   # a caller
+        self.edit("tests/test_auth.py", "== 200", "== 201")                           # its test
+        self.assertEqual(self.scopes(), {
+            "app/log_in": "in", "auth.py": "outside", "auth.py:reset": "outside", "app/notes/share": "outside",
+            "tests/test_auth.py:test_login": "outside"})
+
+    def test_only_a_delivered_well_formed_one(self):
+        self.ask("go")
+        self.edit("auth.py", "return 429", "return 423")
+        self.tick()
+        r = review.back(self.root, "S1", 1, "no", "app/log_in", "app")
+        r["receipt"]["back"]["units"] = "auth.py"
+        with self.assertRaisesRegex(worker.WorkerError, "bad receipt: back"):
+            self.send(r)
+        del r["receipt"]["back"]["units"]  # (an editor that rendered it before this: as it was then)
+        self.send(r)
+        self.assertIsNone(self.turn()["scope"])
 
 
 if __name__ == "__main__":

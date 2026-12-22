@@ -270,17 +270,23 @@ def main(argv=None):
     _tests(p)
     p = sub.add_parser("turn", help="what the AI did in one turn, by concept: its subagents' edits too, and whether it "
                                     "stayed in what was asked (no model)")
-    p.add_argument("which", nargs="?", default="last", metavar="N", help="a turn's number, or last (the default)")
+    p.add_argument("which", nargs="?", metavar="N", help="a turn's number, or last (the default)")
+    p.add_argument("--session", metavar="SID", help="this worker's (default: the attached one's)")
+    p.add_argument("--all", action="store_true", help="of every live worker, the attached one first: its last turn, "
+                                                      "and what is not decided yet of its earlier ones")
     p.add_argument("--doc", help="the concept doc (default: every one with an index)")
     p.add_argument("--json", action="store_true")
     _color(p)
     p = sub.add_parser("review", help="accept a concept's edits of a turn, or render the prompt asking to put them back")
     p.add_argument("action", choices=["accept", "back"])
+    p.add_argument("--session", metavar="SID", help="a turn of this worker (default: the attached one)")
+    p.add_argument("--in-scope", action="store_true", help="accept: every pending change that is in the turn's scope")
     p.add_argument("--turn", default="last", metavar="N")
     p.add_argument("--concept", metavar="KEY")
     p.add_argument("--doc", help="the concept doc (default: the only one)")
     p.add_argument("--unit", metavar="ID", help="code no concept covers, instead of --concept")
-    p.add_argument("--seen", metavar="EVENT", help="the last edit you saw: later ones stay pending")
+    p.add_argument("--seen", metavar="EVENT", help="the last edit you saw: later ones stay pending (--in-scope: JSON, "
+                                                   "{a change's id: that edit}: only these, and none with a later one)")
     p.add_argument("--undo", action="store_true", help="accept: make it pending again")
     p.add_argument("--reason", help="back: why (sent to the worker)")
     p.add_argument("--json", action="store_true", help="back: as `aic render --json`, for `aic submit --rendered`")
@@ -467,14 +473,34 @@ def main(argv=None):
                     print(so("dim", "(the proposal from %s: no model call; --fresh asks again)"
                                     % concepts._clock(r["cached_at"])))
         elif a.cmd == "turn":
-            r = review.turn(root, a.which, a.doc)
+            if a.all:
+                if a.which or a.session:
+                    ap.error("turn: --all takes no N or --session")
+                r = review.turns(root, a.doc)
+                _show(a, r, lambda st: review.turns_text(_shown(r), st), so)
+                return 0
+            r = review.turn(root, a.which or "last", a.doc, _sid(root, a.session) if a.session else None)
             _show(a, r, lambda st: review.text(_shown(r), st), so)
         elif a.cmd == "review":
+            if a.in_scope:
+                if a.action != "accept" or a.concept or a.unit or a.undo or a.reason:
+                    ap.error("review: --in-scope is for accept, without --concept, --unit, --undo or --reason")
+                try:
+                    seen = json.loads(a.seen) if a.seen is not None else None
+                except ValueError:
+                    seen = a.seen
+                if not isinstance(seen, (dict, type(None))):
+                    ap.error("review: --in-scope takes --seen as JSON, {a change's id: the last edit you saw}")
+                r = review.accept_in_scope(root, _sid(root, a.session), a.turn, a.doc, seen)
+                print(json.dumps(r) if a.json else so.say("accepted %s%s" % (
+                    ", ".join(r["accepted"]) or "nothing", "; not accepted, look again: %s" % ", ".join(r["skipped"])
+                    if r["skipped"] else "")))
+                return 0
             if bool(a.concept) == bool(a.unit):
                 ap.error("review: --concept KEY or --unit ID")
             if a.action == "back" and a.undo or a.action == "accept" and a.reason:
                 ap.error("review: --undo is for accept, --reason for back")
-            sid, doc = _sid(root), (a.doc or concepts.default_doc(root)) if a.concept else None
+            sid, doc = _sid(root, a.session), (a.doc or concepts.default_doc(root)) if a.concept else None
             if a.action == "accept":
                 msg = review.accept(root, sid, a.turn, a.concept, doc, a.unit, a.undo, a.seen)
                 print(json.dumps({"message": msg}) if a.json else so.say(msg))

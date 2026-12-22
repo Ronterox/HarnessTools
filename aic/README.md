@@ -221,6 +221,11 @@ aic hover CONCEPT            # a concept at a glance: status, comment, diagnosti
 aic expand [--doc D] [--fresh] CONCEPT # propose a concept's children from its code (you apply them; cached)
 aic submit [--doc D] [--prompt P] [--from N --to M] [--input T] [--tests|--no-tests] [--now] [--wait] | --rendered F|- [--now] [--wait]
                              # --wait: while the worker shows a dialog or a draft is in its input box, wait
+aic turn [N|last] [--session SID] [--doc D] [--json]   # what the AI did in a turn, by concept, outside its scope first
+aic turn --all [--doc D] [--json]   # the last turn of every live worker, the attached one first
+aic review accept|back [--turn N] [--session SID] (--concept KEY [--doc D] | --unit ID) [--seen EVENT] [--undo | --reason T] [--json]
+                             # accept a change, or render the prompt asking to put it back (you send it)
+aic review accept --in-scope [--turn N] [--session SID] [--doc D] [--seen JSON] [--json]   # every pending change in the turn's scope
 aic grant [--json] | --end     # the worker's write grants (plan/grill sends), or end them now
 aic hold | continue [MESSAGE]
 aic run [--json]             # what the nearest `start` file can run (needs no .aic/)

@@ -94,7 +94,7 @@ class TargetTest(Project):
         self.assertEqual(self.submit(back)[0], 0)
         self.assertEqual(self.sent, ["S1"] * 3)
         self.assertIn('"sent-back"', self.records()["S1", "reviews.json"])
-        self.assertEqual(len(json.loads(self.records()["S1", "scopes.json"])), 2)
+        self.assertEqual(len(json.loads(self.records()["S1", "scopes.json"])), 3)  # (the put back's too)
         self.assertEqual({v for (s, _), v in self.records().items() if s == "S2"}, {""})
 
     def test_its_session_is_over(self):

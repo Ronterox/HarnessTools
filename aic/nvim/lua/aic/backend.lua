@@ -68,8 +68,22 @@ function M.report(label, after)
   end
 end
 
--- Start `aic watch` for `root` unless we already run one there or
--- .aic/watch.pid names a live process. One watcher per project root.
+-- Does `aic watch` run for `root`, by its .aic/watch.pid (as paths.watching)? The file outlives a killed one, and its
+-- pid may be another program's by now: the second line says when it started (none: an older aic's, its command tells).
+local function watching(root)
+  local pid, at = (util.read_file(root .. '/.aic/watch.pid') or ''):match('^%s*(%d+)%s*(%d*)')
+  if not util.pid_alive(pid) then
+    return false
+  elseif at ~= '' then
+    local stat = (util.read_file('/proc/' .. pid .. '/stat') or ''):match('.*%)%s*(.*)') -- (from the 3rd field on)
+    local started = stat and vim.split(stat, ' ')[20]
+    return not started or started == at -- (nil: not Linux)
+  end
+  local cmdline = util.read_file('/proc/' .. pid .. '/cmdline')
+  return not cmdline or vim.tbl_contains(vim.split(cmdline, '\0', { plain = true }), 'watch')
+end
+
+-- Start `aic watch` for `root` unless one runs there already. One watcher per project root.
 function M.ensure_watch(root)
   if not root then
     return
@@ -78,8 +92,7 @@ function M.ensure_watch(root)
   if job and not job:is_closing() then
     return
   end
-  local pid = tonumber(vim.trim(util.read_file(root .. '/.aic/watch.pid') or ''))
-  if util.pid_alive(pid) then
+  if watching(root) then
     return
   end
   local log

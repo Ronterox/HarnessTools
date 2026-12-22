@@ -15,7 +15,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
   workers/<sid>.json      written by the hook on every worker event
   compilers.json          ["<sid>", ...]  claude sessions owned by aic (excluded from pickers)
   settings.json           {"tests": true|false, "auto_compile": true|false, "readers": {NAME: bool}}: the last {{tests}} choice (see Prompt templates); auto_compile false: no recompile after a worker's turn (see Concepts, After a turn); readers: see Concepts, the readers engine
-  watch.pid               pid of the running `aic watch`
+  watch.pid               first line: pid of the running `aic watch`; second: when that process started (field 22 of /proc/PID/stat; empty where there is none). It runs when the pid lives and started then: a killed one leaves the file, and its pid may be another program's
   docs/<name>.md          the human's docs, shared by all worker sessions (editor writes; see Docs)
   docs/<name>.aic         a concept doc (see Concepts)
   prompts/<name>.md       project prompt templates (see Prompt templates)
@@ -31,7 +31,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
     touched.json          per-file touched line ranges (written by `aic watch`)
     agents.json           the worker's subagents, by the Agent call that started them (written by `aic watch`; see Subagents)
     agents/<agent id>.jsonl  a subagent's trace events (written by `aic watch`)
-    scopes.json           what each build/plan/grill/optimize sent to this worker was about (written by the send; see Turns)
+    scopes.json           what each build/plan/grill/optimize/put back sent to this worker was about (written by the send; see Turns)
     reviews.json          the human's decisions on what a turn did (see Turns)
     diagnostics.<doc>.json  last compile of doc <doc> (written by `aic compile --doc`)
     fixes.<doc>.json      the compiler's last proposed fixes to doc <doc> (written by `aic fix --doc`)
@@ -42,6 +42,7 @@ All JSON files are UTF-8. `*.jsonl` = one JSON object per line, append-only.
     compile.again         docs queued for one more compile (JSON list; backend-private)
     state.json            compile/ask/submit bookkeeping (backend-private; updated under state.json.lock)
     usage.json            context/cost per session (see Usage; backend-written)
+    moved/<sid>/          the session directory another id of this conversation had before aic knew it was the same (see trace.jsonl events, Moved sessions); nothing reads it
     watch.json            watcher resume point: offsets, seq, parser states (worker's and subagents'; backend-private)
 ```
 
@@ -184,6 +185,23 @@ flag, `aic init` names the line to run when the project's own `start` file has a
 
 ## trace.jsonl events
 
+`aic watch`, one per project, follows every live worker session (a record not
+`ended` whose process still owns its terminal; it looks once a second) and the
+attached one, live or not, and writes each one's `trace.jsonl`, `touched.json`,
+`agents.json` and `agents/`. One that ends is read a last time and dropped.
+
+**Moved sessions.** Claude Code can go on with a session under a new id (it moves
+it to the background); the old transcript then ends with a `continued-in` line and
+the new one starts as a copy of the old. The watcher reads them one after the
+other into the first id's directory, each record once (by its `uuid`), so turns,
+scopes, decisions and calls in flight go on; subagents too, whose transcripts
+the new one links to or copies. A session directory the new id already has (from
+an aic that did not know, or from the moment before that line was written) is taken
+over: Bash edits, human saves, decisions (its turns matched by their prompts' ids;
+of two on one change the later one), scopes, `chat.md`, `seen.json` and newer
+`sent.*`, `diagnostics.*` and `fixes.*`. It is then kept in `moved/<sid>/`. When that
+fails it stays where it is, and is tried again at the watcher's next start.
+
 The file is append-only and `seq` is stable across watcher restarts (it
 resumes from watch.json). Only when that state is missing is the trace rebuilt,
 as a new file (new inode): editors must reload when the inode changes.
@@ -196,7 +214,7 @@ was called); traces from before it have none.
 | kind | extra fields |
 |---|---|
 | `prompt` | `text` — the user prompt that started turn `turn` (truncated to 2000 chars). `midturn: true` = sent while busy, absorbed inside the turn; `system: true` = harness-generated (e.g. background task finished); `resent: true` = the human re-sent/edited the prompt |
-| `tool` | `via: "Bash"` + `id "<bash id>:<file>"` when the change was found by diffing the tree after a Bash call (the worker's, or in a subagent's trace that subagent's); `tool` (name), `title` (one line, e.g. `Edit src/app.js:14-22`), `why` (assistant visible text preceding the call, may be `""`), `file` (rel path or null), `hunks` (see below, may be `[]`), `input` (short string summary of tool input), `detail` (the input as a person reads it, at most 4000 characters: a Bash command as `$ <command>` under its description, an Agent's description and prompt, else JSON; null for file tools), `error` (bool) |
+| `tool` | `via: "Bash"` + `id "<bash id>:<file>"` when the change was found by diffing the tree after a Bash call (the worker's, or in a subagent's trace that subagent's), with `maybe` (session ids) when another session may have made it and `made` (unix float) when it was made before a later edit of the same file (see Subagents, Whose an edit is; `mixed`, on an Edit/Write or `human` event, too); `tool` (name), `title` (one line, e.g. `Edit src/app.js:14-22`), `why` (assistant visible text preceding the call, may be `""`), `file` (rel path or null), `hunks` (see below, may be `[]`), `input` (short string summary of tool input), `detail` (the input as a person reads it, at most 4000 characters: a Bash command as `$ <command>` under its description, an Agent's description and prompt, else JSON; null for file tools), `error` (bool) |
 | `text` | `text` — assistant visible text that was NOT followed by a tool call (end-of-turn message) |
 | `human` | `file`, `hunks` — a code save by the human |
 | `submit` | `text` — what aic delivered to the worker |
@@ -231,34 +249,91 @@ subagent's trace):
 | `running` | while the Agent call has no result: its tool event so far (`hunks` empty, `error` false), since a trace gets it only when it returns; written after the trace, so a returned call is always in one of them |
 | `in` | with `running`: the subagent that made the call (absent: the worker) |
 
-Subagent edits are not in `touched.json`. Its Edit/Write edits refresh the
-Bash snapshot, so no Bash call is credited with them (nor with a file an
-Edit/Write still in flight is about). What is found changed after a
+Subagent edits are not in `touched.json`. What is found changed after a
 subagent's Bash call becomes a `via: "Bash"` event in its own trace (not one
-of its `calls`), as the worker's does in trace.jsonl. A change is credited
-once, to the first Bash call to return of those read together; with several
-at work it may be another's. Bash edits made while nobody watched are in no
-trace: `watch.json` keeps those times (`gaps: [[from, to], …]`).
+of its `calls`), as the worker's does in trace.jsonl.
+
+**Whose an edit is.** All sessions share one snapshot of the tree, and a change
+is credited once, in one trace:
+
+- What an Edit/Write of any session or subagent, or a save of the human's
+  (`human.jsonl`), changed is taken out by its hunks: no Bash call is credited with
+  it, nor with a file an Edit/Write still in flight is about.
+- What is left of such a file after that was another's change. Made after the edit,
+  it is found as any other. From before the edit (a Bash call rewrote the file and
+  has not returned yet), it keeps waiting for its call, and is then an event of its
+  own, with `made`: when it was there, before `done`. Every session whose call may
+  have made it by the time the file was read is in `maybe`.
+- When the hunks can be taken neither out of the file nor onto what it was before,
+  the two can't be told apart: the edit's event has `mixed` (the sessions whose Bash
+  calls had started by then; empty: none, so a hook or another program), and the
+  turns of all of them say so in `notes`. Nothing is left out without a word.
+- What else changed goes to the Bash call that ran when the file last changed
+  (its ctime; for a deleted file its directory's mtime, the latest it can have
+  been). When only calls that have not returned can have made it, it waits for them.
+- Several ran then: it goes to the first to return of those whose command names
+  the file (a test run beside the call that wrote it does not), of all when none
+  does. That is a guess: the other sessions are in `maybe`, and the turns of both
+  say so in `notes`.
+- None ran then (a background process, another program): the first call to
+  return, whoever's, with every other followed session in `maybe`.
+- With several sessions, a change less than 0.5 s old is credited a moment
+  later, when the call that made it has reached its transcript.
+  When the file changes again
+  before that, the first change is credited by itself. Of two calls that are only
+  read together, the later one gets both changes, with the other in `maybe`.
+
+Bash edits made while nobody watched are in no trace: `watch.json` keeps those
+times (`gaps: [[from, to], …]`).
 
 ## Turns
 
-`aic turn [N|last] [--doc D] [--json]` (`aic/review.py`, no model, writes
-nothing): what the AI did in one turn of the attached worker, by concept.
+`aic turn [N|last] [--session SID] [--doc D] [--json]` (`aic/review.py`, no
+model, writes nothing): what the AI did in one turn of a worker (default: the
+attached one), by concept.
 
 ```json
 {"turn": 7, "running": true, "prompt": "first line of what was asked",
  "scope": {"keys": ["app/log_in"], "units": 4} | null,
- "concepts": [{"doc": "flask", "key": "app/log_in", "line": 17, "added": 12, "removed": 3,
+ "concepts": [{"id": "concept:flask:app/log_in", "doc": "flask", "key": "app/log_in", "line": 17, "added": 12, "removed": 3,
    "scope": "in" | "near" | "outside" | null, "review": "pending" | "accepted" | "sent-back",
    "by": ["worker", "executor: Fix rate limit"],
    "edits": [{"event": "t-..", "agent": "id" | null, "file": "auth.py", "start": 80, "end": 91,
      "unit": "auth.py:login", "added": 12, "removed": 3, "scope": "in"}]}],
- "uncovered": [{"unit": "util.py:helper", "new": true, "test": false, "...": "as a concept, no doc/key/line"}],
+ "uncovered": [{"id": "unit:util.py:helper", "unit": "util.py:helper", "new": true, "test": false, "...": "as a concept, no doc/key/line"}],
  "notes": ["..."]}
 ```
 
+`aic turn --all [--doc D] [--json]`: `{"turns": [T...]}`, of every live session,
+the attached one first (also when it is not live). Each T is the object above
+plus `session_id`, `title` (the start of the id when it has none), `attached`,
+`last` and `ended` (bools):
+
+- `last: true`: the session's last turn, whole, also when it edited nothing. A
+  session that was asked nothing yet has none.
+- `last: false`, after it, newest turn first: an earlier turn with changes nobody
+  decided on, holding only those (`review` is `pending` in all of them). The 10
+  newest such turns of a session; when there are more, `notes` of its first T says
+  how many. A new turn (a task
+  notification starts one too) settles nothing, nor does time.
+- `ended: true`: the session is over (its worker's record is `ended`, or its process
+  is gone). After the live ones come the 3 newest ended sessions that still have
+  undecided changes, ended at most 7 days ago; their T's hold only those, the last
+  turn's (`last: true`) too. Accepting works as for any other; a put back is
+  refused when it is sent (that session does not run).
+- A change is settled when it is accepted, or gone: its lines were
+  rewritten or undone since, by a later turn, another session, the human or
+  another program. Of a change that is partly gone, what is left is listed and
+  counted. A deletion is gone when its lines are back where they were. When it
+  can't be told, the change stays.
+- Decisions take the T's `--session` and `--turn`, and see an earlier turn the
+  same way: only what is left. `aic turn N` still shows all the turn did.
+
+The code, the indexes and each trace are read once for all of them.
+
 - **Edits:** the worker's in that turn and those of every subagent started in
-  it (nested ones too), also after the turn ended; never the human's. In the
+  it (nested ones too), also after the turn ended; never the human's or another
+  session's, which only move them. In the
   order they were made. `file:start-end` is where they are **now**: carried
   through every later edit; one whose text is not there is looked for in the
   file, and when it can't be found a note says so. `via: "Bash"`: only seen
@@ -279,11 +354,23 @@ nothing): what the AI did in one turn of the attached worker, by concept.
   what touch lists around it, `files` every unit those files had then. It
   belongs to the turn of the first prompt from then on that starts with its
   header (as a grant's, see Write grants). `in`: own, their tests, units made
-  since in one of `files`; `near`; `outside`: the rest. A concept has its edits'
-  worst. No scoped send in the turn: `scope` null everywhere, nothing is
+  since in one of `files`; `near`; `outside`: the rest. A concept that was itself
+  sent (its key, or one above it, is in `keys`, by the index's matching while the
+  doc is not compiled again; a renamed one is not known any more) has all its
+  edits `in`: one with no code yet has to put it somewhere, often into a neighbour's function.
+  The same edit under any other concept keeps its own verdict, so what it did
+  there stays visible, and accepting the sent concept neither accepts it there nor
+  puts its unit in the scope. A put back's concept is not one that was sent. Any
+  other concept has its edits' worst; uncovered code its own. No scoped send in the turn: `scope` null everywhere, nothing is
   judged. Null with a scope: can't be told (no readers engine).
+- **Scope of a put back:** sending one (`aic review back`) appends `{at, header,
+  prompt, doc, undo, undo_keys}`: `undo` the units of the edits it asks to undo,
+  covered by a concept or not, with what the same run of lines put in the place
+  of a deleted one (a rename). Edits of those units in its turn are `in`, also
+  when undoing deletes or re-creates them. It puts nothing else in or near: not
+  their file, callers or tests. `scope.keys` has the concept, `scope.units` counts them.
 - **Decisions:** `aic review accept [--turn N] (--concept KEY [--doc D] |
-  --unit ID) [--undo] [--seen EVENT]`, in `reviews.json`: `{"<turn>":
+  --unit ID) [--session SID] [--undo] [--seen EVENT]`, in `reviews.json`: `{"<turn>":
   {"concept:<doc>:<key>" | "unit:<id>": {state, events, units, at}}}`. `events`
   are the edits decided on: one more of the same concept in that turn makes it
   pending again. `--seen`: the last edit that was on screen, later ones stay
@@ -291,6 +378,16 @@ nothing): what the AI did in one turn of the attached worker, by concept.
   scope. `aic review back … --reason TEXT [--json]` renders the template
   `putback` (the render's JSON, see Prompt templates; `--json`) and sends
   nothing; `aic submit --rendered` sends it, and only then is it `sent-back`.
+  It stays so while the turn that got the put back runs. When that turn is over and
+  lines of the change are still there, it is `pending` again with `declined: true`,
+  to accept or send back once more.
+- **Accepting all in scope:** `aic review accept --in-scope [--turn N] [--session
+  SID] [--seen JSON] [--json]` accepts every pending change whose scope is `in`;
+  never a near, outside or unknown one, nor a `declined` one, listed or not (it was
+  asked to be undone: accepting it takes a decision of its own). JSON: `{"<id>": "<the last edit of it that
+  was on screen>"}`: only these are accepted, and none that has a later edit. ->
+  `{"accepted": [names], "skipped": [names]}` (a name: the key or unit; skipped:
+  listed but moved or not in scope, in scope but not listed, or in scope and declined).
 - **Notes** say what can't be known: no readers engine, no index or an old
   one, Bash edits nobody watched, edited files outside the scan, subagents
   with no transcript yet, `aic watch` not running.
@@ -1611,7 +1708,7 @@ resolved content (bounded). Editors use it for `gd` on `@diff…`/`@turn:…`.
 | `aic start [--json] [--wait] [--new]` | attach to the project's live worker; when there is none, start `claude` in a detached tmux window first; `--new`: start one more; `--wait`: wait while it asks something (see Starting a worker) | one line / JSON (`--wait`: `{"waiting"}` lines first) |
 | `aic show [--session SID]` | bring the human's tmux client to a worker's window, or say how to attach (see Going to a worker) | one line |
 | `aic status --json` | `{"root","session_id","dir","worker":{...}\|null,"hold":bool,"compiling":bool,"watching":bool,"grant":{...}\|null,"state_dir","state_mismatch":bool}` (`grant`: the attached worker's write grant, see Write grants; `state_dir`: the user's aic state dir in use, `state_mismatch`: the worker's hook used another) | JSON |
-| `aic watch [--no-auto-compile]` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json. Follows `current`/auto attach. Recompiles the concept docs after a worker's turn (Concepts, After a turn; not with `--no-auto-compile`). Exits when stdin closes or on SIGTERM (stopping those compiles). Writes watch.pid. | log lines |
+| `aic watch [--no-auto-compile]` | long-running: tails transcript + human.jsonl → trace.jsonl, touched.json, of every live session and the attached one (see trace.jsonl events). Recompiles the concept docs after a worker's turn (Concepts, After a turn; not with `--no-auto-compile`). Exits when stdin closes or on SIGTERM (stopping those compiles). Writes watch.pid. | log lines |
 | `aic compile --after-turn SID` | (run by `aic watch`) every concept doc with an index, once, recording what the turn built (Concepts, After a turn) | one line per doc |
 | `aic docs [--json]` | list docs | JSON `[{name, path, mtime, compile, compile_template, prompt, concepts}]`, newest first |
 | `aic compile [--doc D] [--print]` | doc D (default `spec`) + activity since the last compile → compiler Claude → diagnostics.D.json, through D's compile template (see Compiler templates). Busy: queues one more run of D and prints `compile queued: …`. `--print`: the prompt only | summary line |

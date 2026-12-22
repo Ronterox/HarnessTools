@@ -417,7 +417,7 @@ class WatcherResumeTest(unittest.TestCase):
         with mock.patch("sys.stdout", new_callable=io.StringIO):
             w = watch.Watcher(root)
             w.tick()
-            w.emit([{"id": "x", "ts": 6.0, "kind": "text", "turn": 0, "text": "live-only event"}])
+            w.sessions["S3"].emit([{"id": "x", "ts": 6.0, "kind": "text", "turn": 0, "text": "live-only event"}])
             ino = os.stat(os.path.join(sdir, "trace.jsonl")).st_ino
             w2 = watch.Watcher(root)  # a restart
             w2.tick()
@@ -543,12 +543,15 @@ class BashAttributionTest(unittest.TestCase):
             f.write("a\nB\nc\nd\n")
         bash = {"id": "t-1", "ts": 1.0, "kind": "tool", "turn": 1, "tool": "Bash", "title": "Bash: sed",
                 "why": "fix b", "file": None, "hunks": [], "input": "{}", "error": False}
-        out = w.attribute_bash([bash])
+        out = [bash]
+        w.attribute_bash({("S2", None): out})
         self.assertEqual([e["id"] for e in out], ["t-1", "t-1:app.py"])
         self.assertEqual(out[1]["hunks"], [{"start": 2, "count": 1, "lines": ["-b", "+B"]},
                                            {"start": 4, "count": 1, "lines": ["+d"]}])
         self.assertEqual(out[1]["why"], "fix b")
-        self.assertEqual(w.attribute_bash([dict(bash, id="t-2")])[1:], [])  # nothing new
+        again = [dict(bash, id="t-2")]
+        w.attribute_bash({("S2", None): again})
+        self.assertEqual(again[1:], [])  # nothing new
 
     def test_first_file_in_empty_tree_is_seen(self):
         root = tempfile.mkdtemp()
@@ -570,9 +573,9 @@ class BashAttributionTest(unittest.TestCase):
         with mock.patch("sys.stdout", new_callable=io.StringIO):
             w = watch.Watcher(root)
             w.tick()
-            w.emit([{"id": "h", "ts": 1.0, "kind": "human", "turn": 0, "file": "a",
+            w.sessions["S5"].emit([{"id": "h", "ts": 1.0, "kind": "human", "turn": 0, "file": "a",
                      "hunks": [{"start": "x", "lines": ["+a"]}]}])
-        self.assertEqual(paths.read_json(os.path.join(w.dir, "watch.json"))["seq"], 1)
+        self.assertEqual(paths.read_json(os.path.join(w.sessions["S5"].dir, "watch.json"))["seq"], 1)
 
 
 FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "anchor_cases.json")
