@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Desktop notification whenever Claude Code stops or needs attention.
-# Wired to Stop, StopFailure and Notification hooks in ~/.claude/settings.json.
+# Wired to Stop, StopFailure, Notification and PermissionRequest hooks in ~/.claude/settings.json.
 
 input=$(cat)
 event=$(jq -r '.hook_event_name // empty' <<<"$input")
@@ -61,8 +61,43 @@ case "$event" in
     urgency=critical
     sound=dialog-warning
     ;;
+  PermissionRequest)
+    # Stdout could be read as a permission decision, so nothing may reach it.
+    exec >/dev/null
+    tool=$(jq -r '.tool_name // empty' <<<"$input")
+    urgency=critical
+    sound=message-new-instant
+    case "$tool" in
+      AskUserQuestion)
+        title="Claude has a question"
+        body=$(jq -r '.tool_input.questions[0].question // "" | gsub("\\s+"; " ") | .[0:200]' <<<"$input") ;;
+      ExitPlanMode)
+        title="Claude's plan is ready"
+        body="Review the plan to continue." ;;
+      *)
+        title="Claude needs permission"
+        # A long command that removes something is shown from the rm on.
+        body=$(jq -r '
+          def clip: if length > 200 then .[0:199] + "…" else . end;
+          .tool_name as $tool | .tool_input
+          | if $tool == "Bash" then
+              (.command // "" | gsub("\\s+"; " ") | sub("^ "; "")) as $c
+              | if ($c | length) > 200 then
+                  ([$c | capture("(?<![^\\s;&|(`/])(?<r>rm(dir)?(?![^\\s;&|)`]).*)")][0].r) as $r
+                  | if $r then "… " + $r else $c end
+                else $c end
+            else .file_path // .url // tojson end
+          | "\($tool): \(.)" | clip' <<<"$input") ;;
+    esac
+    ;;
   Notification)
     type=$(jq -r '.notification_type // empty' <<<"$input")
+    # permission-popup.py already covers this prompt while its marker is alive.
+    if [[ $type == permission_prompt && -n $session ]]; then
+      for marker in "${XDG_RUNTIME_DIR:-/tmp}/claude-permission-popups-$UID/$session".*; do
+        [[ -e /proc/${marker##*.} ]] && exit 0
+      done
+    fi
     body=$(jq -r '.message // "Claude needs your attention."' <<<"$input")
     case "$type" in
       permission_prompt) title="Claude needs permission"; urgency=critical ;;
@@ -88,7 +123,17 @@ icon=dialog-information
 # GNOME pins critical notifications on screen until clicked and ignores -t, so
 # a detached helper sends it over D-Bus, keeps its id and closes it after
 # NOTIFY_LINGER seconds (default 20). Normal ones go as before.
-if [[ $urgency == critical ]]; then
+if [[ $event == PermissionRequest ]]; then
+  # Claude's pid (past any shell wrapper), so the popup goes if Claude does.
+  pid=$PPID
+  while [[ $(cat "/proc/$pid/comm" 2>/dev/null) == @(sh|bash|dash) ]]; do
+    pid=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status")
+  done
+  # The helper sits next to the real script; ~/.claude/hooks only has a symlink.
+  helper=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/permission-popup.py
+  setsid -f "$helper" "$icon" "$title — $project" "$body" "$pid" \
+    <<<"$input" >/dev/null 2>&1
+elif [[ $urgency == critical ]]; then
   setsid -f python3 - "$icon" "$title — $project" "$body" "${NOTIFY_LINGER:-20}" \
     >/dev/null 2>&1 <<'PY'
 import sys, time
