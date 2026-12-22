@@ -3218,6 +3218,42 @@ def codex_home(d, rollouts, rows=(), edges=()):
     return home
 
 
+class ClaudeDiscovery(unittest.TestCase):
+    """Which live Claude sessions get a tile, with which pane, and under which agent."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+        self.sock, self.proc = os.path.join(self.d, "sock"), os.path.join(self.d, "proc")
+        self.src = g.Source(os.path.join(self.d, "claude"), ["tmux", "-S", self.sock], proc_root=self.proc)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def add(self, pid, start, ppid=1, env=None, session=True, **extra):
+        fake_proc(self.proc, pid, "claude", self.d, env=env, ppid=ppid)
+        write(os.path.join(self.proc, str(pid), "stat"),
+              f"{pid} (claude) S {ppid} " + " ".join(["0"] * 17) + f" {start} 0")
+        if session:
+            write(os.path.join(self.d, "claude", "sessions", f"{pid}.json"), json.dumps(dict(
+                {"pid": pid, "sessionId": f"s{pid}", "cwd": f"/w/p{pid}", "name": f"n{pid}", "status": "idle",
+                 "procStart": str(start), "startedAt": start}, **extra)))
+
+    def tmux(self, pane, sock=None):
+        return {"TMUX": f"{sock or self.sock},1,0", "TMUX_PANE": pane}
+
+    def tiles(self):
+        snap = g.ProcSampler(self.proc)
+        snap.sample()
+        self.snap = snap
+        return self.src.tiles(capture=False, proc_snapshot=snap)
+
+    def test_pane_of_another_tmux_server(self):
+        self.add(10, 100, env=self.tmux("%1"), tmux="u:@1.%1")
+        self.add(20, 110, env=self.tmux("%1", "/other"), tmux="x:@1.%1")   # not our server's %1
+        self.assertEqual({t.pid: t.pane for t in self.tiles()}, {10: "%1", 20: None})
+
+
 class CodexDiscovery(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -4774,10 +4810,10 @@ class ParallelTiles(unittest.TestCase):
     def run_tiles(self, d, parallel):
         real = g.Source.session_tiles
 
-        def st(self_, s, pid, now, capture=True):
+        def st(self_, s, pid, now, capture=True, snap=None):
             if s.get("sessionId") == "BAD":
                 raise ValueError("odd session")
-            return real(self_, s, pid, now, capture)
+            return real(self_, s, pid, now, capture, snap)
         with patch.object(g.Source, "session_tiles", st), patch.object(g.Source, "PARALLEL", parallel), \
                 patch.object(g.Source, "PARALLEL_MIN", 1):
             tiles = g.Source(d, NO_TMUX).tiles(capture=False)

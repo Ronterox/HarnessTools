@@ -2355,12 +2355,21 @@ class Source:
         except Exception:
             return None
 
-    def session_tiles(self, s, pid, now, capture=True):
+    def session_pane(self, s, pid, snap=None):
+        """The pane in a session file, or None if it is on another tmux server than aipanel's
+        (pane ids repeat between servers: %0 there is some other pane here)."""
+        pane = _str(s.get("tmux")).rsplit(".", 1)[-1] or None
+        env = self.proc_fact(proc_environ, pid, self.proc_root, snap) if pane else {}
+        if pane and env.get("TMUX_PANE") == pane and env.get("TMUX") and not self.proc_pane(pid, snap):
+            return None
+        return pane
+
+    def session_tiles(self, s, pid, now, capture=True, snap=None):
         sid = _str(s.get("sessionId")) or None
         st = _str(s.get("status"), "?") or "?"
         proj = os.path.basename(_str(s.get("cwd")).rstrip("/")) or "?"
         name = _str(s.get("name"))
-        pane = _str(s.get("tmux")).rsplit(".", 1)[-1] or None
+        pane = self.session_pane(s, pid, snap)
         tr = self.transcript(sid)
         tx = _try(transcript_events, [], tr)
         act = classify(tx)
@@ -2441,7 +2450,7 @@ class Source:
             try:
                 if cli == "claude":
                     try:
-                        out = self.session_tiles(s, pid, now, capture)
+                        out = self.session_tiles(s, pid, now, capture, snap)
                     except Exception as e:    # one odd session file must not kill the dashboard
                         out = [error_tile("err:" + sf, os.path.basename(sf), e)]
                 else:
