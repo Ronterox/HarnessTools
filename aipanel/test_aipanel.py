@@ -3253,6 +3253,10 @@ class ClaudeDiscovery(unittest.TestCase):
         self.add(20, 110, env=self.tmux("%1", "/other"), tmux="x:@1.%1")   # not our server's %1
         self.assertEqual({t.pid: t.pane for t in self.tiles()}, {10: "%1", 20: None})
 
+    def test_unused_spare_is_hidden(self):
+        self.add(10, 100, spare=True, kind="bg")
+        self.assertEqual(self.tiles(), [])
+
 
 class CodexDiscovery(unittest.TestCase):
     def setUp(self):

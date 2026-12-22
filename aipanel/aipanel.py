@@ -2307,6 +2307,8 @@ class Source:
                 continue                      # the pid now belongs to another process
             if self.proc_fact(is_ask_process, pid, snap.root if snap is not None else "/proc", snap):
                 continue                      # a side question started by aipanel, not an agent
+            if s.get("spare") is True:
+                continue                      # a pre-started background process nobody uses yet
             out.append((sf, s, pid))
         out.sort(key=lambda x: (_num(x[1].get("startedAt")), x[2]))
         return out

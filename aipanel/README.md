@@ -8,6 +8,7 @@ subagent, all visible at once, redrawn every second.
 - **Subagents** (not finished, transcript written in the last 10 min) show a CLI-like
   view rebuilt from the transcript tail: `⏺ Tool(arg)`, `⎿` first result line,
   and assistant text wrapped to the tile width.
+- Pre-started background processes nobody uses yet (`spare`) are not shown.
 - Border color: orange = busy, gray = idle, purple = other status, red = unreadable
   session file; the selected tile has a heavy cyan border.
 - Each header carries an activity tag: `[edit]`, `[read]`, `[test]`, `[run]`, `[talk]`
