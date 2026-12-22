@@ -120,38 +120,24 @@ fi
 icon=dialog-information
 [[ -n $session ]] && icon=$(session_icon "$session" "$project")
 
-# GNOME pins critical notifications on screen until clicked and ignores -t, so
-# a detached helper sends it over D-Bus, keeps its id and closes it after
-# NOTIFY_LINGER seconds (default 20). Normal ones go as before.
+# Both popups run detached, from next to the real script (~/.claude/hooks only
+# has a symlink), and close themselves within 30 seconds: GNOME would pin a
+# critical one until clicked.
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 if [[ $event == PermissionRequest ]]; then
   # Claude's pid (past any shell wrapper), so the popup goes if Claude does.
   pid=$PPID
   while [[ $(cat "/proc/$pid/comm" 2>/dev/null) == @(sh|bash|dash) ]]; do
     pid=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status")
   done
-  # The helper sits next to the real script; ~/.claude/hooks only has a symlink.
-  helper=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/permission-popup.py
-  setsid -f "$helper" "$icon" "$title — $project" "$body" "$pid" \
+  setsid -f "$here/permission-popup.py" "$icon" "$title — $project" "$body" "$pid" \
     <<<"$input" >/dev/null 2>&1
-elif [[ $urgency == critical ]]; then
-  setsid -f python3 - "$icon" "$title — $project" "$body" "${NOTIFY_LINGER:-20}" \
-    >/dev/null 2>&1 <<'PY'
-import sys, time
-from gi.repository import Gio, GLib
-icon, summary, body, linger = sys.argv[1:5]
-bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-def call(method, args, reply=None):
-    return bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                         "org.freedesktop.Notifications", method, args, reply,
-                         Gio.DBusCallFlags.NONE, -1)
-nid = call("Notify", GLib.Variant("(susssasa{sv}i)", ("Claude Code", 0, icon, summary, body, [],
-           {"urgency": GLib.Variant("y", 2)}, -1)), GLib.VariantType("(u)")).unpack()[0]
-time.sleep(float(linger))
-call("CloseNotification", GLib.Variant("(u)", (nid,)))
-PY
 else
-  notify-send -a "Claude Code" -u "$urgency" -i "$icon" \
-    "$title — $project" "$body" 2>/dev/null
+  level=1 linger=30
+  [[ $urgency == critical ]] && level=2 linger=20
+  [[ ${NOTIFY_LINGER:-} =~ ^[0-9]+$ ]] && linger=$NOTIFY_LINGER
+  setsid -f "$here/timed-popup.py" "$icon" "$title — $project" "$body" "$linger" "$level" \
+    </dev/null >/dev/null 2>&1
 fi
 
 # Read the finished turn aloud (see speak): its tone replaces the sound below.

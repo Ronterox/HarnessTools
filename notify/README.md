@@ -4,17 +4,20 @@ Desktop notification and sound when Claude Code finishes a turn or needs you,
 and spoken replies for any harness.
 
 - `notify.sh`: the Stop, StopFailure, Notification and PermissionRequest hook.
-  It shows a `notify-send` popup with the session's badge icon, plays a sound
+  It shows a desktop popup with the session's badge icon, plays a sound
   from `~/.claude/sounds/<finished|error|attention>/`, and queues the pane for
   `tmux-notifications.sh`. A PermissionRequest popup names the command and goes
   through `permission-popup.py`; the later `permission_prompt` notification is
-  then skipped. Other critical ones (errors, prompts with no PermissionRequest)
-  would stay on screen until clicked, so they're closed over D-Bus after
-  `NOTIFY_LINGER` seconds (default 20).
+  then skipped. The rest go through `timed-popup.py` and close after
+  `NOTIFY_LINGER` seconds (default 20 for errors and prompts with no
+  PermissionRequest, 30 for the others). No popup stays longer than 30 seconds.
+- `timed-popup.py ICON SUMMARY BODY [SECONDS] [URGENCY]`: a notification that
+  closes itself, after 30 seconds at most. GNOME would keep a critical one until
+  clicked. vidhook's worker uses it too.
 - `permission-popup.py`: started by `notify.sh` from the script's real folder
   (no symlink needed). It shows the popup at once, watches the transcript, and
   closes it when the call is approved or refused, when Claude exits, or after
-  an hour.
+  30 seconds.
 - `speak`: reads text from stdin aloud with Piper. It shows a popup with the
   text it will say, highlighting the sentence being read, in the category's
   colour (closing it, or pressing Super+Shift+X anywhere, stops the speech and

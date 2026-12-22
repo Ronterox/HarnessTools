@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Popup for a pending Claude Code permission prompt, closed once it's resolved.
+"""Popup for a pending Claude Code permission prompt, closed once it's resolved
+or after 30 seconds, whichever comes first.
 
 Started detached by notify.sh on PermissionRequest:
   permission-popup.py ICON SUMMARY BODY CLAUDE_PID < hook-payload.json
@@ -17,7 +18,7 @@ from gi.repository import Gio, GLib
 POLL_MS = 400
 TAIL = 4 * 1024 * 1024  # first scan; transcripts can be 100+ MB
 GRACE = 3               # seconds to wait for the exact row before guessing
-CAP = 3600
+CAP = 29                # no notification stays longer than 30 s; polls every 0.4
 
 icon, summary, body, claude_pid = sys.argv[1:5]
 data = json.load(sys.stdin)
@@ -90,7 +91,7 @@ class Popup:
                                   Gio.DBusCallFlags.NONE, 5000, None)
 
     def closed(self, *args):
-        # Dismissed by the user: stay alive (and marked) until resolved.
+        # Dismissed by the user: stay alive (and marked) until resolved or CAP.
         if args[5].unpack()[0] == self.nid:
             self.nid = None
 
