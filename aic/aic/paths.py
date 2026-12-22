@@ -3,7 +3,10 @@ import contextlib
 import json
 import os
 import re
+import stat
 import time
+
+from . import userstate
 
 # (fcntl, glob, shutil and tempfile are imported where they are used: `aic hook` imports this module on every
 # worker tool call, and most of its runs need none of them)
@@ -208,16 +211,234 @@ def forget_compiler(root, sid, where=None):
     return True
 
 
+# -- one conversation, several session ids -----------------------------------------
+# Claude Code can go on with a session in another process, under a new id and in a new transcript (a copy of the old
+# lines, then the new ones): the old transcript then ends with a `continued-in` line. To aic it is one session, and its
+# id is the first one. Only that line links two ids. What was found is kept in the user's state dir, so a hook finds it
+# with one read: next/<id>.json and prev/<id>.json, {"id"}.
+_ID = re.compile(r"[\w-]{1,128}\Z")
+_LINKS = {}  # (root, "next" | "prev", id) -> id, or None: not kept when this process looked
+_ENDS = {}  # (transcript, id) -> ((size, mtime), the id it is continued in)
+_FROM = {}  # transcript -> the ids it says it was made from
+_FIRST = set()  # (root, id) whose transcript says it was made from no session
+
+
+def _part(path, n, end=False):
+    """The first (`end`: last) `n` bytes of a regular file; b"" when it is none (never blocks)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except (OSError, TypeError, ValueError):
+        return b""
+    try:
+        st = os.fstat(fd)
+        return (os.pread(fd, n, max(0, st.st_size - n) if end else 0) if stat.S_ISREG(st.st_mode) else b"")
+    except OSError:
+        return b""
+    finally:
+        os.close(fd)
+
+
+def _record(root, sid):
+    """workers/<sid>.json as it is, or None."""
+    try:
+        w = json.loads(_part(os.path.join(aic_dir(root), "workers", sid + ".json"), 1 << 20))
+    except ValueError:
+        return None
+    return w if isinstance(w, dict) else None
+
+
+def _transcript(root, sid):
+    """Where session id `sid` has its own transcript: its record says (one that went on under another id: beside that
+    one's), else Claude Code's directory for the project."""
+    w, first, n = _record(root, sid), sid, 0
+    while not w and n < 100:  # (its events go to the first id's record)
+        first, n = _kept(root, "prev", first), n + 1
+        if not first:
+            break
+        w = _record(root, first)
+    p = w.get("transcript_path") if w else None
+    if not (isinstance(p, str) and p):
+        return os.path.join(claude_project_dir(root), sid + ".jsonl")
+    return p if w.get("current", first) == sid else os.path.join(os.path.dirname(p), sid + ".jsonl")
+
+
+def _json_line(line, kind):
+    try:
+        r = json.loads(line)
+    except ValueError:
+        return None
+    return r if isinstance(r, dict) and r.get("type") == kind else None
+
+
+def _continued(path, sid):
+    """The id that transcript `path` of session `sid` says it is continued in, or None."""
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    key = st.st_size, st.st_mtime_ns
+    if _ENDS.get((path, sid), (None,))[0] != key:
+        got, tail = None, _part(path, 1 << 14, True)
+        if b'"continued-in"' in tail:
+            for line in tail.split(b"\n"):
+                r = _json_line(line, "continued-in") or {}
+                to = r.get("continuedInSessionId")
+                if isinstance(to, str) and _ID.match(to) and r.get("sessionId") == sid != to:
+                    got = to
+        _ENDS[path, sid] = key, got
+    return _ENDS[path, sid][1]
+
+
+def _derived(path):
+    """The session ids transcript `path` says it was made from (a move, but also any fork): where to look for the
+    line that tells. None: it does not say (an older Claude Code, or nothing written yet)."""
+    if path not in _FROM:
+        head = _part(path, 1 << 16)
+        i = head.find(b'"derived-from"')
+        if i < 0:
+            return None
+        a, b = head.rfind(b"\n", 0, i) + 1, head.find(b"\n", i)
+        r = _json_line(head[a:b if b >= 0 else len(head)], "derived-from")
+        if not r:
+            return None
+        ss = r.get("sessions")
+        _FROM[path] = [s["id"] for s in (ss if isinstance(ss, list) else []) if isinstance(s, dict)
+                       and isinstance(s.get("id"), str) and _ID.match(s["id"])]
+    return _FROM[path]
+
+
+def _kept(root, which, sid):
+    key = root, which, sid
+    if key not in _LINKS:
+        r = userstate.read_json(userstate.path(root, which, sid + ".json"))
+        to = r.get("id") if isinstance(r, dict) else None
+        _LINKS[key] = to if isinstance(to, str) and _ID.match(to) else None
+    return _LINKS[key]
+
+
+def _link(root, old, new):
+    for which, a, b in (("next", old, new), ("prev", new, old)):
+        if _LINKS.get((root, which, a)) != b:
+            _LINKS[root, which, a] = b
+            with contextlib.suppress(OSError):  # (not kept: found again)
+                userstate.write_json(userstate.path(root, which, a + ".json"), {"id": b})
+
+
+def _after(root, sid, path=None):
+    """The id session `sid` is continued in, or None."""
+    to = _kept(root, "next", sid)
+    if not to:
+        to = _continued(path or _transcript(root, sid), sid)
+        if to:
+            _link(root, sid, to)
+    return to
+
+
+def _before(root, sid, path=None, scan=True):
+    """The id session `sid` continues, or None. `path`: its transcript as Claude Code itself names it (the hook): only
+    that one and those beside it are read then. `scan`: when it does not say what it was made from, look at every
+    worker's."""
+    old = _kept(root, "prev", sid)
+    if old or (root, sid) in _FIRST:
+        return old
+    mine = path or _transcript(root, sid)
+    ids = _derived(mine)
+    if ids == []:
+        _FIRST.add((root, sid))
+    if ids is None and scan:
+        try:
+            ids = [n[:-5] for n in os.listdir(os.path.join(aic_dir(root), "workers")) if n.endswith(".json")]
+        except OSError:
+            pass
+    for x in ids or ():
+        if x != sid and _ID.match(x) and _continued(os.path.join(os.path.dirname(mine), x + ".jsonl") if path
+                                                    else _transcript(root, x), x) == sid:
+            _link(root, x, sid)
+            return x
+    return None
+
+
+def canonical(root, sid, path=None, scan=True):
+    """The id aic knows session `sid` by: the first of its conversation (`path`, `scan`: see _before)."""
+    seen = [sid]
+    while isinstance(seen[-1], str) and _ID.match(seen[-1]) and len(seen) < 100:
+        old = _before(root, seen[-1], path, scan)
+        if not old or old in seen:
+            break
+        seen.append(old)
+        path = path and os.path.join(os.path.dirname(path), old + ".jsonl")
+    return seen[-1]
+
+
+def chain(root, sid):
+    """Every id of `sid`'s conversation, the first (canonical) to the newest (current)."""
+    ids = [canonical(root, sid)]
+    while isinstance(ids[-1], str) and _ID.match(ids[-1]) and len(ids) < 100:
+        new = _after(root, ids[-1])
+        if not new or new in ids:
+            break
+        ids.append(new)
+    return ids
+
+
+def current(root, sid):
+    """The newest id of session `sid`'s conversation: what Claude Code calls it now."""
+    return chain(root, sid)[-1]
+
+
+def merged(ids, records):
+    """One record of the conversation `ids` from those of its ids: what runs is the one last heard of, the pane is the
+    newest one known, with the process that shows it there (pane_pid, pane_tty). `current`: the newest id (`resumed`:
+    the human took up an older one again, that one)."""
+    rs = sorted((r for r in records if r), key=lambda r: r.get("updated") or 0)
+    if not rs or len(ids) == 1:
+        return rs[-1] if rs else None
+    last = ([r for r in rs if r.get("state") != "ended"] or rs)[-1]
+    had = last.get("current") or last.get("session_id")
+    now = had if last.get("resumed") and had in ids else ids[-1]
+    w = dict(last, session_id=ids[0], current=now)
+    if now != had and isinstance(w.get("transcript_path"), str):  # (it has not reported yet)
+        w["transcript_path"] = os.path.join(os.path.dirname(w["transcript_path"]), now + ".jsonl")
+    shown = next((r for r in reversed(rs) if r.get("pane")), None)
+    if shown:
+        w.update(pane=shown["pane"], tmux_socket=shown.get("tmux_socket"), paned=True,
+                 pane_pid=shown.get("pane_pid") or shown.get("pid"), pane_tty=shown.get("pane_tty") or shown.get("tty"))
+    w["prompted"] = max(r.get("prompted") or 0 for r in rs)
+    return w
+
+
 def workers(root):
-    """Hook-registered workers, most recently updated first."""
+    """Hook-registered workers, most recently updated first; a conversation that went on under other ids once."""
     import glob
-    out = []
+    recs = {}
     for p in glob.glob(os.path.join(aic_dir(root), "workers", "*.json")):
         w = read_json(p)
         if isinstance(w, dict) and w.get("session_id"):
-            out.append(w)
+            recs[w["session_id"]] = w
+    old = {}
+    for sid, w in recs.items():
+        if isinstance(sid, str) and _ID.match(sid):
+            new = _after(root, sid, w.get("transcript_path") if not w.get("current") else None)
+            if new:
+                old[new] = sid
+    out, done = [], set()
+    for sid, w in recs.items():
+        if sid in done:
+            continue
+        if sid in old or _LINKS.get((root, "next", sid)) or _kept(root, "prev", sid):
+            ids = chain(root, sid)
+            done.update(ids)
+            w = merged(ids, [recs.get(i) for i in ids])
+        out.append(w)
     out.sort(key=lambda w: w.get("updated", 0), reverse=True)
     return out
+
+
+def background(w):
+    """A session of Claude Code's own (a spare, or one started from its list of agents): it never had a tmux pane, and
+    goes on with no conversation. Never attached on its own, never sent to. (An older hook did not say `paned`.)"""
+    return "pane" in w and not w["pane"] and not w.get("paned") and not w.get("current") \
+        and ("paned" in w or w.get("state") != "ended")
 
 
 def _auto_key(w):
@@ -228,11 +449,16 @@ def _auto_key(w):
 
 
 def worker(root, sid):
-    return read_json(os.path.join(aic_dir(root), "workers", sid + ".json"))
+    """Session `sid`'s record (any id of its conversation), or None."""
+    ids = chain(root, sid)
+    if len(ids) == 1:
+        return read_json(os.path.join(aic_dir(root), "workers", ids[0] + ".json"))
+    return merged(ids, [_record(root, i) for i in ids])
 
 
 def transcript_sessions(root):
-    """Sessions found on disk (covers workers started before `aic init`)."""
+    """Sessions found on disk (covers workers started before `aic init`): a conversation once, by its first id, with
+    its newest transcript."""
     import glob
     skip = compiler_ids(root)
     out = []
@@ -240,7 +466,9 @@ def transcript_sessions(root):
         sid = os.path.basename(p)[:-6]
         if sid in skip:
             continue
-        out.append({"session_id": sid, "transcript_path": p,
+        if _ID.match(sid) and _after(root, sid, p):
+            continue
+        out.append({"session_id": canonical(root, sid, p, False), "transcript_path": p,
                     "updated": os.path.getmtime(p)})
     out.sort(key=lambda s: s["updated"], reverse=True)
     return out
@@ -256,11 +484,12 @@ def attached(root):
     else most recent transcript on disk."""
     sid = pinned(root)
     if sid:
-        return sid
-    ws = sorted(workers(root), key=_auto_key, reverse=True)
+        return canonical(root, sid)
+    every = workers(root)
+    ws = sorted((w for w in every if not background(w)), key=_auto_key, reverse=True)
     if ws:
         return ws[0]["session_id"]
-    ts = transcript_sessions(root)
+    ts = [t for t in transcript_sessions(root) if t["session_id"] not in [w["session_id"] for w in every]]
     return ts[0]["session_id"] if ts else None
 
 
@@ -268,7 +497,7 @@ def transcript_path(root, sid):
     w = worker(root, sid)
     if w and w.get("transcript_path"):
         return w["transcript_path"]
-    p = os.path.join(claude_project_dir(root), sid + ".jsonl")
+    p = os.path.join(claude_project_dir(root), current(root, sid) + ".jsonl")
     return p if os.path.exists(p) else None
 
 
@@ -297,6 +526,29 @@ def pid_alive(pid):
         return True
     except (OSError, ValueError, TypeError):
         return False
+
+
+def started(pid):
+    """When process `pid` started, in clock ticks since boot, as text; None: gone, or not Linux."""
+    st = proc_stat(pid)
+    return st[19] if st and len(st) > 19 else None
+
+
+def watching(root):
+    """The pid of the project's running `aic watch`, or None. watch.pid outlives a killed one, and its pid may be
+    another program's by now: the second line says when it started (none: an older aic's, its command tells)."""
+    pid, _, at = read_text(os.path.join(aic_dir(root), "watch.pid")).strip().partition("\n")
+    if not pid_alive(pid):
+        return None
+    if at.strip():
+        ok = started(pid) in (None, at.strip())
+    else:
+        try:
+            with open("/proc/%d/cmdline" % int(pid), "rb") as f:
+                ok = b"watch" in f.read().split(b"\0")
+        except OSError:
+            ok = True
+    return int(pid) if ok else None
 
 
 def now():

@@ -62,6 +62,8 @@ Claude Code splits the state: the hook records its dir in
   backups/<doc>.<YYYYmmdd-HHMMSS>.aic  a concept doc as it was before a write grant (0400, the 5 newest per doc)
   turns/<sid>.json        {"from", "at"}: when the session's last turn began and ended, as the hook saw it
   expand/<doc>.json       the last expand proposal per concept (see Concepts, expand)
+  next/<sid>.json, prev/<sid>.json  {"id"}: the id a session goes on under / came from (see A session that goes on under a new id)
+  start/new.json          the claudes `aic start` launched and handed to no caller yet (see Starting a worker)
 ```
 Directories 0700, files 0600. A file there is read only through a
 descriptor opened without following a link, when it is a regular file owned
@@ -82,8 +84,36 @@ nothing that decides what the worker may write comes from it.
 that server only (null: written before it was recorded, the default server).
 `pid`/`tty` = the Claude Code TUI process; delivery types into `pane` only while
 that process is alive, owns the pane's terminal and is in its foreground.
-`pane` becomes null on `SessionEnd`. Auto-attach prefers live workers with the
-latest `prompted` (prompt/session start), so tool calls don't flip it.
+`pane` becomes null on `SessionEnd` (`paned`: it had one). Auto-attach prefers live workers with the
+latest `prompted` (prompt/session start), so tool calls don't flip it. A session
+that never had a pane and continues no other one (Claude Code's spare ones, those
+started from its list of agents) is never auto-attached, never taken by `aic
+start` and never sent to; `aic attach <sid>` can still pin it.
+
+### A session that goes on under a new id
+
+Claude Code can move a session to a background process (`←` on an empty box): a
+new session id and a new transcript (a copy of the old lines, then new ones); the
+old transcript then ends with `{"type": "continued-in", "sessionId": OLD,
+"continuedInSessionId": NEW}`. The tmux pane goes on showing it. To aic it stays one
+session, whose id everywhere (attached, receipts, `back.sid`, `--session`,
+`sessions/<sid>/`, grants, turns, JSON output) is the first one of the chain.
+
+- `paths.canonical(root, sid)` -> that id, `paths.current(root, sid)` -> the
+  newest one; any id of the chain is accepted everywhere. Only a `continued-in` line links
+  two ids (`derived-from`, in the new transcript, only says where to look for it: a
+  fork has one too). What was found is kept in the user's state dir
+  (`next/<sid>.json`, `prev/<sid>.json`), read from Claude Code's transcripts
+  only: grants follow it.
+- The hook writes the events of every id to the first one's record, and its grants,
+  hold and turn times count for it. The record then also has `current` (the
+  newest id; `resumed`: the human took up an older one again), `pid`/`tty`/`state`/`transcript_path`
+  of what runs now, and `pane_pid`/`pane_tty`, the process that shows it in `pane`
+  (that one is verified before typing). `workers/<new sid>.json` exists only
+  until the hook knows the link; `paths.workers` merges it.
+- Such a pane is a window on any session its human opens there: aic does not type while
+  the name over the input box is another session's (`the worker's window shows
+  another session (NAME)`; see Prompt templates, What aic types into).
 
 ### Starting a worker
 

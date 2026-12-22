@@ -724,7 +724,7 @@ def ask_fork(root, sid, question, turn="last", concept=None, doc=None, unit=None
         return dict(r, prompt=prompt)
     dirs = ([side] if os.path.isdir(side) else []) + anchors.add_dirs([question], root) + own_dirs
     out = run_claude(root, sdir, key, w["model"], prompt, add_dirs=dirs, note=("fork " + what).strip(), task="ask",
-                     doc=doc, fork={"sid": sid, "cwd": w["cwd"], "dir": os.path.dirname(w["path"])})
+                     doc=doc, fork={"sid": paths.current(root, sid), "cwd": w["cwd"], "dir": os.path.dirname(w["path"])})
     answer = (out.get("result") or "").strip()
     about = what or _where(ctx)
     _chat(sdir, "## You (to a copy of the worker)%s%s" % (" — " + about if about else "", compiler_prompts.tag(

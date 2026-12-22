@@ -1303,15 +1303,30 @@ def _control(root, sid, kind, **extra):
         os.close(fd)
 
 
-def _record(root, sid, event, data):
-    """The worker's record (workers/<sid>.json; read defensively and without blocking: it is in the tree)."""
-    wpath = os.path.join(paths.aic_dir(root), "workers", sid + ".json")
-    raw = _read_small(wpath)
-    try:
-        w = json.loads(raw.decode("utf-8")) if raw else {}
-    except ValueError:
-        w = {}
-    w = w if isinstance(w, dict) else {}
+def _record(root, sid, event, data, now=None, left=False):
+    """The worker's record (workers/<sid>.json; read defensively and without blocking: it is in the tree). `now`: the
+    id its conversation goes on under (its own record, from before that was known, goes into this one); `left`: this
+    event comes from an id it left."""
+    def read(i):
+        raw = _read_small(os.path.join(paths.aic_dir(root), "workers", i + ".json"))
+        try:
+            w = json.loads(raw.decode("utf-8")) if raw else {}
+        except ValueError:
+            w = {}
+        return w if isinstance(w, dict) else {}
+    wpath, now = os.path.join(paths.aic_dir(root), "workers", sid + ".json"), now or sid
+    w, own = read(sid), read(now) if now != sid else None
+    if own:
+        w = paths.merged([sid, now], [w, own])
+    if left and event in ("SessionEnd", "Notification", "Stop"):  # (it goes on elsewhere: only the pane goes)
+        if event == "SessionEnd":
+            w["pane"] = None
+        return wpath, w
+    moved = w.get("current", sid) != now
+    if moved and w.get("pane") and not w.get("pane_pid"):  # (the process that shows it stays)
+        w.update(pane_pid=w.get("pid"), pane_tty=w.get("tty"))
+    if now != sid or w.get("current"):
+        w.update(current=now, resumed=left)
     w.update({
         "session_id": sid,
         "transcript_path": data.get("transcript_path") or w.get("transcript_path"),
@@ -1319,11 +1334,16 @@ def _record(root, sid, event, data):
         "last_event": event,
         "updated": paths.now(),
     })
-    if event in ("SessionStart", "UserPromptSubmit") or not w.get("pid"):
+    if event in ("SessionStart", "UserPromptSubmit") or not w.get("pid") or moved:
         pid, tty = worker_process()
-        # $TMUX = "<socket>,<pid>,<session>": the server the pane id belongs to
-        sock = (os.environ.get("TMUX") or "").split(",")[0] or None
-        w.update(pid=pid, tty=tty, pane=os.environ.get("TMUX_PANE"), tmux_socket=sock)
+        w.update(pid=pid, tty=tty)
+        pane = os.environ.get("TMUX_PANE")
+        if pane or now == sid:
+            # $TMUX = "<socket>,<pid>,<session>": the server the pane id belongs to
+            sock = (os.environ.get("TMUX") or "").split(",")[0] or None
+            w.update(pane=pane, tmux_socket=sock, paned=bool(pane or w.get("paned")))
+            w.pop("pane_pid", None)
+            w.pop("pane_tty", None)
     if event in ("SessionStart", "UserPromptSubmit"):
         w["prompted"] = paths.now()
     if event in STATE:
@@ -1336,6 +1356,16 @@ def _record(root, sid, event, data):
     return wpath, w
 
 
+def _conversation(root, sid, event, data):
+    """(the id aic knows this session by, whether it goes on under a newer id than `sid`). What links ids is read from
+    Claude Code's transcripts only, never from the worker's records: a grant follows it."""
+    path = data.get("transcript_path") if isinstance(data.get("transcript_path"), str) else None
+    # (one that is not in a tmux pane may be a moved one: look at every event until it is known)
+    scan = event in ("SessionStart", "UserPromptSubmit", "Stop") or not os.environ.get("TMUX_PANE")
+    path = path or os.path.join(paths.claude_project_dir(root), sid + ".jsonl")
+    return paths.canonical(root, sid, path, scan), bool(paths._after(root, sid, path))
+
+
 def handle(data):
     if os.environ.get("AIC_ROLE") == "compiler" or data.get("agent_id"):
         return None
@@ -1346,6 +1376,14 @@ def handle(data):
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
     out, hit, granted_root = None, None, None
     roots = []
+    root, own, left = None, sid, False  # own: the id Claude Code calls it by; sid: aic's, its conversation's first
+    try:
+        env = os.environ.get("CLAUDE_PROJECT_DIR")
+        root = env if env and os.path.isdir(os.path.join(env, paths.AIC)) else paths.find_root(cwd)
+        if root and SID.match(sid):
+            sid, left = _conversation(root, sid, event, data)
+    except Exception as e:
+        _warn("conversation", e)
     if event == "PreToolUse":
         try:
             roots = project_roots(cwd)
@@ -1358,24 +1396,22 @@ def handle(data):
             roots = project_roots(cwd)
         except Exception as e:
             _warn("roots", e)
-    env = os.environ.get("CLAUDE_PROJECT_DIR")
-    root = env if env and os.path.isdir(os.path.join(env, paths.AIC)) else paths.find_root(cwd)
     safe = SID.match(sid)  # (a session id names files: never a path)
-    if safe and roots:
+    if safe and roots and not (left and event in ("SessionEnd", "Stop")):  # (it goes on under another id)
         try:
             _grant_events(roots, sid, event, data, granted_root)
         except Exception as e:
             _warn("grant", e)
     if not root:
         return out
-    if safe and event in ("UserPromptSubmit", "Stop"):
+    if safe and event in ("UserPromptSubmit", "Stop") and not (left and event == "Stop"):
         try:
             _turns(root, sid, event)
         except Exception as e:
             _warn("turns", e)
     w = wpath = None
     try:
-        wpath, w = _record(root, sid, event, data)
+        wpath, w = _record(root, sid, event, data, own, left)
     except Exception as e:
         _warn("record", e)
     hold = os.path.join(paths.session_dir(root, sid), "hold")
@@ -1399,7 +1435,7 @@ def handle(data):
                     },
                 }
                 _control(root, sid, "held", tool=data.get("tool_name"))
-        elif event in ("Stop", "SessionEnd") and os.path.isfile(hold):
+        elif event in ("Stop", "SessionEnd") and not left and os.path.isfile(hold):
             # The turn ended on its own before the next tool call: nothing left to hold.
             os.unlink(hold)
             _control(root, sid, "hold-expired")
@@ -1413,6 +1449,8 @@ def handle(data):
     if w is not None:
         try:
             paths.write_json(wpath, w)
+            if own != sid:
+                userstate.remove(os.path.join(os.path.dirname(wpath), own + ".json"))
         except Exception as e:
             _warn("record", e)
     return out
