@@ -3257,6 +3257,52 @@ class ClaudeDiscovery(unittest.TestCase):
         self.add(10, 100, spare=True, kind="bg")
         self.assertEqual(self.tiles(), [])
 
+    def test_nested_under_the_top_session(self):
+        self.add(10, 100, env=self.tmux("%1"), tmux="u:@1.%1")
+        self.add(20, 110, env=self.tmux("%2"), tmux="u:@2.%2")
+        # a private tmux server started by 10's shell; its pane id exists on the user's server too
+        self.add(30, 200, env=dict(self.tmux("%2", "/other"), CLAUDE_PID="10"), tmux="day:@0.%2")
+        self.add(31, 210, ppid=30, session=False)            # daemon of 30 -> background session
+        self.add(32, 220, ppid=31, kind="bg")
+        self.add(40, 230, session=False, env={"CLAUDE_CODE_SESSION_ID": "s10"})   # detached rig, scrubbed child
+        self.add(41, 240, ppid=40)
+        ts = self.tiles()
+        self.assertEqual([(t.id, t.kind) for t in ts], [("s:s10", "main"), ("s:s30", "sub"), ("s:s32", "sub"),
+                                                        ("s:s41", "sub"), ("s:s20", "main")])
+        for t in ts[1:4]:
+            self.assertEqual((t.parent, t.pane, t.project, t.parent_label), ("s:s10", "%1", "p10", "n10"))
+            self.assertIsNotNone(t.events)
+
+    def test_inherited_pane_is_not_its_own(self):
+        """claude -p / codex exec from an agent's shell carry that agent's TMUX_PANE."""
+        inherited = self.tmux("%1")
+        self.src.codex_dir = os.path.join(self.d, "codex")
+        fake_proc(self.proc, 10, "codex", "/w/p10", env=inherited)      # the user's codex, in %1
+        write(os.path.join(self.proc, "10", "stat"), "10 (codex) S 1 " + " ".join(["0"] * 17) + " 100 0")
+        self.add(20, 200, ppid=10, env=inherited, tmux="u:@1.%1")        # its claude -p
+        self.add(30, 300, ppid=20, env=dict(inherited, CLAUDE_PID="20"), tmux="u:@1.%1")   # and one by that
+        self.add(40, 400, env=dict(self.tmux("%4"), CLAUDE_PID="20"), tmux="u:@4.%4")      # in its own window
+        ts = {t.pid: t for t in self.tiles()}
+        self.assertEqual({p: (t.kind, t.parent) for p, t in ts.items()},
+                         {10: ("main", None), 20: ("sub", ts[10].id), 30: ("sub", ts[10].id), 40: ("main", None)})
+
+    def test_stays_main(self):
+        self.add(10, 100, env=dict(self.tmux("%1"), CLAUDE_PID="20"), tmux="u:@1.%1")   # has a pane here
+        self.add(20, 90)                                      # plain terminal, started by nobody
+        self.add(30, 80, env={"CLAUDE_PID": "20"})            # 20 is younger: a reused pid
+        self.add(40, 120, env=dict(self.tmux("%1", "/other"), CLAUDE_PID="999"), tmux="x:@1.%1")   # launcher gone
+        ts = {t.pid: t for t in self.tiles()}
+        self.assertEqual({t.kind for t in ts.values()}, {"main"})
+        self.assertEqual(ts[10].pane, "%1")
+
+    def test_cpu_is_not_counted_twice(self):
+        self.add(10, 100, env=self.tmux("%1"), tmux="u:@1.%1")
+        self.add(20, 200, ppid=10)
+        ts = self.tiles()
+        self.snap.pct = lambda pids: sorted(pids)
+        g.Metrics(self.snap, None).update(ts, sample=False)
+        self.assertEqual([t.cpu for t in ts], [[10], [20]])
+
 
 class CodexDiscovery(unittest.TestCase):
     def setUp(self):

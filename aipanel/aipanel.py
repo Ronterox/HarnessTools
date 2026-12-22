@@ -1358,6 +1358,14 @@ def proc_environ(pid, root="/proc"):
     return out
 
 
+def proc_launcher(pid, root="/proc"):
+    """(CLAUDE_PID, CLAUDE_CODE_SESSION_ID) of a process's environment: the Claude session whose
+    shell it was started from (None where unset)."""
+    env = dict(i.split(b"=", 1) for i in _read_environ(pid, root) if b"=" in i)
+    cp, sid = env.get(b"CLAUDE_PID", b""), env.get(b"CLAUDE_CODE_SESSION_ID", b"")
+    return int(cp) if cp.isdigit() else None, sid.decode("utf-8", "replace") or None
+
+
 def proc_cwd(pid, root="/proc"):
     try:
         return os.readlink(os.path.join(root, str(pid), "cwd"))
@@ -2473,7 +2481,7 @@ class Source:
         if procs_err is not None:             # where the serial scan put it: after the Claude sessions
             nc = sum(1 for t in tasks if t[0] == "claude")
             groups.insert(nc, ([], [error_tile("err:procs", "codex/agy scan", procs_err)]))
-        tiles = self._settle_ids(groups)
+        tiles = self.nest_launched(self._settle_ids(groups), snap)
         if capture and capture_plan is not None:
             capture_filter = capture_plan(tiles)
         if capture:
@@ -2504,6 +2512,80 @@ class Source:
                     if isinstance(t.sid, str):
                         t.sid = final.get(t.sid, t.sid)
                 out.append(t)
+        return out
+
+    def _ppid_start(self, pid, snap):
+        """(parent pid, start time) of a live process, or None."""
+        if snap is not None:
+            hit = snap.cur.get(pid)
+            return (hit[0], int(hit[2])) if hit else None
+        f = proc_fields(pid, self.proc_root)
+        return (int(f[1]), int(f[19])) if f else None
+
+    def launcher(self, t, by_pid, by_sid, snap):
+        """The main tile whose agent started t's process, or None: the nearest ancestor process
+        that is a session itself or carries a session's CLAUDE_PID / CLAUDE_CODE_SESSION_ID (which
+        survive nohup, setsid and a private tmux server). Only one older than t counts (reused pids)."""
+        me = self._ppid_start(t.pid, snap)
+        p, seen = t.pid, set()
+        while me and p and p > 1 and p not in seen:
+            seen.add(p)
+            cp, sid = self.proc_fact(proc_launcher, p, self.proc_root, snap)
+            for o in (by_pid.get(p), by_pid.get(cp), by_sid.get(sid)):
+                start = self._ppid_start(o.pid, snap) if o is not None and o is not t else None
+                if start and start[1] < me[1]:
+                    return o
+            up = self._ppid_start(p, snap)
+            p = up[0] if up else None
+        return None
+
+    def nest_launched(self, tiles, snap=None):
+        """Sessions an agent started (claude -p, codex exec, agy -p, a test rig, a background job, a
+        private tmux server) become subagent tiles of the top session that started them, after its own
+        subagents. One with a pane of its own on aipanel's tmux server stays a main session; the pane
+        a process inherits from the agent whose shell started it (TMUX_PANE) is not its own."""
+        mains = [t for t in tiles if t.kind == "main" and isinstance(t.pid, int)]
+        by_pid, by_sid = {t.pid: t for t in mains}, {t.sid: t for t in mains if t.sid}
+        launch = {t.id: _try(self.launcher, None, t, by_pid, by_sid, snap) for t in mains}
+        owner = {}
+        for t in mains:
+            o = launch[t.id]
+            while t.pane and o is not None and o.pane != t.pane:   # ends: a launcher is always older
+                o = launch[o.id]
+            if o is not None:
+                owner[t.id] = launch[t.id]
+        if not owner:
+            return tiles
+        roots = {}
+        for t in mains:
+            top = t
+            while top.id in owner:            # ends: an owner is always older
+                top = owner[top.id]
+            if top is not t:
+                roots[t.id] = top
+        moved, out = {}, []
+        for t in tiles:
+            top = roots.get(t.id) or roots.get(t.parent)
+            if top is None:
+                continue
+            if t.id in roots:
+                t.kind, t.lines, t.events = "sub", None, t.tx or []
+                t.model = model_family(t.model) if t.model and t.cli == "claude" else t.model
+                t.title = (f"↳ {cli_tag(t.cli)}{tag(t.activity)}{BOLD}{t.label}{RESET}"
+                           f"{f' ({t.model})' if t.model else ''} · own session · {t.status}")
+            t.parent, t.pane, t.project = top.id, top.pane, top.project
+            t.parent_label = top.label
+            moved.setdefault(top.id, []).append(t)
+        gone = {id(t) for ts in moved.values() for t in ts}
+        tail = {}                             # top session -> its last own tile
+        for t in tiles:
+            if id(t) not in gone:
+                tail[t.parent if t.kind == "sub" else t.id] = t
+        last = {id(t): k for k, t in tail.items()}
+        for t in tiles:
+            if id(t) not in gone:
+                out.append(t)
+                out += moved.get(last.get(id(t)), [])
         return out
 
     def capture_tiles(self, tiles, capture_filter=None):
@@ -3073,13 +3155,22 @@ class Metrics:
         mains = {t.id: t for t in tiles if t.kind == "main"}
         for t in tiles:
             t.cpu, t.gpu = None, None
-        adopted = adopt_detached(self.proc, gd, mains)
+        # sessions started by an agent: processes of their own, not counted on the one above them
+        nested = {t.id: t for t in tiles if t.kind == "sub" and isinstance(t.pid, int)}
+        adopted = adopt_detached(self.proc, gd, {**mains, **nested})
+        trees = {tid: self.proc.tree(t.pid) for tid, t in nested.items()}
+        for tid, t in nested.items():
+            mine = (trees[tid] | adopted.get(tid, set())).difference(
+                *(trees[o] for o, x in nested.items() if o != tid and x.pid in trees[tid]))
+            t.cpu, t.gpu = self.proc.pct(mine), gpu_of(gd, mine)
+        inner = set().union(*trees.values())
         for tid, m in mains.items():
             if not isinstance(m.pid, int):
                 continue
-            pids = self.proc.tree(m.pid) | adopted.get(tid, set())
-            owned = self._owned(m, subs.get(tid, []), pids)
-            for sub in subs.get(tid, []):
+            pids = (self.proc.tree(m.pid) | adopted.get(tid, set())) - inner
+            own = [x for x in subs.get(tid, []) if x.id not in nested]
+            owned = self._owned(m, own, pids)
+            for sub in own:
                 mine = set(owned.get(sub.id, ()))
                 if sub.worktree:
                     root = sub.worktree.rstrip("/") + "/"

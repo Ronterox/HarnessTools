@@ -8,6 +8,10 @@ subagent, all visible at once, redrawn every second.
 - **Subagents** (not finished, transcript written in the last 10 min) show a CLI-like
   view rebuilt from the transcript tail: `⏺ Tool(arg)`, `⎿` first result line,
   and assistant text wrapped to the tile width.
+- **Sessions started by an agent** (`claude -p`, `codex exec`, `agy -p`, a test rig, a
+  background job, a private tmux server; any of the three CLIs, by any of them) are subagents of the top session that started them, in its project. They are found
+  through their parent processes and the `CLAUDE_PID` / `CLAUDE_CODE_SESSION_ID` these carry.
+  A session with a pane of its own on aipanel's tmux server is always a main session.
 - Pre-started background processes nobody uses yet (`spare`) are not shown.
 - Border color: orange = busy, gray = idle, purple = other status, red = unreadable
   session file; the selected tile has a heavy cyan border.
@@ -345,6 +349,7 @@ meters go first, then the labels, then everything). Colors (a soft ramp): green 
   process, so their CPU can't be separated — except processes whose working directory is
   inside the subagent's worktree (`worktreePath` in its meta), which count for the
   subagent and not the parent.
+  A session started by an agent has its own process tree and its own numbers.
 - **GPU** from `nvidia-smi` in a background thread every 2 s (3 s timeout; the UI never
   waits for it). Per-process GPU use (`--query-compute-apps`, `pmon`) is attributed through
   the same process tree. Without `nvidia-smi` the GPU shows `─`. Claude itself uses no GPU,
